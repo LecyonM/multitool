@@ -138,6 +138,12 @@ Ils n'envoient donc pas de paquets bruts comme `nmap -sS` ; ils détectent moins
   ou `192.168.1.10-192.168.1.20`, adresse seule, nom de machine, ou plusieurs éléments séparés par des virgules / espaces.
 - Une machine est « active » si elle répond au `ping`, accepte **ou refuse** une connexion sur un port courant
   (80, 443, 22, 445, 139, 135, 3389, 8080 : un refus prouve qu'elle est là), ou figure dans la table ARP.
+- Bouton **« Ajouter mes réseaux »** (à côté du champ) : lit les cartes réseau de la machine (Ethernet, Wi-Fi, VPN…) et ajoute
+  leur réseau au champ (`192.168.1.0/24, 10.8.0.0/22`). Ce que vous aviez déjà écrit est conservé, un réseau déjà présent
+  n'est pas ajouté deux fois, et le message sous le champ dit ce qui a été ajouté et sur quelle interface. Sont ignorés :
+  boucle locale (127.x), adresses automatiques 169.254.x, liaisons /32. Un réseau plus grand que le maximum de 4096 machines
+  est ramené au /24 de votre machine. Aucun paquet n'est envoyé : on lit seulement la liste des interfaces du système
+  (crate `if-addrs`, code dans `local_networks.rs`).
 - Résultat : tableau Adresse IP, Nom (recherche inverse, désactivable), Adresse MAC, Détectée par.
 - Limites : 4096 machines par scan (un /20) ; IPv4 uniquement ; les adresses MAC ne sont visibles que sur le réseau local ;
   une machine dont le pare-feu bloque tout peut ne pas apparaître ; la table ARP peut garder quelques machines éteintes depuis peu.
@@ -251,6 +257,13 @@ Un utilitaire plus gros peut vivre dans un dossier `modules/mon_utilitaire/mod.r
 
 Options chaînables : `.placeholder("…")`, `.default_value(json!(…))`, `.optional()`.
 
+### Bouton à côté d'un champ
+
+`Field::text(…).with_action("id_action", "Libellé du bouton")` affiche un bouton à côté du champ. Au clic, l'interface appelle
+la méthode `field_action(&self, action, input)` de l'utilitaire (avec les valeurs actuelles du formulaire) et remplace la valeur du
+champ par `ActionOutcome { value, message }` ; le message s'affiche sous le champ et est annoncé aux lecteurs d'écran.
+Exemple : « Ajouter mes réseaux » du scanner de réseau.
+
 ### Types de résultats
 
 - `Output::text("…")` : texte affiché dans l'afficheur (police à chasse fixe).
@@ -298,6 +311,12 @@ fn run_with_progress(
   pourcentage, une barre et un message (taille, vitesse, temps restant). Elle reste lisible dans les quatre
   modes d'affichage (noir sur blanc et blanc sur noir en contraste élevé). Pour les lecteurs d'écran, la barre est
   exposée comme barre de progression ; le début et la fin de l'exécution sont annoncés.
+- **Mémoire de session** : chaque utilitaire garde en mémoire, tant que le logiciel reste ouvert, ce que vous y avez saisi,
+  son dernier résultat et ses 10 dernières exécutions. Lancez un scan réseau, passez au scanner de ports, revenez : le résultat est
+  toujours là, sans relancer. Un scan commencé puis quitté en cours de route se termine en arrière-plan et son résultat vous
+  attend dans son onglet (jamais affiché dans un autre). À partir de deux exécutions, un menu « Dernier : 22:44:33 : … » au-dessus
+  du résultat permet de revenir à une exécution précédente ; l'export PDF et la copie portent sur celle qui est affichée.
+  Rien n'est écrit sur le disque : tout disparaît à la fermeture complète du logiciel.
 - **Champ dossier** : bouton « Parcourir… » (boîte de dialogue du système) ; le dernier dossier choisi est mémorisé
   pour chaque utilitaire.
 - **Thème** : Automatique (suit le système), Clair ou Sombre.
@@ -430,6 +449,11 @@ version écrite dans `src-tauri/tauri.conf.json`). Réglages dans `bundle.window
 ## Journal des modifications
 
 Une entrée par tâche ou modification, la plus récente en premier.
+
+### 2026-11-30 (version 0.1.3)
+
+- **Mémoire de session et historique** : voir [Interface et modes d'affichage](#interface-et-modes-daffichage). Les résultats et les saisies de chaque utilitaire sont conservés en mémoire quand on change d'onglet (10 exécutions par utilitaire, uniquement en mémoire de la fenêtre, effacés à la fermeture). Vérifié dans l'application réelle : résultat identique au retour, saisies conservées, scan lancé puis quitté retrouvé dans le bon onglet sans écraser l'autre, limite de 10, rien dans le stockage du disque, menu lisible en thème sombre.
+- **Bouton « Ajouter mes réseaux »** dans le scanner de réseau : voir [Scanner de réseau](#scanner-de-réseau-et-scanner-de-ports) et [Bouton à côté d'un champ](#bouton-à-côté-dun-champ) (mécanisme générique : `Field::with_action`, `Utility::field_action`, commande `field_action`). 5 tests unitaires (interfaces ignorées, doublons, réseau trop grand, conservation de la saisie, validité des cibles) + test dans l'application réelle.
 
 ### 2026-11-25
 

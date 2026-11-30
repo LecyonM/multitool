@@ -5,6 +5,7 @@
 //!
 //! - `targets.rs`   : lecture des adresses (CIDR, plages, noms) et des ports ;
 //! - `arp.rs`       : lecture de la table ARP (adresses MAC) ;
+//! - `local_networks.rs` : réseaux des cartes réseau de la machine (bouton « Ajouter mes réseaux ») ;
 //! - `pool.rs`      : exécution en parallèle avec suivi d'avancement ;
 //! - `services.rs`  : noms des services courants (22 → SSH…) ;
 //! - `host_scan.rs` : l'utilitaire « Scanner de réseau » ;
@@ -12,6 +13,7 @@
 
 mod arp;
 mod host_scan;
+mod local_networks;
 mod pool;
 mod port_scan;
 mod services;

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use multitool_core::{Input, Output, ProgressUpdate, Registry, UtilityDescriptor};
+use multitool_core::{ActionOutcome, Input, Output, ProgressUpdate, Registry, UtilityDescriptor};
 use tauri::ipc::Channel;
 use tauri::State;
 
@@ -36,6 +36,21 @@ async fn run_utility(
     .await
     .map_err(|err| format!("Tâche interrompue : {err}"))?
     .map_err(|err| err.to_string())
+}
+
+/// Clic sur le bouton d'un champ (ex. « Ajouter mes réseaux ») : renvoie la nouvelle valeur du champ.
+#[tauri::command]
+async fn field_action(
+    state: State<'_, AppState>,
+    id: String,
+    action: String,
+    input: Input,
+) -> Result<ActionOutcome, String> {
+    let registry = Arc::clone(&state.registry);
+    tauri::async_runtime::spawn_blocking(move || registry.field_action(&id, &action, &input))
+        .await
+        .map_err(|err| format!("Tâche interrompue : {err}"))?
+        .map_err(|err| err.to_string())
 }
 
 /// Nombre de caractères du résultat que le PDF direct ne saurait pas dessiner.
@@ -83,6 +98,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_utilities,
             run_utility,
+            field_action,
             pdf_coverage,
             export_pdf
         ])

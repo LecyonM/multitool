@@ -10,3 +10,4 @@ multitool-core = { path = "../core" }
 ureq = "3"
 serde_json.workspace = true
 dns-lookup = "2"
+if-addrs = "0.13"

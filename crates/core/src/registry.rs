@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::utility::{Field, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
+use crate::utility::{
+    ActionOutcome, Field, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo,
+};
 
 /// Ce que l'interface reçoit pour chaque utilitaire : ses infos et ses champs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -83,6 +85,18 @@ impl Registry {
         self.get(id)
             .ok_or_else(|| UtilityError::NotFound(id.into()))?
             .run_with_progress(input, progress)
+    }
+
+    /// Clic sur le bouton d'un champ de l'utilitaire `id`.
+    pub fn field_action(
+        &self,
+        id: &str,
+        action: &str,
+        input: &Input,
+    ) -> Result<ActionOutcome, UtilityError> {
+        self.get(id)
+            .ok_or_else(|| UtilityError::NotFound(id.into()))?
+            .field_action(action, input)
     }
 }
 

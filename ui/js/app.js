@@ -26,6 +26,7 @@
     readoutTitle: $('#readout-title'),
     copy: $('#copy-result'),
     pdf: $('#export-pdf'),
+    history: $('#history'),
     themeSelect: $('#theme-select'),
     contrast: $('#contrast-toggle'),
     announce: $('#announce'),
@@ -36,7 +37,12 @@
   const PDF_LABEL = 'Exporter en PDF';
   const FOLDERS_KEY = 'multitool.folders';
   const RUN_LABEL = 'Exécuter';
+  const HISTORY_LIMIT = 10;
   const state = {
+    // Mémoire de session : un dossier par utilitaire (réglages saisis, historique des exécutions,
+    // exécution en cours). Elle ne vit qu'en mémoire de la fenêtre : jamais écrite sur le disque,
+    // elle disparaît à la fermeture complète du logiciel.
+    sessions: new Map(),
     utilities: [],
     selectedId: null,
     lastText: '',
@@ -47,7 +53,6 @@
     runId: 0, // identifie l'exécution en cours : ignore les messages d'une exécution terminée
     running: false,
     runningId: null, // utilitaire en cours d'exécution
-    lastProgress: null,
   };
 
   const store = {
@@ -105,6 +110,19 @@
     text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
   const current = () => state.utilities.find((u) => u.id === state.selectedId);
+
+  function sessionOf(id) {
+    if (!state.sessions.has(id)) {
+      state.sessions.set(id, {
+        values: null, // réglages saisis dans le formulaire
+        history: [], // exécutions réussies, la plus récente en premier
+        shown: null, // entrée de l'historique affichée
+        error: null, // dernier échec (affiché tant qu'on n'a pas relancé)
+        progress: null, // avancement de l'exécution en cours
+      });
+    }
+    return state.sessions.get(id);
+  }
 
   function announce(message) {
     els.announce.textContent = '';
@@ -277,7 +295,41 @@
 
     const label = h('label', { for: id, text: field.label });
     if (!field.required) label.append(' ', h('span', { class: 'field-hint', text: 'facultatif' }));
+    if (field.action) {
+      // Bouton propre à l'utilitaire (ex. « Ajouter mes réseaux ») : il remplit le champ.
+      const note = h('p', { class: 'field-note', id: `${id}-note`, role: 'status' });
+      const button = h('button', {
+        type: 'button',
+        class: 'btn',
+        'aria-describedby': `${id}-note`,
+        onclick: () => runFieldAction(utility, field, control, button, note),
+        text: field.action.label,
+      });
+      return h('div', { class: 'field' }, label, h('div', { class: 'field-row' }, control, button), note);
+    }
     return h('div', { class: 'field' }, label, wrapper || control);
+  }
+
+  async function runFieldAction(utility, field, control, button, note) {
+    if (!invoke) return;
+    button.disabled = true;
+    note.classList.remove('is-error');
+    try {
+      const outcome = await invoke('field_action', {
+        id: utility.id,
+        action: field.action.id,
+        input: readValues(utility),
+      });
+      control.value = outcome.value;
+      note.textContent = outcome.message;
+      announce(outcome.message);
+    } catch (error) {
+      note.classList.add('is-error');
+      note.textContent = String(error);
+      announce(String(error));
+    }
+    button.disabled = false;
+    control.focus();
   }
 
   function readValues(utility) {
@@ -298,9 +350,67 @@
     return values;
   }
 
+  /** Garde en mémoire ce qui est saisi, pour le retrouver au retour sur l'utilitaire. */
+  function saveValues() {
+    const utility = current();
+    if (utility && els.form.elements[utility.fields[0]?.id]) sessionOf(utility.id).values = readValues(utility);
+  }
+
+  function restoreValues(utility) {
+    const saved = sessionOf(utility.id).values;
+    if (!saved) return;
+    for (const field of utility.fields) {
+      const control = els.form.elements[field.id];
+      if (!control || !(field.id in saved)) continue;
+      const value = saved[field.id];
+      if (field.kind.type === 'checkbox') control.checked = Boolean(value);
+      else control.value = value === null || value === undefined ? '' : value;
+    }
+  }
+
+  /** Affiche ce que l'utilitaire sélectionné a en mémoire : avancement, erreur, ou dernier résultat. */
+  function renderSession(utility) {
+    const session = sessionOf(utility.id);
+    renderHistoryMenu(session);
+    if (state.running && state.runningId === utility.id && session.progress) showProgress(session.progress);
+    else if (state.running && state.runningId === utility.id) showProgress({ fraction: null, message: '' });
+    else if (session.error) showError(session.error);
+    else if (session.shown) showOutput(session.shown.output, session.shown, { silent: true });
+    else resetReadout();
+  }
+
+  const timeLabel = (at) => at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  function renderHistoryMenu(session) {
+    const entries = session.history;
+    els.history.hidden = entries.length < 2;
+    els.history.replaceChildren(
+      ...entries.map((entry, index) =>
+        h('option', {
+          value: String(index),
+          text: `${index === 0 ? 'Dernier : ' : ''}${timeLabel(entry.at)}${entry.params[0] ? ` : ${entry.params[0].split(' : ').pop()}` : ''}`,
+        }),
+      ),
+    );
+    const at = session.shown ? entries.indexOf(session.shown) : -1;
+    els.history.value = String(Math.max(at, 0));
+  }
+
+  function onHistoryChange() {
+    const utility = current();
+    if (!utility) return;
+    const session = sessionOf(utility.id);
+    const entry = session.history[Number(els.history.value)];
+    if (!entry) return;
+    session.shown = entry;
+    session.error = null;
+    if (!state.running || state.runningId !== utility.id) showOutput(entry.output, entry);
+  }
+
   function selectUtility(id, { focus = true } = {}) {
     const utility = state.utilities.find((u) => u.id === id);
     if (!utility) return;
+    saveValues();
     state.selectedId = id;
     store.set(LAST_KEY, id);
     renderNav();
@@ -311,9 +421,8 @@
     els.title.textContent = utility.name;
     els.description.textContent = utility.description;
     els.fields.replaceChildren(...utility.fields.map((field) => buildField(utility, field)));
-    // De retour sur l'utilitaire en cours d'exécution : on reprend l'affichage de sa barre.
-    if (state.running && state.runningId === id && state.lastProgress) showProgress(state.lastProgress);
-    else resetReadout();
+    restoreValues(utility);
+    renderSession(utility);
     syncRunButton();
 
     if (focus) {
@@ -385,7 +494,7 @@
     shell.querySelector('.progress-text').textContent = update.message || '';
   }
 
-  function showOutput(output) {
+  function showOutput(output, entry, { silent = false } = {}) {
     const parts = [];
     const nodes = [];
 
@@ -437,6 +546,7 @@
 
     state.lastText = parts.join('\n\n');
     state.lastOutput = output;
+    state.lastRun = entry || state.lastRun;
     els.readoutTitle.textContent = 'Résultat';
     els.readout.classList.remove('is-error');
     // Un tableau à colonnes passe sous le formulaire pour disposer de toute la largeur.
@@ -444,7 +554,7 @@
     if (workspace) workspace.classList.toggle('has-grid', nodes.some((n) => n.classList.contains('readout-grid')));
     els.readoutBody.replaceChildren(...nodes);
     setCopyVisible(Boolean(state.lastText));
-    announce('Résultat disponible.');
+    if (!silent) announce('Résultat disponible.');
   }
 
   function showError(message) {
@@ -474,9 +584,12 @@
 
     const runId = ++state.runId;
     const values = readValues(utility);
+    const session = sessionOf(utility.id);
+    session.values = values;
+    session.error = null;
+    session.progress = null;
     state.running = true;
     state.runningId = utility.id;
-    state.lastProgress = null;
     syncRunButton();
     els.readout.setAttribute('aria-busy', 'true');
     announce('Exécution en cours.');
@@ -486,7 +599,7 @@
     channel.onmessage = (update) => {
       // Un message tardif d'une exécution terminée ne doit pas rouvrir la barre.
       if (!state.running || state.runId !== runId) return;
-      state.lastProgress = update;
+      session.progress = update;
       if (state.selectedId === utility.id) showProgress(update);
     };
 
@@ -499,21 +612,29 @@
 
     state.running = false;
     state.runningId = null;
-    state.lastProgress = null;
+    session.progress = null;
     els.readout.removeAttribute('aria-busy');
     syncRunButton();
 
+    // Le résultat est rangé dans la mémoire de l'utilitaire lui-même, même si l'utilisateur
+    // est parti ailleurs : il le retrouvera en revenant, sans relancer l'exécution.
+    let entry = null;
     if (outcome.output) {
       rememberFolders(utility, values);
-      state.lastRun = { name: utility.name, params: describeParams(utility, values), at: new Date() };
+      entry = { name: utility.name, params: describeParams(utility, values), at: new Date(), output: outcome.output };
+      session.history.unshift(entry);
+      session.history.length = Math.min(session.history.length, HISTORY_LIMIT);
+      session.shown = entry;
+    } else {
+      session.error = outcome.error;
     }
     if (state.selectedId !== utility.id) {
-      // L'utilisateur a changé d'utilitaire pendant l'exécution : on le prévient sans écraser son écran.
-      announce(`${utility.name} : ${outcome.error ? 'échec' : 'terminé'}.`);
+      announce(`${utility.name} : ${outcome.error ? 'échec' : 'terminé, résultat conservé'}.`);
       return;
     }
+    renderHistoryMenu(session);
     if (outcome.error) showError(outcome.error);
-    else showOutput(outcome.output);
+    else showOutput(outcome.output, entry);
   }
 
   /** Le bouton reflète l'exécution en cours (une seule à la fois). */
@@ -684,6 +805,7 @@
     els.form.addEventListener('submit', onSubmit);
     els.copy.addEventListener('click', onCopy);
     els.pdf.addEventListener('click', onExportPdf);
+    els.history.addEventListener('change', onHistoryChange);
 
     document.addEventListener('keydown', (event) => {
       const mod = event.ctrlKey || event.metaKey;

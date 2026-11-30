@@ -14,7 +14,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use multitool_core::{
-    Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo,
+    ActionOutcome, Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo,
 };
 use serde_json::json;
 
@@ -22,6 +22,7 @@ use super::arp::{hide_console_window, read_arp_table};
 use super::pool::run_parallel;
 use super::targets::{is_private, parse_targets};
 use super::format_duration;
+use super::local_networks;
 
 /// Ports essayés sur chaque machine qui ne répond pas au ping.
 const PROBE_PORTS: [u16; 8] = [80, 443, 22, 445, 139, 135, 3389, 8080];
@@ -44,7 +45,8 @@ impl Utility for NetworkScanner {
         vec![
             Field::text("target", "Réseau ou adresses à scanner")
                 .placeholder("192.168.1.0/24, 192.168.1.10-50 ou 192.168.1.20")
-                .default_value(json!(guess_local_network())),
+                .default_value(json!(guess_local_network()))
+                .with_action("add_local_networks", "Ajouter mes réseaux"),
             Field::checkbox("names", "Chercher aussi le nom des machines (plus lent)")
                 .default_value(json!(true)),
             Field::checkbox(
@@ -56,6 +58,33 @@ impl Utility for NetworkScanner {
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         self.run_with_progress(input, &|_| {})
+    }
+
+    fn field_action(&self, action: &str, input: &Input) -> Result<ActionOutcome, UtilityError> {
+        if action != "add_local_networks" {
+            return Err(UtilityError::NotFound(format!("action « {action} »")));
+        }
+        let networks = local_networks::detect();
+        if networks.is_empty() {
+            return Err(UtilityError::Failed(
+                "Aucun réseau détecté : la machine ne semble connectée à aucun réseau IPv4 (câble ou Wi-Fi).".into(),
+            ));
+        }
+        let (value, added) = local_networks::merge_into_field(&input.string("target"), &networks);
+        let describe = |list: &[local_networks::LocalNetwork]| {
+            list.iter()
+                .map(|n| format!("{} ({})", n.cidr, n.interface))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let message = if added.is_empty() {
+            format!("Vos réseaux sont déjà dans la liste : {}.", describe(&networks))
+        } else if added.len() == 1 {
+            format!("Réseau ajouté : {}.", describe(&added))
+        } else {
+            format!("{} réseaux ajoutés : {}.", added.len(), describe(&added))
+        };
+        Ok(ActionOutcome { value, message })
     }
 
     fn run_with_progress(
@@ -249,6 +278,21 @@ mod tests {
         assert_eq!(grid.rows.len(), 1);
         assert_eq!(grid.rows[0][0], "127.0.0.1");
         assert!(!grid.rows[0][3].is_empty());
+    }
+
+    #[test]
+    fn the_local_networks_button_keeps_what_was_typed() {
+        let input = Input::new().with("target", "203.0.113.5");
+        match NetworkScanner.field_action("add_local_networks", &input) {
+            Ok(outcome) => {
+                assert!(outcome.value.starts_with("203.0.113.5"));
+                assert!(parse_targets(&outcome.value).is_ok(), "{}", outcome.value);
+                assert!(!outcome.message.is_empty());
+            }
+            // Machine sans réseau (conteneur isolé) : message clair, pas de plantage.
+            Err(error) => assert!(error.to_string().contains("Aucun réseau détecté")),
+        }
+        assert!(NetworkScanner.field_action("inconnue", &input).is_err());
     }
 
     #[test]

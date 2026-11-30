@@ -59,6 +59,26 @@ pub struct Field {
     pub placeholder: Option<String>,
     pub default: Option<Value>,
     pub required: bool,
+    /// Bouton affiché à côté du champ (ex. « Ajouter mes réseaux »).
+    #[serde(default)]
+    pub action: Option<FieldAction>,
+}
+
+/// Bouton attaché à un champ : l'utilitaire calcule la nouvelle valeur du champ
+/// (voir [`Utility::field_action`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldAction {
+    pub id: String,
+    pub label: String,
+}
+
+/// Réponse à un clic sur un [`FieldAction`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionOutcome {
+    /// Nouvelle valeur du champ.
+    pub value: String,
+    /// Phrase affichée (et annoncée) sous le champ.
+    pub message: String,
 }
 
 impl Field {
@@ -70,6 +90,7 @@ impl Field {
             placeholder: None,
             default: None,
             required: true,
+            action: None,
         }
     }
 
@@ -124,6 +145,15 @@ impl Field {
 
     pub fn default_value(mut self, value: Value) -> Self {
         self.default = Some(value);
+        self
+    }
+
+    /// Ajoute un bouton à côté du champ.
+    pub fn with_action(mut self, id: &str, label: &str) -> Self {
+        self.action = Some(FieldAction {
+            id: id.into(),
+            label: label.into(),
+        });
         self
     }
 
@@ -341,6 +371,11 @@ pub trait Utility: Send + Sync {
         _progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
         self.run(input)
+    }
+
+    /// Réagit au clic sur le bouton d'un champ ; `input` contient les valeurs actuelles du formulaire.
+    fn field_action(&self, action: &str, _input: &Input) -> Result<ActionOutcome, UtilityError> {
+        Err(UtilityError::NotFound(format!("action « {action} »")))
     }
 }
 
