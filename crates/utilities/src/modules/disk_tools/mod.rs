@@ -1,0 +1,20 @@
+//! Outils disque : vérificateur d'empreintes, analyseur d'espace, nettoyeur de fichiers temporaires,
+//! détecteur de doublons.
+//!
+//! - `walk.rs` : parcours de dossiers sûr (ne suit jamais les liens ni les jonctions) ;
+//! - `file_hash.rs`, `disk_usage.rs`, `temp_cleaner.rs`, `duplicates.rs` : les utilitaires.
+
+mod disk_usage;
+mod duplicates;
+mod file_hash;
+mod temp_cleaner;
+mod walk;
+
+use multitool_core::Registry;
+
+pub fn register(registry: &mut Registry) {
+    registry.register(Box::new(file_hash::FileHash));
+    registry.register(Box::new(disk_usage::DiskUsage));
+    registry.register(Box::new(temp_cleaner::TempCleaner::real()));
+    registry.register(Box::new(duplicates::Duplicates));
+}

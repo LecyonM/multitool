@@ -197,19 +197,19 @@
   }
 
   /** Ouvre la boîte de dialogue du système pour choisir un dossier. */
-  async function browseFolder(input) {
+  async function browseFolder(input, directory = true) {
     const dialog = tauri && tauri.dialog;
     if (!dialog) {
-      announce('Le choix d’un dossier est disponible dans l’application. Saisissez le chemin à la main.');
+      announce(`Le choix d’un ${directory ? 'dossier' : 'fichier'} est disponible dans l’application. Saisissez le chemin à la main.`);
       input.focus();
       return;
     }
     try {
       const picked = await dialog.open({
-        directory: true,
+        directory,
         multiple: false,
         defaultPath: input.value.trim() || undefined,
-        title: 'Choisir le dossier de destination',
+        title: directory ? 'Choisir le dossier' : 'Choisir le fichier',
       });
       if (typeof picked === 'string' && picked) input.value = picked;
     } catch (error) {
@@ -241,6 +241,24 @@
           class: 'btn',
           'aria-describedby': id,
           onclick: () => browseFolder(control),
+          text: 'Parcourir…',
+        });
+        wrapper = h('div', { class: 'field-row' }, control, browse);
+        break;
+      }
+      case 'file': {
+        control = h('input', {
+          ...common,
+          type: 'text',
+          placeholder: field.placeholder || 'Chemin du fichier',
+          required: field.required,
+          spellcheck: 'false',
+        });
+        const browse = h('button', {
+          type: 'button',
+          class: 'btn',
+          'aria-describedby': id,
+          onclick: () => browseFolder(control, false),
           text: 'Parcourir…',
         });
         wrapper = h('div', { class: 'field-row' }, control, browse);

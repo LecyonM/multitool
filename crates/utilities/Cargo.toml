@@ -12,6 +12,10 @@ serde.workspace = true
 serde_json.workspace = true
 dns-lookup = "2"
 if-addrs = "0.13"
+sha2 = "0.10"
+sha1 = "0.10"
+md-5 = "0.10"
+sysinfo = "0.33"
 
 [target."cfg(windows)".dependencies]
 winreg = "0.52"
@@ -20,3 +24,6 @@ winreg = "0.52"
 # Faux système de fichiers / registre pour tester le désinstalleur de programmes sur Linux et macOS
 # (utilisé par les tests de bout en bout ; jamais activé dans les installateurs).
 uninstaller-fixture = []
+
+[dev-dependencies]
+filetime = "0.2"

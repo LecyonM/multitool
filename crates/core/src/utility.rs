@@ -48,6 +48,8 @@ pub enum FieldKind {
     Checkbox,
     /// Chemin d'un dossier : l'interface ajoute un bouton « Parcourir ».
     Folder,
+    /// Chemin d'un fichier : l'interface ajoute un bouton « Parcourir ».
+    File,
 }
 
 /// Description d'un champ de saisie d'un utilitaire.
@@ -136,6 +138,11 @@ impl Field {
         let mut field = Self::new(id, label, FieldKind::Folder);
         field.default = default_downloads_dir().map(Value::String);
         field
+    }
+
+    /// Champ de choix d'un fichier (aucune valeur par défaut).
+    pub fn file(id: &str, label: &str) -> Self {
+        Self::new(id, label, FieldKind::File)
     }
 
     pub fn placeholder(mut self, placeholder: &str) -> Self {

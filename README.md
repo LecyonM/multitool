@@ -13,6 +13,8 @@ Logiciel de bureau regroupant plusieurs utilitaires dans une seule interface.
 - [Structure du projet](#structure-du-projet)
 - [Utilitaires disponibles](#utilitaires-disponibles)
 - [Scanner de réseau et scanner de ports](#scanner-de-réseau-et-scanner-de-ports)
+- [Outils disque](#outils-disque)
+- [Fiche de la machine et gestionnaire de démarrage](#fiche-de-la-machine-et-gestionnaire-de-démarrage)
 - [Traducteur](#traducteur)
 - [Exporter un résultat en PDF](#exporter-un-résultat-en-pdf)
 - [Ajouter un utilitaire](#ajouter-un-utilitaire)
@@ -66,6 +68,9 @@ multitool/
 │       ├── build.rs            Découverte automatique des modules
 │       └── src/modules/        ← un fichier (ou un dossier) par utilitaire
 │           ├── video_downloader/   Exemple d'utilitaire en plusieurs fichiers
+│           ├── disk_tools/         Empreintes, espace disque, fichiers temporaires, doublons (parcours sûr commun)
+│           ├── startup_manager/    Programmes lancés au démarrage (Linux : .desktop ; Windows : registre)
+│           ├── machine_info.rs     Fiche de la machine (un utilitaire = un seul fichier)
 │           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
 ├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
 │   ├── tauri.conf.json         Nom, fenêtre, sécurité, formats d'installeurs
@@ -96,6 +101,12 @@ multitool/
 | `traceroute` | Traceroute | Réseau | Chemin jusqu'à un site, saut par saut |
 | `wake_on_lan` | Wake-on-LAN | Réseau | Allume un PC du réseau avec son adresse MAC |
 | `program_uninstaller` | Désinstalleur de programmes | Système | Désinstalle un programme puis cherche et supprime ses restes (Windows uniquement, voir ci-dessous) |
+| `machine_info` | Fiche de la machine | Système | Système, processeur, mémoire, disques et place libre, températures |
+| `startup_manager` | Gestionnaire de démarrage | Système | Désactive / réactive les programmes lancés à l'ouverture de session (Windows et Linux) |
+| `file_hash` | Vérificateur d'intégrité de fichier | Fichiers | SHA-256, SHA-1, MD5 d'un fichier, comparés à l'empreinte publiée |
+| `disk_usage` | Analyseur d'espace disque | Fichiers | Ce qui occupe la place dans un dossier, du plus gros au plus petit |
+| `temp_cleaner` | Nettoyeur de fichiers temporaires | Fichiers | Liste et supprime caches et fichiers temporaires anciens |
+| `duplicates` | Détecteur de doublons | Fichiers | Trouve les fichiers identiques et supprime les copies en trop |
 | `translator` | Traducteur | Texte | Traduit un texte entre plus de 60 langues, avec détection de la langue d'origine (internet requis) |
 
 **Règle de travail** : aucun utilitaire n'est ajouté sans l'accord préalable de l'utilisateur (voir `CLAUDE.md`).
@@ -199,6 +210,51 @@ compressées, NXDOMAIN, silence, paquets étrangers ou tronqués), latence et d�
 une vraie socket, lecture de lignes de `tracert`, `traceroute` et `tracepath`. Dans l'application réelle : un faux Pi-hole, un serveur
 TCP et un récepteur Wake-on-LAN locaux. **Non vérifié ici** : les services externes (api.ipify.org, Cloudflare, DNS publics, pas
 d'accès sortant depuis le poste de développement), `tracert` sous Windows et PowerShell pour les DNS.
+
+## Outils disque
+
+Quatre utilitaires dans `crates/utilities/src/modules/disk_tools/`, **sans droits administrateur**. Ils partagent `walk.rs`, un parcours
+de dossiers qui **ne suit jamais les liens symboliques ni les jonctions** (pas de boucle, pas de sortie du dossier choisi).
+
+- **Vérificateur d'intégrité de fichier** : champ « fichier » (saisie + « Parcourir… »), calcule SHA-256, SHA-1 et MD5 par blocs
+  (barre de progression). Si vous collez l'empreinte publiée par le site, le verdict est « IDENTIQUE » ou « DIFFÉRENT » (l'algorithme est
+  reconnu à la longueur ; espaces et majuscules ignorés).
+- **Analyseur d'espace disque** : taille de chaque sous-dossier et des fichiers directs, du plus gros au plus petit, et les 10 plus gros
+  fichiers. Boutons : « Ouvrir le dossier coché », « Dossier parent », « Actualiser ».
+- **Nettoyeur de fichiers temporaires** : emplacements fixes par système, cochés ou non selon le risque. Windows : `%TEMP%`,
+  `Windows\Temp`, miniatures, cache internet, rapports d'erreurs (cochés) ; caches de Chrome, Edge et Firefox (non cochés, à
+  fermer avant). Linux : `/tmp` et miniatures (cochés), `~/.cache` (non coché). macOS : journaux (coché), `~/Library/Caches` (non coché).
+  Ne retient que les **fichiers ordinaires modifiés il y a plus de N heures** (24 par défaut) : un fichier récent n'est jamais touché.
+  Le nom des emplacements vient d'une liste fermée, jamais de la saisie. Confirmation avant suppression, bilan en octets libérés.
+- **Détecteur de doublons** : regroupe par taille, puis par empreinte des 64 premiers Kio, puis par empreinte complète (SHA-256).
+  Vous cochez les copies à supprimer ; **la dernière copie d'un contenu n'est jamais supprimée** : à la suppression, chaque fichier
+  est recalculé et il doit exister un autre fichier identique non supprimé, sinon il est épargné et signalé.
+
+Tests : empreintes connues (`abc`, fichier vide), verdicts, tailles agrégées et liens ignorés, fichiers récents épargnés,
+emplacements hors liste refusés, doublons (contenus voisins mais différents, copie modifiée entre l'analyse et la suppression,
+« tout cocher » qui laisse un exemplaire). Dans l'application réelle (`e2e_disk.py`) : parcours complet des quatre outils.
+**Non vérifié ici** : les emplacements réels de Windows et de macOS (seul Linux a été exercé).
+
+## Fiche de la machine et gestionnaire de démarrage
+
+- **Fiche de la machine** (`machine_info.rs`, bibliothèque `sysinfo`) : nom, système et version, noyau, architecture, durée depuis
+  le démarrage, processeur (modèle, cœurs physiques et logiques, fréquence), mémoire et mémoire d'échange, tableau des disques (type,
+  système de fichiers, total, libre, occupé) et températures quand le système les expose (rarement sous Windows). Exportable en PDF.
+- **Gestionnaire de démarrage** (`startup_manager/`) : tableau à cocher des programmes lancés à l'ouverture de session, boutons
+  « Désactiver au démarrage », « Réactiver au démarrage », « Actualiser ». **Rien n'est supprimé**, on change un interrupteur ;
+  les changements valent à la prochaine ouverture de session. Non proposé sous macOS.
+  - *Linux* : fichiers `.desktop` de `~/.config/autostart` et de `$XDG_CONFIG_DIRS/autostart` (`/etc/xdg`). Désactiver écrit
+    `Hidden=true` (et `X-GNOME-Autostart-enabled=false` s'il existe) ; pour une entrée du système, une copie est créée chez
+    l'utilisateur, le fichier du système n'est jamais modifié. Les noms de fichier avec `/` ou `..` sont refusés.
+  - *Windows* : clés `Run` (HKCU, HKLM, HKLM 32 bits) et dossiers Démarrage (utilisateur et tous). L'état est écrit dans
+    `...\Explorer\StartupApproved\<Run|Run32|StartupFolder>` (valeur binaire de 12 octets, premier octet 2 = actif, 3 = désactivé
+    + date), comme le Gestionnaire des tâches ; la commande elle-même n'est pas touchée. Les entrées de HKLM demandent les droits
+    administrateur : l'erreur est affichée sans bloquer les autres lignes.
+
+Tests : 2 tests de la fiche (dont un sur la vraie machine), 10 du gestionnaire (fichiers `.desktop`, entrée système surchargée sans être
+modifiée, indicateur GNOME, insertion avant une autre section, noms dangereux, échecs partiels). Dans l'application réelle
+(`e2e_startup.py`, vrai dossier `autostart`) : désactivation, réactivation, fichier système intact. **Non vérifié ici** : tout le côté
+Windows (registre `StartupApproved`), qui n'est compilé que par la CI.
 
 ## Désinstalleur de programmes
 
@@ -336,6 +392,7 @@ Un utilitaire plus gros peut vivre dans un dossier `modules/mon_utilitaire/mod.r
 | `Field::select(id, libellé, &[(valeur, texte)])` | Liste de choix | `input.string("id")` |
 | `Field::checkbox(id, libellé)` | Case à cocher | `input.bool("id")` |
 | `Field::folder(id, libellé)` | Dossier : saisie + bouton « Parcourir… » (Téléchargements par défaut) | `input.string("id")` |
+| `Field::file(id, libellé)` | Fichier : saisie + bouton « Parcourir… » (choix d'un fichier) | `input.string("id")` |
 
 Options chaînables : `.placeholder("…")`, `.default_value(json!(…))`, `.optional()`.
 
@@ -538,11 +595,16 @@ version écrite dans `src-tauri/tauri.conf.json`). Réglages dans `bundle.window
   refus des adresses publiques sans autorisation, progression jusqu'à 100 % ;
 - le tableau de résultats du noyau (`Grid`, compatibilité avec les anciens résultats) ;
 - le désinstalleur (voir sa section) ;
-- les outils de diagnostic réseau (voir leur section).
+- les outils de diagnostic réseau (voir leur section) ;
+- les outils disque, la fiche de la machine et le gestionnaire de démarrage (voir leurs sections).
 
 ## Journal des modifications
 
 Une entrée par tâche ou modification, la plus récente en premier.
+
+### 2026-12-01 (version 0.4.0)
+
+- **Six outils** (validés par l'utilisateur) : Vérificateur d'intégrité de fichier, Analyseur d'espace disque, Nettoyeur de fichiers temporaires, Détecteur de doublons, Fiche de la machine, Gestionnaire de démarrage. Voir [Outils disque](#outils-disque) et [Fiche de la machine et gestionnaire de démarrage](#fiche-de-la-machine-et-gestionnaire-de-démarrage). Nouveau type de champ `Field::file` (bouton « Parcourir… » pour un fichier). 12 tests ajoutés pour la fiche et le démarrage, plus ceux des outils disque ; essais de bout en bout dans l'application réelle.
 
 ### 2026-12-01
 
