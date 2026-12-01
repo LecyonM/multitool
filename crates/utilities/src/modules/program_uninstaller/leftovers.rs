@@ -419,3 +419,169 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
     (if month <= 2 { year + 1 } else { year }, month, day)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::modules::program_uninstaller::system::fake::FakeSystem;
+    use crate::modules::program_uninstaller::system::UNINSTALL_ROOTS;
+
+    fn temp_base(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("mt-unins-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn put(path: &Path, bytes: usize) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, vec![b'x'; bytes]).unwrap();
+    }
+
+    /// Machine factice avec « Foo Editor » partiellement désinstallé, et des voisins à ne pas toucher.
+    fn machine(name: &str) -> (FakeSystem, Program) {
+        let system = FakeSystem::new(temp_base(name));
+        let b = system.base.clone();
+        put(&b.join("AppData/FooEditor/settings.json"), 100);
+        put(&b.join("AppData/Foo Editor Cache/a.bin"), 2048);
+        put(&b.join("ProgramData/Foo Editor/license.dat"), 10);
+        put(&b.join("StartMenu/Foo Editor.lnk"), 5);
+        put(&b.join("AppData/FooEditorPro/extra.txt"), 7); // nom voisin : à vérifier
+        put(&b.join("AppData/Acme/other.txt"), 7); // éditeur : jamais proposé
+        put(&b.join("AppData/Autre Programme/x.txt"), 7);
+        put(&b.join("ProgramFiles/Foo Editor/foo.exe"), 4096);
+        let registry = system.fake_registry();
+        let key = format!("{}\\FooEditor", UNINSTALL_ROOTS[0]);
+        registry.add(&key, &[("DisplayName", "Foo Editor 2.1 (x64)"), ("Publisher", "Acme"), ("UninstallString", "x")]);
+        registry.add(r"HKCU\SOFTWARE\Acme\Foo Editor\Settings", &[("a", "1")]);
+        registry.add(r"HKCU\SOFTWARE\Acme\Autre Produit", &[("a", "1")]);
+        registry.add(r"HKLM\SOFTWARE\FooEditor", &[("a", "1")]);
+        registry.add(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run", &[("Foo Editor", "x")]);
+        let program = Program {
+            key,
+            name: "Foo Editor 2.1 (x64)".into(),
+            publisher: "Acme".into(),
+            install_location: b.join("ProgramFiles/Foo Editor").to_string_lossy().into_owned(),
+            uninstall_command: "x".into(),
+            ..Program::default()
+        };
+        (system, program)
+    }
+
+    fn locations(found: &[Leftover]) -> Vec<String> {
+        found.iter().map(|i| i.location.replace('\\', "/")).collect()
+    }
+
+    #[test]
+    fn finds_leftovers_and_ignores_neighbours() {
+        let (system, program) = machine("find");
+        let found = scan(&system, &program);
+        let locs = locations(&found);
+        let has = |part: &str| locs.iter().any(|l| l.ends_with(part));
+        assert!(has("AppData/FooEditor"), "{locs:?}");
+        assert!(has("AppData/Foo Editor Cache"));
+        assert!(has("ProgramData/Foo Editor"));
+        assert!(has("StartMenu/Foo Editor.lnk"));
+        assert!(has("ProgramFiles/Foo Editor"));
+        assert!(has("HKCU/SOFTWARE/Acme/Foo Editor"));
+        assert!(has("HKLM/SOFTWARE/FooEditor"));
+        assert!(has("Uninstall/FooEditor"));
+        // Jamais : dossier de l'éditeur, autres produits, clés Microsoft.
+        assert!(!locs.iter().any(|l| l.ends_with("AppData/Acme")));
+        assert!(!locs.iter().any(|l| l.contains("Autre")));
+        assert!(!has("CurrentVersion/Run"));
+        assert!(!has("HKLM/SOFTWARE/Microsoft"));
+        let by = |part: &str| found.iter().find(|i| i.location.replace('\\', "/").ends_with(part)).unwrap();
+        assert_eq!(by("AppData/FooEditor").confidence, Confidence::High);
+        assert_eq!(by("AppData/FooEditorPro").confidence, Confidence::Medium);
+        assert_eq!(by("AppData/Foo Editor Cache").confidence, Confidence::Medium);
+        assert_eq!(by("ProgramFiles/Foo Editor").size, 4096);
+    }
+
+    #[test]
+    fn deleting_removes_only_what_was_asked() {
+        let (system, program) = machine("delete");
+        let found = scan(&system, &program);
+        let wanted: Vec<String> = found
+            .iter()
+            .filter(|i| i.confidence == Confidence::High)
+            .map(Leftover::key)
+            .collect();
+        assert!(wanted.len() >= 5);
+        let report = delete(&system, &program, &wanted);
+        assert_eq!(report.skipped, vec![], "{:?}", report.skipped);
+        assert_eq!(report.deleted.len(), wanted.len());
+        let b = &system.base;
+        assert!(!b.join("AppData/FooEditor").exists());
+        assert!(!b.join("StartMenu/Foo Editor.lnk").exists());
+        assert!(!b.join("ProgramFiles/Foo Editor").exists());
+        // Le « à vérifier » et les voisins sont intacts.
+        assert!(b.join("AppData/FooEditorPro/extra.txt").exists());
+        assert!(b.join("AppData/Acme/other.txt").exists());
+        assert!(b.join("AppData/Autre Programme/x.txt").exists());
+        let reg = system.registry();
+        assert!(!reg.exists(r"HKLM\SOFTWARE\FooEditor"));
+        assert!(!reg.exists(&program.key));
+        assert!(reg.exists(r"HKCU\SOFTWARE\Acme\Autre Produit"));
+        assert!(reg.exists(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"));
+        // Sauvegarde écrite avant suppression.
+        let backup = report.backup.expect("sauvegarde");
+        let files = fs::read_dir(&backup).unwrap().count();
+        assert!(files >= 2, "{files}");
+    }
+
+    #[test]
+    fn requests_outside_the_scan_are_refused() {
+        let (system, program) = machine("refuse");
+        let b = system.base.to_string_lossy().into_owned();
+        let report = delete(
+            &system,
+            &program,
+            &[
+                format!("file:{b}/AppData/Acme"),
+                format!("file:{b}/AppData"),
+                format!("file:{b}/AppData/Autre Programme"),
+                "file:/etc".into(),
+                "reg:HKLM\\SOFTWARE\\Microsoft".into(),
+                "reg:HKLM\\SOFTWARE".into(),
+                format!("file:{b}/AppData/FooEditor/../Acme"),
+            ],
+        );
+        assert!(report.deleted.is_empty(), "{:?}", report.deleted);
+        assert_eq!(report.skipped.len(), 7);
+        assert!(system.base.join("AppData/Acme/other.txt").exists());
+        assert!(system.base.join("AppData/Autre Programme/x.txt").exists());
+    }
+
+    #[test]
+    fn short_or_generic_names_match_nothing_fuzzy() {
+        let system = FakeSystem::new(temp_base("generic"));
+        put(&system.base.join("AppData/Java/x"), 1);
+        put(&system.base.join("AppData/Go Tools/x"), 1);
+        put(&system.base.join("AppData/Microsoft/x"), 1);
+        let ghost = |name: &str| Program { name: name.into(), ..Program::default() };
+        assert!(scan(&system, &ghost("Go")).is_empty());
+        assert!(scan(&system, &ghost("Microsoft Edge")).is_empty());
+        // Nom exact d'un dossier générique : accepté seulement s'il est le nom complet du programme.
+        assert_eq!(scan(&system, &ghost("Java")).len(), 1);
+    }
+
+    #[test]
+    fn protected_registry_keys_are_never_deletable() {
+        assert!(!registry_key_is_deletable(r"HKLM\SOFTWARE"));
+        assert!(!registry_key_is_deletable(r"HKCU\SOFTWARE"));
+        assert!(!registry_key_is_deletable(r"HKLM\SOFTWARE\Microsoft"));
+        assert!(!registry_key_is_deletable(r"HKLM\SOFTWARE\WOW6432Node\Microsoft\Office"));
+        assert!(!registry_key_is_deletable(r"HKLM\SOFTWARE\Classes\.txt"));
+        assert!(!registry_key_is_deletable(r"HKLM\SYSTEM\CurrentControlSet"));
+        assert!(!registry_key_is_deletable(UNINSTALL_ROOTS[0]));
+        assert!(registry_key_is_deletable(r"HKCU\SOFTWARE\Acme\Foo Editor"));
+        assert!(registry_key_is_deletable(r"HKLM\SOFTWARE\WOW6432Node\Foo"));
+        assert!(registry_key_is_deletable(&format!("{}\\Foo", UNINSTALL_ROOTS[1])));
+    }
+
+    #[test]
+    fn dates_are_formatted() {
+        assert_eq!(civil_from_days(0), (1970, 1, 1));
+        assert_eq!(civil_from_days(20_423), (2025, 12, 1));
+    }
+}

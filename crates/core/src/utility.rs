@@ -529,3 +529,37 @@ mod tests {
         assert_eq!(output.grid, None);
     }
 }
+
+/// Taille lisible en français : `1 536` → « 1,5 Ko », `5 242 880` → « 5 Mo ».
+pub fn format_size(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["o", "Ko", "Mo", "Go", "To"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 || value >= 100.0 || (value - value.round()).abs() < 0.05 {
+        format!("{} {}", value.round() as u64, UNITS[unit])
+    } else {
+        format!("{value:.1} {}", UNITS[unit]).replace('.', ",")
+    }
+}
+
+#[cfg(test)]
+mod size_tests {
+    use super::format_size;
+
+    #[test]
+    fn sizes_are_readable() {
+        assert_eq!(format_size(0), "0 o");
+        assert_eq!(format_size(900), "900 o");
+        assert_eq!(format_size(1536), "1,5 Ko");
+        assert_eq!(format_size(5 * 1024 * 1024), "5 Mo");
+        assert_eq!(format_size(300 * 1024 * 1024), "300 Mo");
+        assert_eq!(
+            format_size(3 * 1024 * 1024 * 1024 + 512 * 1024 * 1024),
+            "3,5 Go"
+        );
+    }
+}

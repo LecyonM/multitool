@@ -21,10 +21,12 @@ pub struct FakeRegistry {
 }
 
 impl FakeRegistry {
+    #[allow(dead_code)] // utilisé par les tests ; le faux système d'essai garde son registre dans un fichier
     pub fn in_memory() -> Self {
         Self::default()
     }
 
+    #[allow(dead_code)]
     pub fn persisted(file: PathBuf) -> Self {
         Self {
             keys: Mutex::default(),
@@ -51,6 +53,7 @@ impl FakeRegistry {
     }
 
     /// Crée la clé (et ses valeurs) ; les clés parentes existent implicitement.
+    #[allow(dead_code)]
     pub fn add(&self, path: &str, values: &[(&str, &str)]) {
         let mut keys = self.load();
         let entry = keys.entry(path.to_string()).or_default();
@@ -130,6 +133,7 @@ pub struct FakeSystem {
 
 impl FakeSystem {
     /// Système vide (tests) : registre en mémoire.
+    #[allow(dead_code)]
     pub fn new(base: PathBuf) -> Self {
         for dir in ["ProgramFiles", "AppData", "ProgramData", "StartMenu"] {
             let _ = fs::create_dir_all(base.join(dir));
@@ -141,6 +145,7 @@ impl FakeSystem {
     }
 
     /// Système d'essai partagé avec un autre processus : registre dans `registry.json`.
+    #[allow(dead_code)]
     pub fn open(base: PathBuf) -> Self {
         for dir in ["ProgramFiles", "AppData", "ProgramData", "StartMenu"] {
             let _ = fs::create_dir_all(base.join(dir));
@@ -149,6 +154,7 @@ impl FakeSystem {
         Self { base, registry }
     }
 
+    #[allow(dead_code)]
     pub fn fake_registry(&self) -> &FakeRegistry {
         &self.registry
     }

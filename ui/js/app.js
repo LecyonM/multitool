@@ -538,6 +538,11 @@
       // Copie séparée par des tabulations : se colle proprement dans un tableur.
       parts.push([grid.columns, ...grid.rows].map((row) => row.join('\t')).join('\n'));
     }
+    if (output.selection) {
+      nodes.push(buildSelection(output.selection));
+      const { columns, rows } = output.selection;
+      parts.push([columns, ...rows.map((row) => row.cells)].map((row) => row.join('\t')).join('\n'));
+    }
     if (output.text) {
       nodes.push(h('pre', { class: 'readout-text', text: output.text }));
       parts.push(output.text);
@@ -551,10 +556,125 @@
     els.readout.classList.remove('is-error');
     // Un tableau à colonnes passe sous le formulaire pour disposer de toute la largeur.
     const workspace = els.readout.closest('.workspace');
-    if (workspace) workspace.classList.toggle('has-grid', nodes.some((n) => n.classList.contains('readout-grid')));
+    if (workspace) workspace.classList.toggle('has-grid', nodes.some((n) => n.matches('.readout-grid, .readout-selection')));
     els.readoutBody.replaceChildren(...nodes);
     setCopyVisible(Boolean(state.lastText));
     if (!silent) announce('Résultat disponible.');
+  }
+
+  /** Tableau à cases à cocher et boutons d'action (ex. liste de programmes, restes à supprimer). */
+  function buildSelection(selection) {
+    const utility = current();
+    const status = h('p', { class: 'selection-status', role: 'status' });
+    const buttons = [];
+    const boxes = [];
+    const master = h('input', { type: 'checkbox', 'aria-label': 'Tout cocher ou décocher' });
+
+    const checkedKeys = () => selection.rows.filter((row) => row.checked).map((row) => row.key);
+    const refresh = () => {
+      const count = checkedKeys().length;
+      status.textContent = selection.rows.length ? `${count} sélectionné(s) sur ${selection.rows.length}.` : '';
+      master.checked = selection.rows.length > 0 && count === selection.rows.length;
+      master.indeterminate = count > 0 && count < selection.rows.length;
+      for (const { button, action } of buttons) {
+        button.disabled = state.running || count < action.min || (action.max !== null && action.max !== undefined && count > action.max);
+      }
+    };
+
+    for (const row of selection.rows) {
+      const box = h('input', { type: 'checkbox', 'aria-label': `Sélectionner ${row.cells[1] && row.cells[0].length < 18 ? row.cells[1] : row.cells[0]}` });
+      box.checked = row.checked;
+      box.addEventListener('change', () => {
+        row.checked = box.checked; // l'état reste dans le résultat gardé en mémoire
+        refresh();
+      });
+      boxes.push({ box, row });
+    }
+    master.addEventListener('change', () => {
+      for (const { box, row } of boxes) {
+        box.checked = master.checked;
+        row.checked = master.checked;
+      }
+      refresh();
+    });
+
+    const table = selection.rows.length
+      ? h(
+          'div',
+          { class: 'readout-grid selectable', tabindex: '0', role: 'region', 'aria-label': selection.title },
+          h(
+            'table',
+            {},
+            h('thead', {}, h('tr', {}, h('th', { scope: 'col', class: 'check-col' }, master), ...selection.columns.map((name) => h('th', { scope: 'col', text: name })))),
+            h(
+              'tbody',
+              {},
+              ...boxes.map(({ box, row }) =>
+                h('tr', {}, h('td', { class: 'check-col' }, box), ...row.cells.map((cell) => h('td', { text: cell }))),
+              ),
+            ),
+          ),
+        )
+      : h('p', { class: 'readout-idle', text: selection.empty_message });
+
+    const bar = h('div', { class: 'selection-actions' });
+    for (const action of selection.actions) {
+      const button = h('button', {
+        type: 'button',
+        class: action.danger ? 'btn btn-ghost btn-danger' : 'btn btn-ghost',
+        text: action.label,
+        onclick: () => onResultAction(utility, selection, action, checkedKeys()),
+      });
+      buttons.push({ button, action });
+      bar.append(button);
+    }
+    refresh();
+    return h('section', { class: 'readout-selection', 'aria-label': selection.title }, h('h3', { class: 'selection-title', text: selection.title }), table, status, bar);
+  }
+
+  /** Boîte de confirmation intégrée (accessible, aux couleurs du thème) : renvoie true ou false. */
+  function confirmDialog(message, danger) {
+    return new Promise((resolve) => {
+      const dialog = h('dialog', { class: 'confirm-dialog', 'aria-labelledby': 'confirm-title' });
+      const finish = (answer) => {
+        dialog.close();
+        dialog.remove();
+        resolve(answer);
+      };
+      dialog.append(
+        h('h3', { id: 'confirm-title', text: 'Confirmation' }),
+        h('p', { text: message }),
+        h(
+          'div',
+          { class: 'confirm-buttons' },
+          h('button', { type: 'button', class: 'btn', id: 'confirm-no', text: 'Annuler', onclick: () => finish(false) }),
+          h('button', { type: 'button', class: danger ? 'btn btn-danger' : 'btn btn-primary', id: 'confirm-yes', text: 'Continuer', onclick: () => finish(true) }),
+        ),
+      );
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        finish(false);
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+      dialog.querySelector('#confirm-no').focus(); // le choix par défaut est toujours « Annuler »
+    });
+  }
+
+  async function onResultAction(utility, selection, action, keys) {
+    if (state.running || !utility || state.selectedId !== utility.id) return;
+    if (action.confirm && !(await confirmDialog(action.confirm.replaceAll('{n}', String(keys.length)), action.danger))) return;
+    const label = keys.length ? `${action.label} (${keys.length})` : action.label;
+    await execute(utility, readValues(utility), [label], (channel, values) =>
+      invoke('result_action', {
+        id: utility.id,
+        action: action.id,
+        keys,
+        context: selection.context,
+        input: values,
+        onProgress: channel,
+      }),
+    );
   }
 
   function showError(message) {
@@ -577,13 +697,21 @@
     event.preventDefault();
     const utility = current();
     if (!utility) return;
+    await execute(utility, readValues(utility), null, (channel, values) =>
+      invoke('run_utility', { id: utility.id, input: values, onProgress: channel }),
+    );
+  }
+
+  /**
+   * Lance un appel long (exécution ou action sur un résultat) : barre d'avancement, résultat rangé
+   * dans la mémoire de l'utilitaire, erreurs affichées. `params` remplace la description des réglages.
+   */
+  async function execute(utility, values, params, call) {
     if (!invoke) {
       showError('Ouvrez Multitool depuis l’application pour exécuter les utilitaires.');
       return;
     }
-
     const runId = ++state.runId;
-    const values = readValues(utility);
     const session = sessionOf(utility.id);
     session.values = values;
     session.error = null;
@@ -605,7 +733,7 @@
 
     let outcome;
     try {
-      outcome = { output: await invoke('run_utility', { id: utility.id, input: values, onProgress: channel }) };
+      outcome = { output: await call(channel, values) };
     } catch (error) {
       outcome = { error: String(error) };
     }
@@ -621,7 +749,7 @@
     let entry = null;
     if (outcome.output) {
       rememberFolders(utility, values);
-      entry = { name: utility.name, params: describeParams(utility, values), at: new Date(), output: outcome.output };
+      entry = { name: utility.name, params: params || describeParams(utility, values), at: new Date(), output: outcome.output };
       session.history.unshift(entry);
       session.history.length = Math.min(session.history.length, HISTORY_LIMIT);
       session.shown = entry;
@@ -630,6 +758,8 @@
     }
     if (state.selectedId !== utility.id) {
       announce(`${utility.name} : ${outcome.error ? 'échec' : 'terminé, résultat conservé'}.`);
+      const shown = current();
+      if (shown) renderSession(shown); // les boutons de l'écran affiché redeviennent actifs
       return;
     }
     renderHistoryMenu(session);

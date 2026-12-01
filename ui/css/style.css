@@ -851,6 +851,129 @@ textarea {
   padding-right: 4px;
 }
 
+/* ---------- Tableau à cocher et actions ---------- */
+
+.readout-selection {
+  margin-top: 4px;
+}
+
+.selection-title {
+  margin: 0 0 6px;
+  color: var(--read-ink);
+  font-size: 15px;
+}
+
+.readout-grid.selectable {
+  max-height: 340px;
+  overflow: auto;
+}
+
+.readout-grid.selectable .check-col {
+  width: 34px;
+  padding-right: 8px;
+}
+
+.readout-grid.selectable td:not(.check-col) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.readout-grid.selectable input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  border: 2px solid var(--read-ink);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.readout-grid.selectable input[type="checkbox"]:checked {
+  background: var(--read-ink);
+}
+
+/* Coche dessinée en CSS : visible aussi en contraste élevé, jamais portée par la seule couleur. */
+.readout-grid.selectable input[type="checkbox"]:checked::after {
+  content: "";
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid var(--read-bg);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+
+/* Case « tout cocher » partiellement remplie : un tiret. */
+.readout-grid.selectable input[type="checkbox"]:indeterminate::after {
+  content: "";
+  width: 10px;
+  height: 0;
+  border-top: 2.5px solid var(--read-ink);
+}
+
+.selection-status {
+  margin: 8px 0 0;
+  color: var(--read-soft);
+  font-size: 13px;
+}
+
+.selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 6px;
+}
+
+.readout .btn-ghost.btn-danger {
+  border-color: var(--read-danger);
+  color: var(--read-danger);
+  font-weight: 600;
+}
+
+.readout .btn-ghost.btn-danger:hover:not(:disabled) {
+  background: var(--read-danger);
+  color: var(--read-bg);
+}
+
+.confirm-dialog {
+  max-width: min(480px, calc(100vw - 32px));
+  padding: 20px 22px;
+  background: var(--surface);
+  color: var(--ink);
+  border: calc(var(--bw) + 1px) solid var(--field-line);
+  border-radius: var(--radius);
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.confirm-dialog h3 {
+  margin: 0 0 8px;
+}
+
+.confirm-dialog p {
+  margin: 0 0 16px;
+  line-height: 1.45;
+}
+
+.confirm-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.confirm-dialog .btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--surface);
+  font-weight: 600;
+}
+
 /* ---------- Export PDF ---------- */
 
 .readout-actions {

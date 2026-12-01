@@ -65,7 +65,8 @@ multitool/
 │   └── utilities/
 │       ├── build.rs            Découverte automatique des modules
 │       └── src/modules/        ← un fichier (ou un dossier) par utilitaire
-│           └── video_downloader/   Exemple d'utilitaire en plusieurs fichiers
+│           ├── video_downloader/   Exemple d'utilitaire en plusieurs fichiers
+│           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
 ├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
 │   ├── tauri.conf.json         Nom, fenêtre, sécurité, formats d'installeurs
 │   ├── capabilities/           Permissions de la fenêtre
@@ -89,6 +90,7 @@ multitool/
 | `video_downloader` | Téléchargeur de vidéo | Internet | Télécharge une vidéo depuis un lien, avec barre d'avancement (voir ci-dessous) |
 | `network_scanner` | Scanner de réseau | Réseau | Liste les machines allumées d'un réseau (`192.168.1.0/24`), avec nom et adresse MAC |
 | `port_scanner` | Scanner de ports | Réseau | Teste les ports TCP d'une machine (de quelques ports aux 65 535) et liste les ports ouverts |
+| `program_uninstaller` | Désinstalleur de programmes | Système | Désinstalle un programme puis cherche et supprime ses restes (Windows uniquement, voir ci-dessous) |
 | `translator` | Traducteur | Texte | Traduit un texte entre plus de 60 langues, avec détection de la langue d'origine (internet requis) |
 
 **Règle de travail** : aucun utilitaire n'est ajouté sans l'accord préalable de l'utilisateur (voir `CLAUDE.md`).
@@ -164,6 +166,53 @@ Ils n'envoient donc pas de paquets bruts comme `nmap -sS` ; ils détectent moins
 
 Le tableau des résultats (`Output::with_grid`) s'affiche en pleine largeur sous le formulaire ; « Copier le résultat » le copie
 séparé par des tabulations, prêt à coller dans un tableur.
+
+## Désinstalleur de programmes
+
+Équivalent de Revo Uninstaller, dans `crates/utilities/src/modules/program_uninstaller/`. **Windows uniquement** : il n'apparaît
+pas dans la liste sous Linux et macOS (pas de registre).
+
+**Utilisation**
+
+1. Choisissez « Choisir un programme installé » (le champ « Nom du programme » filtre la liste), cliquez sur Exécuter : la liste
+   des programmes s'affiche avec des cases à cocher (nom, éditeur, version, taille).
+2. Cochez **un** programme puis « Désinstaller puis chercher les restes » : après confirmation, le désinstalleur du programme
+   s'ouvre dans sa propre fenêtre (avec l'éventuelle demande d'autorisation de Windows) et Multitool attend sa fin.
+   « Chercher les restes seulement » saute la désinstallation (programme déjà retiré à la main, entrée cassée).
+3. Les restes trouvés s'affichent : type (dossier, fichier, clé de registre), emplacement, taille, correspondance.
+   « Élevée » (nom identique, dossier d'installation, entrée de désinstallation) est **cochée d'office** ; « À vérifier »
+   (nom voisin, ex. `FooEditorPro` pour `Foo Editor`) est **décochée** : regardez avant de cocher.
+4. « Supprimer définitivement la sélection » : confirmation chiffrée (le choix par défaut est « Annuler »), puis suppression
+   **sans passer par la corbeille**. Un bilan indique ce qui est supprimé ou refusé et l'espace libéré.
+5. Pour un programme **déjà désinstallé** depuis longtemps : choisissez « Chercher les restes d'un programme déjà désinstallé »
+   et saisissez son nom (3 lettres au moins). « Chercher de nouveau » relance la recherche (utile si le désinstalleur du programme
+   s'est relancé à part et n'avait pas fini).
+
+**Où il cherche** : dossiers directs de Program Files (32 et 64 bits), ProgramData, AppData (Roaming, Local, LocalLow, Local\Programs,
+Temp), menu Démarrer (utilisateur et commun) et Bureau ; dans le registre `HKCU\SOFTWARE`, `HKLM\SOFTWARE` et `WOW6432Node`
+(clé du programme, ou `Éditeur\Programme`), et l'entrée de la liste des programmes si elle subsiste. Ne sont **pas** cherchés :
+services, tâches planifiées, pilotes, associations de fichiers, Documents.
+
+**Garde-fous** (le logiciel touche à des fichiers : tout est fait pour qu'il ne puisse pas supprimer autre chose)
+
+- On ne supprime **que ce que la recherche vient de trouver** : à la suppression, la recherche est refaite et chaque élément demandé
+  doit encore y figurer, sinon il est ignoré (« n'est plus présent ou ne correspond plus »).
+- Jamais un dossier racine (AppData, Program Files…), jamais hors des dossiers fouillés, jamais de chemin avec `..`.
+  Un dossier d'installation personnalisé (`D:\Jeux\Foo`) n'est accepté que s'il est enregistré par le programme lui-même.
+- Registre : jamais une racine, `Microsoft`, `Classes`, `Policies`, ni une clé hors de `SOFTWARE`. Chaque clé est **exportée en
+  `.reg`** avant suppression (dans `%LOCALAPPDATA%\Multitool\Sauvegardes du registre\`) ; si la sauvegarde échoue, la clé est conservée.
+  Pour restaurer : double-clic sur le fichier `.reg`.
+- Noms trop courts (moins de 3 lettres) ou génériques (`Microsoft`, `Java`, `Intel`, dossier de l'éditeur…) : jamais proposés par
+  ressemblance.
+- Un lien symbolique ou une jonction est supprimé lui-même, sans suivre sa cible.
+- Supprimer des clés `HKLM` ou des dossiers protégés demande de lancer Multitool en administrateur ; sinon l'élément est signalé
+  « accès refusé » et conservé.
+
+**Tests** : la logique passe par deux interfaces (`RegistryApi` et `System`) ; les tests utilisent un faux système en dossier
+temporaire (flux complet liste → désinstallation → restes → suppression, voisins intacts, requêtes hors recherche refusées,
+clés protégées). La compilation avec `--features uninstaller-fixture` (jamais activée dans les installateurs) permet de lancer
+l'application réelle sous Linux sur ce faux système, pour tester l'interface de bout en bout. Le code qui lit le vrai registre
+(`system/windows.rs`, crate `winreg`) ne peut être vérifié que par la compilation GitHub : il n'a pas été essayé sur un vrai Windows.
 
 ## Traducteur
 
@@ -263,6 +312,16 @@ Options chaînables : `.placeholder("…")`, `.default_value(json!(…))`, `.opt
 la méthode `field_action(&self, action, input)` de l'utilitaire (avec les valeurs actuelles du formulaire) et remplace la valeur du
 champ par `ActionOutcome { value, message }` ; le message s'affiche sous le champ et est annoncé aux lecteurs d'écran.
 Exemple : « Ajouter mes réseaux » du scanner de réseau.
+
+### Tableau à cocher et actions
+
+`Output::default().with_selection(selection)` affiche un tableau dont on coche des lignes, avec des boutons (`ResultAction`).
+`Selection::new("Titre", &["Col A", "Col B"])`, `selection.push(clé, cellules, coché)`, `selection.actions = vec![
+ResultAction::new("id", "Libellé").selecting(1, Some(1)).confirm("Question ({n} éléments) ?").danger()]`.
+Au clic, l'interface appelle `Utility::result_action(action, clés_cochées, contexte, saisies, progression)` qui renvoie un nouveau
+résultat. `selection.context` est un texte libre renvoyé tel quel (ex. le programme concerné). Les boutons se désactivent hors des
+bornes `min`/`max`, l'état des cases est gardé avec la mémoire de session, et la boîte de confirmation est intégrée à l'interface
+(accessible, focus sur « Annuler »). Le contenu du tableau part aussi dans l'export PDF et la copie.
 
 ### Types de résultats
 
@@ -444,7 +503,8 @@ version écrite dans `src-tauri/tauri.conf.json`). Réglages dans `bundle.window
 - les scanners : lecture des réseaux (CIDR, plages, listes, limites), des ports et de la table ARP (formats Linux, macOS et Windows),
   détection d'une machine et de ports ouverts / fermés avec bannière contre des serveurs locaux, balayage des 65 535 ports,
   refus des adresses publiques sans autorisation, progression jusqu'à 100 % ;
-- le tableau de résultats du noyau (`Grid`, compatibilité avec les anciens résultats).
+- le tableau de résultats du noyau (`Grid`, compatibilité avec les anciens résultats) ;
+- le désinstalleur (voir sa section).
 
 ## Journal des modifications
 
@@ -452,7 +512,10 @@ Une entrée par tâche ou modification, la plus récente en premier.
 
 ### 2026-12-01
 
-- **Désinstalleur de programmes (en cours, pas encore visible dans l'application)** : le socle générique est posé dans le noyau (`Selection`, `SelectableRow`, `ResultAction`, `Utility::result_action`, commande `result_action`, export PDF du tableau sélectionnable) et les briques du futur utilitaire sont écrites dans `modules/program_uninstaller/` (dossier ignoré tant qu'il n'a pas de `mod.rs`). Rien n'est encore branché ni testé de bout en bout.
+- **Désinstalleur de programmes** (version 0.2.0) : voir [Désinstalleur de programmes](#désinstalleur-de-programmes) et [Tableau à cocher et actions](#tableau-à-cocher-et-actions). Nouveau mécanisme générique (`Selection`, `ResultAction`, `Utility::result_action`, commande `result_action`, boîte de confirmation intégrée, cases dessinées lisibles dans les 4 modes). Vérifié : 10 tests unitaires et de flux sur un faux système, et l'application réelle de bout en bout sur ce faux système (liste, annulation, désinstallation simulée, restes cochés ou non, suppression, sauvegarde du registre, voisins intacts, mémoire de session, contraste élevé). **Non vérifié** : le code Windows réel (registre, `cmd /C start /wait`), seulement compilé par GitHub.
+- **Utilitaires validés par l'utilisateur** (à venir, un par un) : test de débit et latence, traceroute, informations sur ma connexion, test DNS, Wake-on-LAN, nettoyeur de fichiers temporaires, analyseur d'espace disque, détecteur de doublons, gestionnaire de démarrage, fiche de la machine, vérificateur d'intégrité de fichier.
+
+- (Étape intermédiaire, remplacée par l'entrée ci-dessus) **Désinstalleur, socle** : le socle générique est posé dans le noyau (`Selection`, `SelectableRow`, `ResultAction`, `Utility::result_action`, commande `result_action`, export PDF du tableau sélectionnable) et les briques du futur utilitaire sont écrites dans `modules/program_uninstaller/` (dossier ignoré tant qu'il n'a pas de `mod.rs`). Rien n'est encore branché ni testé de bout en bout.
 - **Correction** du bouton « Ajouter mes réseaux » : il n'ajoute plus un réseau qui ferait dépasser les 4096 machines par scan (cas révélé par la compilation GitHub).
 
 ### 2026-11-30 (version 0.1.3)
