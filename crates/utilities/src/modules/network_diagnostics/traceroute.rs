@@ -1,0 +1,232 @@
+//! « Traceroute » : le chemin jusqu'à un site, saut par saut. S'appuie sur la commande du système
+//! (`tracert` sous Windows, `traceroute` ou `tracepath` ailleurs) : sans droits administrateur,
+//! c'est la seule méthode portable.
+
+use std::io::{BufRead, BufReader};
+use std::process::{Command, Stdio};
+
+use multitool_core::{Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
+use serde_json::json;
+
+pub struct Traceroute;
+
+const MAX_HOPS: usize = 30;
+
+impl Utility for Traceroute {
+    fn info(&self) -> UtilityInfo {
+        UtilityInfo::new(
+            "traceroute",
+            "Traceroute",
+            "Affiche le chemin suivi par vos données jusqu'à un site ou une machine, saut par saut, avec les temps de réponse.",
+            "Réseau",
+        )
+    }
+
+    fn fields(&self) -> Vec<Field> {
+        vec![Field::text("host", "Site ou adresse à joindre")
+            .default_value(json!("www.wikipedia.org"))
+            .placeholder("exemple.com ou 8.8.8.8")]
+    }
+
+    fn run(&self, input: &Input) -> Result<Output, UtilityError> {
+        self.run_with_progress(input, &|_| {})
+    }
+
+    fn run_with_progress(
+        &self,
+        input: &Input,
+        progress: &dyn Fn(ProgressUpdate),
+    ) -> Result<Output, UtilityError> {
+        let host = clean_host(&input.string("host"))?;
+        let (program, args) = command_for(&host).ok_or_else(|| {
+            UtilityError::Failed(
+                "Aucune commande de traceroute trouvée sur cette machine (`traceroute` ou `tracepath` à installer).".into(),
+            )
+        })?;
+        let mut command = Command::new(program);
+        command.args(&args).stdout(Stdio::piped()).stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        let mut child = command
+            .spawn()
+            .map_err(|e| UtilityError::Failed(format!("Impossible de lancer {program} : {e}")))?;
+        let stdout = child.stdout.take().ok_or_else(|| UtilityError::Failed("Sortie illisible.".into()))?;
+        let mut hops: Vec<Hop> = Vec::new();
+        for line in BufReader::new(stdout).split(b'\n').map_while(Result::ok) {
+            let line = String::from_utf8_lossy(&line).into_owned();
+            if let Some(hop) = parse_hop(&line) {
+                progress(ProgressUpdate::new(
+                    hop.number as f64 / MAX_HOPS as f64,
+                    format!("Saut {} : {}", hop.number, hop.address.as_deref().unwrap_or("pas de réponse")),
+                ));
+                if !hops.iter().any(|h| h.number == hop.number) {
+                    hops.push(hop);
+                }
+            }
+        }
+        let _ = child.wait();
+        build_output(&host, &hops)
+    }
+}
+
+fn build_output(host: &str, hops: &[Hop]) -> Result<Output, UtilityError> {
+    if hops.is_empty() {
+        return Err(UtilityError::Failed(format!(
+            "Aucun saut lu : « {host} » est introuvable ou le réseau est coupé."
+        )));
+    }
+    let mut grid = Grid::new(&["Saut", "Adresse", "Temps"]);
+    for hop in hops {
+        grid.push(vec![
+            hop.number.to_string(),
+            hop.address.clone().unwrap_or_else(|| "pas de réponse".into()),
+            hop.time_ms.map_or("—".into(), |t| format!("{t:.1} ms").replace('.', ",")),
+        ]);
+    }
+    let silent = hops.iter().filter(|h| h.address.is_none()).count();
+    let last = hops.last().filter(|h| h.address.is_some());
+    Ok(Output::table(vec![
+        ("Destination", host.to_string()),
+        ("Sauts", hops.len().to_string()),
+        ("Sauts sans réponse", silent.to_string()),
+        ("Arrivée", if last.is_some() { "oui, dernier saut joint" } else { "non confirmée (pare-feu ou 30 sauts dépassés)" }.into()),
+    ])
+    .with_grid(grid)
+    .with_text("Un saut « pas de réponse » est fréquent : beaucoup de routeurs ignorent ces tests sans que le chemin soit coupé. Le premier saut est votre box ou routeur."))
+}
+
+fn clean_host(text: &str) -> Result<String, UtilityError> {
+    let host = text
+        .trim()
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .split('/')
+        .next()
+        .unwrap_or("")
+        .to_string();
+    // Pas de tiret en tête (on ne laisse jamais une saisie devenir une option de la commande).
+    let valid = !host.is_empty()
+        && host.len() <= 253
+        && !host.starts_with('-')
+        && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '_'));
+    if valid {
+        Ok(host)
+    } else {
+        Err(UtilityError::InvalidInput(
+            "Saisissez un nom de site ou une adresse valide, par exemple www.wikipedia.org.".into(),
+        ))
+    }
+}
+
+fn command_for(host: &str) -> Option<(&'static str, Vec<String>)> {
+    let h = host.to_string();
+    if cfg!(windows) {
+        return Some(("tracert", vec!["-d".into(), "-h".into(), "30".into(), "-w".into(), "1000".into(), h]));
+    }
+    let present = |name: &str| {
+        std::env::var_os("PATH").is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(name).is_file()))
+    };
+    if present("traceroute") {
+        Some(("traceroute", vec!["-n".into(), "-m".into(), "30".into(), "-w".into(), "1".into(), "-q".into(), "1".into(), h]))
+    } else if present("tracepath") {
+        Some(("tracepath", vec!["-n".into(), h]))
+    } else {
+        None
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hop {
+    pub number: usize,
+    pub address: Option<String>,
+    pub time_ms: Option<f64>,
+}
+
+/// Lit une ligne de `tracert`, `traceroute -n` ou `tracepath -n` ; seuls les nombres et les adresses
+/// comptent (donc la langue du système n'a pas d'importance).
+pub fn parse_hop(line: &str) -> Option<Hop> {
+    let tokens: Vec<&str> = line.split_whitespace().collect();
+    let first = tokens.first()?;
+    let number: usize = first.trim_end_matches(':').parse().ok()?;
+    if number == 0 || number > 255 {
+        return None;
+    }
+    // tracepath écrit « 1?: [LOCALHOST] pmtu 1500 » ou « 1: 192.168.1.1 0.5ms » : on retire le suffixe « ? ».
+    let rest = &tokens[1..];
+    let address = rest.iter().find_map(|t| {
+        let t = t.trim_matches(|c| c == '[' || c == ']' || c == '(' || c == ')');
+        t.parse::<std::net::IpAddr>().ok().map(|ip| ip.to_string())
+    });
+    let mut time = None;
+    for (i, token) in rest.iter().enumerate() {
+        let cleaned = token.trim_start_matches('<');
+        if let Some(value) = cleaned.strip_suffix("ms") {
+            if let Ok(v) = value.parse::<f64>() {
+                time = Some(v);
+                break;
+            }
+        } else if let (Ok(v), Some(next)) = (cleaned.replace(',', ".").parse::<f64>(), rest.get(i + 1)) {
+            if next.trim_start_matches('<') == "ms" {
+                time = Some(v);
+                break;
+            }
+        }
+    }
+    if address.is_none() && !rest.iter().any(|t| t.contains('*')) && time.is_none() {
+        return None; // ligne de texte quelconque qui commence par un nombre
+    }
+    Some(Hop { number, address, time_ms: time })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hop(number: usize, address: Option<&str>, time: Option<f64>) -> Option<Hop> {
+        Some(Hop { number, address: address.map(Into::into), time_ms: time })
+    }
+
+    #[test]
+    fn windows_tracert_lines_are_read() {
+        assert_eq!(parse_hop("  1    <1 ms    <1 ms    <1 ms  192.168.1.1"), hop(1, Some("192.168.1.1"), Some(1.0)));
+        assert_eq!(parse_hop("  2     9 ms     8 ms    10 ms  80.10.20.30"), hop(2, Some("80.10.20.30"), Some(9.0)));
+        assert_eq!(parse_hop("  3     *        *        *     Délai d'attente de la demande dépassé."), hop(3, None, None));
+        assert_eq!(parse_hop("Détermination de l'itinéraire vers www.wikipedia.org [185.15.58.224]"), None);
+        assert_eq!(parse_hop("Trace terminée."), None);
+    }
+
+    #[test]
+    fn unix_traceroute_and_tracepath_lines_are_read() {
+        assert_eq!(parse_hop(" 1  192.168.1.1  0.512 ms"), hop(1, Some("192.168.1.1"), Some(0.512)));
+        assert_eq!(parse_hop(" 4  * "), hop(4, None, None));
+        assert_eq!(parse_hop("traceroute to 1.1.1.1 (1.1.1.1), 30 hops max"), None);
+        assert_eq!(parse_hop(" 2:  10.0.0.1   3.201ms"), hop(2, Some("10.0.0.1"), Some(3.201)));
+        assert_eq!(parse_hop(" 1:  [LOCALHOST]                      pmtu 1500"), None);
+        assert_eq!(parse_hop(" 9  2001:db8::1  12.4 ms"), hop(9, Some("2001:db8::1"), Some(12.4)));
+    }
+
+    #[test]
+    fn hosts_are_validated_and_cannot_become_options() {
+        assert_eq!(clean_host("https://www.wikipedia.org/wiki").unwrap(), "www.wikipedia.org");
+        for bad in ["", "-h", "a b", "a;rm", "é.fr", "$(x)"] {
+            assert!(clean_host(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_report_summarises_the_hops() {
+        let hops = vec![
+            Hop { number: 1, address: Some("192.168.1.1".into()), time_ms: Some(0.8) },
+            Hop { number: 2, address: None, time_ms: None },
+            Hop { number: 3, address: Some("1.1.1.1".into()), time_ms: Some(12.0) },
+        ];
+        let output = build_output("1.1.1.1", &hops).unwrap();
+        assert_eq!(output.table[2].value, "1");
+        assert!(output.table[3].value.starts_with("oui"));
+        assert_eq!(output.grid.unwrap().rows[1], ["2", "pas de réponse", "—"]);
+        assert!(build_output("x.fr", &[]).is_err());
+    }
+}

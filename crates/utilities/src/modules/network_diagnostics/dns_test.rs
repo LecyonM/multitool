@@ -1,0 +1,355 @@
+//! « Test DNS » : demande la même adresse à plusieurs serveurs DNS et compare réponses et temps.
+//! La requête DNS (UDP, enregistrement A) est écrite à la main : aucune dépendance, aucun droit spécial.
+
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
+use serde_json::json;
+
+use super::connection_info::dns_servers;
+
+pub struct DnsTest;
+
+const PUBLIC_SERVERS: [(&str, Ipv4Addr); 4] = [
+    ("Cloudflare", Ipv4Addr::new(1, 1, 1, 1)),
+    ("Google", Ipv4Addr::new(8, 8, 8, 8)),
+    ("Quad9", Ipv4Addr::new(9, 9, 9, 9)),
+    ("OpenDNS", Ipv4Addr::new(208, 67, 222, 222)),
+];
+
+const TIMEOUT: Duration = Duration::from_millis(2500);
+
+impl Utility for DnsTest {
+    fn info(&self) -> UtilityInfo {
+        UtilityInfo::new(
+            "dns_test",
+            "Test DNS",
+            "Compare la réponse et la vitesse de plusieurs serveurs DNS pour un nom de site (utile pour vérifier un Pi-hole ou une box).",
+            "Réseau",
+        )
+    }
+
+    fn fields(&self) -> Vec<Field> {
+        vec![
+            Field::text("name", "Nom de site à résoudre")
+                .default_value(json!("wikipedia.org"))
+                .placeholder("exemple.com"),
+            Field::text("custom", "Autre serveur DNS")
+                .placeholder("Adresse de votre Pi-hole, ex. 192.168.1.20")
+                .optional(),
+            Field::checkbox("system", "Inclure les serveurs DNS de cette machine")
+                .default_value(json!(true)),
+        ]
+    }
+
+    fn run(&self, input: &Input) -> Result<Output, UtilityError> {
+        let name = clean_name(&input.string("name"))?;
+        let mut servers: Vec<(String, SocketAddr)> = Vec::new();
+        let custom = input.string("custom");
+        if !custom.trim().is_empty() {
+            let address = parse_server(custom.trim()).ok_or_else(|| {
+                UtilityError::InvalidInput(
+                    "Le serveur DNS doit être une adresse IPv4, par exemple 192.168.1.20.".into(),
+                )
+            })?;
+            servers.push(("Votre serveur".into(), address));
+        }
+        if input.bool("system") {
+            for ip in dns_servers() {
+                servers.push(("Cette machine".into(), SocketAddr::new(IpAddr::V4(ip), 53)));
+            }
+        }
+        for (label, ip) in PUBLIC_SERVERS {
+            servers.push((label.into(), SocketAddr::new(IpAddr::V4(ip), 53)));
+        }
+        servers.dedup_by(|a, b| a.1 == b.1);
+
+        let results: Vec<Reply> = thread::scope(|scope| {
+            let handles: Vec<_> = servers
+                .iter()
+                .map(|(_, address)| scope.spawn(|| query(*address, &name, TIMEOUT)))
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap_or(Reply::Failed("erreur interne".into())))
+                .collect()
+        });
+
+        let mut grid = Grid::new(&["Serveur", "Adresse", "État", "Temps", "Réponse"]);
+        let (mut answering, mut blocked) = (0, 0);
+        for ((label, address), reply) in servers.iter().zip(&results) {
+            let (state, time, answer) = describe(reply);
+            if matches!(reply, Reply::Answer { .. }) {
+                answering += 1;
+            }
+            if state.starts_with("Bloqué") {
+                blocked += 1;
+            }
+            grid.push(vec![label.clone(), address.ip().to_string(), state, time, answer]);
+        }
+        let mut text = String::new();
+        if blocked > 0 {
+            text.push_str("« Bloqué » : le serveur répond 0.0.0.0 ou « introuvable » alors que d'autres trouvent le site, ce qui est typique d'un Pi-hole ou d'un contrôle parental.\n");
+        }
+        text.push_str("Les temps comprennent un aller-retour réseau : comparez-les entre eux plutôt qu'à une valeur absolue.");
+        Ok(Output::table(vec![
+            ("Nom testé", name),
+            ("Serveurs interrogés", servers.len().to_string()),
+            ("Ont répondu", answering.to_string()),
+        ])
+        .with_grid(grid)
+        .with_text(text))
+    }
+}
+
+fn describe(reply: &Reply) -> (String, String, String) {
+    match reply {
+        Reply::Answer { ips, elapsed } => {
+            let time = format!("{} ms", elapsed.as_millis().max(1));
+            if ips.is_empty() {
+                ("Répond sans adresse".into(), time, "—".into())
+            } else if ips.iter().all(Ipv4Addr::is_unspecified) {
+                ("Bloqué (0.0.0.0)".into(), time, "0.0.0.0".into())
+            } else {
+                let list = ips.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+                ("Répond".into(), time, list)
+            }
+        }
+        Reply::NotFound { elapsed } => (
+            "Bloqué ou introuvable".into(),
+            format!("{} ms", elapsed.as_millis().max(1)),
+            "nom inconnu (NXDOMAIN)".into(),
+        ),
+        Reply::Timeout => ("Pas de réponse".into(), "—".into(), "délai dépassé".into()),
+        Reply::Failed(reason) => ("Erreur".into(), "—".into(), reason.clone()),
+    }
+}
+
+/// Accepte `192.168.1.20` ou `192.168.1.20:5353`.
+fn parse_server(text: &str) -> Option<SocketAddr> {
+    if let Ok(ip) = text.parse::<Ipv4Addr>() {
+        return Some(SocketAddr::new(IpAddr::V4(ip), 53));
+    }
+    match text.parse::<SocketAddr>() {
+        Ok(address) if address.is_ipv4() => Some(address),
+        _ => None,
+    }
+}
+
+fn clean_name(text: &str) -> Result<String, UtilityError> {
+    let name = text
+        .trim()
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .split('/')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches('.')
+        .to_lowercase();
+    let valid = !name.is_empty()
+        && name.len() <= 253
+        && name.split('.').all(|label| {
+            !label.is_empty()
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label.len() <= 63
+                && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        });
+    if valid {
+        Ok(name)
+    } else {
+        Err(UtilityError::InvalidInput(
+            "Saisissez un nom de site valide, par exemple wikipedia.org (lettres, chiffres, tirets et points).".into(),
+        ))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Reply {
+    Answer { ips: Vec<Ipv4Addr>, elapsed: Duration },
+    NotFound { elapsed: Duration },
+    Timeout,
+    Failed(String),
+}
+
+/// Pose la question « adresse IPv4 de `name` ? » à `server`.
+pub fn query(server: SocketAddr, name: &str, timeout: Duration) -> Reply {
+    let id = (std::process::id() as u16) ^ (Instant::now().elapsed().subsec_nanos() as u16) ^ 0x5a5a;
+    let packet = build_query(id, name);
+    let socket = match UdpSocket::bind("0.0.0.0:0") {
+        Ok(socket) => socket,
+        Err(error) => return Reply::Failed(error.to_string()),
+    };
+    let _ = socket.set_read_timeout(Some(timeout));
+    let start = Instant::now();
+    if let Err(error) = socket.send_to(&packet, server) {
+        return Reply::Failed(error.to_string());
+    }
+    let mut buffer = [0u8; 1500];
+    loop {
+        match socket.recv_from(&mut buffer) {
+            Ok((length, from)) => {
+                if from.ip() != server.ip() {
+                    continue;
+                }
+                let elapsed = start.elapsed();
+                return match parse_response(&buffer[..length], id) {
+                    Ok((0, ips)) => Reply::Answer { ips, elapsed },
+                    Ok((3, _)) => Reply::NotFound { elapsed },
+                    Ok((code, _)) => Reply::Failed(format!("le serveur refuse la requête (code {code})")),
+                    Err(()) => continue, // paquet étranger : on attend la vraie réponse
+                };
+            }
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                return Reply::Timeout
+            }
+            Err(error) => return Reply::Failed(error.to_string()),
+        }
+    }
+}
+
+pub fn build_query(id: u16, name: &str) -> Vec<u8> {
+    let mut packet = Vec::with_capacity(32 + name.len());
+    packet.extend_from_slice(&id.to_be_bytes());
+    packet.extend_from_slice(&[0x01, 0x00]); // requête standard, récursion demandée
+    packet.extend_from_slice(&[0, 1, 0, 0, 0, 0, 0, 0]); // 1 question
+    for label in name.split('.') {
+        packet.push(label.len() as u8);
+        packet.extend_from_slice(label.as_bytes());
+    }
+    packet.push(0);
+    packet.extend_from_slice(&[0, 1, 0, 1]); // type A, classe IN
+    packet
+}
+
+/// Renvoie (code de réponse, adresses IPv4) ; `Err` si le paquet n'est pas la réponse attendue.
+pub fn parse_response(data: &[u8], id: u16) -> Result<(u8, Vec<Ipv4Addr>), ()> {
+    if data.len() < 12 || data[0..2] != id.to_be_bytes() || data[2] & 0x80 == 0 {
+        return Err(());
+    }
+    let rcode = data[3] & 0x0f;
+    let questions = u16::from_be_bytes([data[4], data[5]]) as usize;
+    let answers = u16::from_be_bytes([data[6], data[7]]) as usize;
+    let mut at = 12;
+    for _ in 0..questions {
+        at = skip_name(data, at)? + 4;
+    }
+    let mut ips = Vec::new();
+    for _ in 0..answers {
+        at = skip_name(data, at)?;
+        let header = data.get(at..at + 10).ok_or(())?;
+        let kind = u16::from_be_bytes([header[0], header[1]]);
+        let length = u16::from_be_bytes([header[8], header[9]]) as usize;
+        at += 10;
+        let rdata = data.get(at..at + length).ok_or(())?;
+        if kind == 1 && length == 4 {
+            ips.push(Ipv4Addr::new(rdata[0], rdata[1], rdata[2], rdata[3]));
+        }
+        at += length;
+    }
+    Ok((rcode, ips))
+}
+
+/// Position juste après un nom (suite d'étiquettes, ou pointeur de compression sur 2 octets).
+fn skip_name(data: &[u8], mut at: usize) -> Result<usize, ()> {
+    loop {
+        let length = *data.get(at).ok_or(())? as usize;
+        if length == 0 {
+            return Ok(at + 1);
+        }
+        if length & 0xc0 == 0xc0 {
+            return if at + 2 <= data.len() { Ok(at + 2) } else { Err(()) };
+        }
+        at += 1 + length;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Faux serveur DNS : répond à une requête avec les adresses (ou le code d'erreur) demandés.
+    fn fake_server(answer: Option<Vec<Ipv4Addr>>, rcode: u8) -> SocketAddr {
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let address = socket.local_addr().unwrap();
+        thread::spawn(move || {
+            let mut buffer = [0u8; 512];
+            if let Ok((length, from)) = socket.recv_from(&mut buffer) {
+                let Some(ips) = answer else { return }; // ne répond pas
+                let mut reply = buffer[..length].to_vec();
+                reply[2] = 0x81;
+                reply[3] = 0x80 | rcode;
+                reply[6..8].copy_from_slice(&(ips.len() as u16).to_be_bytes());
+                for ip in ips {
+                    reply.extend_from_slice(&[0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4]);
+                    reply.extend_from_slice(&ip.octets());
+                }
+                let _ = socket.send_to(&reply, from);
+            }
+        });
+        address
+    }
+
+    #[test]
+    fn the_query_has_the_expected_wire_format() {
+        let packet = build_query(0x1234, "ab.fr");
+        assert_eq!(&packet[..4], &[0x12, 0x34, 0x01, 0x00]);
+        assert_eq!(&packet[12..], &[2, b'a', b'b', 2, b'f', b'r', 0, 0, 1, 0, 1]);
+    }
+
+    #[test]
+    fn answers_are_read_even_with_compressed_names() {
+        let server = fake_server(Some(vec![Ipv4Addr::new(93, 184, 216, 34), Ipv4Addr::new(1, 2, 3, 4)]), 0);
+        match query(server, "example.com", Duration::from_secs(2)) {
+            Reply::Answer { ips, .. } => assert_eq!(ips, [Ipv4Addr::new(93, 184, 216, 34), Ipv4Addr::new(1, 2, 3, 4)]),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn nxdomain_silence_and_errors_are_told_apart() {
+        assert!(matches!(query(fake_server(Some(vec![]), 3), "x.test", Duration::from_secs(2)), Reply::NotFound { .. }));
+        assert!(matches!(query(fake_server(Some(vec![]), 5), "x.test", Duration::from_secs(2)), Reply::Failed(_)));
+        assert_eq!(query(fake_server(None, 0), "x.test", Duration::from_millis(300)), Reply::Timeout);
+    }
+
+    #[test]
+    fn garbage_and_wrong_ids_are_rejected() {
+        assert!(parse_response(&[1, 2, 3], 1).is_err());
+        let mut reply = build_query(7, "a.fr");
+        reply[2] = 0x81;
+        assert!(parse_response(&reply, 8).is_err());
+        assert_eq!(parse_response(&reply, 7), Ok((0, vec![])));
+        let mut truncated = reply.clone();
+        truncated[7] = 1; // annonce une réponse qui n'existe pas
+        assert!(parse_response(&truncated, 7).is_err());
+    }
+
+    #[test]
+    fn a_custom_server_is_listed_and_names_are_validated() {
+        let server = fake_server(Some(vec![Ipv4Addr::UNSPECIFIED]), 0);
+        let input = Input::new()
+            .with("name", "https://Pub.Example.com/page")
+            .with("custom", server.to_string().as_str())
+            .with("system", false);
+        let output = DnsTest.run(&input).unwrap();
+        let grid = output.grid.unwrap();
+        assert_eq!(grid.rows[0][0], "Votre serveur");
+        assert_eq!(grid.rows[0][2], "Bloqué (0.0.0.0)");
+        assert_eq!(output.table[0].value, "pub.example.com");
+        assert!(output.text.contains("Pi-hole"));
+
+        for bad in ["", "a b", "-", "a..b", "é.fr"] {
+            assert!(DnsTest.run(&Input::new().with("name", bad)).is_err(), "{bad}");
+        }
+        assert!(DnsTest.run(&Input::new().with("name", "a.fr").with("custom", "pas une adresse")).is_err());
+        assert_eq!(parse_server("10.0.0.2:5353"), Some("10.0.0.2:5353".parse().unwrap()));
+    }
+}

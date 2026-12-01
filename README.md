@@ -90,6 +90,11 @@ multitool/
 | `video_downloader` | Téléchargeur de vidéo | Internet | Télécharge une vidéo depuis un lien, avec barre d'avancement (voir ci-dessous) |
 | `network_scanner` | Scanner de réseau | Réseau | Liste les machines allumées d'un réseau (`192.168.1.0/24`), avec nom et adresse MAC |
 | `port_scanner` | Scanner de ports | Réseau | Teste les ports TCP d'une machine (de quelques ports aux 65 535) et liste les ports ouverts |
+| `connection_info` | Informations sur ma connexion | Réseau | Cartes réseau, passerelle, serveurs DNS, adresse publique |
+| `dns_test` | Test DNS | Réseau | Compare réponse et vitesse de plusieurs serveurs DNS (détecte un blocage Pi-hole) |
+| `latency_test` | Test de latence et de débit | Réseau | Latence TCP (min, moyenne, max, instabilité, pertes) et débit descendant |
+| `traceroute` | Traceroute | Réseau | Chemin jusqu'à un site, saut par saut |
+| `wake_on_lan` | Wake-on-LAN | Réseau | Allume un PC du réseau avec son adresse MAC |
 | `program_uninstaller` | Désinstalleur de programmes | Système | Désinstalle un programme puis cherche et supprime ses restes (Windows uniquement, voir ci-dessous) |
 | `translator` | Traducteur | Texte | Traduit un texte entre plus de 60 langues, avec détection de la langue d'origine (internet requis) |
 
@@ -166,6 +171,34 @@ Ils n'envoient donc pas de paquets bruts comme `nmap -sS` ; ils détectent moins
 
 Le tableau des résultats (`Output::with_grid`) s'affiche en pleine largeur sous le formulaire ; « Copier le résultat » le copie
 séparé par des tabulations, prêt à coller dans un tableur.
+
+## Outils de diagnostic réseau
+
+Cinq utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans droits administrateur**.
+
+- **Informations sur ma connexion** : nom de la machine, passerelle (box ou routeur), serveurs DNS, adresse publique, et la liste des
+  cartes réseau (adresse, masque, type : privée, publique, automatique, boucle locale). Passerelle lue dans `/proc/net/route`,
+  `route print -4` (Windows) ou `route -n get default` (macOS) ; DNS dans `/etc/resolv.conf` ou par PowerShell
+  (`Get-DnsClientServerAddress`). L'adresse publique interroge `api.ipify.org` : la case est cochée par défaut, décochez-la pour ne
+  contacter aucun site.
+- **Test DNS** : demande l'adresse d'un nom de site à votre serveur (champ facultatif, ex. votre Pi-hole), aux DNS de la machine
+  et à Cloudflare, Google, Quad9, OpenDNS, et compare réponses et temps. Un serveur qui répond `0.0.0.0` ou « inconnu » alors que
+  les autres trouvent le site est signalé « Bloqué ». La requête DNS (UDP, type A) est écrite à la main, sans dépendance.
+- **Test de latence et de débit** : connexions TCP (port 443) vers Cloudflare, Google DNS, Google, Wikipédia et un serveur de votre
+  choix ; min, moyenne, max, instabilité, pertes, verdict. Ce n'est pas un `ping` (qui demanderait des droits ou l'analyse d'une
+  sortie traduite). Case facultative « débit descendant » : télécharge jusqu'à 25 Mo (15 s au plus) depuis Cloudflare ; le débit montant
+  n'est pas mesuré.
+- **Traceroute** : enveloppe de `tracert` (Windows), `traceroute` ou `tracepath` (Linux, macOS). Seuls les nombres et adresses sont lus,
+  donc la langue du système n'a pas d'importance. Le nom saisi ne peut jamais devenir une option de la commande.
+- **Wake-on-LAN** : paquet magique (6 × `FF` puis 16 fois l'adresse MAC, envoyé 3 fois en UDP) vers l'adresse de diffusion et le port
+  choisis (255.255.255.255 et 9 par défaut). Accepte `AA:BB:CC:DD:EE:FF`, `aa-bb-…`, `aabb.ccdd.eeff`. La machine doit avoir
+  Wake-on-LAN activé (BIOS et carte réseau) ; l'outil ne peut pas savoir si elle a démarré.
+
+Tests : lecteurs de passerelle et de DNS sur des sorties réelles des trois systèmes, requête DNS contre un faux serveur UDP (réponses
+compressées, NXDOMAIN, silence, paquets étrangers ou tronqués), latence et débit contre des serveurs locaux, paquet magique reçu par
+une vraie socket, lecture de lignes de `tracert`, `traceroute` et `tracepath`. Dans l'application réelle : un faux Pi-hole, un serveur
+TCP et un récepteur Wake-on-LAN locaux. **Non vérifié ici** : les services externes (api.ipify.org, Cloudflare, DNS publics, pas
+d'accès sortant depuis le poste de développement), `tracert` sous Windows et PowerShell pour les DNS.
 
 ## Désinstalleur de programmes
 
@@ -504,7 +537,8 @@ version écrite dans `src-tauri/tauri.conf.json`). Réglages dans `bundle.window
   détection d'une machine et de ports ouverts / fermés avec bannière contre des serveurs locaux, balayage des 65 535 ports,
   refus des adresses publiques sans autorisation, progression jusqu'à 100 % ;
 - le tableau de résultats du noyau (`Grid`, compatibilité avec les anciens résultats) ;
-- le désinstalleur (voir sa section).
+- le désinstalleur (voir sa section) ;
+- les outils de diagnostic réseau (voir leur section).
 
 ## Journal des modifications
 
@@ -512,8 +546,10 @@ Une entrée par tâche ou modification, la plus récente en premier.
 
 ### 2026-12-01
 
+- **Cinq outils réseau** (version 0.3.0, validés par l'utilisateur) : Informations sur ma connexion, Test DNS, Test de latence et de débit, Traceroute, Wake-on-LAN. Voir [Outils de diagnostic réseau](#outils-de-diagnostic-réseau). 19 tests unitaires et un essai de bout en bout dans l'application réelle (faux Pi-hole, serveur TCP et récepteur Wake-on-LAN locaux).
+
 - **Désinstalleur de programmes** (version 0.2.0) : voir [Désinstalleur de programmes](#désinstalleur-de-programmes) et [Tableau à cocher et actions](#tableau-à-cocher-et-actions). Nouveau mécanisme générique (`Selection`, `ResultAction`, `Utility::result_action`, commande `result_action`, boîte de confirmation intégrée, cases dessinées lisibles dans les 4 modes). Vérifié : 10 tests unitaires et de flux sur un faux système, et l'application réelle de bout en bout sur ce faux système (liste, annulation, désinstallation simulée, restes cochés ou non, suppression, sauvegarde du registre, voisins intacts, mémoire de session, contraste élevé). **Non vérifié** : le code Windows réel (registre, `cmd /C start /wait`), seulement compilé par GitHub.
-- **Utilitaires validés par l'utilisateur** (à venir, un par un) : test de débit et latence, traceroute, informations sur ma connexion, test DNS, Wake-on-LAN, nettoyeur de fichiers temporaires, analyseur d'espace disque, détecteur de doublons, gestionnaire de démarrage, fiche de la machine, vérificateur d'intégrité de fichier.
+- **Utilitaires validés par l'utilisateur** (à venir, un par un) : nettoyeur de fichiers temporaires, analyseur d'espace disque, détecteur de doublons, gestionnaire de démarrage, fiche de la machine, vérificateur d'intégrité de fichier.
 
 - (Étape intermédiaire, remplacée par l'entrée ci-dessus) **Désinstalleur, socle** : le socle générique est posé dans le noyau (`Selection`, `SelectableRow`, `ResultAction`, `Utility::result_action`, commande `result_action`, export PDF du tableau sélectionnable) et les briques du futur utilitaire sont écrites dans `modules/program_uninstaller/` (dossier ignoré tant qu'il n'a pas de `mod.rs`). Rien n'est encore branché ni testé de bout en bout.
 - **Correction** du bouton « Ajouter mes réseaux » : il n'ajoute plus un réseau qui ferait dépasser les 4096 machines par scan (cas révélé par la compilation GitHub).
