@@ -10,5 +10,6 @@ mod utility;
 pub use registry::{Registry, UtilityDescriptor};
 pub use utility::{
     default_downloads_dir, ActionOutcome, Entry, Field, FieldAction, FieldKind, Grid, Input,
-    Output, ProgressUpdate, ResultAction, SelectOption, SelectableRow, Selection, Utility, UtilityError, UtilityInfo,
+    Output, ProgressUpdate, ResultAction, SelectOption, SelectableRow, Selection, Utility,
+    UtilityError, UtilityInfo,
 };
