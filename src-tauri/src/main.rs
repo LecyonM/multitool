@@ -38,6 +38,28 @@ async fn run_utility(
     .map_err(|err| err.to_string())
 }
 
+/// Clic sur un bouton d'un tableau sélectionnable (ex. « Supprimer la sélection »).
+#[tauri::command]
+async fn result_action(
+    state: State<'_, AppState>,
+    id: String,
+    action: String,
+    keys: Vec<String>,
+    context: String,
+    input: Input,
+    on_progress: Channel<ProgressUpdate>,
+) -> Result<Output, String> {
+    let registry = Arc::clone(&state.registry);
+    tauri::async_runtime::spawn_blocking(move || {
+        registry.result_action(&id, &action, &keys, &context, &input, &|update| {
+            let _ = on_progress.send(update);
+        })
+    })
+    .await
+    .map_err(|err| format!("Tâche interrompue : {err}"))?
+    .map_err(|err| err.to_string())
+}
+
 /// Clic sur le bouton d'un champ (ex. « Ajouter mes réseaux ») : renvoie la nouvelle valeur du champ.
 #[tauri::command]
 async fn field_action(
@@ -99,6 +121,7 @@ fn main() {
             list_utilities,
             run_utility,
             field_action,
+            result_action,
             pdf_coverage,
             export_pdf
         ])

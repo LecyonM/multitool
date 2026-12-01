@@ -51,7 +51,7 @@ pub fn count_unsupported(title: &str, output: &Output) -> usize {
     for entry in &output.table {
         total += count(&entry.label) + count(&entry.value);
     }
-    if let Some(grid) = &output.grid {
+    if let Some(grid) = &output.printable_grid() {
         total += grid.columns.iter().map(|c| count(c)).sum::<usize>();
         total += grid
             .rows
@@ -85,7 +85,7 @@ pub fn render_pdf(
         .iter()
         .map(|entry| (clean(&entry.label), clean(&entry.value)))
         .collect();
-    let grid = output.grid.as_ref().map(|grid| Grid {
+    let grid = output.printable_grid().map(|grid| Grid {
         columns: grid.columns.iter().map(|c| clean(c)).collect(),
         rows: grid
             .rows

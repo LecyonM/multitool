@@ -8,6 +8,15 @@ build = "build.rs"
 [dependencies]
 multitool-core = { path = "../core" }
 ureq = "3"
+serde.workspace = true
 serde_json.workspace = true
 dns-lookup = "2"
 if-addrs = "0.13"
+
+[target."cfg(windows)".dependencies]
+winreg = "0.52"
+
+[features]
+# Faux système de fichiers / registre pour tester le désinstalleur de programmes sur Linux et macOS
+# (utilisé par les tests de bout en bout ; jamais activé dans les installateurs).
+uninstaller-fixture = []

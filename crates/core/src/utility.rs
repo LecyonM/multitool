@@ -265,6 +265,97 @@ pub struct Output {
     /// Absent des anciens utilitaires : la valeur par défaut garde la compatibilité.
     #[serde(default)]
     pub grid: Option<Grid>,
+    /// Tableau dont on coche des lignes avant de choisir une action (voir [`Selection`]).
+    #[serde(default)]
+    pub selection: Option<Selection>,
+}
+
+/// Une ligne cochable d'une [`Selection`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SelectableRow {
+    /// Identifiant renvoyé à l'utilitaire quand la ligne est cochée (jamais affiché).
+    pub key: String,
+    pub cells: Vec<String>,
+    pub checked: bool,
+}
+
+/// Bouton sous un tableau sélectionnable ; son clic appelle [`Utility::result_action`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResultAction {
+    pub id: String,
+    pub label: String,
+    /// Action destructrice : bouton mis en évidence en rouge.
+    pub danger: bool,
+    /// Question posée avant d'agir (`{n}` = nombre de lignes cochées). Vide : pas de confirmation.
+    pub confirm: Option<String>,
+    /// Nombre minimal de lignes à cocher pour que le bouton soit actif.
+    pub min: usize,
+    /// Nombre maximal de lignes cochées (`None` : pas de limite).
+    pub max: Option<usize>,
+}
+
+impl ResultAction {
+    pub fn new(id: &str, label: &str) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            danger: false,
+            confirm: None,
+            min: 0,
+            max: None,
+        }
+    }
+
+    pub fn danger(mut self) -> Self {
+        self.danger = true;
+        self
+    }
+
+    pub fn confirm(mut self, question: &str) -> Self {
+        self.confirm = Some(question.into());
+        self
+    }
+
+    pub fn selecting(mut self, min: usize, max: Option<usize>) -> Self {
+        self.min = min;
+        self.max = max;
+        self
+    }
+}
+
+/// Tableau à cases à cocher et boutons d'action (ex. liste de programmes à désinstaller).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Selection {
+    pub title: String,
+    pub columns: Vec<String>,
+    pub rows: Vec<SelectableRow>,
+    pub actions: Vec<ResultAction>,
+    /// Texte opaque renvoyé tel quel à l'utilitaire avec chaque action (ex. le programme concerné).
+    pub context: String,
+    /// Phrase affichée quand il n'y a aucune ligne.
+    pub empty_message: String,
+}
+
+impl Selection {
+    pub fn new(title: &str, columns: &[&str]) -> Self {
+        Self {
+            title: title.into(),
+            columns: columns.iter().map(|c| (*c).into()).collect(),
+            rows: Vec::new(),
+            actions: Vec::new(),
+            context: String::new(),
+            empty_message: "Aucun élément.".into(),
+        }
+    }
+
+    pub fn push(&mut self, key: impl Into<String>, mut cells: Vec<String>, checked: bool) {
+        cells.resize(self.columns.len(), String::new());
+        self.rows.push(SelectableRow {
+            key: key.into(),
+            cells,
+            checked,
+        });
+    }
 }
 
 impl Output {
@@ -296,6 +387,23 @@ impl Output {
     pub fn with_grid(mut self, grid: Grid) -> Self {
         self.grid = Some(grid);
         self
+    }
+
+    /// Ajoute un tableau sélectionnable avec ses boutons d'action.
+    pub fn with_selection(mut self, selection: Selection) -> Self {
+        self.selection = Some(selection);
+        self
+    }
+
+    /// Tableau à imprimer ou exporter : le tableau simple, sinon le contenu du tableau sélectionnable.
+    pub fn printable_grid(&self) -> Option<Grid> {
+        if let Some(grid) = &self.grid {
+            return Some(grid.clone());
+        }
+        self.selection.as_ref().map(|selection| Grid {
+            columns: selection.columns.clone(),
+            rows: selection.rows.iter().map(|row| row.cells.clone()).collect(),
+        })
     }
 
     /// Ajoute (ou remplace) le texte affiché sous le tableau.
@@ -371,6 +479,19 @@ pub trait Utility: Send + Sync {
         _progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
         self.run(input)
+    }
+
+    /// Réagit au clic sur un bouton d'un [`Selection`] : `keys` sont les lignes cochées,
+    /// `context` le texte de la sélection, `input` les valeurs actuelles du formulaire.
+    fn result_action(
+        &self,
+        action: &str,
+        _keys: &[String],
+        _context: &str,
+        _input: &Input,
+        _progress: &dyn Fn(ProgressUpdate),
+    ) -> Result<Output, UtilityError> {
+        Err(UtilityError::NotFound(format!("action « {action} »")))
     }
 
     /// Réagit au clic sur le bouton d'un champ ; `input` contient les valeurs actuelles du formulaire.

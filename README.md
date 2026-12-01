@@ -450,6 +450,11 @@ version écrite dans `src-tauri/tauri.conf.json`). Réglages dans `bundle.window
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+### 2026-12-01
+
+- **Désinstalleur de programmes (en cours, pas encore visible dans l'application)** : le socle générique est posé dans le noyau (`Selection`, `SelectableRow`, `ResultAction`, `Utility::result_action`, commande `result_action`, export PDF du tableau sélectionnable) et les briques du futur utilitaire sont écrites dans `modules/program_uninstaller/` (dossier ignoré tant qu'il n'a pas de `mod.rs`). Rien n'est encore branché ni testé de bout en bout.
+- **Correction** du bouton « Ajouter mes réseaux » : il n'ajoute plus un réseau qui ferait dépasser les 4096 machines par scan (cas révélé par la compilation GitHub).
+
 ### 2026-11-30 (version 0.1.3)
 
 - **Mémoire de session et historique** : voir [Interface et modes d'affichage](#interface-et-modes-daffichage). Les résultats et les saisies de chaque utilitaire sont conservés en mémoire quand on change d'onglet (10 exécutions par utilitaire, uniquement en mémoire de la fenêtre, effacés à la fermeture). Vérifié dans l'application réelle : résultat identique au retour, saisies conservées, scan lancé puis quitté retrouvé dans le bon onglet sans écraser l'autre, limite de 10, rien dans le stockage du disque, menu lisible en thème sombre.

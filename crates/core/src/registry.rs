@@ -87,6 +87,21 @@ impl Registry {
             .run_with_progress(input, progress)
     }
 
+    /// Clic sur un bouton d'un tableau sélectionnable de l'utilitaire `id`.
+    pub fn result_action(
+        &self,
+        id: &str,
+        action: &str,
+        keys: &[String],
+        context: &str,
+        input: &Input,
+        progress: &dyn Fn(ProgressUpdate),
+    ) -> Result<Output, UtilityError> {
+        self.get(id)
+            .ok_or_else(|| UtilityError::NotFound(id.into()))?
+            .result_action(action, keys, context, input, progress)
+    }
+
     /// Clic sur le bouton d'un champ de l'utilitaire `id`.
     pub fn field_action(
         &self,
