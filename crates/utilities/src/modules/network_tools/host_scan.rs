@@ -70,20 +70,45 @@ impl Utility for NetworkScanner {
                 "Aucun réseau détecté : la machine ne semble connectée à aucun réseau IPv4 (câble ou Wi-Fi).".into(),
             ));
         }
-        let (value, added) = local_networks::merge_into_field(&input.string("target"), &networks);
+        // On ajoute les réseaux un par un tant que le total reste scannable (maximum 4096 machines).
+        let mut value = input.string("target");
+        let mut added = Vec::new();
+        let mut too_big = Vec::new();
+        for network in &networks {
+            let (candidate, newly) =
+                local_networks::merge_into_field(&value, std::slice::from_ref(network));
+            if newly.is_empty() {
+                continue;
+            }
+            if parse_targets(&candidate).is_ok() {
+                value = candidate;
+                added.extend(newly);
+            } else {
+                too_big.push(network.clone());
+            }
+        }
         let describe = |list: &[local_networks::LocalNetwork]| {
             list.iter()
                 .map(|n| format!("{} ({})", n.cidr, n.interface))
                 .collect::<Vec<_>>()
                 .join(", ")
         };
-        let message = if added.is_empty() {
+        let mut message = if added.is_empty() && too_big.is_empty() {
             format!("Vos réseaux sont déjà dans la liste : {}.", describe(&networks))
+        } else if added.is_empty() {
+            String::new()
         } else if added.len() == 1 {
             format!("Réseau ajouté : {}.", describe(&added))
         } else {
             format!("{} réseaux ajoutés : {}.", added.len(), describe(&added))
         };
+        if !too_big.is_empty() {
+            message.push_str(&format!(
+                " Non ajouté (trop de machines pour un seul scan, 4096 au maximum) : {}. Lancez-le séparément.",
+                describe(&too_big)
+            ));
+        }
+        let message = message.trim().to_string();
         Ok(ActionOutcome { value, message })
     }
 
