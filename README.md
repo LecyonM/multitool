@@ -14,6 +14,7 @@ Logiciel de bureau regroupant plusieurs utilitaires dans une seule interface.
 - [Utilitaires disponibles](#utilitaires-disponibles)
 - [Scanner de réseau et scanner de ports](#scanner-de-réseau-et-scanner-de-ports)
 - [Outils disque](#outils-disque)
+- [Audit de sécurité](#audit-de-sécurité)
 - [Fiche de la machine et gestionnaire de démarrage](#fiche-de-la-machine-et-gestionnaire-de-démarrage)
 - [Traducteur](#traducteur)
 - [Exporter un résultat en PDF](#exporter-un-résultat-en-pdf)
@@ -70,6 +71,7 @@ multitool/
 │           ├── video_downloader/   Exemple d'utilitaire en plusieurs fichiers
 │           ├── disk_tools/         Empreintes, espace disque, fichiers temporaires, doublons (parcours sûr commun)
 │           ├── startup_manager/    Programmes lancés au démarrage (Linux : .desktop ; Windows : registre)
+│           ├── security_audit/     Audit de sécurité (lecture seule) : contrôles Windows / Linux, ports, faux système de test
 │           ├── machine_info.rs     Fiche de la machine (un utilitaire = un seul fichier)
 │           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
 ├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
@@ -103,6 +105,7 @@ multitool/
 | `program_uninstaller` | Désinstalleur de programmes | Système | Désinstalle un programme puis cherche et supprime ses restes (Windows uniquement, voir ci-dessous) |
 | `machine_info` | Fiche de la machine | Système | Système, processeur, mémoire, disques et place libre, températures |
 | `startup_manager` | Gestionnaire de démarrage | Système | Désactive / réactive les programmes lancés à l'ouverture de session (Windows et Linux) |
+| `security_audit` | Audit de sécurité | Sécurité | Contrôle pare-feu, antivirus, chiffrement, accès à distance, ports ouverts… et explique comment corriger (lecture seule) |
 | `file_hash` | Vérificateur d'intégrité de fichier | Fichiers | SHA-256, SHA-1, MD5 d'un fichier, comparés à l'empreinte publiée |
 | `disk_usage` | Analyseur d'espace disque | Fichiers | Ce qui occupe la place dans un dossier, du plus gros au plus petit |
 | `temp_cleaner` | Nettoyeur de fichiers temporaires | Fichiers | Liste et supprime caches et fichiers temporaires anciens |
@@ -234,6 +237,31 @@ Tests : empreintes connues (`abc`, fichier vide), verdicts, tailles agrégées e
 emplacements hors liste refusés, doublons (contenus voisins mais différents, copie modifiée entre l'analyse et la suppression,
 « tout cocher » qui laisse un exemplaire). Dans l'application réelle (`e2e_disk.py`) : parcours complet des quatre outils.
 **Non vérifié ici** : les emplacements réels de Windows et de macOS (seul Linux a été exercé).
+
+## Audit de sécurité
+
+`crates/utilities/src/modules/security_audit/`. Contrôle la configuration de la machine **en lecture seule** : rien n'est modifié,
+rien n'est envoyé sur internet. Chaque point faible est affiché avec sa gravité (Critique, Élevée, Moyenne, Faible), un constat et
+**la marche à suivre pour le corriger** ; l'outil ne corrige rien lui-même, pour qu'aucun réglage ne change sans que vous le décidiez.
+Résultat exportable en PDF. Case « Afficher aussi les contrôles réussis ».
+
+- **Windows** (un script PowerShell en lecture seule, `windows.rs`) : protection en temps réel et définitions de Defender, pare-feu
+  (domaine, privé, public), UAC, SMBv1, Bureau à distance et NLA, compte Invité, ouverture de session automatique, Secure Boot, âge de
+  la dernière mise à jour, BitLocker.
+- **Linux** (`linux.rs`) : ASLR, pare-feu (ufw, firewalld), SSH (connexion root, mots de passe, y compris `sshd_config.d`), comptes
+  sans mot de passe, droits de `/etc/shadow` et `/etc/passwd`, redémarrage en attente.
+- **Tous les systèmes** (`ports.rs`) : ports TCP en écoute sur toutes les interfaces (liste de services risqués : Telnet, FTP, SMB,
+  RDP, VNC, bases de données, Redis, Docker non chiffré…). Lu dans `/proc/net/tcp`, `netstat -ano` (indépendant de la langue) ou
+  `netstat -an` (macOS). Sous macOS, seuls les ports sont contrôlés.
+- **« Non vérifié »** : le système n'a pas répondu (souvent faute de droits administrateur). Ce n'est jamais présenté comme « Conforme ».
+
+Limites : ce n'est ni un antivirus ni un scanner de vulnérabilités logicielles (pas de recherche de CVE dans les programmes installés) ;
+il vérifie des réglages courants. Les contrôles se testent avec un faux système (`host.rs`) : mêmes tests sur n'importe quel OS.
+
+Tests : 16 (chaque contrôle en version défaillante, saine et « non vérifiée », lecture des ports sur des sorties réelles Linux / Windows
+en français / macOS, ordre et filtrage du rapport, correction fournie pour chaque problème, `sshd_config.d`). Dans l'application
+réelle (`e2e_audit.py`) : liste, rapport, case des contrôles réussis. **Non vérifié ici** : le script PowerShell sur un vrai Windows
+(syntaxe et sorties des commandes `Get-MpComputerStatus`, `Get-NetFirewallProfile`, etc.), et tout contrôle sous macOS.
 
 ## Fiche de la machine et gestionnaire de démarrage
 
@@ -596,11 +624,16 @@ version écrite dans `src-tauri/tauri.conf.json`). Réglages dans `bundle.window
 - le tableau de résultats du noyau (`Grid`, compatibilité avec les anciens résultats) ;
 - le désinstalleur (voir sa section) ;
 - les outils de diagnostic réseau (voir leur section) ;
+- l'audit de sécurité (voir sa section) ;
 - les outils disque, la fiche de la machine et le gestionnaire de démarrage (voir leurs sections).
 
 ## Journal des modifications
 
 Une entrée par tâche ou modification, la plus récente en premier.
+
+### 2026-12-04 (version 0.5.0)
+
+- **Audit de sécurité** (demandé par l'utilisateur) : contrôle en lecture seule des réglages de la machine (Windows, Linux ; ports sur les trois systèmes) avec gravité et marche à suivre pour chaque point faible. Voir [Audit de sécurité](#audit-de-sécurité). 16 tests unitaires sur faux système et essai de bout en bout.
 
 ### 2026-12-01 (version 0.4.0)
 

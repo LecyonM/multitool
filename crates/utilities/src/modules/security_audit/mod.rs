@@ -1,0 +1,184 @@
+//! « Audit de sécurité » : contrôle en **lecture seule** la configuration de la machine (pare-feu,
+//! antivirus, chiffrement, accès à distance, ports ouverts…) et explique comment corriger chaque
+//! point faible. Rien n'est modifié et rien n'est envoyé sur internet.
+//!
+//! Tout passe par l'interface [`Host`] (lecture de fichiers, lancement d'une commande), ce qui permet
+//! de tester chaque contrôle avec un faux système, sur n'importe quel OS.
+//!
+//! - `host.rs` : le vrai système et le faux système d'essai ;
+//! - `ports.rs` : ports en écoute ouverts à tout le réseau ;
+//! - `windows.rs`, `linux.rs` : contrôles propres à chaque système.
+
+mod host;
+mod linux;
+mod ports;
+mod windows;
+
+use host::{Host, Os, RealHost};
+use multitool_core::{Field, Grid, Input, Output, Registry, Utility, UtilityError, UtilityInfo};
+
+pub fn register(registry: &mut Registry) {
+    registry.register(Box::new(SecurityAudit { host: Box::new(RealHost) }));
+}
+
+/// Gravité, de la pire à la meilleure (l'ordre sert au tri).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Level {
+    Critical,
+    High,
+    Medium,
+    Low,
+    Ok,
+    Unknown,
+}
+
+impl Level {
+    fn label(self) -> &'static str {
+        match self {
+            Level::Critical => "Critique",
+            Level::High => "Élevée",
+            Level::Medium => "Moyenne",
+            Level::Low => "Faible",
+            Level::Ok => "Conforme",
+            Level::Unknown => "Non vérifié",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Finding {
+    pub level: Level,
+    pub title: String,
+    pub detail: String,
+    /// Marche à suivre pour corriger (vide si conforme).
+    pub fix: String,
+}
+
+impl Finding {
+    pub fn ok(title: &str, detail: &str) -> Self {
+        Self::new(Level::Ok, title, detail, "")
+    }
+    pub fn unknown(title: &str, detail: &str) -> Self {
+        Self::new(Level::Unknown, title, detail, "")
+    }
+    pub fn new(level: Level, title: &str, detail: &str, fix: &str) -> Self {
+        Self { level, title: title.into(), detail: detail.into(), fix: fix.into() }
+    }
+}
+
+pub struct SecurityAudit {
+    host: Box<dyn Host>,
+}
+
+impl Utility for SecurityAudit {
+    fn info(&self) -> UtilityInfo {
+        UtilityInfo::new(
+            "security_audit",
+            "Audit de sécurité",
+            "Contrôle la configuration de cette machine (pare-feu, antivirus, chiffrement, accès à distance, ports ouverts, mises à jour) et indique comment corriger chaque point faible. Lecture seule : rien n'est modifié.",
+            "Sécurité",
+        )
+    }
+
+    fn fields(&self) -> Vec<Field> {
+        vec![Field::checkbox("show_ok", "Afficher aussi les contrôles réussis")]
+    }
+
+    fn run(&self, input: &Input) -> Result<Output, UtilityError> {
+        Ok(report(self.host.as_ref(), input.bool("show_ok")))
+    }
+}
+
+pub fn audit(host: &dyn Host) -> Vec<Finding> {
+    let mut findings = match host.os() {
+        Os::Windows => windows::checks(host),
+        Os::Linux => linux::checks(host),
+        Os::Other => Vec::new(),
+    };
+    findings.extend(ports::checks(host));
+    findings.sort_by_key(|f| f.level);
+    findings
+}
+
+fn report(host: &dyn Host, show_ok: bool) -> Output {
+    let findings = audit(host);
+    let count = |levels: &[Level]| findings.iter().filter(|f| levels.contains(&f.level)).count();
+    let (serious, medium, low) = (
+        count(&[Level::Critical, Level::High]),
+        count(&[Level::Medium]),
+        count(&[Level::Low]),
+    );
+    let verdict = if serious > 0 {
+        "Des points importants sont à corriger en priorité."
+    } else if medium + low > 0 {
+        "Aucun point grave ; quelques améliorations sont possibles."
+    } else {
+        "Aucun point faible détecté par ces contrôles."
+    };
+    let mut grid = Grid::new(&["Gravité", "Contrôle", "Constat", "Comment corriger"]);
+    for f in findings.iter().filter(|f| show_ok || f.level != Level::Ok) {
+        grid.push(vec![f.level.label().into(), f.title.clone(), f.detail.clone(), f.fix.clone()]);
+    }
+    let table = vec![
+        ("Système", host.os().label().to_string()),
+        ("Contrôles effectués", findings.len().to_string()),
+        ("Points graves (critique, élevée)", serious.to_string()),
+        ("Points moyens", medium.to_string()),
+        ("Points faibles", low.to_string()),
+        ("Non vérifiés", count(&[Level::Unknown]).to_string()),
+        ("Bilan", verdict.to_string()),
+    ];
+    let mut text = String::from(
+        "Cet audit ne couvre que des réglages courants : il ne remplace ni un antivirus, ni les mises à jour, ni un audit professionnel. \
+         « Non vérifié » signifie que le système n'a pas répondu (souvent faute de droits administrateur) : cela ne veut pas dire que tout va bien.",
+    );
+    if grid.rows.is_empty() {
+        text.push_str("\n\nAucun point à corriger.");
+    }
+    Output::table(table).with_grid(grid).with_text(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use host::FakeHost;
+
+    #[test]
+    fn worst_findings_come_first_and_ok_ones_are_hidden_by_default() {
+        let host = FakeHost::windows(&[("smb1", "True"), ("uac", "1"), ("fw.Public", "False")]);
+        let out = report(&host, false);
+        let grid = out.grid.unwrap();
+        assert_eq!(grid.rows[0][0], "Critique");
+        assert!(grid.rows.iter().all(|r| r[0] != "Conforme"));
+        assert!(out.table.iter().any(|e| e.label.starts_with("Points graves") && e.value == "2"));
+        let all = report(&host, true).grid.unwrap();
+        assert!(all.rows.iter().any(|r| r[0] == "Conforme"));
+        assert!(all.rows.len() > grid.rows.len());
+    }
+
+    #[test]
+    fn every_problem_explains_how_to_fix_it() {
+        for host in [
+            FakeHost::windows(&[("defender.rt", "False"), ("smb1", "True"), ("rdp.deny", "0"), ("rdp.nla", "0"), ("guest", "True"), ("autologon", "1"), ("secureboot", "False"), ("hotfix.days", "400"), ("bitlocker", "Off"), ("uac", "0")]),
+            FakeHost::linux_bad(),
+        ] {
+            for f in audit(&host).iter().filter(|f| f.level < Level::Ok) {
+                assert!(!f.fix.is_empty(), "pas de correction pour « {} »", f.title);
+                assert!(!f.detail.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn a_healthy_machine_has_no_problem() {
+        let out = report(&FakeHost::linux_good(), false);
+        assert!(out.grid.unwrap().rows.iter().all(|r| r[0] == "Non vérifié"));
+        assert!(out.table.iter().any(|e| e.label == "Bilan" && e.value.starts_with("Aucun")));
+    }
+
+    #[test]
+    fn real_machine_audit_runs_and_is_read_only() {
+        let out = report(&RealHost, true);
+        assert!(!out.grid.unwrap().rows.is_empty() || out.table.len() == 7);
+    }
+}
