@@ -24,6 +24,8 @@ Logiciel de bureau regroupant plusieurs utilitaires dans une seule interface.
 - [Compiler et lancer](#compiler-et-lancer)
 - [Compilation Windows / Linux / macOS](#compilation-windows--linux--macos)
 - [Installateur Windows](#installateur-windows)
+- [Installer sur Linux](#installer-sur-linux)
+- [Installer sur macOS](#installer-sur-macos)
 - [Tests](#tests)
 - [Journal des modifications](#journal-des-modifications)
 
@@ -576,7 +578,7 @@ On peut aussi lancer la compilation à la main (bouton « Run workflow »).
 Pour ne compiler que Windows pour l'instant, supprimer les blocs `linux` et `macos` de la matrice
 dans `.github/workflows/build.yml`.
 
-Les versions macOS ne sont pas signées : au premier lancement, clic droit puis « Ouvrir ».
+Les versions macOS ne sont pas signées : voir [Installer sur macOS](#installer-sur-macos) pour l'ouvrir la première fois.
 De même, Windows peut afficher un avertissement SmartScreen tant que l'exécutable n'est pas signé.
 
 ## Installateur Windows
@@ -606,6 +608,67 @@ version écrite dans `src-tauri/tauri.conf.json`). Réglages dans `bundle.window
 
    Le fichier est produit dans `target\release\bundle\nsis\`.
 
+## Installer sur Linux
+
+Les fichiers se récupèrent dans l'artefact `multitool-linux` (onglet *Actions* de GitHub, dernière exécution réussie, ou
+*Releases* pour une version étiquetée). Trois formats sont produits, **compilés sous Ubuntu 22.04** : ils demandent donc une
+distribution au moins aussi récente (Ubuntu 22.04, Debian 12, Fedora 36 ou plus). L'application utilise WebKitGTK 4.1 pour
+l'affichage.
+
+| Format | Pour quelles distributions | Installation |
+|---|---|---|
+| `.deb` | Ubuntu, Debian, Linux Mint… | `sudo apt install ./Multitool_<version>_amd64.deb` (apt installe les dépendances tout seul) |
+| `.rpm` | Fedora, openSUSE… | `sudo dnf install ./Multitool-<version>-1.x86_64.rpm` (ou `sudo zypper install` sous openSUSE) |
+| `.AppImage` | n'importe laquelle, sans installation | `chmod +x Multitool_<version>_amd64.AppImage` puis `./Multitool_<version>_amd64.AppImage` |
+
+- **Après un `.deb` ou `.rpm`** : « Multitool » apparaît dans le menu des applications (catégorie Utilitaires) ; en terminal, la
+  commande est `multitool`. **Désinstaller** : `sudo apt remove multitool` ou `sudo dnf remove multitool`.
+- **AppImage** : si elle refuse de se lancer avec une erreur sur FUSE (Ubuntu 22.04 et plus), installer `sudo apt install libfuse2`
+  (Ubuntu 24.04 : `libfuse2t64`), ou la lancer avec `--appimage-extract-and-run`. Pour la retirer, il suffit de supprimer le fichier.
+- **Dépendances à installer à la main** si le gestionnaire de paquets ne le fait pas (AppImage exceptée, qui embarque presque tout) :
+  `libwebkit2gtk-4.1-0` et `libgtk-3-0` (Debian, Ubuntu) ou `webkit2gtk4.1` et `gtk3` (Fedora).
+- **Données** : le logiciel n'écrit ses réglages (thème, dernier dossier choisi) que dans le dossier de données de l'utilisateur ;
+  rien n'est installé hors du paquet.
+- **Outils** : sans droits administrateur, tout fonctionne. Les outils qui lisent des fichiers réservés (audit de sécurité :
+  `/etc/shadow`) affichent « Non vérifié » pour ce point ; le désinstalleur de programmes n'existe pas sous Linux ; le gestionnaire
+  de démarrage agit sur `~/.config/autostart`. Pour le traceroute, installer `traceroute` ou `tracepath` (`sudo apt install traceroute`).
+  Pour les pages de sites vidéo : `pip install yt-dlp` (voir [Téléchargeur de vidéo](#téléchargeur-de-vidéo)).
+- **Compiler soi-même** : voir [Compiler et lancer](#compiler-et-lancer) ; paquets de développement nécessaires :
+  `libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`.
+
+**Non vérifié ici** : les trois paquets sont compilés par la CI, mais je n'ai pas pu les installer sur une vraie distribution
+(seul l'exécutable a été lancé et testé sous Ubuntu 24.04). Les noms de fichiers ci-dessus sont ceux relevés dans le journal de la CI
+(version 0.5.0) ; les dépendances suivent les conventions de Tauri. Si une commande échoue, regardez le nom réel du fichier
+téléchargé. Le zip d'un artefact GitHub fait perdre le droit d'exécution de l'AppImage : le `chmod +x` est donc indispensable.
+
+## Installer sur macOS
+
+Le fichier est **`Multitool_<version>_universal.dmg`**, dans l'artefact `multitool-macos` (onglet *Actions*, ou *Releases*).
+Il fonctionne sur les Mac à processeur Intel **et** sur les Mac Apple (M1 et suivants) : une seule version pour les deux.
+
+1. Ouvrir le `.dmg` (double-clic), puis **glisser Multitool dans le dossier Applications**. Éjecter ensuite le disque virtuel.
+2. **Premier lancement** : l'application n'est pas signée par Apple (la signature est payante), macOS la bloque donc au premier
+   essai avec un message du type « Multitool ne peut pas être ouvert ». C'est attendu. Selon la version de macOS :
+   - *macOS 14 (Sonoma) et plus ancien* : dans Applications, **clic droit sur Multitool, « Ouvrir »**, puis confirmer « Ouvrir ».
+   - *macOS 15 (Sequoia) et plus récent* : le clic droit ne suffit plus. Essayer d'ouvrir l'application une fois, puis
+     **Réglages Système > Confidentialité et sécurité**, descendre jusqu'au message sur Multitool et cliquer **« Ouvrir quand même »**
+     (mot de passe ou Touch ID demandé).
+   - *Dans les deux cas, en terminal* (alternative) : `xattr -dr com.apple.quarantine /Applications/Multitool.app`, puis lancer
+     normalement.
+   Cette étape n'est nécessaire qu'une seule fois.
+3. **Désinstaller** : glisser Multitool d'Applications vers la Corbeille.
+
+- **Outils disponibles sous macOS** : tous les outils réseau, fichiers, le traducteur, le téléchargeur de vidéo, la fiche de la machine,
+  et l'audit de sécurité **limité aux ports ouverts**. Le désinstalleur de programmes et le gestionnaire de démarrage ne sont pas
+  proposés. Le nettoyeur de fichiers temporaires ne traite que les journaux et `~/Library/Caches`.
+- **yt-dlp** (pages de sites vidéo) : `brew install yt-dlp` (voir [Téléchargeur de vidéo](#téléchargeur-de-vidéo)).
+- **Compiler soi-même** : installer Xcode Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs) et
+  [Node.js](https://nodejs.org) 20 ou plus, puis `npm install` et `npm run build -- --bundles dmg` ; le fichier est dans
+  `target/release/bundle/dmg/`.
+
+**Non vérifié ici** : aucun Mac n'était disponible. Le `.dmg` est compilé par la CI sur un Mac de GitHub, mais il n'a jamais été
+ouvert ni lancé, et les étapes d'autorisation ci-dessus suivent le comportement documenté de macOS. Dites-moi ce qui diffère.
+
 ## Tests
 
 `cargo test` vérifie :
@@ -630,6 +693,10 @@ version écrite dans `src-tauri/tauri.conf.json`). Réglages dans `bundle.window
 ## Journal des modifications
 
 Une entrée par tâche ou modification, la plus récente en premier.
+
+### 2026-12-05
+
+- **README : installation sur Linux et sur macOS** (jusqu'ici seul Windows était décrit). Deux nouvelles sections : formats `.deb`, `.rpm`, `.AppImage` avec commandes d'installation, de désinstallation et dépendances ; `.dmg` universel avec la procédure de premier lancement selon la version de macOS (Sonoma et avant, Sequoia et après, alternative en terminal) ; outils disponibles par système ; limites de vérification indiquées. Documentation seulement, aucun code modifié.
 
 ### 2026-12-04 (version 0.5.0)
 
