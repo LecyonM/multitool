@@ -1,0 +1,54 @@
+# Utilisation
+
+Retour à l'[accueil](../README.md).
+
+Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer sur « Exécuter » (ou `Ctrl+Entrée`). Le résultat s'affiche à droite.
+
+## Interface et modes d'affichage
+
+- **Liste à gauche**, regroupée par catégorie, avec recherche (`Ctrl+K`, `Échap` pour vider).
+- **Formulaire à gauche du contenu, afficheur de résultat à droite**, avec un bouton « Copier le résultat ».
+  `Ctrl+Entrée` lance l'utilitaire depuis n'importe quel champ.
+- **Barre d'avancement** : pendant l'exécution d'un utilitaire qui signale sa progression, l'afficheur montre le
+  pourcentage, une barre et un message (taille, vitesse, temps restant). Elle reste lisible dans les quatre
+  modes d'affichage (noir sur blanc et blanc sur noir en contraste élevé). Pour les lecteurs d'écran, la barre est
+  exposée comme barre de progression ; le début et la fin de l'exécution sont annoncés.
+- **Mémoire de session** : chaque utilitaire garde en mémoire, tant que le logiciel reste ouvert, ce que vous y avez saisi,
+  son dernier résultat et ses 10 dernières exécutions. Lancez un scan réseau, passez au scanner de ports, revenez : le résultat est
+  toujours là, sans relancer. Un scan commencé puis quitté en cours de route se termine en arrière-plan et son résultat vous
+  attend dans son onglet (jamais affiché dans un autre). À partir de deux exécutions, un menu « Dernier : 22:44:33 : … » au-dessus
+  du résultat permet de revenir à une exécution précédente ; l'export PDF et la copie portent sur celle qui est affichée.
+  Rien n'est écrit sur le disque : tout disparaît à la fermeture complète du logiciel.
+- **Champ dossier** : bouton « Parcourir… » (boîte de dialogue du système) ; le dernier dossier choisi est mémorisé
+  pour chaque utilitaire.
+- **Thème** : Automatique (suit le système), Clair ou Sombre.
+- **Contraste élevé** : bouton en haut à droite, combinable avec le thème clair ou sombre.
+  - Clair + contraste : noir sur blanc, bleu profond, traits de 2 px.
+  - Sombre + contraste : blanc sur noir, jaune signal, anneau de focus cyan.
+  - L'élément sélectionné est plein et l'interrupteur change de position : l'état ne dépend jamais de la seule couleur.
+  - Au premier lancement, le contraste suit le réglage du système (`prefers-contrast`) ; le choix est ensuite mémorisé.
+- Navigation complète au clavier, focus toujours visible, lien « Aller au contenu », annonces pour lecteurs d'écran.
+- Compatible avec le mode « Contraste » de Windows (couleurs forcées).
+
+## Exporter un résultat en PDF
+
+Le bouton **Exporter en PDF**, à côté de « Copier le résultat », fonctionne pour tous les utilitaires. Il produit un rapport A4 :
+titre (nom de l'utilitaire), date et heure, puis le résultat (récapitulatif, tableau à colonnes, texte).
+
+**Voie directe (cas normal)** : une boîte « Enregistrer sous » du système s'ouvre (nom proposé : `Multitool - <outil> - <date et heure>.pdf`,
+`.pdf` ajouté si besoin), puis le PDF est écrit directement par l'application (crate `crates/export`, moteur `genpdf`,
+police libre DejaVu Sans intégrée : le PDF s'affiche à l'identique partout). Annuler la boîte n'écrit rien.
+Elle couvre le latin (avec tous les accents), le grec, le cyrillique, l'arménien, le géorgien…
+
+**Voie de secours (impression)** : si le résultat contient des écritures que ce moteur ne sait pas dessiner correctement — arabe, hébreu,
+langues indiennes, thaï, khmer, birman (lettres à assembler ou sens de droite à gauche), chinois, japonais, coréen — le bouton ouvre à la place la fenêtre
+d'impression du système : choisir **« Enregistrer au format PDF »** (ou « Microsoft Print to PDF » sous Windows). Le rendu est alors celui de la
+fenêtre, noir sur blanc, avec les réglages utilisés (ex. le réseau scanné), l'en-tête du tableau répété à chaque page et sans ligne coupée.
+C'est surtout utile pour le Traducteur. Un PDF direct n'est jamais produit avec des caractères remplacés par « ? » sans que l'on en soit prévenu :
+dans ce cas on passe par la voie d'impression.
+
+- Le texte à traiter (zone de texte) et l'adresse e-mail ne sont pas repris dans les réglages du rapport imprimé.
+- Pour un utilitaire futur : rien à faire, le bouton s'applique à tout résultat affiché. La mise en page d'impression est à la fin de `ui/css/style.css`.
+- **Limites connues** : (1) dans le PDF direct, l'en-tête d'un long tableau n'est pas répété sur les pages suivantes (le moteur ne le permet pas) ;
+  (2) la boîte « Enregistrer sous » et la fenêtre d'impression du système n'ont pas pu être pilotées sur le poste de développement : elles sont simulées dans les
+  tests, tout le reste (choix de la voie, écriture du fichier, contenu du PDF relu avec `pdftotext`, rendu de pages réelles de 1 à 3 pages) est vérifié.

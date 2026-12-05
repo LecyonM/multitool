@@ -1,0 +1,337 @@
+# Guide du développeur
+
+Retour à l'[accueil](../README.md).
+
+> **Règle de maintenance** : à chaque nouvelle tâche ou modification du code, ajouter une entrée datée (la plus récente en premier)
+> dans le [journal des modifications](../CHANGELOG.md) et corriger les pages concernées : [README](../README.md) (tableau des outils),
+> [outils](outils.md), [installation](installation.md), [utilisation](utilisation.md) et ce guide.
+
+**Sommaire**
+
+- [Principe](#principe)
+- [Structure du projet](#structure-du-projet)
+- [Liste des identifiants des utilitaires](#liste-des-identifiants-des-utilitaires)
+- [Ajouter un utilitaire](#ajouter-un-utilitaire)
+- [Compiler et lancer](#compiler-et-lancer)
+- [Compilation Windows / Linux / macOS](#compilation-windows--linux--macos)
+- [Installateur Windows](#installateur-windows)
+- [Logo](#logo)
+- [Tests](#tests)
+
+## Principe
+
+Chaque utilitaire est un fichier Rust indépendant qui **déclare** :
+
+1. ses informations (nom, description, catégorie) ;
+2. ses champs de saisie (texte, nombre, liste de choix, case à cocher, dossier) ;
+3. ce qu'il fait quand on clique sur « Exécuter » ; s'il est long, il peut aussi signaler son **avancement**
+   et l'interface affiche alors une barre de progression.
+
+L'interface graphique n'est pas écrite à la main pour chaque utilitaire : elle se construit toute seule
+à partir de ces déclarations. Ajouter un utilitaire ne demande donc **ni modification de l'interface,
+ni modification de la configuration de compilation**. Il suffit de déposer un fichier.
+
+```
+ ┌─────────────────────────┐   déclare champs + logique
+ │ crates/utilities/       │◄───────────────────────────  un fichier par utilitaire
+ │   src/modules/*.rs      │
+ └───────────┬─────────────┘
+             │ découverts automatiquement à la compilation (build.rs)
+ ┌───────────▼─────────────┐
+ │ crates/core             │  contrat `Utility` + registre `Registry`
+ └───────────┬─────────────┘
+             │ commandes `list_utilities` et `run_utility` (+ canal de progression)
+ ┌───────────▼─────────────┐        ┌────────────────────────────┐
+ │ src-tauri               │◄──────►│ ui/  (HTML, CSS, JS)       │
+ │ fenêtre + commandes     │  IPC   │ formulaires générés        │
+ └─────────────────────────┘        └────────────────────────────┘
+```
+
+## Structure du projet
+
+```
+multitool/
+├── Cargo.toml                  Espace de travail Rust (4 crates)
+├── package.json                Outil de compilation Tauri (npm run dev / build)
+├── crates/
+│   ├── core/                   Contrat des utilitaires et registre (sans interface)
+│   ├── export/                 Export d'un résultat en PDF (police DejaVu intégrée, voir plus bas)
+│   └── utilities/
+│       ├── build.rs            Découverte automatique des modules
+│       └── src/modules/        ← un fichier (ou un dossier) par utilitaire
+│           ├── video_downloader/   Exemple d'utilitaire en plusieurs fichiers
+│           ├── disk_tools/         Empreintes, espace disque, fichiers temporaires, doublons (parcours sûr commun)
+│           ├── startup_manager/    Programmes lancés au démarrage (Linux : .desktop ; Windows : registre)
+│           ├── security_audit/     Audit de sécurité (lecture seule) : contrôles Windows / Linux, ports, faux système de test
+│           ├── machine_info.rs     Fiche de la machine (un utilitaire = un seul fichier)
+│           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
+├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
+│   ├── tauri.conf.json         Nom, fenêtre, sécurité, formats d'installeurs
+│   ├── capabilities/           Permissions de la fenêtre
+│   ├── icons/                  Icônes générées depuis le logo (Windows, macOS, Linux)
+│   └── installer/              Bandeaux de l'assistant d'installation Windows
+├── ui/                         Interface graphique (aucune étape de build)
+│   ├── index.html
+│   ├── css/style.css           Thèmes clair / sombre / contraste élevé
+│   ├── img/logo.svg            Logo affiché en haut à gauche
+│   └── js/                     app.js (interface), theme.js (thèmes)
+├── docs/                       Documentation détaillée (installation, utilisation, outils, développement)
+├── logos/                      12 propositions de logo (SVG et PNG) ; le n° 9 est utilisé
+├── scripts/                    set-logo.mjs (changer de logo), installer-images.py (bandeaux)
+├── .github/workflows/build.yml Compilation Windows, Linux et macOS
+├── CHANGELOG.md                Journal des modifications
+└── CLAUDE.md                   Rappel de la règle de mise à jour du README
+```
+
+## Liste des identifiants des utilitaires
+
+| Identifiant | Nom | Catégorie | Rôle |
+|---|---|---|---|
+| `video_downloader` | Téléchargeur de vidéo | Internet | Télécharge une vidéo depuis un lien, avec barre d'avancement (voir ci-dessous) |
+| `network_scanner` | Scanner de réseau | Réseau | Liste les machines allumées d'un réseau (`192.168.1.0/24`), avec nom et adresse MAC |
+| `port_scanner` | Scanner de ports | Réseau | Teste les ports TCP d'une machine (de quelques ports aux 65 535) et liste les ports ouverts |
+| `connection_info` | Informations sur ma connexion | Réseau | Cartes réseau, passerelle, serveurs DNS, adresse publique |
+| `dns_test` | Test DNS | Réseau | Compare réponse et vitesse de plusieurs serveurs DNS (détecte un blocage Pi-hole) |
+| `latency_test` | Test de latence et de débit | Réseau | Latence TCP (min, moyenne, max, instabilité, pertes) et débit descendant |
+| `traceroute` | Traceroute | Réseau | Chemin jusqu'à un site, saut par saut |
+| `wake_on_lan` | Wake-on-LAN | Réseau | Allume un PC du réseau avec son adresse MAC |
+| `program_uninstaller` | Désinstalleur de programmes | Système | Désinstalle un programme puis cherche et supprime ses restes (Windows uniquement, voir ci-dessous) |
+| `machine_info` | Fiche de la machine | Système | Système, processeur, mémoire, disques et place libre, températures |
+| `startup_manager` | Gestionnaire de démarrage | Système | Désactive / réactive les programmes lancés à l'ouverture de session (Windows et Linux) |
+| `security_audit` | Audit de sécurité | Sécurité | Contrôle pare-feu, antivirus, chiffrement, accès à distance, ports ouverts… et explique comment corriger (lecture seule) |
+| `file_hash` | Vérificateur d'intégrité de fichier | Fichiers | SHA-256, SHA-1, MD5 d'un fichier, comparés à l'empreinte publiée |
+| `disk_usage` | Analyseur d'espace disque | Fichiers | Ce qui occupe la place dans un dossier, du plus gros au plus petit |
+| `temp_cleaner` | Nettoyeur de fichiers temporaires | Fichiers | Liste et supprime caches et fichiers temporaires anciens |
+| `duplicates` | Détecteur de doublons | Fichiers | Trouve les fichiers identiques et supprime les copies en trop |
+| `translator` | Traducteur | Texte | Traduit un texte entre plus de 60 langues, avec détection de la langue d'origine (internet requis) |
+
+**Règle de travail** : aucun utilitaire n'est ajouté sans l'accord préalable de l'utilisateur (voir `CLAUDE.md`).
+
+## Ajouter un utilitaire
+
+1. Créer `crates/utilities/src/modules/mon_utilitaire.rs`
+   (lettres minuscules, chiffres et `_` ; un nom qui commence par `_` est ignoré).
+2. Y écrire le contenu ci-dessous.
+3. Compiler : l'utilitaire apparaît dans la liste, dans sa catégorie.
+
+```rust
+use multitool_core::{Field, Input, Output, Registry, Utility, UtilityError, UtilityInfo};
+
+struct Doubleur;
+
+impl Utility for Doubleur {
+    fn info(&self) -> UtilityInfo {
+        // identifiant unique, nom affiché, description, catégorie (regroupement dans la liste)
+        UtilityInfo::new("doubleur", "Doubleur", "Multiplie un nombre par deux.", "Calcul")
+    }
+
+    fn fields(&self) -> Vec<Field> {
+        vec![Field::number("n", "Nombre")]
+    }
+
+    fn run(&self, input: &Input) -> Result<Output, UtilityError> {
+        let n = input
+            .number("n")
+            .ok_or_else(|| UtilityError::InvalidInput("Saisissez un nombre.".into()))?;
+        Ok(Output::table(vec![("Résultat", (n * 2.0).to_string())]))
+    }
+}
+
+pub fn register(registry: &mut Registry) {
+    registry.register(Box::new(Doubleur));
+}
+```
+
+Un fichier peut enregistrer plusieurs utilitaires (plusieurs appels à `registry.register`).
+Un utilitaire plus gros peut vivre dans un dossier `modules/mon_utilitaire/mod.rs`.
+
+### Types de champs
+
+| Constructeur | Composant affiché | Lecture dans `run` |
+|---|---|---|
+| `Field::text(id, libellé)` | Ligne de texte | `input.string("id")` |
+| `Field::textarea(id, libellé)` | Zone de texte multiligne | `input.string("id")` |
+| `Field::number(id, libellé)` | Nombre (`.range(min, max)` pour borner) | `input.number("id")` |
+| `Field::select(id, libellé, &[(valeur, texte)])` | Liste de choix | `input.string("id")` |
+| `Field::checkbox(id, libellé)` | Case à cocher | `input.bool("id")` |
+| `Field::folder(id, libellé)` | Dossier : saisie + bouton « Parcourir… » (Téléchargements par défaut) | `input.string("id")` |
+| `Field::file(id, libellé)` | Fichier : saisie + bouton « Parcourir… » (choix d'un fichier) | `input.string("id")` |
+
+Options chaînables : `.placeholder("…")`, `.default_value(json!(…))`, `.optional()`.
+
+### Bouton à côté d'un champ
+
+`Field::text(…).with_action("id_action", "Libellé du bouton")` affiche un bouton à côté du champ. Au clic, l'interface appelle
+la méthode `field_action(&self, action, input)` de l'utilitaire (avec les valeurs actuelles du formulaire) et remplace la valeur du
+champ par `ActionOutcome { value, message }` ; le message s'affiche sous le champ et est annoncé aux lecteurs d'écran.
+Exemple : « Ajouter mes réseaux » du scanner de réseau.
+
+### Tableau à cocher et actions
+
+`Output::default().with_selection(selection)` affiche un tableau dont on coche des lignes, avec des boutons (`ResultAction`).
+`Selection::new("Titre", &["Col A", "Col B"])`, `selection.push(clé, cellules, coché)`, `selection.actions = vec![
+ResultAction::new("id", "Libellé").selecting(1, Some(1)).confirm("Question ({n} éléments) ?").danger()]`.
+Au clic, l'interface appelle `Utility::result_action(action, clés_cochées, contexte, saisies, progression)` qui renvoie un nouveau
+résultat. `selection.context` est un texte libre renvoyé tel quel (ex. le programme concerné). Les boutons se désactivent hors des
+bornes `min`/`max`, l'état des cases est gardé avec la mémoire de session, et la boîte de confirmation est intégrée à l'interface
+(accessible, focus sur « Annuler »). Le contenu du tableau part aussi dans l'export PDF et la copie.
+
+### Types de résultats
+
+- `Output::text("…")` : texte affiché dans l'afficheur (police à chasse fixe).
+- `Output::table(vec![("libellé", "valeur"), …])` : lignes libellé / valeur.
+- `Grid::new(&["Colonne A", "Colonne B"])` puis `grid.push(vec![…])` et `output.with_grid(grid)` : tableau à colonnes (liste de machines, de ports…). Les lignes restent toujours rectangulaires. Se combine avec `Output::table(…)` et `.with_text(…)`.
+- En cas de problème de saisie : `Err(UtilityError::InvalidInput("message clair"))`. Le message est affiché tel quel.
+
+Les utilitaires s'exécutent hors du thread de l'interface : un calcul long ne fige pas la fenêtre.
+
+### Afficher une barre de progression
+
+Un utilitaire long implémente en plus `run_with_progress` (sa méthode `run` peut simplement l'appeler avec `&|_| {}`).
+Chaque appel à `progress(...)` met à jour la barre. Sans cette méthode, l'utilitaire fonctionne comme avant, sans barre.
+
+```rust
+use multitool_core::ProgressUpdate;
+
+fn run(&self, input: &Input) -> Result<Output, UtilityError> {
+    self.run_with_progress(input, &|_| {})
+}
+
+fn run_with_progress(
+    &self,
+    _input: &Input,
+    progress: &dyn Fn(ProgressUpdate),
+) -> Result<Output, UtilityError> {
+    for etape in 1..=10 {
+        // … travail …
+        progress(ProgressUpdate::new(etape as f64 / 10.0, format!("Étape {etape} sur 10")));
+    }
+    Ok(Output::text("Terminé"))
+}
+```
+
+- `ProgressUpdate::new(fraction, message)` : `fraction` va de 0.0 à 1.0 (borné automatiquement).
+- `ProgressUpdate::indeterminate(message)` : durée inconnue, barre sans pourcentage.
+- Limiter la fréquence des appels (environ 8 par seconde suffisent) : le téléchargeur de vidéo en donne un exemple.
+
+## Compiler et lancer
+
+### Prérequis
+
+- [Rust](https://rustup.rs) (version stable récente)
+- [Node.js](https://nodejs.org) 20 ou plus (uniquement pour l'outil `tauri`, l'interface n'a pas d'étape de build)
+- **Windows** : WebView2 (déjà présent sur Windows 11) et les outils de compilation C++ de Visual Studio
+- **Linux** : `libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
+- **macOS** : les outils en ligne de commande Xcode (`xcode-select --install`)
+
+### Commandes
+
+```bash
+npm install        # une seule fois
+npm run dev        # lance l'application en mode développement
+npm run build      # produit l'exécutable et les installeurs de la plateforme courante
+npm test           # tests du noyau et des utilitaires (sans dépendances système)
+```
+
+## Compilation Windows / Linux / macOS
+
+Un exécutable ne peut pas se compiler pour un autre système depuis le sien : chaque version est produite
+sur son propre système. Le workflow `.github/workflows/build.yml` le fait automatiquement sur GitHub
+(Windows en premier, puis Linux et macOS), à chaque envoi de code, sur les trois systèmes en parallèle.
+
+| Système | Fichiers produits |
+|---|---|
+| Windows | Installateur `Multitool_<version>_x64-setup.exe` (voir [Installer sur Windows](installation.md#installer-sur-windows)) |
+| Linux | `.AppImage`, `.deb`, `.rpm` |
+| macOS | `.dmg` (processeurs Intel et Apple, version universelle) |
+
+Les fichiers se récupèrent dans l'onglet **Actions** du dépôt GitHub, rubrique *Artifacts*
+de l'exécution (`multitool-windows`, `multitool-linux`, `multitool-macos`).
+On peut aussi lancer la compilation à la main (bouton « Run workflow »).
+
+Pour ne compiler que Windows pour l'instant, supprimer les blocs `linux` et `macos` de la matrice
+dans `.github/workflows/build.yml`.
+
+Les versions macOS ne sont pas signées : voir [Installer sur macOS](installation.md#installer-sur-macos) pour l'ouvrir la première fois.
+De même, Windows peut afficher un avertissement SmartScreen tant que l'exécutable n'est pas signé.
+
+## Installateur Windows
+
+Le fichier distribué est un installateur unique : **`Multitool_<version>_x64-setup.exe`** (le numéro suit la
+version écrite dans `src-tauri/tauri.conf.json`). Réglages dans `bundle.windows.nsis` de ce fichier :
+
+- assistant d'installation **en français**, sans choix de langue ;
+- installation **pour l'utilisateur courant** : aucun droit administrateur n'est demandé ;
+- logo du programme et de l'installateur, bandeaux de l'assistant (`src-tauri/installer/sidebar.bmp` et `header.bmp`) ;
+- WebView2, le composant d'affichage de l'application, est déjà présent sous Windows 11. Sous Windows 10,
+  l'installateur le télécharge si besoin (connexion internet nécessaire à ce moment-là).
+
+**Obtenir le `.exe`** : il doit être compilé sous Windows ; deux façons de faire.
+
+1. **Avec GitHub, sans rien installer sur votre PC.** Envoyer le projet sur un dépôt GitHub, puis onglet *Actions*,
+   « Compilation », bouton *Run workflow* : le fichier est dans l'artefact `multitool-windows`. En publiant une
+   étiquette de version (`git tag v0.1.0` puis `git push --tags`), le fichier est en plus joint à une
+   *version* GitHub, avec un lien de téléchargement direct.
+2. **Sur un PC Windows.** Installer [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 20 ou plus et les outils
+   de compilation C++ de Visual Studio, puis, dans le dossier du projet :
+
+   ```bash
+   npm install
+   npm run build -- --bundles nsis
+   ```
+
+   Le fichier est produit dans `target\release\bundle\nsis\`.
+
+## Logo
+
+Logo actuel : le **n° 9, « outils croisés »** (clé à fourche et tournevis), `logos/09-outils-croises.svg`.
+Il est utilisé pour l'icône du programme (Windows, macOS, Linux), l'installateur et le coin haut gauche de l'interface.
+
+Douze propositions sont rangées dans `logos/` (un SVG modifiable et un PNG chacune). La planche
+`logos/planche-des-logos.png` les montre toutes :
+
+| N° | Nom | Idée |
+|---|---|---|
+| 1 | `01-canif` | Éventail de quatre lames, comme un couteau multifonction |
+| 2 | `02-quadrille` | Quatre carrés (premier logo du projet) |
+| 3 | `03-ecrou` | Écrou hexagonal et son filetage |
+| 4 | `04-monogramme` | Lettre M massive avec un point d'ambre |
+| 5 | `05-engrenage` | Engrenage à huit dents |
+| 6 | `06-mallette` | Boîte à outils |
+| 7 | `07-hub` | Un centre relié à six utilitaires de couleurs différentes |
+| 8 | `08-cube` | Cube modulaire en trois faces |
+| 9 | `09-outils-croises` | Clé à fourche et tournevis croisés (**retenu**) |
+| 10 | `10-tiroirs` | Meuble à trois tiroirs, un par famille d'utilitaires |
+| 11 | `11-vis` | Tête de vis à fente |
+| 12 | `12-arches` | Un « m » dessiné comme trois poignées |
+
+**Changer de logo** (n'importe quel SVG carré convient, y compris un dessin personnel) :
+
+```bash
+npm run logo -- logos/05-engrenage.svg   # icônes de l'application + logo de l'interface
+python scripts/installer-images.py       # bandeaux de l'installateur (Python 3 + Pillow)
+```
+
+Puis recompiler. `npm run logo` recrée tous les formats d'icônes (`.ico` Windows de 16 à 256 px, `.icns` macOS, PNG).
+Le second script s'appuie sur l'icône que le premier vient de produire : toujours les lancer dans cet ordre.
+
+## Tests
+
+`cargo test` vérifie :
+
+- le registre (exécution, identifiant inconnu, identifiants en double) ;
+- chaque utilitaire (cas normaux, accents, saisies invalides) ;
+- que tous les utilitaires déclarent des métadonnées valides (identifiant correct, champs sans doublon) ;
+- la progression (ordre des mises à jour, valeurs bornées, utilitaires sans progression) et le champ dossier ;
+- le téléchargeur de vidéo, contre un serveur HTTP local lancé par les tests (téléchargement et progression,
+  redirection, page web, lien introuvable, serveur injoignable, noms de fichiers dangereux, fichiers déjà présents)
+  et un faux yt-dlp ; un essai avec le vrai yt-dlp est lancé en plus quand il est installé.
+  Aucun accès à internet n'est nécessaire ;
+- les scanners : lecture des réseaux (CIDR, plages, listes, limites), des ports et de la table ARP (formats Linux, macOS et Windows),
+  détection d'une machine et de ports ouverts / fermés avec bannière contre des serveurs locaux, balayage des 65 535 ports,
+  refus des adresses publiques sans autorisation, progression jusqu'à 100 % ;
+- le tableau de résultats du noyau (`Grid`, compatibilité avec les anciens résultats) ;
+- le désinstalleur (voir sa section) ;
+- les outils de diagnostic réseau (voir leur section) ;
+- l'audit de sécurité (voir sa section) ;
+- les outils disque, la fiche de la machine et le gestionnaire de démarrage (voir leurs sections).

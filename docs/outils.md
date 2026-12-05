@@ -1,0 +1,249 @@
+# Détail des outils
+
+Pour chaque outil : ce qu'il fait, ses limites et ce qui a été vérifié (ou non) pendant le développement. Retour à l'[accueil](../README.md).
+
+**Sommaire**
+
+- [Téléchargeur de vidéo](#téléchargeur-de-vidéo)
+- [Scanner de réseau et scanner de ports](#scanner-de-réseau-et-scanner-de-ports)
+- [Outils de diagnostic réseau](#outils-de-diagnostic-réseau)
+- [Outils disque](#outils-disque)
+- [Audit de sécurité](#audit-de-sécurité)
+- [Fiche de la machine et gestionnaire de démarrage](#fiche-de-la-machine-et-gestionnaire-de-démarrage)
+- [Désinstalleur de programmes](#désinstalleur-de-programmes)
+- [Traducteur](#traducteur)
+
+## Téléchargeur de vidéo
+
+Formulaire : **lien de la vidéo**, **dossier de destination** (bouton « Parcourir… », dossier Téléchargements proposé la
+première fois, puis le dernier dossier utilisé) et **qualité maximale** (utilisée pour les sites vidéo seulement).
+
+Le moteur est choisi automatiquement :
+
+| Lien | Moteur | Prérequis |
+|---|---|---|
+| Fichier direct (`.mp4`, `.webm`, `.mkv`…) | Téléchargement intégré à Multitool | Aucun |
+| Page d'un site vidéo (YouTube, etc.) | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | yt-dlp installé |
+
+**Installer yt-dlp** (seulement pour les pages de sites vidéo) : Windows `winget install yt-dlp`,
+macOS `brew install yt-dlp`, Linux `pip install yt-dlp`. Multitool le cherche dans cet ordre : la variable
+d'environnement `MULTITOOL_YTDLP`, le dossier de l'application (on peut y déposer `yt-dlp.exe`), puis le `PATH`.
+**ffmpeg** est facultatif : s'il est présent (même emplacements), la meilleure qualité est assemblée (image + son
+séparés) ; sinon seuls les formats en un seul fichier sont demandés.
+
+Comportement :
+
+- La barre indique le pourcentage, la taille téléchargée, la vitesse et le temps restant. Si le serveur n'annonce pas
+  la taille, la barre devient « En cours » sans pourcentage.
+- Le fichier est écrit en `.part` puis renommé à la fin : une vidéo incomplète n'a jamais l'air d'une vidéo valide,
+  et le `.part` est supprimé en cas d'échec.
+- Un fichier existant n'est jamais écrasé : le nouveau devient `video (1).mp4`, `video (2).mp4`…
+- Les noms de fichiers sont rendus valides sur Windows, macOS et Linux et ne peuvent pas sortir du dossier choisi.
+- Le dossier de destination est créé s'il n'existe pas.
+- Lien introuvable (erreur 404 ou 410) : message « Lien introuvable » sans passer par yt-dlp. Autres erreurs du
+  serveur (403, 429…) : yt-dlp prend le relais s'il est installé.
+- Limite connue : il n'y a pas encore de bouton d'annulation.
+
+Ne téléchargez que des vidéos que vous avez le droit de copier, dans le respect des conditions des sites concernés.
+
+## Scanner de réseau et scanner de ports
+
+Les deux outils vivent dans `crates/utilities/src/modules/network_tools/` (un dossier, deux utilitaires) et fonctionnent
+**sans droits administrateur** : ils utilisent le `ping` du système, la table ARP et des connexions TCP ordinaires.
+Ils n'envoient donc pas de paquets bruts comme `nmap -sS` ; ils détectent moins de choses, mais n'exigent rien de spécial.
+
+**Scanner de réseau** (équivalent de `nmap -sn 192.168.1.0/24`)
+
+- Champ « Réseau ou adresses » : `192.168.1.0/24` (proposé par défaut pour le réseau de votre machine), plage `192.168.1.10-50`
+  ou `192.168.1.10-192.168.1.20`, adresse seule, nom de machine, ou plusieurs éléments séparés par des virgules / espaces.
+- Une machine est « active » si elle répond au `ping`, accepte **ou refuse** une connexion sur un port courant
+  (80, 443, 22, 445, 139, 135, 3389, 8080 : un refus prouve qu'elle est là), ou figure dans la table ARP.
+- Bouton **« Ajouter mes réseaux »** (à côté du champ) : lit les cartes réseau de la machine (Ethernet, Wi-Fi, VPN…) et ajoute
+  leur réseau au champ (`192.168.1.0/24, 10.8.0.0/22`). Ce que vous aviez déjà écrit est conservé, un réseau déjà présent
+  n'est pas ajouté deux fois, et le message sous le champ dit ce qui a été ajouté et sur quelle interface. Sont ignorés :
+  boucle locale (127.x), adresses automatiques 169.254.x, liaisons /32. Un réseau plus grand que le maximum de 4096 machines
+  est ramené au /24 de votre machine. Aucun paquet n'est envoyé : on lit seulement la liste des interfaces du système
+  (crate `if-addrs`, code dans `local_networks.rs`).
+- Résultat : tableau Adresse IP, Nom (recherche inverse, désactivable), Adresse MAC, Détectée par.
+- Limites : 4096 machines par scan (un /20) ; IPv4 uniquement ; les adresses MAC ne sont visibles que sur le réseau local ;
+  une machine dont le pare-feu bloque tout peut ne pas apparaître ; la table ARP peut garder quelques machines éteintes depuis peu.
+
+**Scanner de ports**
+
+- Champs : adresse IP ou nom de la machine, ports (`1-1024` par défaut, `22,80,443`, `20-25,80` ou `tous` pour 1 à 65 535),
+  délai d'attente par port (600 ms par défaut).
+- Verdict par port : ouvert (connexion acceptée), fermé (refus immédiat), sans réponse (pare-feu ou machine éteinte).
+  Résultat : récapitulatif (testés, ouverts, fermés, sans réponse, durée) et tableau Port, Service, Aperçu
+  (première ligne annoncée par le service, ex. `SSH-2.0-OpenSSH…`).
+- Durée : un scan complet des 65 535 ports est instantané sur sa propre machine, mais peut durer plusieurs minutes sur une machine
+  qui ne répond pas (délai × ports ÷ 128 connexions simultanées) ; la barre d'avancement montre où l'on en est.
+  Il n'y a pas encore de bouton pour annuler un traitement en cours.
+
+**Autorisation** : scanner un réseau ou une machine qui ne vous appartient pas peut être illégal. Pour toute adresse hors réseau privé
+(hors 10.x, 172.16-31.x, 192.168.x, 127.x, 169.254.x), la case « J'ai l'autorisation… » doit être cochée, sinon le scan est refusé.
+
+Le tableau des résultats (`Output::with_grid`) s'affiche en pleine largeur sous le formulaire ; « Copier le résultat » le copie
+séparé par des tabulations, prêt à coller dans un tableur.
+
+## Outils de diagnostic réseau
+
+Cinq utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans droits administrateur**.
+
+- **Informations sur ma connexion** : nom de la machine, passerelle (box ou routeur), serveurs DNS, adresse publique, et la liste des
+  cartes réseau (adresse, masque, type : privée, publique, automatique, boucle locale). Passerelle lue dans `/proc/net/route`,
+  `route print -4` (Windows) ou `route -n get default` (macOS) ; DNS dans `/etc/resolv.conf` ou par PowerShell
+  (`Get-DnsClientServerAddress`). L'adresse publique interroge `api.ipify.org` : la case est cochée par défaut, décochez-la pour ne
+  contacter aucun site.
+- **Test DNS** : demande l'adresse d'un nom de site à votre serveur (champ facultatif, ex. votre Pi-hole), aux DNS de la machine
+  et à Cloudflare, Google, Quad9, OpenDNS, et compare réponses et temps. Un serveur qui répond `0.0.0.0` ou « inconnu » alors que
+  les autres trouvent le site est signalé « Bloqué ». La requête DNS (UDP, type A) est écrite à la main, sans dépendance.
+- **Test de latence et de débit** : connexions TCP (port 443) vers Cloudflare, Google DNS, Google, Wikipédia et un serveur de votre
+  choix ; min, moyenne, max, instabilité, pertes, verdict. Ce n'est pas un `ping` (qui demanderait des droits ou l'analyse d'une
+  sortie traduite). Case facultative « débit descendant » : télécharge jusqu'à 25 Mo (15 s au plus) depuis Cloudflare ; le débit montant
+  n'est pas mesuré.
+- **Traceroute** : enveloppe de `tracert` (Windows), `traceroute` ou `tracepath` (Linux, macOS). Seuls les nombres et adresses sont lus,
+  donc la langue du système n'a pas d'importance. Le nom saisi ne peut jamais devenir une option de la commande.
+- **Wake-on-LAN** : paquet magique (6 × `FF` puis 16 fois l'adresse MAC, envoyé 3 fois en UDP) vers l'adresse de diffusion et le port
+  choisis (255.255.255.255 et 9 par défaut). Accepte `AA:BB:CC:DD:EE:FF`, `aa-bb-…`, `aabb.ccdd.eeff`. La machine doit avoir
+  Wake-on-LAN activé (BIOS et carte réseau) ; l'outil ne peut pas savoir si elle a démarré.
+
+Tests : lecteurs de passerelle et de DNS sur des sorties réelles des trois systèmes, requête DNS contre un faux serveur UDP (réponses
+compressées, NXDOMAIN, silence, paquets étrangers ou tronqués), latence et débit contre des serveurs locaux, paquet magique reçu par
+une vraie socket, lecture de lignes de `tracert`, `traceroute` et `tracepath`. Dans l'application réelle : un faux Pi-hole, un serveur
+TCP et un récepteur Wake-on-LAN locaux. **Non vérifié ici** : les services externes (api.ipify.org, Cloudflare, DNS publics, pas
+d'accès sortant depuis le poste de développement), `tracert` sous Windows et PowerShell pour les DNS.
+
+## Outils disque
+
+Quatre utilitaires dans `crates/utilities/src/modules/disk_tools/`, **sans droits administrateur**. Ils partagent `walk.rs`, un parcours
+de dossiers qui **ne suit jamais les liens symboliques ni les jonctions** (pas de boucle, pas de sortie du dossier choisi).
+
+- **Vérificateur d'intégrité de fichier** : champ « fichier » (saisie + « Parcourir… »), calcule SHA-256, SHA-1 et MD5 par blocs
+  (barre de progression). Si vous collez l'empreinte publiée par le site, le verdict est « IDENTIQUE » ou « DIFFÉRENT » (l'algorithme est
+  reconnu à la longueur ; espaces et majuscules ignorés).
+- **Analyseur d'espace disque** : taille de chaque sous-dossier et des fichiers directs, du plus gros au plus petit, et les 10 plus gros
+  fichiers. Boutons : « Ouvrir le dossier coché », « Dossier parent », « Actualiser ».
+- **Nettoyeur de fichiers temporaires** : emplacements fixes par système, cochés ou non selon le risque. Windows : `%TEMP%`,
+  `Windows\Temp`, miniatures, cache internet, rapports d'erreurs (cochés) ; caches de Chrome, Edge et Firefox (non cochés, à
+  fermer avant). Linux : `/tmp` et miniatures (cochés), `~/.cache` (non coché). macOS : journaux (coché), `~/Library/Caches` (non coché).
+  Ne retient que les **fichiers ordinaires modifiés il y a plus de N heures** (24 par défaut) : un fichier récent n'est jamais touché.
+  Le nom des emplacements vient d'une liste fermée, jamais de la saisie. Confirmation avant suppression, bilan en octets libérés.
+- **Détecteur de doublons** : regroupe par taille, puis par empreinte des 64 premiers Kio, puis par empreinte complète (SHA-256).
+  Vous cochez les copies à supprimer ; **la dernière copie d'un contenu n'est jamais supprimée** : à la suppression, chaque fichier
+  est recalculé et il doit exister un autre fichier identique non supprimé, sinon il est épargné et signalé.
+
+Tests : empreintes connues (`abc`, fichier vide), verdicts, tailles agrégées et liens ignorés, fichiers récents épargnés,
+emplacements hors liste refusés, doublons (contenus voisins mais différents, copie modifiée entre l'analyse et la suppression,
+« tout cocher » qui laisse un exemplaire). Dans l'application réelle (`e2e_disk.py`) : parcours complet des quatre outils.
+**Non vérifié ici** : les emplacements réels de Windows et de macOS (seul Linux a été exercé).
+
+## Audit de sécurité
+
+`crates/utilities/src/modules/security_audit/`. Contrôle la configuration de la machine **en lecture seule** : rien n'est modifié,
+rien n'est envoyé sur internet. Chaque point faible est affiché avec sa gravité (Critique, Élevée, Moyenne, Faible), un constat et
+**la marche à suivre pour le corriger** ; l'outil ne corrige rien lui-même, pour qu'aucun réglage ne change sans que vous le décidiez.
+Résultat exportable en PDF. Case « Afficher aussi les contrôles réussis ».
+
+- **Windows** (un script PowerShell en lecture seule, `windows.rs`) : protection en temps réel et définitions de Defender, pare-feu
+  (domaine, privé, public), UAC, SMBv1, Bureau à distance et NLA, compte Invité, ouverture de session automatique, Secure Boot, âge de
+  la dernière mise à jour, BitLocker.
+- **Linux** (`linux.rs`) : ASLR, pare-feu (ufw, firewalld), SSH (connexion root, mots de passe, y compris `sshd_config.d`), comptes
+  sans mot de passe, droits de `/etc/shadow` et `/etc/passwd`, redémarrage en attente.
+- **Tous les systèmes** (`ports.rs`) : ports TCP en écoute sur toutes les interfaces (liste de services risqués : Telnet, FTP, SMB,
+  RDP, VNC, bases de données, Redis, Docker non chiffré…). Lu dans `/proc/net/tcp`, `netstat -ano` (indépendant de la langue) ou
+  `netstat -an` (macOS). Sous macOS, seuls les ports sont contrôlés.
+- **« Non vérifié »** : le système n'a pas répondu (souvent faute de droits administrateur). Ce n'est jamais présenté comme « Conforme ».
+
+Limites : ce n'est ni un antivirus ni un scanner de vulnérabilités logicielles (pas de recherche de CVE dans les programmes installés) ;
+il vérifie des réglages courants. Les contrôles se testent avec un faux système (`host.rs`) : mêmes tests sur n'importe quel OS.
+
+Tests : 16 (chaque contrôle en version défaillante, saine et « non vérifiée », lecture des ports sur des sorties réelles Linux / Windows
+en français / macOS, ordre et filtrage du rapport, correction fournie pour chaque problème, `sshd_config.d`). Dans l'application
+réelle (`e2e_audit.py`) : liste, rapport, case des contrôles réussis. **Non vérifié ici** : le script PowerShell sur un vrai Windows
+(syntaxe et sorties des commandes `Get-MpComputerStatus`, `Get-NetFirewallProfile`, etc.), et tout contrôle sous macOS.
+
+## Fiche de la machine et gestionnaire de démarrage
+
+- **Fiche de la machine** (`machine_info.rs`, bibliothèque `sysinfo`) : nom, système et version, noyau, architecture, durée depuis
+  le démarrage, processeur (modèle, cœurs physiques et logiques, fréquence), mémoire et mémoire d'échange, tableau des disques (type,
+  système de fichiers, total, libre, occupé) et températures quand le système les expose (rarement sous Windows). Exportable en PDF.
+- **Gestionnaire de démarrage** (`startup_manager/`) : tableau à cocher des programmes lancés à l'ouverture de session, boutons
+  « Désactiver au démarrage », « Réactiver au démarrage », « Actualiser ». **Rien n'est supprimé**, on change un interrupteur ;
+  les changements valent à la prochaine ouverture de session. Non proposé sous macOS.
+  - *Linux* : fichiers `.desktop` de `~/.config/autostart` et de `$XDG_CONFIG_DIRS/autostart` (`/etc/xdg`). Désactiver écrit
+    `Hidden=true` (et `X-GNOME-Autostart-enabled=false` s'il existe) ; pour une entrée du système, une copie est créée chez
+    l'utilisateur, le fichier du système n'est jamais modifié. Les noms de fichier avec `/` ou `..` sont refusés.
+  - *Windows* : clés `Run` (HKCU, HKLM, HKLM 32 bits) et dossiers Démarrage (utilisateur et tous). L'état est écrit dans
+    `...\Explorer\StartupApproved\<Run|Run32|StartupFolder>` (valeur binaire de 12 octets, premier octet 2 = actif, 3 = désactivé
+    + date), comme le Gestionnaire des tâches ; la commande elle-même n'est pas touchée. Les entrées de HKLM demandent les droits
+    administrateur : l'erreur est affichée sans bloquer les autres lignes.
+
+Tests : 2 tests de la fiche (dont un sur la vraie machine), 10 du gestionnaire (fichiers `.desktop`, entrée système surchargée sans être
+modifiée, indicateur GNOME, insertion avant une autre section, noms dangereux, échecs partiels). Dans l'application réelle
+(`e2e_startup.py`, vrai dossier `autostart`) : désactivation, réactivation, fichier système intact. **Non vérifié ici** : tout le côté
+Windows (registre `StartupApproved`), qui n'est compilé que par la CI.
+
+## Désinstalleur de programmes
+
+Équivalent de Revo Uninstaller, dans `crates/utilities/src/modules/program_uninstaller/`. **Windows uniquement** : il n'apparaît
+pas dans la liste sous Linux et macOS (pas de registre).
+
+**Utilisation**
+
+1. Choisissez « Choisir un programme installé » (le champ « Nom du programme » filtre la liste), cliquez sur Exécuter : la liste
+   des programmes s'affiche avec des cases à cocher (nom, éditeur, version, taille).
+2. Cochez **un** programme puis « Désinstaller puis chercher les restes » : après confirmation, le désinstalleur du programme
+   s'ouvre dans sa propre fenêtre (avec l'éventuelle demande d'autorisation de Windows) et Multitool attend sa fin.
+   « Chercher les restes seulement » saute la désinstallation (programme déjà retiré à la main, entrée cassée).
+3. Les restes trouvés s'affichent : type (dossier, fichier, clé de registre), emplacement, taille, correspondance.
+   « Élevée » (nom identique, dossier d'installation, entrée de désinstallation) est **cochée d'office** ; « À vérifier »
+   (nom voisin, ex. `FooEditorPro` pour `Foo Editor`) est **décochée** : regardez avant de cocher.
+4. « Supprimer définitivement la sélection » : confirmation chiffrée (le choix par défaut est « Annuler »), puis suppression
+   **sans passer par la corbeille**. Un bilan indique ce qui est supprimé ou refusé et l'espace libéré.
+5. Pour un programme **déjà désinstallé** depuis longtemps : choisissez « Chercher les restes d'un programme déjà désinstallé »
+   et saisissez son nom (3 lettres au moins). « Chercher de nouveau » relance la recherche (utile si le désinstalleur du programme
+   s'est relancé à part et n'avait pas fini).
+
+**Où il cherche** : dossiers directs de Program Files (32 et 64 bits), ProgramData, AppData (Roaming, Local, LocalLow, Local\Programs,
+Temp), menu Démarrer (utilisateur et commun) et Bureau ; dans le registre `HKCU\SOFTWARE`, `HKLM\SOFTWARE` et `WOW6432Node`
+(clé du programme, ou `Éditeur\Programme`), et l'entrée de la liste des programmes si elle subsiste. Ne sont **pas** cherchés :
+services, tâches planifiées, pilotes, associations de fichiers, Documents.
+
+**Garde-fous** (le logiciel touche à des fichiers : tout est fait pour qu'il ne puisse pas supprimer autre chose)
+
+- On ne supprime **que ce que la recherche vient de trouver** : à la suppression, la recherche est refaite et chaque élément demandé
+  doit encore y figurer, sinon il est ignoré (« n'est plus présent ou ne correspond plus »).
+- Jamais un dossier racine (AppData, Program Files…), jamais hors des dossiers fouillés, jamais de chemin avec `..`.
+  Un dossier d'installation personnalisé (`D:\Jeux\Foo`) n'est accepté que s'il est enregistré par le programme lui-même.
+- Registre : jamais une racine, `Microsoft`, `Classes`, `Policies`, ni une clé hors de `SOFTWARE`. Chaque clé est **exportée en
+  `.reg`** avant suppression (dans `%LOCALAPPDATA%\Multitool\Sauvegardes du registre\`) ; si la sauvegarde échoue, la clé est conservée.
+  Pour restaurer : double-clic sur le fichier `.reg`.
+- Noms trop courts (moins de 3 lettres) ou génériques (`Microsoft`, `Java`, `Intel`, dossier de l'éditeur…) : jamais proposés par
+  ressemblance.
+- Un lien symbolique ou une jonction est supprimé lui-même, sans suivre sa cible.
+- Supprimer des clés `HKLM` ou des dossiers protégés demande de lancer Multitool en administrateur ; sinon l'élément est signalé
+  « accès refusé » et conservé.
+
+**Tests** : la logique passe par deux interfaces (`RegistryApi` et `System`) ; les tests utilisent un faux système en dossier
+temporaire (flux complet liste → désinstallation → restes → suppression, voisins intacts, requêtes hors recherche refusées,
+clés protégées). La compilation avec `--features uninstaller-fixture` (jamais activée dans les installateurs) permet de lancer
+l'application réelle sous Linux sur ce faux système, pour tester l'interface de bout en bout. Le code qui lit le vrai registre
+(`system/windows.rs`, crate `winreg`) ne peut être vérifié que par la compilation GitHub : il n'a pas été essayé sur un vrai Windows.
+
+## Traducteur
+
+Dossier `crates/utilities/src/modules/translator/`. Traduit un texte entre **65 langues**, des plus parlées au monde
+(anglais, chinois mandarin, hindi, espagnol, français, arabe, bengali, portugais, russe, ourdou, indonésien, allemand, japonais…)
+à des langues moins répandues (liste dans `languages.rs`, classée par nombre de locuteurs).
+
+- Champs : texte, langue d'origine (« Détecter la langue » par défaut), langue de destination (français par défaut),
+  adresse e-mail facultative.
+- **Service utilisé** : [MyMemory](https://mymemory.translated.net), gratuit, sans compte ni clé. **Internet est nécessaire** et le texte
+  saisi est envoyé à ce service. D'après sa documentation, la limite gratuite est de l'ordre de quelques milliers de caractères par jour
+  sans adresse e-mail, et nettement plus haute en en indiquant une (champ facultatif) ; quand elle est atteinte, un message l'explique.
+  La qualité est correcte pour des phrases courantes, moins bonne que les grands services payants.
+- Les textes jusqu'à 10 000 caractères sont découpés en morceaux de 450 octets (limite du service), coupés entre les phrases ;
+  la mise en page (sauts de ligne, espaces) est conservée et la barre de progression indique « partie N sur M ».
+- Pour les essais, la variable d'environnement `MULTITOOL_TRANSLATE_URL` remplace l'adresse du service.
+- **Non vérifié** : un appel réel au service MyMemory (le poste de développement n'a pas accès à internet en dehors de quelques sites) ;
+  le format des réponses est celui de sa documentation et testé contre un faux serveur local.
