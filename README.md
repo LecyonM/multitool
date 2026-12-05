@@ -1,122 +1,258 @@
 # Multitool
 
-Logiciel de bureau regroupant plusieurs utilitaires dans une seule interface.
-Écrit en Rust avec [Tauri 2](https://tauri.app) : un exécutable léger, compilable pour Windows, Linux et macOS.
+<p align="center"><img src="ui/img/logo.svg" alt="Logo de Multitool" width="110"></p>
 
-> **Règle de maintenance** : ce README est mis à jour à chaque nouvelle tâche ou modification du code.
-> Chaque changement ajoute une entrée datée dans le [journal des modifications](#journal-des-modifications),
-> et les sections concernées (architecture, utilitaires disponibles, etc.) sont corrigées dans la foulée.
+**Multitool** regroupe dans une seule application de bureau plusieurs utilitaires du quotidien : réseau, fichiers, système, sécurité, traduction et téléchargement de vidéo. Elle est conçue pour **Windows, Linux et macOS** ; Windows est la cible principale, mais les essais réels ont surtout été faits sous Linux (voir les limites indiquées dans chaque section).
+
+- Interface graphique simple, avec thème clair, sombre et un **mode contraste élevé** intégré.
+- Chaque résultat peut être copié ou **exporté en PDF** ; chaque outil garde en mémoire ses dernières exécutions tant que le logiciel est ouvert.
+- Écrit en Rust avec [Tauri 2](https://tauri.app) : léger, sans service en arrière-plan. Les outils s'ajoutent en déposant un seul fichier (voir [Pour les développeurs](#pour-les-développeurs)).
 
 ## Sommaire
 
-- [Principe](#principe)
-- [Structure du projet](#structure-du-projet)
-- [Utilitaires disponibles](#utilitaires-disponibles)
-- [Scanner de réseau et scanner de ports](#scanner-de-réseau-et-scanner-de-ports)
-- [Outils disque](#outils-disque)
-- [Audit de sécurité](#audit-de-sécurité)
-- [Fiche de la machine et gestionnaire de démarrage](#fiche-de-la-machine-et-gestionnaire-de-démarrage)
-- [Traducteur](#traducteur)
-- [Exporter un résultat en PDF](#exporter-un-résultat-en-pdf)
-- [Ajouter un utilitaire](#ajouter-un-utilitaire)
-- [Interface et modes d'affichage](#interface-et-modes-daffichage)
-- [Logo](#logo)
-- [Compiler et lancer](#compiler-et-lancer)
-- [Compilation Windows / Linux / macOS](#compilation-windows--linux--macos)
-- [Installateur Windows](#installateur-windows)
-- [Installer sur Linux](#installer-sur-linux)
-- [Installer sur macOS](#installer-sur-macos)
-- [Tests](#tests)
+- [Les outils en un coup d'œil](#les-outils-en-un-coup-dœil)
+- [Installation](#installation)
+  - [Installer sur Windows](#installer-sur-windows)
+  - [Installer sur Linux](#installer-sur-linux)
+  - [Installer sur macOS](#installer-sur-macos)
+- [Utilisation](#utilisation)
+  - [Interface et modes d'affichage](#interface-et-modes-daffichage)
+  - [Exporter un résultat en PDF](#exporter-un-résultat-en-pdf)
+- [Détail des outils](#détail-des-outils)
+  - [Téléchargeur de vidéo](#téléchargeur-de-vidéo)
+  - [Scanner de réseau et scanner de ports](#scanner-de-réseau-et-scanner-de-ports)
+  - [Outils de diagnostic réseau](#outils-de-diagnostic-réseau)
+  - [Outils disque](#outils-disque)
+  - [Audit de sécurité](#audit-de-sécurité)
+  - [Fiche de la machine et gestionnaire de démarrage](#fiche-de-la-machine-et-gestionnaire-de-démarrage)
+  - [Désinstalleur de programmes](#désinstalleur-de-programmes)
+  - [Traducteur](#traducteur)
+- [Pour les développeurs](#pour-les-développeurs)
+  - [Principe](#principe)
+  - [Structure du projet](#structure-du-projet)
+  - [Liste des identifiants des utilitaires](#liste-des-identifiants-des-utilitaires)
+  - [Ajouter un utilitaire](#ajouter-un-utilitaire)
+  - [Compiler et lancer](#compiler-et-lancer)
+  - [Compilation Windows / Linux / macOS](#compilation-windows--linux--macos)
+  - [Logo](#logo)
+  - [Tests](#tests)
 - [Journal des modifications](#journal-des-modifications)
 
-## Principe
+## Les outils en un coup d'œil
 
-Chaque utilitaire est un fichier Rust indépendant qui **déclare** :
+Cliquez sur le nom d'un outil pour lire sa description détaillée. « Tous » = Windows, Linux et macOS.
 
-1. ses informations (nom, description, catégorie) ;
-2. ses champs de saisie (texte, nombre, liste de choix, case à cocher, dossier) ;
-3. ce qu'il fait quand on clique sur « Exécuter » ; s'il est long, il peut aussi signaler son **avancement**
-   et l'interface affiche alors une barre de progression.
+**Réseau**
 
-L'interface graphique n'est pas écrite à la main pour chaque utilitaire : elle se construit toute seule
-à partir de ces déclarations. Ajouter un utilitaire ne demande donc **ni modification de l'interface,
-ni modification de la configuration de compilation**. Il suffit de déposer un fichier.
+| Outil | Ce qu'il fait | Systèmes |
+|---|---|---|
+| [Scanner de réseau](#scanner-de-réseau-et-scanner-de-ports) | Liste les machines allumées d'un réseau (`192.168.1.0/24`), avec nom et adresse MAC | Tous |
+| [Scanner de ports](#scanner-de-réseau-et-scanner-de-ports) | Teste les ports TCP d'une machine (de quelques ports aux 65 535) et liste les ports ouverts | Tous |
+| [Informations sur ma connexion](#outils-de-diagnostic-réseau) | Cartes réseau, passerelle, serveurs DNS, adresse publique | Tous |
+| [Test DNS](#outils-de-diagnostic-réseau) | Compare réponse et vitesse de plusieurs serveurs DNS (détecte un blocage Pi-hole) | Tous |
+| [Test de latence et de débit](#outils-de-diagnostic-réseau) | Latence TCP (min, moyenne, max, instabilité, pertes) et débit descendant | Tous |
+| [Traceroute](#outils-de-diagnostic-réseau) | Chemin jusqu'à un site, saut par saut | Tous |
+| [Wake-on-LAN](#outils-de-diagnostic-réseau) | Allume un PC du réseau avec son adresse MAC | Tous |
 
-```
- ┌─────────────────────────┐   déclare champs + logique
- │ crates/utilities/       │◄───────────────────────────  un fichier par utilitaire
- │   src/modules/*.rs      │
- └───────────┬─────────────┘
-             │ découverts automatiquement à la compilation (build.rs)
- ┌───────────▼─────────────┐
- │ crates/core             │  contrat `Utility` + registre `Registry`
- └───────────┬─────────────┘
-             │ commandes `list_utilities` et `run_utility` (+ canal de progression)
- ┌───────────▼─────────────┐        ┌────────────────────────────┐
- │ src-tauri               │◄──────►│ ui/  (HTML, CSS, JS)       │
- │ fenêtre + commandes     │  IPC   │ formulaires générés        │
- └─────────────────────────┘        └────────────────────────────┘
-```
+**Fichiers**
 
-## Structure du projet
+| Outil | Ce qu'il fait | Systèmes |
+|---|---|---|
+| [Vérificateur d'intégrité de fichier](#outils-disque) | SHA-256, SHA-1, MD5 d'un fichier, comparés à l'empreinte publiée | Tous |
+| [Analyseur d'espace disque](#outils-disque) | Ce qui occupe la place dans un dossier, du plus gros au plus petit | Tous |
+| [Nettoyeur de fichiers temporaires](#outils-disque) | Liste et supprime caches et fichiers temporaires anciens | Tous |
+| [Détecteur de doublons](#outils-disque) | Trouve les fichiers identiques et supprime les copies en trop | Tous |
 
-```
-multitool/
-├── Cargo.toml                  Espace de travail Rust (4 crates)
-├── package.json                Outil de compilation Tauri (npm run dev / build)
-├── crates/
-│   ├── core/                   Contrat des utilitaires et registre (sans interface)
-│   ├── export/                 Export d'un résultat en PDF (police DejaVu intégrée, voir plus bas)
-│   └── utilities/
-│       ├── build.rs            Découverte automatique des modules
-│       └── src/modules/        ← un fichier (ou un dossier) par utilitaire
-│           ├── video_downloader/   Exemple d'utilitaire en plusieurs fichiers
-│           ├── disk_tools/         Empreintes, espace disque, fichiers temporaires, doublons (parcours sûr commun)
-│           ├── startup_manager/    Programmes lancés au démarrage (Linux : .desktop ; Windows : registre)
-│           ├── security_audit/     Audit de sécurité (lecture seule) : contrôles Windows / Linux, ports, faux système de test
-│           ├── machine_info.rs     Fiche de la machine (un utilitaire = un seul fichier)
-│           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
-├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
-│   ├── tauri.conf.json         Nom, fenêtre, sécurité, formats d'installeurs
-│   ├── capabilities/           Permissions de la fenêtre
-│   ├── icons/                  Icônes générées depuis le logo (Windows, macOS, Linux)
-│   └── installer/              Bandeaux de l'assistant d'installation Windows
-├── ui/                         Interface graphique (aucune étape de build)
-│   ├── index.html
-│   ├── css/style.css           Thèmes clair / sombre / contraste élevé
-│   ├── img/logo.svg            Logo affiché en haut à gauche
-│   └── js/                     app.js (interface), theme.js (thèmes)
-├── logos/                      12 propositions de logo (SVG et PNG) ; le n° 9 est utilisé
-├── scripts/                    set-logo.mjs (changer de logo), installer-images.py (bandeaux)
-├── .github/workflows/build.yml Compilation Windows, Linux et macOS
-└── CLAUDE.md                   Rappel de la règle de mise à jour du README
-```
+**Système**
 
-## Utilitaires disponibles
+| Outil | Ce qu'il fait | Systèmes |
+|---|---|---|
+| [Fiche de la machine](#fiche-de-la-machine-et-gestionnaire-de-démarrage) | Système, processeur, mémoire, disques et place libre, températures | Tous |
+| [Gestionnaire de démarrage](#fiche-de-la-machine-et-gestionnaire-de-démarrage) | Désactive / réactive les programmes lancés à l'ouverture de session | Windows, Linux |
+| [Désinstalleur de programmes](#désinstalleur-de-programmes) | Désinstalle un programme puis cherche et supprime ses restes | Windows |
 
-| Identifiant | Nom | Catégorie | Rôle |
-|---|---|---|---|
-| `video_downloader` | Téléchargeur de vidéo | Internet | Télécharge une vidéo depuis un lien, avec barre d'avancement (voir ci-dessous) |
-| `network_scanner` | Scanner de réseau | Réseau | Liste les machines allumées d'un réseau (`192.168.1.0/24`), avec nom et adresse MAC |
-| `port_scanner` | Scanner de ports | Réseau | Teste les ports TCP d'une machine (de quelques ports aux 65 535) et liste les ports ouverts |
-| `connection_info` | Informations sur ma connexion | Réseau | Cartes réseau, passerelle, serveurs DNS, adresse publique |
-| `dns_test` | Test DNS | Réseau | Compare réponse et vitesse de plusieurs serveurs DNS (détecte un blocage Pi-hole) |
-| `latency_test` | Test de latence et de débit | Réseau | Latence TCP (min, moyenne, max, instabilité, pertes) et débit descendant |
-| `traceroute` | Traceroute | Réseau | Chemin jusqu'à un site, saut par saut |
-| `wake_on_lan` | Wake-on-LAN | Réseau | Allume un PC du réseau avec son adresse MAC |
-| `program_uninstaller` | Désinstalleur de programmes | Système | Désinstalle un programme puis cherche et supprime ses restes (Windows uniquement, voir ci-dessous) |
-| `machine_info` | Fiche de la machine | Système | Système, processeur, mémoire, disques et place libre, températures |
-| `startup_manager` | Gestionnaire de démarrage | Système | Désactive / réactive les programmes lancés à l'ouverture de session (Windows et Linux) |
-| `security_audit` | Audit de sécurité | Sécurité | Contrôle pare-feu, antivirus, chiffrement, accès à distance, ports ouverts… et explique comment corriger (lecture seule) |
-| `file_hash` | Vérificateur d'intégrité de fichier | Fichiers | SHA-256, SHA-1, MD5 d'un fichier, comparés à l'empreinte publiée |
-| `disk_usage` | Analyseur d'espace disque | Fichiers | Ce qui occupe la place dans un dossier, du plus gros au plus petit |
-| `temp_cleaner` | Nettoyeur de fichiers temporaires | Fichiers | Liste et supprime caches et fichiers temporaires anciens |
-| `duplicates` | Détecteur de doublons | Fichiers | Trouve les fichiers identiques et supprime les copies en trop |
-| `translator` | Traducteur | Texte | Traduit un texte entre plus de 60 langues, avec détection de la langue d'origine (internet requis) |
+**Sécurité**
 
-**Règle de travail** : aucun utilitaire n'est ajouté sans l'accord préalable de l'utilisateur (voir `CLAUDE.md`).
+| Outil | Ce qu'il fait | Systèmes |
+|---|---|---|
+| [Audit de sécurité](#audit-de-sécurité) | Contrôle pare-feu, antivirus, chiffrement, accès à distance, ports ouverts… et explique comment corriger (lecture seule) | Windows, Linux (ports seulement sous macOS) |
 
-## Téléchargeur de vidéo
+**Internet**
+
+| Outil | Ce qu'il fait | Systèmes |
+|---|---|---|
+| [Téléchargeur de vidéo](#téléchargeur-de-vidéo) | Télécharge une vidéo depuis un lien, avec barre d'avancement | Tous (yt-dlp pour les pages de sites vidéo) |
+
+**Texte**
+
+| Outil | Ce qu'il fait | Systèmes |
+|---|---|---|
+| [Traducteur](#traducteur) | Traduit un texte entre plus de 60 langues, avec détection de la langue d'origine (internet requis) | Tous |
+
+## Installation
+
+Les installeurs sont produits automatiquement par GitHub à chaque modification du code. Pour les télécharger :
+
+1. Ouvrir l'onglet **Actions** du dépôt, puis la dernière exécution « Compilation » terminée avec succès (coche verte).
+2. En bas de la page, rubrique **Artifacts**, télécharger l'archive de votre système : `multitool-windows`, `multitool-linux` ou `multitool-macos`, puis la décompresser.
+3. Pour une version étiquetée (ex. `v0.5.0`), les mêmes fichiers sont aussi dans l'onglet **Releases**, avec un lien direct.
+
+Puis suivre la procédure de votre système :
+
+- [Installer sur Windows](#installer-sur-windows)
+- [Installer sur Linux](#installer-sur-linux)
+- [Installer sur macOS](#installer-sur-macos)
+
+### Installer sur Windows
+
+Lancer `Multitool_<version>_x64-setup.exe` et suivre l'assistant, en français. Aucun droit administrateur n'est demandé : le programme s'installe pour l'utilisateur courant. Tant que l'installateur n'est pas signé, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » : cliquer sur **Informations complémentaires**, puis **Exécuter quand même**. Pour désinstaller : Paramètres > Applications > Multitool.
+
+**Détails de l'installateur et obtention du `.exe`**
+
+Le fichier à distribuer est un installateur unique : **`Multitool_<version>_x64-setup.exe`** (le numéro suit la
+version écrite dans `src-tauri/tauri.conf.json`). Réglages dans `bundle.windows.nsis` de ce fichier :
+
+- assistant d'installation **en français**, sans choix de langue ;
+- installation **pour l'utilisateur courant** : aucun droit administrateur n'est demandé ;
+- logo du programme et de l'installateur, bandeaux de l'assistant (`src-tauri/installer/sidebar.bmp` et `header.bmp`) ;
+- WebView2, le composant d'affichage de l'application, est déjà présent sous Windows 11. Sous Windows 10,
+  l'installateur le télécharge si besoin (connexion internet nécessaire à ce moment-là).
+
+**Obtenir le `.exe`** : il doit être compilé sous Windows ; deux façons de faire.
+
+1. **Avec GitHub, sans rien installer sur votre PC.** Envoyer le projet sur un dépôt GitHub, puis onglet *Actions*,
+   « Compilation », bouton *Run workflow* : le fichier est dans l'artefact `multitool-windows`. En publiant une
+   étiquette de version (`git tag v0.1.0` puis `git push --tags`), le fichier est en plus joint à une
+   *version* GitHub, avec un lien de téléchargement direct.
+2. **Sur un PC Windows.** Installer [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 20 ou plus et les outils
+   de compilation C++ de Visual Studio, puis, dans le dossier du projet :
+
+   ```bash
+   npm install
+   npm run build -- --bundles nsis
+   ```
+
+   Le fichier est produit dans `target\release\bundle\nsis\`.
+
+### Installer sur Linux
+
+Les fichiers se récupèrent dans l'artefact `multitool-linux` (onglet *Actions* de GitHub, dernière exécution réussie, ou
+*Releases* pour une version étiquetée). Trois formats sont produits, **compilés sous Ubuntu 22.04** : ils demandent donc une
+distribution au moins aussi récente (Ubuntu 22.04, Debian 12, Fedora 36 ou plus). L'application utilise WebKitGTK 4.1 pour
+l'affichage.
+
+| Format | Pour quelles distributions | Installation |
+|---|---|---|
+| `.deb` | Ubuntu, Debian, Linux Mint… | `sudo apt install ./Multitool_<version>_amd64.deb` (apt installe les dépendances tout seul) |
+| `.rpm` | Fedora, openSUSE… | `sudo dnf install ./Multitool-<version>-1.x86_64.rpm` (ou `sudo zypper install` sous openSUSE) |
+| `.AppImage` | n'importe laquelle, sans installation | `chmod +x Multitool_<version>_amd64.AppImage` puis `./Multitool_<version>_amd64.AppImage` |
+
+- **Après un `.deb` ou `.rpm`** : « Multitool » apparaît dans le menu des applications (catégorie Utilitaires) ; en terminal, la
+  commande est `multitool`. **Désinstaller** : `sudo apt remove multitool` ou `sudo dnf remove multitool`.
+- **AppImage** : si elle refuse de se lancer avec une erreur sur FUSE (Ubuntu 22.04 et plus), installer `sudo apt install libfuse2`
+  (Ubuntu 24.04 : `libfuse2t64`), ou la lancer avec `--appimage-extract-and-run`. Pour la retirer, il suffit de supprimer le fichier.
+- **Dépendances à installer à la main** si le gestionnaire de paquets ne le fait pas (AppImage exceptée, qui embarque presque tout) :
+  `libwebkit2gtk-4.1-0` et `libgtk-3-0` (Debian, Ubuntu) ou `webkit2gtk4.1` et `gtk3` (Fedora).
+- **Données** : le logiciel n'écrit ses réglages (thème, dernier dossier choisi) que dans le dossier de données de l'utilisateur ;
+  rien n'est installé hors du paquet.
+- **Outils** : sans droits administrateur, tout fonctionne. Les outils qui lisent des fichiers réservés (audit de sécurité :
+  `/etc/shadow`) affichent « Non vérifié » pour ce point ; le désinstalleur de programmes n'existe pas sous Linux ; le gestionnaire
+  de démarrage agit sur `~/.config/autostart`. Pour le traceroute, installer `traceroute` ou `tracepath` (`sudo apt install traceroute`).
+  Pour les pages de sites vidéo : `pip install yt-dlp` (voir [Téléchargeur de vidéo](#téléchargeur-de-vidéo)).
+- **Compiler soi-même** : voir [Compiler et lancer](#compiler-et-lancer) ; paquets de développement nécessaires :
+  `libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`.
+
+**Non vérifié ici** : les trois paquets sont compilés par la CI, mais je n'ai pas pu les installer sur une vraie distribution
+(seul l'exécutable a été lancé et testé sous Ubuntu 24.04). Les noms de fichiers ci-dessus sont ceux relevés dans le journal de la CI
+(version 0.5.0) ; les dépendances suivent les conventions de Tauri. Si une commande échoue, regardez le nom réel du fichier
+téléchargé. Le zip d'un artefact GitHub fait perdre le droit d'exécution de l'AppImage : le `chmod +x` est donc indispensable.
+
+### Installer sur macOS
+
+Le fichier est **`Multitool_<version>_universal.dmg`**, dans l'artefact `multitool-macos` (onglet *Actions*, ou *Releases*).
+Il fonctionne sur les Mac à processeur Intel **et** sur les Mac Apple (M1 et suivants) : une seule version pour les deux.
+
+1. Ouvrir le `.dmg` (double-clic), puis **glisser Multitool dans le dossier Applications**. Éjecter ensuite le disque virtuel.
+2. **Premier lancement** : l'application n'est pas signée par Apple (la signature est payante), macOS la bloque donc au premier
+   essai avec un message du type « Multitool ne peut pas être ouvert ». C'est attendu. Selon la version de macOS :
+   - *macOS 14 (Sonoma) et plus ancien* : dans Applications, **clic droit sur Multitool, « Ouvrir »**, puis confirmer « Ouvrir ».
+   - *macOS 15 (Sequoia) et plus récent* : le clic droit ne suffit plus. Essayer d'ouvrir l'application une fois, puis
+     **Réglages Système > Confidentialité et sécurité**, descendre jusqu'au message sur Multitool et cliquer **« Ouvrir quand même »**
+     (mot de passe ou Touch ID demandé).
+   - *Dans les deux cas, en terminal* (alternative) : `xattr -dr com.apple.quarantine /Applications/Multitool.app`, puis lancer
+     normalement.
+   Cette étape n'est nécessaire qu'une seule fois.
+3. **Désinstaller** : glisser Multitool d'Applications vers la Corbeille.
+
+- **Outils disponibles sous macOS** : tous les outils réseau, fichiers, le traducteur, le téléchargeur de vidéo, la fiche de la machine,
+  et l'audit de sécurité **limité aux ports ouverts**. Le désinstalleur de programmes et le gestionnaire de démarrage ne sont pas
+  proposés. Le nettoyeur de fichiers temporaires ne traite que les journaux et `~/Library/Caches`.
+- **yt-dlp** (pages de sites vidéo) : `brew install yt-dlp` (voir [Téléchargeur de vidéo](#téléchargeur-de-vidéo)).
+- **Compiler soi-même** : installer Xcode Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs) et
+  [Node.js](https://nodejs.org) 20 ou plus, puis `npm install` et `npm run build -- --bundles dmg` ; le fichier est dans
+  `target/release/bundle/dmg/`.
+
+**Non vérifié ici** : aucun Mac n'était disponible. Le `.dmg` est compilé par la CI sur un Mac de GitHub, mais il n'a jamais été
+ouvert ni lancé, et les étapes d'autorisation ci-dessus suivent le comportement documenté de macOS. Dites-moi ce qui diffère.
+
+## Utilisation
+
+Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer sur « Exécuter » (ou `Ctrl+Entrée`). Le résultat s'affiche à droite.
+
+### Interface et modes d'affichage
+
+- **Liste à gauche**, regroupée par catégorie, avec recherche (`Ctrl+K`, `Échap` pour vider).
+- **Formulaire à gauche du contenu, afficheur de résultat à droite**, avec un bouton « Copier le résultat ».
+  `Ctrl+Entrée` lance l'utilitaire depuis n'importe quel champ.
+- **Barre d'avancement** : pendant l'exécution d'un utilitaire qui signale sa progression, l'afficheur montre le
+  pourcentage, une barre et un message (taille, vitesse, temps restant). Elle reste lisible dans les quatre
+  modes d'affichage (noir sur blanc et blanc sur noir en contraste élevé). Pour les lecteurs d'écran, la barre est
+  exposée comme barre de progression ; le début et la fin de l'exécution sont annoncés.
+- **Mémoire de session** : chaque utilitaire garde en mémoire, tant que le logiciel reste ouvert, ce que vous y avez saisi,
+  son dernier résultat et ses 10 dernières exécutions. Lancez un scan réseau, passez au scanner de ports, revenez : le résultat est
+  toujours là, sans relancer. Un scan commencé puis quitté en cours de route se termine en arrière-plan et son résultat vous
+  attend dans son onglet (jamais affiché dans un autre). À partir de deux exécutions, un menu « Dernier : 22:44:33 : … » au-dessus
+  du résultat permet de revenir à une exécution précédente ; l'export PDF et la copie portent sur celle qui est affichée.
+  Rien n'est écrit sur le disque : tout disparaît à la fermeture complète du logiciel.
+- **Champ dossier** : bouton « Parcourir… » (boîte de dialogue du système) ; le dernier dossier choisi est mémorisé
+  pour chaque utilitaire.
+- **Thème** : Automatique (suit le système), Clair ou Sombre.
+- **Contraste élevé** : bouton en haut à droite, combinable avec le thème clair ou sombre.
+  - Clair + contraste : noir sur blanc, bleu profond, traits de 2 px.
+  - Sombre + contraste : blanc sur noir, jaune signal, anneau de focus cyan.
+  - L'élément sélectionné est plein et l'interrupteur change de position : l'état ne dépend jamais de la seule couleur.
+  - Au premier lancement, le contraste suit le réglage du système (`prefers-contrast`) ; le choix est ensuite mémorisé.
+- Navigation complète au clavier, focus toujours visible, lien « Aller au contenu », annonces pour lecteurs d'écran.
+- Compatible avec le mode « Contraste » de Windows (couleurs forcées).
+
+### Exporter un résultat en PDF
+
+Le bouton **Exporter en PDF**, à côté de « Copier le résultat », fonctionne pour tous les utilitaires. Il produit un rapport A4 :
+titre (nom de l'utilitaire), date et heure, puis le résultat (récapitulatif, tableau à colonnes, texte).
+
+**Voie directe (cas normal)** : une boîte « Enregistrer sous » du système s'ouvre (nom proposé : `Multitool - <outil> - <date et heure>.pdf`,
+`.pdf` ajouté si besoin), puis le PDF est écrit directement par l'application (crate `crates/export`, moteur `genpdf`,
+police libre DejaVu Sans intégrée : le PDF s'affiche à l'identique partout). Annuler la boîte n'écrit rien.
+Elle couvre le latin (avec tous les accents), le grec, le cyrillique, l'arménien, le géorgien…
+
+**Voie de secours (impression)** : si le résultat contient des écritures que ce moteur ne sait pas dessiner correctement — arabe, hébreu,
+langues indiennes, thaï, khmer, birman (lettres à assembler ou sens de droite à gauche), chinois, japonais, coréen — le bouton ouvre à la place la fenêtre
+d'impression du système : choisir **« Enregistrer au format PDF »** (ou « Microsoft Print to PDF » sous Windows). Le rendu est alors celui de la
+fenêtre, noir sur blanc, avec les réglages utilisés (ex. le réseau scanné), l'en-tête du tableau répété à chaque page et sans ligne coupée.
+C'est surtout utile pour le Traducteur. Un PDF direct n'est jamais produit avec des caractères remplacés par « ? » sans que l'on en soit prévenu :
+dans ce cas on passe par la voie d'impression.
+
+- Le texte à traiter (zone de texte) et l'adresse e-mail ne sont pas repris dans les réglages du rapport imprimé.
+- Pour un utilitaire futur : rien à faire, le bouton s'applique à tout résultat affiché. La mise en page d'impression est à la fin de `ui/css/style.css`.
+- **Limites connues** : (1) dans le PDF direct, l'en-tête d'un long tableau n'est pas répété sur les pages suivantes (le moteur ne le permet pas) ;
+  (2) la boîte « Enregistrer sous » et la fenêtre d'impression du système n'ont pas pu être pilotées sur le poste de développement : elles sont simulées dans les
+  tests, tout le reste (choix de la voie, écriture du fichier, contenu du PDF relu avec `pdftotext`, rendu de pages réelles de 1 à 3 pages) est vérifié.
+
+## Détail des outils
+
+Pour chaque outil : ce qu'il fait, ses limites et ce qui a été vérifié (ou non) pendant le développement.
+
+### Téléchargeur de vidéo
 
 Formulaire : **lien de la vidéo**, **dossier de destination** (bouton « Parcourir… », dossier Téléchargements proposé la
 première fois, puis le dernier dossier utilisé) et **qualité maximale** (utilisée pour les sites vidéo seulement).
@@ -149,7 +285,7 @@ Comportement :
 
 Ne téléchargez que des vidéos que vous avez le droit de copier, dans le respect des conditions des sites concernés.
 
-## Scanner de réseau et scanner de ports
+### Scanner de réseau et scanner de ports
 
 Les deux outils vivent dans `crates/utilities/src/modules/network_tools/` (un dossier, deux utilitaires) et fonctionnent
 **sans droits administrateur** : ils utilisent le `ping` du système, la table ARP et des connexions TCP ordinaires.
@@ -188,7 +324,7 @@ Ils n'envoient donc pas de paquets bruts comme `nmap -sS` ; ils détectent moins
 Le tableau des résultats (`Output::with_grid`) s'affiche en pleine largeur sous le formulaire ; « Copier le résultat » le copie
 séparé par des tabulations, prêt à coller dans un tableur.
 
-## Outils de diagnostic réseau
+### Outils de diagnostic réseau
 
 Cinq utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans droits administrateur**.
 
@@ -216,7 +352,7 @@ une vraie socket, lecture de lignes de `tracert`, `traceroute` et `tracepath`. D
 TCP et un récepteur Wake-on-LAN locaux. **Non vérifié ici** : les services externes (api.ipify.org, Cloudflare, DNS publics, pas
 d'accès sortant depuis le poste de développement), `tracert` sous Windows et PowerShell pour les DNS.
 
-## Outils disque
+### Outils disque
 
 Quatre utilitaires dans `crates/utilities/src/modules/disk_tools/`, **sans droits administrateur**. Ils partagent `walk.rs`, un parcours
 de dossiers qui **ne suit jamais les liens symboliques ni les jonctions** (pas de boucle, pas de sortie du dossier choisi).
@@ -240,7 +376,7 @@ emplacements hors liste refusés, doublons (contenus voisins mais différents, c
 « tout cocher » qui laisse un exemplaire). Dans l'application réelle (`e2e_disk.py`) : parcours complet des quatre outils.
 **Non vérifié ici** : les emplacements réels de Windows et de macOS (seul Linux a été exercé).
 
-## Audit de sécurité
+### Audit de sécurité
 
 `crates/utilities/src/modules/security_audit/`. Contrôle la configuration de la machine **en lecture seule** : rien n'est modifié,
 rien n'est envoyé sur internet. Chaque point faible est affiché avec sa gravité (Critique, Élevée, Moyenne, Faible), un constat et
@@ -265,7 +401,7 @@ en français / macOS, ordre et filtrage du rapport, correction fournie pour chaq
 réelle (`e2e_audit.py`) : liste, rapport, case des contrôles réussis. **Non vérifié ici** : le script PowerShell sur un vrai Windows
 (syntaxe et sorties des commandes `Get-MpComputerStatus`, `Get-NetFirewallProfile`, etc.), et tout contrôle sous macOS.
 
-## Fiche de la machine et gestionnaire de démarrage
+### Fiche de la machine et gestionnaire de démarrage
 
 - **Fiche de la machine** (`machine_info.rs`, bibliothèque `sysinfo`) : nom, système et version, noyau, architecture, durée depuis
   le démarrage, processeur (modèle, cœurs physiques et logiques, fréquence), mémoire et mémoire d'échange, tableau des disques (type,
@@ -286,7 +422,7 @@ modifiée, indicateur GNOME, insertion avant une autre section, noms dangereux, 
 (`e2e_startup.py`, vrai dossier `autostart`) : désactivation, réactivation, fichier système intact. **Non vérifié ici** : tout le côté
 Windows (registre `StartupApproved`), qui n'est compilé que par la CI.
 
-## Désinstalleur de programmes
+### Désinstalleur de programmes
 
 Équivalent de Revo Uninstaller, dans `crates/utilities/src/modules/program_uninstaller/`. **Windows uniquement** : il n'apparaît
 pas dans la liste sous Linux et macOS (pas de registre).
@@ -333,7 +469,7 @@ clés protégées). La compilation avec `--features uninstaller-fixture` (jamais
 l'application réelle sous Linux sur ce faux système, pour tester l'interface de bout en bout. Le code qui lit le vrai registre
 (`system/windows.rs`, crate `winreg`) ne peut être vérifié que par la compilation GitHub : il n'a pas été essayé sur un vrai Windows.
 
-## Traducteur
+### Traducteur
 
 Dossier `crates/utilities/src/modules/translator/`. Traduit un texte entre **65 langues**, des plus parlées au monde
 (anglais, chinois mandarin, hindi, espagnol, français, arabe, bengali, portugais, russe, ourdou, indonésien, allemand, japonais…)
@@ -351,30 +487,100 @@ Dossier `crates/utilities/src/modules/translator/`. Traduit un texte entre **65 
 - **Non vérifié** : un appel réel au service MyMemory (le poste de développement n'a pas accès à internet en dehors de quelques sites) ;
   le format des réponses est celui de sa documentation et testé contre un faux serveur local.
 
-## Exporter un résultat en PDF
+## Pour les développeurs
 
-Le bouton **Exporter en PDF**, à côté de « Copier le résultat », fonctionne pour tous les utilitaires. Il produit un rapport A4 :
-titre (nom de l'utilitaire), date et heure, puis le résultat (récapitulatif, tableau à colonnes, texte).
+> **Règle de maintenance** : ce README est mis à jour à chaque nouvelle tâche ou modification du code.
+> Chaque changement ajoute une entrée datée dans le [journal des modifications](#journal-des-modifications),
+> et les sections concernées (architecture, tableaux « Les outils en un coup d'œil » et « Liste des identifiants », etc.) sont corrigées dans la foulée.
 
-**Voie directe (cas normal)** : une boîte « Enregistrer sous » du système s'ouvre (nom proposé : `Multitool - <outil> - <date et heure>.pdf`,
-`.pdf` ajouté si besoin), puis le PDF est écrit directement par l'application (crate `crates/export`, moteur `genpdf`,
-police libre DejaVu Sans intégrée : le PDF s'affiche à l'identique partout). Annuler la boîte n'écrit rien.
-Elle couvre le latin (avec tous les accents), le grec, le cyrillique, l'arménien, le géorgien…
+### Principe
 
-**Voie de secours (impression)** : si le résultat contient des écritures que ce moteur ne sait pas dessiner correctement — arabe, hébreu,
-langues indiennes, thaï, khmer, birman (lettres à assembler ou sens de droite à gauche), chinois, japonais, coréen — le bouton ouvre à la place la fenêtre
-d'impression du système : choisir **« Enregistrer au format PDF »** (ou « Microsoft Print to PDF » sous Windows). Le rendu est alors celui de la
-fenêtre, noir sur blanc, avec les réglages utilisés (ex. le réseau scanné), l'en-tête du tableau répété à chaque page et sans ligne coupée.
-C'est surtout utile pour le Traducteur. Un PDF direct n'est jamais produit avec des caractères remplacés par « ? » sans que l'on en soit prévenu :
-dans ce cas on passe par la voie d'impression.
+Chaque utilitaire est un fichier Rust indépendant qui **déclare** :
 
-- Le texte à traiter (zone de texte) et l'adresse e-mail ne sont pas repris dans les réglages du rapport imprimé.
-- Pour un utilitaire futur : rien à faire, le bouton s'applique à tout résultat affiché. La mise en page d'impression est à la fin de `ui/css/style.css`.
-- **Limites connues** : (1) dans le PDF direct, l'en-tête d'un long tableau n'est pas répété sur les pages suivantes (le moteur ne le permet pas) ;
-  (2) la boîte « Enregistrer sous » et la fenêtre d'impression du système n'ont pas pu être pilotées sur le poste de développement : elles sont simulées dans les
-  tests, tout le reste (choix de la voie, écriture du fichier, contenu du PDF relu avec `pdftotext`, rendu de pages réelles de 1 à 3 pages) est vérifié.
+1. ses informations (nom, description, catégorie) ;
+2. ses champs de saisie (texte, nombre, liste de choix, case à cocher, dossier) ;
+3. ce qu'il fait quand on clique sur « Exécuter » ; s'il est long, il peut aussi signaler son **avancement**
+   et l'interface affiche alors une barre de progression.
 
-## Ajouter un utilitaire
+L'interface graphique n'est pas écrite à la main pour chaque utilitaire : elle se construit toute seule
+à partir de ces déclarations. Ajouter un utilitaire ne demande donc **ni modification de l'interface,
+ni modification de la configuration de compilation**. Il suffit de déposer un fichier.
+
+```
+ ┌─────────────────────────┐   déclare champs + logique
+ │ crates/utilities/       │◄───────────────────────────  un fichier par utilitaire
+ │   src/modules/*.rs      │
+ └───────────┬─────────────┘
+             │ découverts automatiquement à la compilation (build.rs)
+ ┌───────────▼─────────────┐
+ │ crates/core             │  contrat `Utility` + registre `Registry`
+ └───────────┬─────────────┘
+             │ commandes `list_utilities` et `run_utility` (+ canal de progression)
+ ┌───────────▼─────────────┐        ┌────────────────────────────┐
+ │ src-tauri               │◄──────►│ ui/  (HTML, CSS, JS)       │
+ │ fenêtre + commandes     │  IPC   │ formulaires générés        │
+ └─────────────────────────┘        └────────────────────────────┘
+```
+
+### Structure du projet
+
+```
+multitool/
+├── Cargo.toml                  Espace de travail Rust (4 crates)
+├── package.json                Outil de compilation Tauri (npm run dev / build)
+├── crates/
+│   ├── core/                   Contrat des utilitaires et registre (sans interface)
+│   ├── export/                 Export d'un résultat en PDF (police DejaVu intégrée, voir plus bas)
+│   └── utilities/
+│       ├── build.rs            Découverte automatique des modules
+│       └── src/modules/        ← un fichier (ou un dossier) par utilitaire
+│           ├── video_downloader/   Exemple d'utilitaire en plusieurs fichiers
+│           ├── disk_tools/         Empreintes, espace disque, fichiers temporaires, doublons (parcours sûr commun)
+│           ├── startup_manager/    Programmes lancés au démarrage (Linux : .desktop ; Windows : registre)
+│           ├── security_audit/     Audit de sécurité (lecture seule) : contrôles Windows / Linux, ports, faux système de test
+│           ├── machine_info.rs     Fiche de la machine (un utilitaire = un seul fichier)
+│           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
+├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
+│   ├── tauri.conf.json         Nom, fenêtre, sécurité, formats d'installeurs
+│   ├── capabilities/           Permissions de la fenêtre
+│   ├── icons/                  Icônes générées depuis le logo (Windows, macOS, Linux)
+│   └── installer/              Bandeaux de l'assistant d'installation Windows
+├── ui/                         Interface graphique (aucune étape de build)
+│   ├── index.html
+│   ├── css/style.css           Thèmes clair / sombre / contraste élevé
+│   ├── img/logo.svg            Logo affiché en haut à gauche
+│   └── js/                     app.js (interface), theme.js (thèmes)
+├── logos/                      12 propositions de logo (SVG et PNG) ; le n° 9 est utilisé
+├── scripts/                    set-logo.mjs (changer de logo), installer-images.py (bandeaux)
+├── .github/workflows/build.yml Compilation Windows, Linux et macOS
+└── CLAUDE.md                   Rappel de la règle de mise à jour du README
+```
+
+### Liste des identifiants des utilitaires
+
+| Identifiant | Nom | Catégorie | Rôle |
+|---|---|---|---|
+| `video_downloader` | Téléchargeur de vidéo | Internet | Télécharge une vidéo depuis un lien, avec barre d'avancement (voir ci-dessous) |
+| `network_scanner` | Scanner de réseau | Réseau | Liste les machines allumées d'un réseau (`192.168.1.0/24`), avec nom et adresse MAC |
+| `port_scanner` | Scanner de ports | Réseau | Teste les ports TCP d'une machine (de quelques ports aux 65 535) et liste les ports ouverts |
+| `connection_info` | Informations sur ma connexion | Réseau | Cartes réseau, passerelle, serveurs DNS, adresse publique |
+| `dns_test` | Test DNS | Réseau | Compare réponse et vitesse de plusieurs serveurs DNS (détecte un blocage Pi-hole) |
+| `latency_test` | Test de latence et de débit | Réseau | Latence TCP (min, moyenne, max, instabilité, pertes) et débit descendant |
+| `traceroute` | Traceroute | Réseau | Chemin jusqu'à un site, saut par saut |
+| `wake_on_lan` | Wake-on-LAN | Réseau | Allume un PC du réseau avec son adresse MAC |
+| `program_uninstaller` | Désinstalleur de programmes | Système | Désinstalle un programme puis cherche et supprime ses restes (Windows uniquement, voir ci-dessous) |
+| `machine_info` | Fiche de la machine | Système | Système, processeur, mémoire, disques et place libre, températures |
+| `startup_manager` | Gestionnaire de démarrage | Système | Désactive / réactive les programmes lancés à l'ouverture de session (Windows et Linux) |
+| `security_audit` | Audit de sécurité | Sécurité | Contrôle pare-feu, antivirus, chiffrement, accès à distance, ports ouverts… et explique comment corriger (lecture seule) |
+| `file_hash` | Vérificateur d'intégrité de fichier | Fichiers | SHA-256, SHA-1, MD5 d'un fichier, comparés à l'empreinte publiée |
+| `disk_usage` | Analyseur d'espace disque | Fichiers | Ce qui occupe la place dans un dossier, du plus gros au plus petit |
+| `temp_cleaner` | Nettoyeur de fichiers temporaires | Fichiers | Liste et supprime caches et fichiers temporaires anciens |
+| `duplicates` | Détecteur de doublons | Fichiers | Trouve les fichiers identiques et supprime les copies en trop |
+| `translator` | Traducteur | Texte | Traduit un texte entre plus de 60 langues, avec détection de la langue d'origine (internet requis) |
+
+**Règle de travail** : aucun utilitaire n'est ajouté sans l'accord préalable de l'utilisateur (voir `CLAUDE.md`).
+
+### Ajouter un utilitaire
 
 1. Créer `crates/utilities/src/modules/mon_utilitaire.rs`
    (lettres minuscules, chiffres et `_` ; un nom qui commence par `_` est ignoré).
@@ -412,7 +618,7 @@ pub fn register(registry: &mut Registry) {
 Un fichier peut enregistrer plusieurs utilitaires (plusieurs appels à `registry.register`).
 Un utilitaire plus gros peut vivre dans un dossier `modules/mon_utilitaire/mod.rs`.
 
-### Types de champs
+#### Types de champs
 
 | Constructeur | Composant affiché | Lecture dans `run` |
 |---|---|---|
@@ -426,14 +632,14 @@ Un utilitaire plus gros peut vivre dans un dossier `modules/mon_utilitaire/mod.r
 
 Options chaînables : `.placeholder("…")`, `.default_value(json!(…))`, `.optional()`.
 
-### Bouton à côté d'un champ
+#### Bouton à côté d'un champ
 
 `Field::text(…).with_action("id_action", "Libellé du bouton")` affiche un bouton à côté du champ. Au clic, l'interface appelle
 la méthode `field_action(&self, action, input)` de l'utilitaire (avec les valeurs actuelles du formulaire) et remplace la valeur du
 champ par `ActionOutcome { value, message }` ; le message s'affiche sous le champ et est annoncé aux lecteurs d'écran.
 Exemple : « Ajouter mes réseaux » du scanner de réseau.
 
-### Tableau à cocher et actions
+#### Tableau à cocher et actions
 
 `Output::default().with_selection(selection)` affiche un tableau dont on coche des lignes, avec des boutons (`ResultAction`).
 `Selection::new("Titre", &["Col A", "Col B"])`, `selection.push(clé, cellules, coché)`, `selection.actions = vec![
@@ -443,7 +649,7 @@ résultat. `selection.context` est un texte libre renvoyé tel quel (ex. le prog
 bornes `min`/`max`, l'état des cases est gardé avec la mémoire de session, et la boîte de confirmation est intégrée à l'interface
 (accessible, focus sur « Annuler »). Le contenu du tableau part aussi dans l'export PDF et la copie.
 
-### Types de résultats
+#### Types de résultats
 
 - `Output::text("…")` : texte affiché dans l'afficheur (police à chasse fixe).
 - `Output::table(vec![("libellé", "valeur"), …])` : lignes libellé / valeur.
@@ -452,7 +658,7 @@ bornes `min`/`max`, l'état des cases est gardé avec la mémoire de session, et
 
 Les utilitaires s'exécutent hors du thread de l'interface : un calcul long ne fige pas la fenêtre.
 
-### Afficher une barre de progression
+#### Afficher une barre de progression
 
 Un utilitaire long implémente en plus `run_with_progress` (sa méthode `run` peut simplement l'appeler avec `&|_| {}`).
 Chaque appel à `progress(...)` met à jour la barre. Sans cette méthode, l'utilitaire fonctionne comme avant, sans barre.
@@ -481,33 +687,48 @@ fn run_with_progress(
 - `ProgressUpdate::indeterminate(message)` : durée inconnue, barre sans pourcentage.
 - Limiter la fréquence des appels (environ 8 par seconde suffisent) : le téléchargeur de vidéo en donne un exemple.
 
-## Interface et modes d'affichage
+### Compiler et lancer
 
-- **Liste à gauche**, regroupée par catégorie, avec recherche (`Ctrl+K`, `Échap` pour vider).
-- **Formulaire à gauche du contenu, afficheur de résultat à droite**, avec un bouton « Copier le résultat ».
-  `Ctrl+Entrée` lance l'utilitaire depuis n'importe quel champ.
-- **Barre d'avancement** : pendant l'exécution d'un utilitaire qui signale sa progression, l'afficheur montre le
-  pourcentage, une barre et un message (taille, vitesse, temps restant). Elle reste lisible dans les quatre
-  modes d'affichage (noir sur blanc et blanc sur noir en contraste élevé). Pour les lecteurs d'écran, la barre est
-  exposée comme barre de progression ; le début et la fin de l'exécution sont annoncés.
-- **Mémoire de session** : chaque utilitaire garde en mémoire, tant que le logiciel reste ouvert, ce que vous y avez saisi,
-  son dernier résultat et ses 10 dernières exécutions. Lancez un scan réseau, passez au scanner de ports, revenez : le résultat est
-  toujours là, sans relancer. Un scan commencé puis quitté en cours de route se termine en arrière-plan et son résultat vous
-  attend dans son onglet (jamais affiché dans un autre). À partir de deux exécutions, un menu « Dernier : 22:44:33 : … » au-dessus
-  du résultat permet de revenir à une exécution précédente ; l'export PDF et la copie portent sur celle qui est affichée.
-  Rien n'est écrit sur le disque : tout disparaît à la fermeture complète du logiciel.
-- **Champ dossier** : bouton « Parcourir… » (boîte de dialogue du système) ; le dernier dossier choisi est mémorisé
-  pour chaque utilitaire.
-- **Thème** : Automatique (suit le système), Clair ou Sombre.
-- **Contraste élevé** : bouton en haut à droite, combinable avec le thème clair ou sombre.
-  - Clair + contraste : noir sur blanc, bleu profond, traits de 2 px.
-  - Sombre + contraste : blanc sur noir, jaune signal, anneau de focus cyan.
-  - L'élément sélectionné est plein et l'interrupteur change de position : l'état ne dépend jamais de la seule couleur.
-  - Au premier lancement, le contraste suit le réglage du système (`prefers-contrast`) ; le choix est ensuite mémorisé.
-- Navigation complète au clavier, focus toujours visible, lien « Aller au contenu », annonces pour lecteurs d'écran.
-- Compatible avec le mode « Contraste » de Windows (couleurs forcées).
+#### Prérequis
 
-## Logo
+- [Rust](https://rustup.rs) (version stable récente)
+- [Node.js](https://nodejs.org) 20 ou plus (uniquement pour l'outil `tauri`, l'interface n'a pas d'étape de build)
+- **Windows** : WebView2 (déjà présent sur Windows 11) et les outils de compilation C++ de Visual Studio
+- **Linux** : `libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
+- **macOS** : les outils en ligne de commande Xcode (`xcode-select --install`)
+
+#### Commandes
+
+```bash
+npm install        # une seule fois
+npm run dev        # lance l'application en mode développement
+npm run build      # produit l'exécutable et les installeurs de la plateforme courante
+npm test           # tests du noyau et des utilitaires (sans dépendances système)
+```
+
+### Compilation Windows / Linux / macOS
+
+Un exécutable ne peut pas se compiler pour un autre système depuis le sien : chaque version est produite
+sur son propre système. Le workflow `.github/workflows/build.yml` le fait automatiquement sur GitHub
+(Windows en premier, puis Linux et macOS), à chaque envoi de code, sur les trois systèmes en parallèle.
+
+| Système | Fichiers produits |
+|---|---|
+| Windows | Installateur `Multitool_<version>_x64-setup.exe` (voir [Installer sur Windows](#installer-sur-windows)) |
+| Linux | `.AppImage`, `.deb`, `.rpm` |
+| macOS | `.dmg` (processeurs Intel et Apple, version universelle) |
+
+Les fichiers se récupèrent dans l'onglet **Actions** du dépôt GitHub, rubrique *Artifacts*
+de l'exécution (`multitool-windows`, `multitool-linux`, `multitool-macos`).
+On peut aussi lancer la compilation à la main (bouton « Run workflow »).
+
+Pour ne compiler que Windows pour l'instant, supprimer les blocs `linux` et `macos` de la matrice
+dans `.github/workflows/build.yml`.
+
+Les versions macOS ne sont pas signées : voir [Installer sur macOS](#installer-sur-macos) pour l'ouvrir la première fois.
+De même, Windows peut afficher un avertissement SmartScreen tant que l'exécutable n'est pas signé.
+
+### Logo
 
 Logo actuel : le **n° 9, « outils croisés »** (clé à fourche et tournevis), `logos/09-outils-croises.svg`.
 Il est utilisé pour l'icône du programme (Windows, macOS, Linux), l'installateur et le coin haut gauche de l'interface.
@@ -540,136 +761,7 @@ python scripts/installer-images.py       # bandeaux de l'installateur (Python 3 
 Puis recompiler. `npm run logo` recrée tous les formats d'icônes (`.ico` Windows de 16 à 256 px, `.icns` macOS, PNG).
 Le second script s'appuie sur l'icône que le premier vient de produire : toujours les lancer dans cet ordre.
 
-## Compiler et lancer
-
-### Prérequis
-
-- [Rust](https://rustup.rs) (version stable récente)
-- [Node.js](https://nodejs.org) 20 ou plus (uniquement pour l'outil `tauri`, l'interface n'a pas d'étape de build)
-- **Windows** : WebView2 (déjà présent sur Windows 11) et les outils de compilation C++ de Visual Studio
-- **Linux** : `libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
-- **macOS** : les outils en ligne de commande Xcode (`xcode-select --install`)
-
-### Commandes
-
-```bash
-npm install        # une seule fois
-npm run dev        # lance l'application en mode développement
-npm run build      # produit l'exécutable et les installeurs de la plateforme courante
-npm test           # tests du noyau et des utilitaires (sans dépendances système)
-```
-
-## Compilation Windows / Linux / macOS
-
-Un exécutable ne peut pas se compiler pour un autre système depuis le sien : chaque version est produite
-sur son propre système. Le workflow `.github/workflows/build.yml` le fait automatiquement sur GitHub
-(Windows en premier, puis Linux et macOS), à chaque envoi de code, sur les trois systèmes en parallèle.
-
-| Système | Fichiers produits |
-|---|---|
-| Windows | Installateur `Multitool_<version>_x64-setup.exe` (voir [Installateur Windows](#installateur-windows)) |
-| Linux | `.AppImage`, `.deb`, `.rpm` |
-| macOS | `.dmg` (processeurs Intel et Apple, version universelle) |
-
-Les fichiers se récupèrent dans l'onglet **Actions** du dépôt GitHub, rubrique *Artifacts*
-de l'exécution (`multitool-windows`, `multitool-linux`, `multitool-macos`).
-On peut aussi lancer la compilation à la main (bouton « Run workflow »).
-
-Pour ne compiler que Windows pour l'instant, supprimer les blocs `linux` et `macos` de la matrice
-dans `.github/workflows/build.yml`.
-
-Les versions macOS ne sont pas signées : voir [Installer sur macOS](#installer-sur-macos) pour l'ouvrir la première fois.
-De même, Windows peut afficher un avertissement SmartScreen tant que l'exécutable n'est pas signé.
-
-## Installateur Windows
-
-Le fichier à distribuer est un installateur unique : **`Multitool_0.1.0_x64-setup.exe`** (le numéro suit la
-version écrite dans `src-tauri/tauri.conf.json`). Réglages dans `bundle.windows.nsis` de ce fichier :
-
-- assistant d'installation **en français**, sans choix de langue ;
-- installation **pour l'utilisateur courant** : aucun droit administrateur n'est demandé ;
-- logo du programme et de l'installateur, bandeaux de l'assistant (`src-tauri/installer/sidebar.bmp` et `header.bmp`) ;
-- WebView2, le composant d'affichage de l'application, est déjà présent sous Windows 11. Sous Windows 10,
-  l'installateur le télécharge si besoin (connexion internet nécessaire à ce moment-là).
-
-**Obtenir le `.exe`** : il doit être compilé sous Windows ; deux façons de faire.
-
-1. **Avec GitHub, sans rien installer sur votre PC.** Envoyer le projet sur un dépôt GitHub, puis onglet *Actions*,
-   « Compilation », bouton *Run workflow* : le fichier est dans l'artefact `multitool-windows`. En publiant une
-   étiquette de version (`git tag v0.1.0` puis `git push --tags`), le fichier est en plus joint à une
-   *version* GitHub, avec un lien de téléchargement direct.
-2. **Sur un PC Windows.** Installer [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 20 ou plus et les outils
-   de compilation C++ de Visual Studio, puis, dans le dossier du projet :
-
-   ```bash
-   npm install
-   npm run build -- --bundles nsis
-   ```
-
-   Le fichier est produit dans `target\release\bundle\nsis\`.
-
-## Installer sur Linux
-
-Les fichiers se récupèrent dans l'artefact `multitool-linux` (onglet *Actions* de GitHub, dernière exécution réussie, ou
-*Releases* pour une version étiquetée). Trois formats sont produits, **compilés sous Ubuntu 22.04** : ils demandent donc une
-distribution au moins aussi récente (Ubuntu 22.04, Debian 12, Fedora 36 ou plus). L'application utilise WebKitGTK 4.1 pour
-l'affichage.
-
-| Format | Pour quelles distributions | Installation |
-|---|---|---|
-| `.deb` | Ubuntu, Debian, Linux Mint… | `sudo apt install ./Multitool_<version>_amd64.deb` (apt installe les dépendances tout seul) |
-| `.rpm` | Fedora, openSUSE… | `sudo dnf install ./Multitool-<version>-1.x86_64.rpm` (ou `sudo zypper install` sous openSUSE) |
-| `.AppImage` | n'importe laquelle, sans installation | `chmod +x Multitool_<version>_amd64.AppImage` puis `./Multitool_<version>_amd64.AppImage` |
-
-- **Après un `.deb` ou `.rpm`** : « Multitool » apparaît dans le menu des applications (catégorie Utilitaires) ; en terminal, la
-  commande est `multitool`. **Désinstaller** : `sudo apt remove multitool` ou `sudo dnf remove multitool`.
-- **AppImage** : si elle refuse de se lancer avec une erreur sur FUSE (Ubuntu 22.04 et plus), installer `sudo apt install libfuse2`
-  (Ubuntu 24.04 : `libfuse2t64`), ou la lancer avec `--appimage-extract-and-run`. Pour la retirer, il suffit de supprimer le fichier.
-- **Dépendances à installer à la main** si le gestionnaire de paquets ne le fait pas (AppImage exceptée, qui embarque presque tout) :
-  `libwebkit2gtk-4.1-0` et `libgtk-3-0` (Debian, Ubuntu) ou `webkit2gtk4.1` et `gtk3` (Fedora).
-- **Données** : le logiciel n'écrit ses réglages (thème, dernier dossier choisi) que dans le dossier de données de l'utilisateur ;
-  rien n'est installé hors du paquet.
-- **Outils** : sans droits administrateur, tout fonctionne. Les outils qui lisent des fichiers réservés (audit de sécurité :
-  `/etc/shadow`) affichent « Non vérifié » pour ce point ; le désinstalleur de programmes n'existe pas sous Linux ; le gestionnaire
-  de démarrage agit sur `~/.config/autostart`. Pour le traceroute, installer `traceroute` ou `tracepath` (`sudo apt install traceroute`).
-  Pour les pages de sites vidéo : `pip install yt-dlp` (voir [Téléchargeur de vidéo](#téléchargeur-de-vidéo)).
-- **Compiler soi-même** : voir [Compiler et lancer](#compiler-et-lancer) ; paquets de développement nécessaires :
-  `libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`.
-
-**Non vérifié ici** : les trois paquets sont compilés par la CI, mais je n'ai pas pu les installer sur une vraie distribution
-(seul l'exécutable a été lancé et testé sous Ubuntu 24.04). Les noms de fichiers ci-dessus sont ceux relevés dans le journal de la CI
-(version 0.5.0) ; les dépendances suivent les conventions de Tauri. Si une commande échoue, regardez le nom réel du fichier
-téléchargé. Le zip d'un artefact GitHub fait perdre le droit d'exécution de l'AppImage : le `chmod +x` est donc indispensable.
-
-## Installer sur macOS
-
-Le fichier est **`Multitool_<version>_universal.dmg`**, dans l'artefact `multitool-macos` (onglet *Actions*, ou *Releases*).
-Il fonctionne sur les Mac à processeur Intel **et** sur les Mac Apple (M1 et suivants) : une seule version pour les deux.
-
-1. Ouvrir le `.dmg` (double-clic), puis **glisser Multitool dans le dossier Applications**. Éjecter ensuite le disque virtuel.
-2. **Premier lancement** : l'application n'est pas signée par Apple (la signature est payante), macOS la bloque donc au premier
-   essai avec un message du type « Multitool ne peut pas être ouvert ». C'est attendu. Selon la version de macOS :
-   - *macOS 14 (Sonoma) et plus ancien* : dans Applications, **clic droit sur Multitool, « Ouvrir »**, puis confirmer « Ouvrir ».
-   - *macOS 15 (Sequoia) et plus récent* : le clic droit ne suffit plus. Essayer d'ouvrir l'application une fois, puis
-     **Réglages Système > Confidentialité et sécurité**, descendre jusqu'au message sur Multitool et cliquer **« Ouvrir quand même »**
-     (mot de passe ou Touch ID demandé).
-   - *Dans les deux cas, en terminal* (alternative) : `xattr -dr com.apple.quarantine /Applications/Multitool.app`, puis lancer
-     normalement.
-   Cette étape n'est nécessaire qu'une seule fois.
-3. **Désinstaller** : glisser Multitool d'Applications vers la Corbeille.
-
-- **Outils disponibles sous macOS** : tous les outils réseau, fichiers, le traducteur, le téléchargeur de vidéo, la fiche de la machine,
-  et l'audit de sécurité **limité aux ports ouverts**. Le désinstalleur de programmes et le gestionnaire de démarrage ne sont pas
-  proposés. Le nettoyeur de fichiers temporaires ne traite que les journaux et `~/Library/Caches`.
-- **yt-dlp** (pages de sites vidéo) : `brew install yt-dlp` (voir [Téléchargeur de vidéo](#téléchargeur-de-vidéo)).
-- **Compiler soi-même** : installer Xcode Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs) et
-  [Node.js](https://nodejs.org) 20 ou plus, puis `npm install` et `npm run build -- --bundles dmg` ; le fichier est dans
-  `target/release/bundle/dmg/`.
-
-**Non vérifié ici** : aucun Mac n'était disponible. Le `.dmg` est compilé par la CI sur un Mac de GitHub, mais il n'a jamais été
-ouvert ni lancé, et les étapes d'autorisation ci-dessus suivent le comportement documenté de macOS. Dites-moi ce qui diffère.
-
-## Tests
+### Tests
 
 `cargo test` vérifie :
 
@@ -693,6 +785,10 @@ ouvert ni lancé, et les étapes d'autorisation ci-dessus suivent le comportemen
 ## Journal des modifications
 
 Une entrée par tâche ou modification, la plus récente en premier.
+
+### 2026-12-05 (réorganisation)
+
+- **README réorganisé pour un lecteur qui arrive sur le dépôt** : présentation et logo, sommaire, [Les outils en un coup d'œil](#les-outils-en-un-coup-dœil) (tableaux par famille avec systèmes concernés), [Installation](#installation) (Windows, Linux, macOS, avec où télécharger), [Utilisation](#utilisation), [Détail des outils](#détail-des-outils), puis tout ce qui concerne le code dans [Pour les développeurs](#pour-les-développeurs) (principe, structure, identifiants, ajout d'un utilitaire, compilation, CI, logo, tests), et le journal en dernier. Contenu conservé : seuls les titres, l'ordre, l'introduction et un tableau regroupé par famille ont changé ; « Installateur Windows » devient « Installer sur Windows » (avec l'avertissement SmartScreen), le nom de fichier de l'installateur n'est plus figé à 0.1.0. Liens internes vérifiés (66, aucun cassé).
 
 ### 2026-12-05
 
