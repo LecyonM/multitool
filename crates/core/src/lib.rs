@@ -4,9 +4,11 @@
 //! contrat que doit respecter chaque utilitaire ([`Utility`]) et le registre
 //! qui les regroupe ([`Registry`]).
 
+mod live;
 mod registry;
 mod utility;
 
+pub use live::{LiveDetail, LivePoll, LiveSection, LiveSession};
 pub use registry::{Registry, UtilityDescriptor};
 pub use utility::{
     default_downloads_dir, format_size, ActionOutcome, Entry, Field, FieldAction, FieldKind, Grid,

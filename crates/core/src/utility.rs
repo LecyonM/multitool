@@ -1,8 +1,11 @@
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::LiveSession;
 
 /// Informations affichées dans la liste des utilitaires.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -13,15 +16,26 @@ pub struct UtilityInfo {
     pub description: String,
     /// Sert à regrouper les utilitaires dans la barre latérale.
     pub category: String,
+    /// Utilitaire « en direct » : l'interface affiche un flux continu au lieu d'un résultat unique
+    /// (voir `LiveSession`).
+    #[serde(default)]
+    pub live: bool,
 }
 
 impl UtilityInfo {
+    /// Marque l'utilitaire comme « en direct ».
+    pub fn live(mut self) -> Self {
+        self.live = true;
+        self
+    }
+
     pub fn new(id: &str, name: &str, description: &str, category: &str) -> Self {
         Self {
             id: id.into(),
             name: name.into(),
             description: description.into(),
             category: category.into(),
+            live: false,
         }
     }
 }
@@ -502,6 +516,13 @@ pub trait Utility: Send + Sync {
     }
 
     /// Réagit au clic sur le bouton d'un champ ; `input` contient les valeurs actuelles du formulaire.
+    /// Ouvre une session en direct (utilitaires dont `info().live` est vrai).
+    fn start_live(&self, _input: &Input) -> Result<Arc<dyn LiveSession>, UtilityError> {
+        Err(UtilityError::Failed(
+            "Cet utilitaire n'a pas de mode en direct.".into(),
+        ))
+    }
+
     fn field_action(&self, action: &str, _input: &Input) -> Result<ActionOutcome, UtilityError> {
         Err(UtilityError::NotFound(format!("action « {action} »")))
     }

@@ -7,6 +7,7 @@ Pour chaque outil : ce qu'il fait, ses limites et ce qui a été vérifié (ou n
 - [Téléchargeur de vidéo](#téléchargeur-de-vidéo)
 - [Scanner de réseau et scanner de ports](#scanner-de-réseau-et-scanner-de-ports)
 - [Outils de diagnostic réseau](#outils-de-diagnostic-réseau)
+- [Capture de paquets en direct](#capture-de-paquets-en-direct)
 - [Outils disque](#outils-disque)
 - [Audit de sécurité](#audit-de-sécurité)
 - [Fiche de la machine et gestionnaire de démarrage](#fiche-de-la-machine-et-gestionnaire-de-démarrage)
@@ -112,6 +113,54 @@ compressées, NXDOMAIN, silence, paquets étrangers ou tronqués), latence et d�
 une vraie socket, lecture de lignes de `tracert`, `traceroute` et `tracepath`. Dans l'application réelle : un faux Pi-hole, un serveur
 TCP et un récepteur Wake-on-LAN locaux. **Non vérifié ici** : les services externes (api.ipify.org, Cloudflare, DNS publics, pas
 d'accès sortant depuis le poste de développement), `tracert` sous Windows et PowerShell pour les DNS.
+
+## Capture de paquets en direct
+
+`crates/utilities/src/modules/packet_capture/`. Écoute une carte réseau **en direct** (sans durée d'analyse : les paquets s'affichent au fil de l'eau)
+et traduit chaque paquet en clair, comme Wireshark mais avec une phrase d'explication en français. Premier outil « en direct » de Multitool
+(mécanisme décrit dans le [guide du développeur](developpement.md#utilitaires-en-direct)).
+
+**Utilisation** : choisir l'interface (par défaut la première carte qui n'est pas la boucle locale), éventuellement un *filtre de capture*
+(syntaxe tcpdump, appliqué par le système avant même la lecture : `port 53`, `host 192.168.1.1`), puis « Démarrer l'écoute ».
+
+- **Tableau en direct** : N°, temps depuis le début, source, destination, protocole, longueur, résumé. Une ligne se sélectionne à la souris ou
+  aux flèches ↑ ↓ (Début / Fin) ; remonter à la molette met le défilement automatique en pause (case « Suivre le direct »).
+- **Traduction** : sous le tableau, le paquet choisi est expliqué par une phrase (« 192.168.1.10 demande à 192.168.1.1 l'adresse du nom
+  « example.com » »), suivie des couches décodées champ par champ, du texte lisible qu'il contient et des octets bruts (hexadécimal).
+  Décodés : Ethernet, VLAN, ARP, IPv4, IPv6, ICMP / ICMPv6, TCP (poignée de main, fermeture, réinitialisation expliquées), UDP, DNS, DHCP,
+  HTTP, TLS (le nom du site demandé, SNI, est lu dans la demande de connexion), SSH, QUIC. Un trafic HTTP en clair est signalé comme lisible par
+  tout le monde sur le chemin ; les formulaires, mots de passe et jetons apparents sont repérés.
+- **Filtre d'affichage** (champ au-dessus du tableau, Entrée pour appliquer) : `dns`, `tcp.port == 443`, `ip.addr == 192.168.1.0/24`,
+  `src == 10.0.0.5`, `len > 1000`, `contient "google"`, avec `and`, `or`, `not` et parenthèses (aussi `&&`, `||`, `!`, et `et` / `ou` / `non`).
+  Un filtre faux affiche une erreur en français et laisse l'écran intact.
+- **Synthèse** : volume, durée, débit, répartition par protocole, **conversations** (qui parle à qui) et **noms vus** (requêtes DNS, sites HTTP, noms TLS).
+- **Export** : `.pcap` (s'ouvre dans Wireshark ou tcpdump) et `.csv` (avec la phrase d'explication, séparateur « ; », ouvre bien dans Excel). Le filtre
+  d'affichage s'applique à l'export.
+- **Arrêter** garde les paquets consultables et exportables ; **Vider** repart de zéro ; **Fermer la capture** libère la carte. Changer d'outil ne
+  coupe pas l'écoute : on retrouve le tableau au retour.
+
+**Prérequis et droits** (voir [Installation](installation.md#capture-de-paquets-npcap-libpcap-et-droits)) : Npcap sous Windows, libpcap sous Linux
+et macOS (déjà présent sur macOS), et le droit de lire la carte réseau. Multitool charge la bibliothèque à l'exécution : s'il n'y en a pas, l'outil
+l'explique au lieu de planter.
+
+**Limites** (volontaires ou non) :
+
+- Seuls les **30 000 derniers paquets** sont gardés en mémoire (le compteur indique ce qui a été oublié) ; l'écran en affiche 2 000. Pour une
+  capture de longue durée, filtrer à la capture ou exporter régulièrement.
+- Un trafic très rapide peut dépasser la capacité de lecture : le système compte alors les paquets perdus, affichés dans la ligne d'état.
+- **Pas de reconstitution de conversation TCP** (« Suivre le flux » de Wireshark) : chaque paquet est traduit seul, un message coupé en plusieurs
+  paquets n'est donc lu que par morceaux.
+- **Le trafic chiffré (HTTPS, SSH, QUIC) reste chiffré** : on voit qui parle à qui, le nom du site (SNI) et les volumes, jamais le contenu. Aucun
+  déchiffrement n'est tenté. Les noms DNS chiffrés (DoH, DoT) ne sont pas visibles non plus.
+- Sur un réseau commuté (cas courant), le « mode espion » ne montre pas le trafic des autres machines : seul le trafic de la carte écoutée (plus la
+  diffusion) arrive. Le Wi-Fi sous Windows ne le permet souvent pas non plus.
+- N'écouter que **son propre réseau ou un réseau dont on a l'autorisation** : intercepter le trafic d'autrui est illégal dans la plupart des pays.
+
+**Vérifié** : 33 tests unitaires (décodage sur des paquets construits à la main, dont des paquets tronqués ou corrompus qui ne doivent jamais faire
+planter ; filtre ; mémoire bornée et curseur ; export relu) ; une **vraie capture** sur l'interface `lo` avec du trafic généré (tests et essai de bout
+en bout `e2e_capture.py` dans la vraie fenêtre : tableau, traduction, flèches, filtres valides et invalides, synthèse, exports, arrêt, retour sur l'outil,
+fermeture) ; le `.pcap` exporté est relu sans erreur par `tcpdump`. **Non vérifié ici** : tout ce qui touche Windows (chargement de `wpcap.dll` de
+Npcap, noms d'interfaces) et macOS (le code compile mais n'a jamais été lancé), la capture sur une vraie carte Wi-Fi ou Ethernet, et les débits élevés.
 
 ## Outils disque
 

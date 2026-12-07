@@ -2,6 +2,11 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-07 (version 0.6.0)
+
+- **Capture de paquets en direct** (demandée par l'utilisateur, « style Wireshark ») : écoute d'une interface, tableau en direct, **traduction de chaque paquet en français** (phrase d'explication, couches décodées, texte lisible, octets), filtre d'affichage, synthèse (conversations, noms vus), export `.pcap` et `.csv`. Voir [Capture de paquets en direct](docs/outils.md#capture-de-paquets-en-direct) et [Utilitaires en direct](docs/developpement.md#utilitaires-en-direct). Nouveau mécanisme générique d'utilitaire « en direct » dans le noyau (`LiveSession`, commandes `live_*`, `ui/js/live.js`). Bibliothèque de capture chargée à l'exécution (voir [Installation](docs/installation.md#capture-de-paquets-npcap-libpcap-et-droits)). 33 tests unitaires, une vraie capture sur `lo`, essai de bout en bout dans la vraie fenêtre, `.pcap` relu par `tcpdump`. **Non vérifié** : Windows (Npcap) et macOS ; pas de « suivre le flux » TCP ; pas de déchiffrement.
+- **Vérification de version au lancement** (demandée par l'utilisateur) : bandeau qui propose de télécharger une version plus récente publiée sur GitHub. **Gratuit** (API publique, sans clé). Aucune installation automatique. Tant qu'aucune version n'est publiée sur GitHub, rien n'est proposé. Voir [Mises à jour](docs/installation.md#mises-à-jour) et [Vérification de version](docs/developpement.md#vérification-de-version-au-lancement). 5 tests unitaires et essai de bout en bout (nouvelle version, aucune publiée, déjà à jour). Numéro de version affiché dans la barre du haut.
+
 ## 2026-12-05 (README épuré)
 
 - **README réduit à une page d'accueil** (logo, badges, deux captures de l'application, fonctionnalités, tableau des outils, installation, compilation, liens) sur le modèle des dépôts de référence (PowerToys, ripgrep) : le détail est déplacé, sans suppression, dans `docs/installation.md`, `docs/utilisation.md`, `docs/outils.md` et `docs/developpement.md` ; le journal passe dans `CHANGELOG.md`. Les réglages et la compilation de l'installateur Windows rejoignent le guide du développeur. Ajout des captures `docs/img/`. Règle de maintenance mise à jour (`CLAUDE.md` et guide du développeur).

@@ -8,6 +8,8 @@ Guide complet pour Windows, Linux et macOS. Retour à l'[accueil](../README.md).
 - [Installer sur Windows](#installer-sur-windows)
 - [Installer sur Linux](#installer-sur-linux)
 - [Installer sur macOS](#installer-sur-macos)
+- [Capture de paquets : Npcap, libpcap et droits](#capture-de-paquets-npcap-libpcap-et-droits)
+- [Mises à jour](#mises-à-jour)
 
 ## Où télécharger
 
@@ -83,3 +85,25 @@ Il fonctionne sur les Mac à processeur Intel **et** sur les Mac Apple (M1 et su
 
 **Non vérifié ici** : aucun Mac n'était disponible. Le `.dmg` est compilé par la CI sur un Mac de GitHub, mais il n'a jamais été
 ouvert ni lancé, et les étapes d'autorisation ci-dessus suivent le comportement documenté de macOS. Dites-moi ce qui diffère.
+
+## Capture de paquets : Npcap, libpcap et droits
+
+Seul l'outil [Capture de paquets en direct](outils.md#capture-de-paquets-en-direct) a besoin de ce qui suit ; tous les autres fonctionnent sans.
+Multitool ne contient pas de pilote de capture : il utilise celui du système, et l'indique clairement s'il manque.
+
+- **Windows** : installer [Npcap](https://npcap.com) (gratuit pour un usage personnel ; sa licence interdit de l'inclure dans un autre logiciel, c'est pourquoi
+  Multitool ne le livre pas). À l'installation, cocher « Support raw 802.11 » seulement si besoin et **laisser décoché « Restrict Npcap driver's access to
+  Administrators only »** pour capturer sans lancer Multitool en administrateur ; sinon, lancer Multitool avec « Exécuter en tant qu'administrateur ».
+- **Linux** : installer libpcap (`sudo apt install libpcap0.8`, souvent déjà présent). Capturer demande des droits : soit lancer
+  `sudo multitool`, soit les donner une fois pour toutes au programme : `sudo setcap cap_net_raw,cap_net_admin=eip /usr/bin/multitool`
+  (à refaire après chaque mise à jour du paquet). Sans cela, l'outil affiche « Accès refusé » avec cette marche à suivre.
+- **macOS** : libpcap est déjà fourni. Les interfaces d'écoute ne sont lisibles qu'avec les droits du groupe `access_bpf` : le plus simple est
+  d'installer Wireshark une fois (son assistant « ChmodBPF » règle les droits) ou de lancer Multitool avec `sudo`.
+
+## Mises à jour
+
+Au lancement, Multitool demande à GitHub quelle est la dernière version publiée (service **gratuit**, sans compte ni clé) et la compare à la sienne. Si une version
+plus récente existe, un bandeau propose de **télécharger la mise à jour** (ouvre la page de téléchargement dans le navigateur) ou de repousser (« Plus tard »,
+valable jusqu'à la prochaine ouverture). Rien n'est téléchargé ni installé sans votre action. Sans internet, ou si GitHub ne répond pas, rien ne s'affiche : la
+vérification ne gêne jamais le démarrage. Seules les versions **publiées** (onglet *Releases* du dépôt, étiquette `v…`) sont proposées, pas les versions de
+travail ni les préversions. Le numéro de version actuelle est affiché dans la barre du haut.

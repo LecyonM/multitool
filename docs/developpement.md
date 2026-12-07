@@ -62,10 +62,12 @@ multitool/
 │           ├── video_downloader/   Exemple d'utilitaire en plusieurs fichiers
 │           ├── disk_tools/         Empreintes, espace disque, fichiers temporaires, doublons (parcours sûr commun)
 │           ├── startup_manager/    Programmes lancés au démarrage (Linux : .desktop ; Windows : registre)
+│           ├── packet_capture/     Capture de paquets en direct : libpcap/Npcap (chargé à l'exécution), décodage, traduction, filtre, mémoire, session
 │           ├── security_audit/     Audit de sécurité (lecture seule) : contrôles Windows / Linux, ports, faux système de test
 │           ├── machine_info.rs     Fiche de la machine (un utilitaire = un seul fichier)
 │           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
 ├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
+│   ├── src/update.rs           Vérification de la dernière version publiée sur GitHub
 │   ├── tauri.conf.json         Nom, fenêtre, sécurité, formats d'installeurs
 │   ├── capabilities/           Permissions de la fenêtre
 │   ├── icons/                  Icônes générées depuis le logo (Windows, macOS, Linux)
@@ -74,7 +76,7 @@ multitool/
 │   ├── index.html
 │   ├── css/style.css           Thèmes clair / sombre / contraste élevé
 │   ├── img/logo.svg            Logo affiché en haut à gauche
-│   └── js/                     app.js (interface), theme.js (thèmes)
+│   └── js/                     app.js (interface), live.js (vue en direct), theme.js (thèmes)
 ├── docs/                       Documentation détaillée (installation, utilisation, outils, développement)
 ├── logos/                      12 propositions de logo (SVG et PNG) ; le n° 9 est utilisé
 ├── scripts/                    set-logo.mjs (changer de logo), installer-images.py (bandeaux)
@@ -98,6 +100,7 @@ multitool/
 | `program_uninstaller` | Désinstalleur de programmes | Système | Désinstalle un programme puis cherche et supprime ses restes (Windows uniquement, voir ci-dessous) |
 | `machine_info` | Fiche de la machine | Système | Système, processeur, mémoire, disques et place libre, températures |
 | `startup_manager` | Gestionnaire de démarrage | Système | Désactive / réactive les programmes lancés à l'ouverture de session (Windows et Linux) |
+| `packet_capture` | Capture de paquets en direct | Réseau | Écoute une interface comme Wireshark, traduit chaque paquet en français, filtre, synthèse, export .pcap / .csv (voir ci-dessous) |
 | `security_audit` | Audit de sécurité | Sécurité | Contrôle pare-feu, antivirus, chiffrement, accès à distance, ports ouverts… et explique comment corriger (lecture seule) |
 | `file_hash` | Vérificateur d'intégrité de fichier | Fichiers | SHA-256, SHA-1, MD5 d'un fichier, comparés à l'empreinte publiée |
 | `disk_usage` | Analyseur d'espace disque | Fichiers | Ce qui occupe la place dans un dossier, du plus gros au plus petit |
@@ -184,6 +187,34 @@ bornes `min`/`max`, l'état des cases est gardé avec la mémoire de session, et
 - En cas de problème de saisie : `Err(UtilityError::InvalidInput("message clair"))`. Le message est affiché tel quel.
 
 Les utilitaires s'exécutent hors du thread de l'interface : un calcul long ne fige pas la fenêtre.
+
+### Utilitaires en direct
+
+Un utilitaire qui produit un flux continu (capture réseau, journal…) déclare `.live()` dans ses informations et implémente
+`Utility::start_live`, qui renvoie une `LiveSession` (`crates/core/src/live.rs`). Principe : **interrogation par l'interface** (pas de
+messages poussés), pour que rien ne se perde quand l'écran n'est pas affiché.
+
+- `LiveSession::poll(cursor, filter)` renvoie les lignes nouvelles depuis le curseur (la première cellule d'une ligne est son identifiant), l'état
+  (`running`, texte de statut) ; `detail(id)` le détail d'une ligne (phrase d'explication, sections, octets) ; `summary(filter)` un `Output` ordinaire ;
+  `export(format, filter, chemin)`, `clear()`, `stop()`.
+- Les sessions vivent dans l'état de l'application (`AppState.live`) ; commandes `live_start`, `live_poll`, `live_detail`, `live_summary`,
+  `live_export`, `live_clear`, `live_stop`, `live_close`. `ui/js/live.js` interroge toutes les ~250 ms tant que la vue est affichée.
+- Le formulaire de l'utilitaire reste celui des champs habituels ; `run` n'est jamais appelé (il renvoie une erreur explicative).
+
+La **capture de paquets** (`packet_capture/`) : `pcap.rs` charge libpcap / `wpcap.dll` / `libpcap.A.dylib` à l'exécution avec `libloading`
+(aucun SDK nécessaire pour compiler ; la licence de Npcap interdit de l'embarquer) et lit en mode non bloquant (sinon la lecture ne rend pas la main
+sur un réseau calme) ; `dissect.rs` et `apps.rs` décodent couche par couche et produisent la phrase d'explication ; `filter.rs` est l'analyseur du filtre
+d'affichage ; `store.rs` garde 30 000 paquets bruts + un résumé léger (le détail est recalculé à la demande) ; `session.rs` est le fil de lecture.
+Le décodage ne doit jamais faire planter (paquets tronqués, longueurs fausses) : voir le test `broken_packets_never_panic`.
+
+### Vérification de version au lancement
+
+`src-tauri/src/update.rs` : interroge `https://api.github.com/repos/LecyonM/multitool/releases/latest` (gratuit, 60 requêtes par heure et par adresse IP sans
+jeton), compare numériquement à `CARGO_PKG_VERSION` (brouillons et préversions ignorés), n'accepte qu'un lien de téléchargement sous l'adresse du dépôt, et
+l'ouvre avec le navigateur du système (`open_update_page`). Une erreur (hors-ligne, limite atteinte, aucune version publiée = 404) est silencieuse.
+L'interface (`checkForUpdate()` dans `app.js`) affiche le bandeau ; « Plus tard » ne vaut que pour la session. Pas d'installation automatique : elle exigerait la
+clé de signature du mécanisme `tauri-plugin-updater` (gratuite, mais à créer et à stocker comme secret GitHub par le propriétaire du dépôt).
+Pour les tests, la variable `MULTITOOL_UPDATE_URL` redirige la vérification, uniquement dans une compilation avec la fonction `uninstaller-fixture`.
 
 ### Afficher une barre de progression
 
@@ -334,4 +365,6 @@ Le second script s'appuie sur l'icône que le premier vient de produire : toujou
 - le désinstalleur (voir sa section) ;
 - les outils de diagnostic réseau (voir leur section) ;
 - l'audit de sécurité (voir sa section) ;
-- les outils disque, la fiche de la machine et le gestionnaire de démarrage (voir leurs sections).
+- les outils disque, la fiche de la machine et le gestionnaire de démarrage (voir leurs sections) ;
+- la capture de paquets : décodage, filtre, mémoire, export, et une vraie capture sur `lo` (ignorée proprement sans libpcap ni droits) ;
+- la vérification de version (comparaison, préversions, liens refusés).

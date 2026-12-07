@@ -37,6 +37,7 @@
   const PDF_LABEL = 'Exporter en PDF';
   const FOLDERS_KEY = 'multitool.folders';
   const RUN_LABEL = 'Exécuter';
+  const LIVE_LABEL = 'Démarrer l’écoute';
   const HISTORY_LIMIT = 10;
   const state = {
     // Mémoire de session : un dossier par utilitaire (réglages saisis, historique des exécutions,
@@ -390,6 +391,10 @@
   function renderSession(utility) {
     const session = sessionOf(utility.id);
     renderHistoryMenu(session);
+    if (utility.live && window.MultitoolLive.get(utility.id)) {
+      showLive(utility);
+      return;
+    }
     if (state.running && state.runningId === utility.id && session.progress) showProgress(session.progress);
     else if (state.running && state.runningId === utility.id) showProgress({ fraction: null, message: '' });
     else if (session.error) showError(session.error);
@@ -429,6 +434,8 @@
     const utility = state.utilities.find((u) => u.id === id);
     if (!utility) return;
     saveValues();
+    const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
+    if (leaving && state.selectedId !== id) leaving.detach();
     state.selectedId = id;
     store.set(LAST_KEY, id);
     renderNav();
@@ -512,7 +519,8 @@
     shell.querySelector('.progress-text').textContent = update.message || '';
   }
 
-  function showOutput(output, entry, { silent = false } = {}) {
+  /** Construit les éléments d'un résultat (et son texte copiable) sans toucher à l'écran. */
+  function buildOutput(output) {
     const parts = [];
     const nodes = [];
 
@@ -566,7 +574,11 @@
       parts.push(output.text);
     }
     if (!nodes.length) nodes.push(h('p', { class: 'readout-idle', text: 'Aucun résultat à afficher.' }));
+    return { nodes, parts };
+  }
 
+  function showOutput(output, entry, { silent = false } = {}) {
+    const { nodes, parts } = buildOutput(output);
     state.lastText = parts.join('\n\n');
     state.lastOutput = output;
     state.lastRun = entry || state.lastRun;
@@ -715,6 +727,10 @@
     event.preventDefault();
     const utility = current();
     if (!utility) return;
+    if (utility.live) {
+      await startLive(utility, readValues(utility));
+      return;
+    }
     await execute(utility, readValues(utility), null, (channel, values) =>
       invoke('run_utility', { id: utility.id, input: values, onProgress: channel }),
     );
@@ -788,7 +804,8 @@
   /** Le bouton reflète l'exécution en cours (une seule à la fois). */
   function syncRunButton() {
     els.run.disabled = state.running;
-    if (!state.running) els.run.textContent = RUN_LABEL;
+    const utility = current();
+    if (!state.running) els.run.textContent = utility && utility.live ? LIVE_LABEL : RUN_LABEL;
     else if (state.runningId === state.selectedId) els.run.textContent = 'En cours…';
     else els.run.textContent = 'Un autre utilitaire est en cours…';
   }
@@ -923,6 +940,65 @@
     printReport();
   }
 
+  /* ---------- Utilitaires en direct (capture de paquets) ---------- */
+
+  const liveHooks = {
+    announce,
+    renderOutput: (output) => h('div', { class: 'live-summary-body' }, ...buildOutput(output).nodes),
+    close: (id) => closeLive(id),
+  };
+
+  /** Affiche la vue en direct d'un utilitaire à la place du résultat habituel. */
+  function showLive(utility) {
+    const view = window.MultitoolLive.get(utility.id);
+    state.lastText = '';
+    els.readoutTitle.textContent = 'Flux en direct';
+    els.readout.classList.remove('is-error');
+    els.history.hidden = true;
+    els.readout.closest('.workspace')?.classList.add('has-grid');
+    setCopyVisible(false);
+    view.attach(els.readoutBody);
+  }
+
+  async function startLive(utility, values) {
+    if (!invoke) {
+      showError('Ouvrez Multitool depuis l’application pour exécuter les utilitaires.');
+      return;
+    }
+    const Live = window.MultitoolLive;
+    const session = sessionOf(utility.id);
+    session.values = values;
+    els.run.disabled = true;
+    els.run.textContent = 'Démarrage…';
+    try {
+      const old = Live.get(utility.id);
+      if (old) {
+        await old.dispose();
+        Live.forget(utility.id);
+      }
+      const started = await invoke('live_start', { id: utility.id, input: values });
+      Live.create(utility.id, started, liveHooks);
+      announce('Écoute démarrée.');
+      if (state.selectedId === utility.id) showLive(utility);
+    } catch (error) {
+      session.error = String(error);
+      if (state.selectedId === utility.id) showError(session.error);
+    } finally {
+      syncRunButton();
+    }
+  }
+
+  async function closeLive(id) {
+    const Live = window.MultitoolLive;
+    const view = Live.get(id);
+    if (!view) return;
+    await view.dispose();
+    Live.forget(id);
+    const utility = state.utilities.find((u) => u.id === id);
+    if (utility && state.selectedId === id) renderSession(utility);
+    announce('Capture fermée.');
+  }
+
   /* ---------- Thème ---------- */
 
   function syncThemeControls() {
@@ -935,6 +1011,38 @@
   function showBanner(message) {
     els.banner.textContent = message;
     els.banner.hidden = false;
+  }
+
+  /** Au lancement : propose la mise à jour s'il existe une version plus récente sur GitHub. */
+  async function checkForUpdate() {
+    const toast = $('#update-toast');
+    try {
+      const info = await invoke('check_update');
+      if (!info) return;
+      $('#update-title').textContent = `La version ${info.version} est disponible (vous avez la ${info.current}).`;
+      const notes = $('#update-notes');
+      notes.textContent = info.notes;
+      notes.hidden = !info.notes;
+      const hint = $('#update-hint');
+      hint.hidden = true;
+      $('#update-open').onclick = async () => {
+        try {
+          await invoke('open_update_page', { url: info.download || info.url });
+          hint.textContent = info.download
+            ? 'Le téléchargement démarre dans votre navigateur. Fermez Multitool, puis lancez le fichier téléchargé.'
+            : 'La page de téléchargement s’ouvre dans votre navigateur.';
+        } catch (error) {
+          hint.textContent = String(error);
+        }
+        hint.hidden = false;
+      };
+      $('#update-later').onclick = () => {
+        toast.hidden = true;
+      };
+      toast.hidden = false;
+    } catch {
+      /* Hors ligne ou limite de GitHub atteinte : on ne dérange pas l'utilisateur. */
+    }
   }
 
   async function init() {
@@ -972,6 +1080,11 @@
       renderNav();
       return;
     }
+
+    invoke('app_version').then((v) => {
+      $('#app-version').textContent = `v${v}`;
+    });
+    checkForUpdate();
 
     try {
       state.utilities = await invoke('list_utilities');

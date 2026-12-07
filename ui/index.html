@@ -16,6 +16,7 @@
       <div class="brand">
         <img class="brand-mark" src="img/logo.svg" alt="" width="32" height="32">
         <span class="brand-name">Multitool</span>
+        <span class="brand-version" id="app-version"></span>
       </div>
 
       <div class="controls">
@@ -84,6 +85,16 @@
 
   <p id="announce" class="sr-only" role="status" aria-live="polite"></p>
 
+  <script src="js/live.js" defer></script>
   <script src="js/app.js" defer></script>
+  <aside id="update-toast" class="update-toast" role="status" aria-live="polite" hidden>
+    <p class="update-title" id="update-title"></p>
+    <pre class="update-notes" id="update-notes" hidden></pre>
+    <p class="update-hint" id="update-hint" hidden></p>
+    <div class="update-actions">
+      <button type="button" id="update-open" class="btn btn-primary">Télécharger la mise à jour</button>
+      <button type="button" id="update-later" class="btn">Plus tard</button>
+    </div>
+  </aside>
 </body>
 </html>

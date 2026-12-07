@@ -1,14 +1,161 @@
 // Empêche l'ouverture d'une console supplémentaire sous Windows en version finale.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::sync::Arc;
+mod update;
 
-use multitool_core::{ActionOutcome, Input, Output, ProgressUpdate, Registry, UtilityDescriptor};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use multitool_core::{
+    ActionOutcome, Input, LiveDetail, LivePoll, LiveSession, Output, ProgressUpdate, Registry,
+    UtilityDescriptor,
+};
+use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::State;
 
 struct AppState {
     registry: Arc<Registry>,
+    /// Sessions « en direct » ouvertes (capture de paquets…), par identifiant.
+    live: Mutex<HashMap<String, Arc<dyn LiveSession>>>,
+    next_live: AtomicU64,
+}
+
+impl AppState {
+    fn session(&self, id: &str) -> Result<Arc<dyn LiveSession>, String> {
+        self.live
+            .lock()
+            .map_err(|_| "État interne verrouillé".to_string())?
+            .get(id)
+            .cloned()
+            .ok_or_else(|| "Session terminée ou inconnue : relancez la capture.".to_string())
+    }
+}
+
+#[derive(Serialize)]
+struct LiveStarted {
+    session: String,
+    columns: Vec<String>,
+}
+
+/// Ouvre une session en direct (ex. démarrer une capture). Les sessions précédentes du même
+/// utilitaire doivent avoir été fermées par l'interface avec `live_close`.
+#[tauri::command]
+async fn live_start(
+    state: State<'_, AppState>,
+    id: String,
+    input: Input,
+) -> Result<LiveStarted, String> {
+    let registry = Arc::clone(&state.registry);
+    let session = tauri::async_runtime::spawn_blocking(move || registry.start_live(&id, &input))
+        .await
+        .map_err(|err| format!("Tâche interrompue : {err}"))?
+        .map_err(|err| err.to_string())?;
+    let key = format!("live-{}", state.next_live.fetch_add(1, Ordering::Relaxed));
+    let columns = session.columns();
+    state
+        .live
+        .lock()
+        .map_err(|_| "État interne verrouillé".to_string())?
+        .insert(key.clone(), session);
+    Ok(LiveStarted {
+        session: key,
+        columns,
+    })
+}
+
+#[tauri::command]
+async fn live_poll(
+    state: State<'_, AppState>,
+    session: String,
+    cursor: u64,
+    filter: String,
+) -> Result<LivePoll, String> {
+    state.session(&session)?.poll(cursor, &filter)
+}
+
+#[tauri::command]
+async fn live_detail(
+    state: State<'_, AppState>,
+    session: String,
+    id: u64,
+) -> Result<Option<LiveDetail>, String> {
+    Ok(state.session(&session)?.detail(id))
+}
+
+#[tauri::command]
+async fn live_summary(
+    state: State<'_, AppState>,
+    session: String,
+    filter: String,
+) -> Result<Output, String> {
+    let session = state.session(&session)?;
+    tauri::async_runtime::spawn_blocking(move || session.summary(&filter))
+        .await
+        .map_err(|err| format!("Tâche interrompue : {err}"))
+}
+
+#[tauri::command]
+async fn live_export(
+    state: State<'_, AppState>,
+    session: String,
+    format: String,
+    filter: String,
+    path: String,
+) -> Result<String, String> {
+    let session = state.session(&session)?;
+    tauri::async_runtime::spawn_blocking(move || session.export(&format, &filter, &path))
+        .await
+        .map_err(|err| format!("Tâche interrompue : {err}"))?
+}
+
+#[tauri::command]
+async fn live_clear(state: State<'_, AppState>, session: String) -> Result<(), String> {
+    state.session(&session)?.clear();
+    Ok(())
+}
+
+#[tauri::command]
+async fn live_stop(state: State<'_, AppState>, session: String) -> Result<(), String> {
+    state.session(&session)?.stop();
+    Ok(())
+}
+
+/// Arrête et oublie la session (l'interface la quitte).
+#[tauri::command]
+async fn live_close(state: State<'_, AppState>, session: String) -> Result<(), String> {
+    let removed = state
+        .live
+        .lock()
+        .map_err(|_| "État interne verrouillé".to_string())?
+        .remove(&session);
+    if let Some(found) = removed {
+        found.stop();
+    }
+    Ok(())
+}
+
+/// Cherche une version plus récente sur GitHub (appelé une fois au lancement).
+#[tauri::command]
+async fn check_update() -> Result<Option<update::UpdateInfo>, String> {
+    tauri::async_runtime::spawn_blocking(|| update::check(env!("CARGO_PKG_VERSION")))
+        .await
+        .map_err(|err| format!("Tâche interrompue : {err}"))?
+}
+
+/// Ouvre la page de téléchargement dans le navigateur.
+#[tauri::command]
+async fn open_update_page(url: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || update::open_page(&url))
+        .await
+        .map_err(|err| format!("Tâche interrompue : {err}"))?
+}
+
+/// Version installée, affichée dans l'interface.
+#[tauri::command]
+fn app_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
 }
 
 /// Liste des utilitaires (infos + champs) : l'interface s'en sert pour se construire.
@@ -116,14 +263,27 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             registry: Arc::new(multitool_utilities::registry()),
+            live: Mutex::new(HashMap::new()),
+            next_live: AtomicU64::new(1),
         })
         .invoke_handler(tauri::generate_handler![
             list_utilities,
+            check_update,
+            open_update_page,
+            app_version,
             run_utility,
             field_action,
             result_action,
             pdf_coverage,
-            export_pdf
+            export_pdf,
+            live_start,
+            live_poll,
+            live_detail,
+            live_summary,
+            live_export,
+            live_clear,
+            live_stop,
+            live_close
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Multitool");

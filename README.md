@@ -5,7 +5,7 @@
 <h1 align="center">Multitool</h1>
 
 <p align="center">
-  Dix-sept utilitaires du quotidien dans une seule application de bureau :<br>
+  Dix-huit utilitaires du quotidien dans une seule application de bureau :<br>
   réseau, fichiers, système, sécurité, texte et vidéo.
 </p>
 
@@ -30,7 +30,9 @@
 
 ## Fonctionnalités
 
-- **Dix-sept outils** regroupés par famille, avec recherche rapide (`Ctrl+K`).
+- **Dix-huit outils** regroupés par famille, avec recherche rapide (`Ctrl+K`).
+- **Capture réseau en direct**, façon Wireshark, avec traduction de chaque paquet en français (qui parle à qui, pour faire quoi).
+- **Mise à jour proposée** : au lancement, le logiciel compare sa version à la dernière publiée sur GitHub et propose de la télécharger (gratuit, rien n'est installé sans vous).
 - **Interface accessible** : thèmes clair et sombre, mode contraste élevé, navigation complète au clavier.
 - **Résultats exploitables** : copie en un clic, export en PDF, historique des dix dernières exécutions de chaque outil.
 - **Suppressions encadrées** : les outils qui suppriment (fichiers temporaires, doublons, restes d'un programme) demandent une confirmation et préviennent quand la corbeille n'est pas utilisée.
@@ -40,14 +42,14 @@
 
 | Famille | Outils |
 |---|---|
-| **Réseau** | Scanner de réseau · Scanner de ports · Informations sur ma connexion · Test DNS · Test de latence et de débit · Traceroute · Wake-on-LAN |
+| **Réseau** | Scanner de réseau · Scanner de ports · Informations sur ma connexion · Test DNS · Test de latence et de débit · Traceroute · Wake-on-LAN · **Capture de paquets en direct** |
 | **Fichiers** | Vérificateur d'intégrité · Analyseur d'espace disque · Nettoyeur de fichiers temporaires · Détecteur de doublons |
 | **Système** | Fiche de la machine · Gestionnaire de démarrage · Désinstalleur de programmes |
 | **Sécurité** | Audit de sécurité |
 | **Internet** | Téléchargeur de vidéo |
 | **Texte** | Traducteur (plus de 60 langues) |
 
-Quelques outils dépendent du système : le désinstalleur est réservé à Windows, le gestionnaire de démarrage et l'audit de sécurité à Windows et Linux
+La capture de paquets demande Npcap (Windows) ou libpcap et des droits sur la carte réseau (voir [Installation](docs/installation.md#capture-de-paquets-npcap-libpcap-et-droits)). Quelques outils dépendent du système : le désinstalleur est réservé à Windows, le gestionnaire de démarrage et l'audit de sécurité à Windows et Linux
 (sous macOS, l'audit ne contrôle que les ports). Le détail, les limites et ce qui a été vérifié sont dans la [documentation des outils](docs/outils.md).
 
 ## Installation

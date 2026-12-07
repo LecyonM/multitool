@@ -19,6 +19,8 @@ multitool-core = { path = "../crates/core" }
 multitool-utilities = { path = "../crates/utilities" }
 multitool-export = { path = "../crates/export" }
 tauri-plugin-dialog = "2"
+ureq = "3"
+open = "5"
 
 [features]
 # Active le faux système du désinstalleur (essais de bout en bout sous Linux) ; jamais dans les installateurs.

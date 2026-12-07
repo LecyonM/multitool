@@ -69,6 +69,17 @@ impl Registry {
         list
     }
 
+    /// Ouvre une session en direct pour l'utilitaire `id`.
+    pub fn start_live(
+        &self,
+        id: &str,
+        input: &Input,
+    ) -> Result<std::sync::Arc<dyn crate::LiveSession>, UtilityError> {
+        self.get(id)
+            .ok_or_else(|| UtilityError::NotFound(id.into()))?
+            .start_live(input)
+    }
+
     pub fn run(&self, id: &str, input: &Input) -> Result<Output, UtilityError> {
         self.get(id)
             .ok_or_else(|| UtilityError::NotFound(id.into()))?

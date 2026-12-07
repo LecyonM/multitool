@@ -1,0 +1,166 @@
+//! Session de capture : un fil de lecture qui alimente la mémoire (`Store`) pendant que l'interface
+//! vient chercher les nouveautés. Arrêter ne vide rien : les paquets restent consultables et exportables.
+
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use multitool_core::{format_size, LiveDetail, LivePoll, LiveSession, Output};
+
+use super::filter::Filter;
+use super::pcap::{Capture, Next};
+use super::store::Store;
+
+pub struct CaptureSession {
+    store: Arc<Store>,
+    running: Arc<AtomicBool>,
+    drops: Arc<AtomicU64>,
+    error: Arc<Mutex<Option<String>>>,
+    interface: String,
+    worker: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl CaptureSession {
+    pub fn start(interface: &str, promiscuous: bool, bpf: &str) -> Result<Arc<Self>, String> {
+        let mut capture = Capture::open(interface, promiscuous, bpf)?;
+        let store = Arc::new(Store::new(capture.link_type));
+        let session = Arc::new(CaptureSession {
+            store: Arc::clone(&store),
+            running: Arc::new(AtomicBool::new(true)),
+            drops: Arc::new(AtomicU64::new(0)),
+            error: Arc::new(Mutex::new(None)),
+            interface: interface.to_string(),
+            worker: Mutex::new(None),
+        });
+        let (running, drops, error) = (Arc::clone(&session.running), Arc::clone(&session.drops), Arc::clone(&session.error));
+        let handle = std::thread::spawn(move || {
+            let mut last_stats = Instant::now();
+            while running.load(Ordering::Relaxed) {
+                match capture.next() {
+                    Next::Packet(raw) => store.push(raw),
+                    Next::Timeout => std::thread::sleep(Duration::from_millis(5)),
+                    Next::End => break,
+                    Next::Failed(message) => {
+                        if let Ok(mut e) = error.lock() {
+                            *e = Some(format!("La capture s'est interrompue : {message}"));
+                        }
+                        break;
+                    }
+                }
+                if last_stats.elapsed() >= Duration::from_secs(1) {
+                    drops.store(capture.kernel_drops(), Ordering::Relaxed);
+                    last_stats = Instant::now();
+                }
+            }
+            drops.store(capture.kernel_drops(), Ordering::Relaxed);
+            running.store(false, Ordering::Relaxed);
+        });
+        if let Ok(mut w) = session.worker.lock() {
+            *w = Some(handle);
+        }
+        Ok(session)
+    }
+
+    fn status(&self) -> String {
+        let (total, bytes, kept) = self.store.counters();
+        let state = if self.running.load(Ordering::Relaxed) { "Capture en cours" } else { "Capture arrêtée" };
+        let drops = self.drops.load(Ordering::Relaxed);
+        let mut text = format!("{state} sur {} : {total} paquet(s), {}", self.interface, format_size(bytes));
+        if drops > 0 {
+            text.push_str(&format!(", {drops} perdu(s) par le système (trafic trop rapide)"));
+        }
+        if kept < total as usize {
+            text.push_str(&format!(" · seuls les {kept} derniers sont conservés"));
+        }
+        if let Some(e) = self.error.lock().ok().and_then(|e| e.clone()) {
+            text.push_str(&format!(" · {e}"));
+        }
+        text
+    }
+}
+
+impl LiveSession for CaptureSession {
+    fn columns(&self) -> Vec<String> {
+        ["N°", "Temps (s)", "Source", "Destination", "Protocole", "Longueur", "Info"].map(String::from).to_vec()
+    }
+
+    fn poll(&self, cursor: u64, filter: &str) -> Result<LivePoll, String> {
+        let filter = Filter::parse(filter)?;
+        let mut poll = self.store.poll(cursor, &filter);
+        poll.running = self.running.load(Ordering::Relaxed);
+        poll.status = self.status();
+        Ok(poll)
+    }
+
+    fn detail(&self, id: u64) -> Option<LiveDetail> {
+        self.store.detail(id)
+    }
+
+    fn summary(&self, filter: &str) -> Output {
+        match Filter::parse(filter) {
+            Ok(f) => self.store.summary(&f, &self.status()),
+            Err(e) => Output::text(e),
+        }
+    }
+
+    fn export(&self, format: &str, filter: &str, path: &str) -> Result<String, String> {
+        self.store.export(format, &Filter::parse(filter)?, path)
+    }
+
+    fn clear(&self) {
+        self.store.clear();
+    }
+
+    fn stop(&self) {
+        self.running.store(false, Ordering::Relaxed);
+        let handle = self.worker.lock().ok().and_then(|mut w| w.take());
+        if let Some(h) = handle {
+            let _ = h.join();
+        }
+    }
+}
+
+impl Drop for CaptureSession {
+    fn drop(&mut self) {
+        self.running.store(false, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::UdpSocket;
+
+    /// Capture réelle sur la boucle locale ; ignorée proprement si libpcap ou les droits manquent.
+    #[test]
+    fn live_capture_on_loopback_sees_generated_traffic() {
+        let session = match CaptureSession::start("lo", false, "udp port 47123") {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("capture réelle ignorée : {e}");
+                return;
+            }
+        };
+        let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
+        for _ in 0..5 {
+            sock.send_to(b"bonjour multitool", "127.0.0.1:47123").unwrap();
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut rows = 0;
+        while Instant::now() < deadline && rows < 5 {
+            std::thread::sleep(Duration::from_millis(100));
+            rows = session.poll(0, "udp").unwrap().rows.len();
+        }
+        assert!(rows >= 5, "seulement {rows} paquet(s) vus");
+        let first = session.poll(0, "").unwrap().rows[0][0].parse().unwrap();
+        let detail = session.detail(first).unwrap();
+        assert!(detail.hex.contains("bonjou"), "{}", detail.hex);
+        assert!(session.poll(0, "port ==").is_err());
+        session.stop();
+        let after = session.poll(0, "").unwrap();
+        assert!(!after.running);
+        assert!(after.status.contains("arrêtée"));
+        assert_eq!(after.rows.len(), rows);
+    }
+}
