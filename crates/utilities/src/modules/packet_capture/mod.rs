@@ -8,6 +8,7 @@
 mod apps;
 mod dissect;
 mod filter;
+mod ifnames;
 mod model;
 mod pcap;
 mod session;
@@ -36,12 +37,9 @@ impl Utility for PacketCapture {
     }
 
     fn fields(&self) -> Vec<Field> {
-        let interfaces = pcap::list_interfaces();
+        let interfaces = pcap::list_interfaces().map(|list| pcap::arrange(list, pcap::outgoing_address()));
         let (options, default): (Vec<(String, String)>, Option<String>) = match &interfaces {
-            Ok(list) if !list.is_empty() => {
-                let default = list.iter().find(|i| !i.loopback && i.name != "any").or_else(|| list.first()).map(|i| i.name.clone());
-                (list.iter().map(|i| (i.name.clone(), i.label())).collect(), default)
-            }
+            Ok((list, default)) if !list.is_empty() => (list.iter().map(|i| (i.name.clone(), i.label())).collect(), default.clone()),
             _ => (vec![(String::new(), "(aucune interface : libpcap / Npcap manquant ou droits insuffisants)".into())], None),
         };
         let refs: Vec<(&str, &str)> = options.iter().map(|(v, l)| (v.as_str(), l.as_str())).collect();

@@ -37,6 +37,7 @@ impl AppState {
 struct LiveStarted {
     session: String,
     columns: Vec<String>,
+    features: multitool_core::LiveFeatures,
 }
 
 /// Ouvre une session en direct (ex. démarrer une capture). Les sessions précédentes du même
@@ -54,6 +55,7 @@ async fn live_start(
         .map_err(|err| err.to_string())?;
     let key = format!("live-{}", state.next_live.fetch_add(1, Ordering::Relaxed));
     let columns = session.columns();
+    let features = session.features();
     state
         .live
         .lock()
@@ -62,6 +64,7 @@ async fn live_start(
     Ok(LiveStarted {
         session: key,
         columns,
+        features,
     })
 }
 

@@ -8,7 +8,7 @@ mod live;
 mod registry;
 mod utility;
 
-pub use live::{LiveDetail, LivePoll, LiveSection, LiveSession};
+pub use live::{LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSection, LiveSession};
 pub use registry::{Registry, UtilityDescriptor};
 pub use utility::{
     default_downloads_dir, format_size, ActionOutcome, Entry, Field, FieldAction, FieldKind, Grid,

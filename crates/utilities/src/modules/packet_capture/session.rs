@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use multitool_core::{format_size, LiveDetail, LivePoll, LiveSession, Output};
+use multitool_core::{format_size, LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSession, Output};
 
 use super::filter::Filter;
 use super::pcap::{Capture, Next};
@@ -30,7 +30,11 @@ impl CaptureSession {
             running: Arc::new(AtomicBool::new(true)),
             drops: Arc::new(AtomicU64::new(0)),
             error: Arc::new(Mutex::new(None)),
-            interface: interface.to_string(),
+            interface: super::pcap::list_interfaces()
+                .ok()
+                .and_then(|list| list.into_iter().find(|i| i.name == interface))
+                .map(|i| i.label())
+                .unwrap_or_else(|| interface.to_string()),
             worker: Mutex::new(None),
         });
         let (running, drops, error) = (Arc::clone(&session.running), Arc::clone(&session.drops), Arc::clone(&session.error));
@@ -81,6 +85,19 @@ impl CaptureSession {
 }
 
 impl LiveSession for CaptureSession {
+    fn features(&self) -> LiveFeatures {
+        LiveFeatures {
+            filter_hint: Some("ex. dns, tcp.port == 443, ip.addr == 192.168.1.0/24, contient \"google\"".into()),
+            exports: vec![
+                LiveExport::new("pcap", "Capture réseau (.pcap)", "pcap"),
+                LiveExport::new("csv", "Tableau CSV (.csv)", "csv"),
+            ],
+            summary: true,
+            empty: "En attente de paquets…".into(),
+            ..LiveFeatures::default()
+        }
+    }
+
     fn columns(&self) -> Vec<String> {
         ["N°", "Temps (s)", "Source", "Destination", "Protocole", "Longueur", "Info"].map(String::from).to_vec()
     }

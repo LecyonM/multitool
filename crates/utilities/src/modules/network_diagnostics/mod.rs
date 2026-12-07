@@ -7,7 +7,7 @@
 //! - `traceroute.rs` : enveloppe de `tracert` / `traceroute` / `tracepath` ;
 //! - `wake_on_lan.rs` : paquet magique.
 
-mod connection_info;
+pub(crate) mod connection_info;
 mod dns_test;
 mod latency;
 mod traceroute;

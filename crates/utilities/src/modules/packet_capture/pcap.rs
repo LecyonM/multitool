@@ -5,6 +5,7 @@
 use std::ffi::{c_char, c_int, c_long, c_uint, c_void, CStr, CString};
 use std::fs::File;
 use std::io::{BufWriter, Write};
+use std::net::Ipv4Addr;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
@@ -15,8 +16,17 @@ struct PcapIf {
     next: *mut PcapIf,
     name: *mut c_char,
     description: *mut c_char,
-    addresses: *mut c_void,
+    addresses: *mut PcapAddr,
     flags: c_uint,
+}
+
+#[repr(C)]
+struct PcapAddr {
+    next: *mut PcapAddr,
+    addr: *const u8,
+    netmask: *const u8,
+    broadaddr: *const u8,
+    dstaddr: *const u8,
 }
 
 #[repr(C)]
@@ -153,16 +163,75 @@ pub struct Interface {
     pub name: String,
     pub description: String,
     pub loopback: bool,
+    /// Nom de la connexion tel qu'affiché par Windows dans ncpa.cpl (« Wi-Fi », « Ethernet »…), s'il est connu.
+    pub friendly: Option<String>,
+    /// Adresses IPv4 de l'interface.
+    pub addrs: Vec<Ipv4Addr>,
 }
 
 impl Interface {
+    /// Libellé de la liste : le nom vu dans ncpa.cpl en premier, puis l'adresse IPv4, puis la description du pilote
+    /// quand elle apporte quelque chose (« Microsoft » seul n'apprend rien).
     pub fn label(&self) -> String {
-        let kind = if self.loopback { " (boucle locale)" } else { "" };
-        if self.description.is_empty() || self.description == self.name {
-            format!("{}{kind}", self.name)
-        } else {
-            format!("{}{kind} : {}", self.description, short(&self.name))
+        let mut label = match &self.friendly {
+            Some(name) => name.clone(),
+            None if self.description.is_empty() || self.description == self.name => short(&self.name),
+            None => format!("{} (interne)", self.description),
+        };
+        if self.loopback {
+            label.push_str(" (boucle locale)");
         }
+        if let Some(ip) = self.addrs.iter().find(|a| !a.is_link_local()).or(self.addrs.first()) {
+            label.push_str(&format!(" — {ip}"));
+        }
+        let generic = self.description.is_empty() || self.description == "Microsoft" || self.description == self.name;
+        if self.friendly.is_some() && !generic && !label.contains(&self.description) {
+            label.push_str(&format!(" · {}", self.description));
+        }
+        label
+    }
+}
+
+/// `struct sockaddr` → adresse IPv4 (famille AF_INET = 2 ; sous macOS le premier octet est la longueur).
+pub fn ipv4_from_sockaddr(bytes: &[u8]) -> Option<Ipv4Addr> {
+    let family = if cfg!(target_os = "macos") { u16::from(*bytes.get(1)?) } else { u16::from_ne_bytes([*bytes.first()?, *bytes.get(1)?]) };
+    (family == 2 && bytes.len() >= 8).then(|| Ipv4Addr::new(bytes[4], bytes[5], bytes[6], bytes[7]))
+}
+
+/// Ordre d'affichage : connexions nommées ayant une adresse, puis le reste, boucle locale et interfaces internes en dernier.
+/// Renvoie aussi l'interface à présélectionner : celle qui porte l'adresse utilisée pour sortir sur internet.
+pub fn arrange(mut list: Vec<Interface>, outgoing: Option<Ipv4Addr>) -> (Vec<Interface>, Option<String>) {
+    let rank = |i: &Interface| {
+        let has_ip = i.addrs.iter().any(|a| !a.is_link_local() && !a.is_unspecified());
+        match (i.loopback, i.friendly.is_some(), has_ip) {
+            (true, _, _) => 4,
+            (_, true, true) => 0,
+            (_, true, false) => 1,
+            (_, false, true) => 2,
+            _ => 3,
+        }
+    };
+    list.sort_by_key(|i| rank(i));
+    let default = outgoing
+        .and_then(|ip| list.iter().find(|i| !i.loopback && i.addrs.contains(&ip)))
+        .or_else(|| list.iter().find(|i| !i.loopback))
+        .or_else(|| list.first())
+        .map(|i| i.name.clone());
+    // La connexion qui sort sur internet passe en tête de liste.
+    if let Some(at) = default.as_ref().and_then(|d| list.iter().position(|i| &i.name == d)) {
+        let first = list.remove(at);
+        list.insert(0, first);
+    }
+    (list, default)
+}
+
+/// Adresse locale utilisée pour joindre internet (aucun paquet n'est envoyé : on laisse seulement le système choisir la route).
+pub fn outgoing_address() -> Option<Ipv4Addr> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:53").ok()?;
+    match socket.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(ip) if !ip.is_unspecified() => Some(ip),
+        _ => None,
     }
 }
 
@@ -186,15 +255,27 @@ pub fn list_interfaces() -> Result<Vec<Interface>, String> {
     if unsafe { (lib.findalldevs)(&mut head, errbuf.as_mut_ptr()) } != 0 {
         return Err(format!("Liste des interfaces impossible : {}", c_text(errbuf.as_ptr())));
     }
+    let names = super::ifnames::connection_names();
     let mut found = Vec::new();
     let mut cursor = head;
     while !cursor.is_null() {
         let item = unsafe { &*cursor };
-        found.push(Interface {
-            name: c_text(item.name),
-            description: c_text(item.description),
-            loopback: item.flags & 1 != 0,
-        });
+        let mut addrs = Vec::new();
+        let mut a = item.addresses;
+        while !a.is_null() {
+            let entry = unsafe { &*a };
+            if !entry.addr.is_null() {
+                // Seuls les 8 premiers octets d'un sockaddr nous intéressent (famille + adresse IPv4).
+                let bytes = unsafe { std::slice::from_raw_parts(entry.addr, 8) };
+                if let Some(ip) = ipv4_from_sockaddr(bytes) {
+                    addrs.push(ip);
+                }
+            }
+            a = entry.next;
+        }
+        let name = c_text(item.name);
+        let friendly = super::ifnames::guid_of(&name).and_then(|g| names.get(&g).cloned());
+        found.push(Interface { name, description: c_text(item.description), loopback: item.flags & 1 != 0, friendly, addrs });
         cursor = item.next;
     }
     if !head.is_null() {
@@ -351,12 +432,61 @@ mod tests {
         assert_eq!(u32::from_le_bytes(bytes[36..40].try_into().unwrap()), 60);
         assert_eq!(&bytes[40..], &data);
     }
+}
+
+#[cfg(test)]
+mod interface_tests {
+    use super::*;
+
+    fn iface(name: &str, desc: &str, friendly: Option<&str>, ip: Option<&str>, loopback: bool) -> Interface {
+        Interface {
+            name: name.into(),
+            description: desc.into(),
+            loopback,
+            friendly: friendly.map(String::from),
+            addrs: ip.map(|i| vec![i.parse().unwrap()]).unwrap_or_default(),
+        }
+    }
+
+    fn sample() -> Vec<Interface> {
+        vec![
+            iface(r"\Device\NPF_{WAN}", "NdisWan Adapter", None, None, false),
+            iface(r"\Device\NPF_{VM1}", "VMware Virtual Ethernet Adapter", Some("VMware Network Adapter VMnet1"), Some("192.168.126.1"), false),
+            iface(r"\Device\NPF_{ETH}", "Realtek PCIe GbE Family Controller", Some("Ethernet"), None, false),
+            iface(r"\Device\NPF_{WIFI}", "Microsoft", Some("Wi-Fi"), Some("192.168.1.23"), false),
+            iface(r"\Device\NPF_Loopback", "Adapter for loopback traffic capture", Some("Npcap Loopback Adapter"), Some("127.0.0.1"), true),
+        ]
+    }
 
     #[test]
-    fn interface_labels_hide_windows_guids_behind_the_description() {
-        let wifi = Interface { name: r"\Device\NPF_{ABC}".into(), description: "Intel Wi-Fi 6".into(), loopback: false };
-        assert_eq!(wifi.label(), "Intel Wi-Fi 6 : NPF_{ABC}");
-        let lo = Interface { name: "lo".into(), description: String::new(), loopback: true };
-        assert_eq!(lo.label(), "lo (boucle locale)");
+    fn labels_show_the_ncpa_name_first() {
+        let s = sample();
+        assert_eq!(s[3].label(), "Wi-Fi — 192.168.1.23");
+        assert_eq!(s[2].label(), "Ethernet · Realtek PCIe GbE Family Controller");
+        assert_eq!(s[1].label(), "VMware Network Adapter VMnet1 — 192.168.126.1 · VMware Virtual Ethernet Adapter");
+        assert_eq!(s[0].label(), "NdisWan Adapter (interne)");
+        assert!(s[4].label().starts_with("Npcap Loopback Adapter (boucle locale)"));
+        assert_eq!(iface("eth0", "", None, Some("10.0.0.2"), false).label(), "eth0 — 10.0.0.2");
+    }
+
+    #[test]
+    fn the_connection_used_for_internet_is_preselected() {
+        let (list, default) = arrange(sample(), Some("192.168.1.23".parse().unwrap()));
+        assert_eq!(default.as_deref(), Some(r"\Device\NPF_{WIFI}"));
+        assert_eq!(list[0].friendly.as_deref(), Some("Wi-Fi"));
+        assert!(list.last().unwrap().loopback);
+        assert!(!list.iter().position(|i| i.name.contains("WAN")).is_some_and(|p| p < 3));
+        // Sans adresse de sortie connue : première interface non bouclée.
+        let (_, fallback) = arrange(sample(), None);
+        assert!(fallback.is_some_and(|n| !n.contains("Loopback")));
+    }
+
+    #[test]
+    fn sockaddr_is_read_on_this_platform() {
+        let family = if cfg!(target_os = "macos") { [16u8, 2] } else { 2u16.to_ne_bytes() };
+        let bytes = [family[0], family[1], 0, 0, 192, 168, 1, 7];
+        assert_eq!(ipv4_from_sockaddr(&bytes), Some("192.168.1.7".parse().unwrap()));
+        assert_eq!(ipv4_from_sockaddr(&[10, 0, 0, 0, 1, 2, 3, 4]), None);
+        assert_eq!(ipv4_from_sockaddr(&[]), None);
     }
 }

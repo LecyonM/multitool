@@ -120,7 +120,7 @@ d'accès sortant depuis le poste de développement), `tracert` sous Windows et P
 et traduit chaque paquet en clair, comme Wireshark mais avec une phrase d'explication en français. Premier outil « en direct » de Multitool
 (mécanisme décrit dans le [guide du développeur](developpement.md#utilitaires-en-direct)).
 
-**Utilisation** : choisir l'interface (par défaut la première carte qui n'est pas la boucle locale), éventuellement un *filtre de capture*
+**Utilisation** : choisir l'interface. La liste reprend les **noms de `ncpa.cpl`** (« Wi-Fi », « Ethernet »…) suivis de l'adresse IPv4 ; la connexion qui sort sur internet est présélectionnée et placée en tête (sous Windows le nom est lu dans le registre, sinon via PowerShell ; les interfaces internes sans nom, comme les miniports WAN, sont rangées à la fin et libellées « (interne) »). Ensuite, éventuellement un *filtre de capture*
 (syntaxe tcpdump, appliqué par le système avant même la lecture : `port 53`, `host 192.168.1.1`), puis « Démarrer l'écoute ».
 
 - **Tableau en direct** : N°, temps depuis le début, source, destination, protocole, longueur, résumé. Une ligne se sélectionne à la souris ou

@@ -11,12 +11,12 @@
 //! - `host_scan.rs` : l'utilitaire « Scanner de réseau » ;
 //! - `port_scan.rs` : l'utilitaire « Scanner de ports ».
 
-mod arp;
+pub(crate) mod arp;
 mod host_scan;
 mod local_networks;
 mod pool;
 mod port_scan;
-mod services;
+pub(crate) mod services;
 mod targets;
 
 use multitool_core::Registry;

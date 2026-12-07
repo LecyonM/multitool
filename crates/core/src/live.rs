@@ -19,6 +19,61 @@ pub struct LivePoll {
     pub status: String,
     /// Nombre total de lignes conservées (avant filtre).
     pub total: u64,
+    /// `true` : `rows` contient le tableau complet, qui remplace l'affichage (tableaux qui changent
+    /// sur place, comme des statistiques par machine). `false` : seulement les lignes nouvelles.
+    pub snapshot: bool,
+}
+
+/// Un format d'export proposé par la session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LiveExport {
+    /// Valeur transmise à [`LiveSession::export`].
+    pub format: String,
+    /// Texte du bouton et de la boîte « Enregistrer sous ».
+    pub label: String,
+    pub extension: String,
+}
+
+impl LiveExport {
+    pub fn new(format: &str, label: &str, extension: &str) -> Self {
+        LiveExport {
+            format: format.into(),
+            label: label.into(),
+            extension: extension.into(),
+        }
+    }
+}
+
+/// Ce que l'interface doit proposer autour du tableau.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LiveFeatures {
+    /// Texte d'aide du champ de filtre ; `None` = pas de champ de filtre.
+    pub filter_hint: Option<String>,
+    pub exports: Vec<LiveExport>,
+    /// Bouton « Synthèse ».
+    pub summary: bool,
+    /// Bouton « Vider ».
+    pub clear: bool,
+    /// Case « Suivre le direct » (défilement automatique vers les nouveautés).
+    pub follow: bool,
+    /// Une ligne peut être ouverte pour voir son détail.
+    pub detail: bool,
+    /// Texte affiché tant que le tableau est vide.
+    pub empty: String,
+}
+
+impl Default for LiveFeatures {
+    fn default() -> Self {
+        LiveFeatures {
+            filter_hint: None,
+            exports: Vec::new(),
+            summary: false,
+            clear: true,
+            follow: true,
+            detail: true,
+            empty: "En attente de données…".into(),
+        }
+    }
 }
 
 /// Détail d'une ligne : explication en clair, couches décodées, contenu brut.
@@ -39,6 +94,10 @@ pub struct LiveSection {
 }
 
 pub trait LiveSession: Send + Sync {
+    /// Boutons et champs à afficher (par défaut : un simple tableau avec « Arrêter » et « Vider »).
+    fn features(&self) -> LiveFeatures {
+        LiveFeatures::default()
+    }
     /// En-têtes des colonnes (sans l'identifiant).
     fn columns(&self) -> Vec<String>;
     /// Lignes nouvelles depuis `cursor` qui passent le filtre d'affichage (au plus quelques milliers).

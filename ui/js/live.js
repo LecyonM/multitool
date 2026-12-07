@@ -26,6 +26,7 @@
 
   /** Crée la vue d'une session déjà démarrée côté Rust. */
   function create(utilityId, started, hooks) {
+    const features = started.features || {};
     const view = {
       utilityId,
       session: started.session,
@@ -48,7 +49,7 @@
       type: 'text',
       id: 'live-filter',
       class: 'live-filter',
-      placeholder: 'ex. dns, tcp.port == 443, ip.addr == 192.168.1.0/24, contient "google"',
+      placeholder: features.filter_hint || '',
       spellcheck: 'false',
       autocomplete: 'off',
     });
@@ -56,8 +57,9 @@
     const clearButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Vider' });
     const followBox = h('input', { type: 'checkbox', id: 'live-follow', checked: true });
     const summaryButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Synthèse' });
-    const pcapButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Enregistrer .pcap' });
-    const csvButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Exporter .csv' });
+    const exportButtons = (features.exports || []).map((e) =>
+      h('button', { type: 'button', class: 'btn btn-ghost', text: `Exporter .${e.extension}` }),
+    );
     const closeButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Fermer la capture' });
 
     const head = h('tr', {}, ...view.columns.map((c) => h('th', { scope: 'col', text: c })));
@@ -69,22 +71,23 @@
     );
     const detail = h('div', { class: 'live-detail', 'aria-live': 'off' });
     const summaryBox = h('div', { class: 'live-summary', hidden: true });
-    const empty = h('p', { class: 'readout-idle live-empty', text: 'En attente de paquets…' });
+    const empty = h('p', { class: 'readout-idle live-empty', text: features.empty || 'En attente de données…' });
 
     const root = h(
       'div',
       { class: 'live' },
-      h('div', { class: 'live-bar' }, h('label', { for: 'live-filter', text: 'Filtre d’affichage' }), filterInput),
-      filterError,
+      features.filter_hint === null || features.filter_hint === undefined
+        ? null
+        : h('div', { class: 'live-bar' }, h('label', { for: 'live-filter', text: 'Filtre d’affichage' }), filterInput),
+      features.filter_hint === null || features.filter_hint === undefined ? null : filterError,
       h(
         'div',
         { class: 'live-tools' },
         stopButton,
-        clearButton,
-        h('label', { class: 'live-follow' }, followBox, h('span', { text: 'Suivre le direct' })),
-        summaryButton,
-        pcapButton,
-        csvButton,
+        features.clear ? clearButton : null,
+        features.follow ? h('label', { class: 'live-follow' }, followBox, h('span', { text: 'Suivre le direct' })) : null,
+        features.summary ? summaryButton : null,
+        ...exportButtons,
         closeButton,
       ),
       status,
@@ -102,6 +105,7 @@
     };
 
     function select(row) {
+      if (features.detail === false) return;
       for (const r of body.querySelectorAll('tr[aria-selected="true"]')) {
         r.removeAttribute('aria-selected');
         r.tabIndex = -1;
@@ -161,7 +165,7 @@
       view.shown = body.children.length;
       while (body.children.length > MAX_ROWS) body.firstElementChild.remove();
       empty.hidden = body.children.length > 0;
-      if (view.follow) scroller.scrollTop = scroller.scrollHeight;
+      if (view.follow && features.follow) scroller.scrollTop = scroller.scrollHeight;
     }
 
     async function poll() {
@@ -172,7 +176,18 @@
         view.cursor = result.cursor;
         view.running = result.running;
         status.textContent = result.status;
-        if (result.rows.length) addRows(result.rows);
+        if (result.snapshot) {
+          const keep = view.selected;
+          body.replaceChildren();
+          addRows(result.rows);
+          if (keep !== null) {
+            const again = body.querySelector(`tr[data-no="${keep}"]`);
+            if (again) {
+              again.setAttribute('aria-selected', 'true');
+              again.tabIndex = 0;
+            }
+          }
+        } else if (result.rows.length) addRows(result.rows);
         stopButton.disabled = !result.running;
         if (!result.running) stopTimer();
       } catch (error) {
@@ -317,8 +332,9 @@
         hooks.announce(String(error));
       }
     }
-    pcapButton.addEventListener('click', () => exportAs('pcap', 'Capture réseau (.pcap)', 'pcap'));
-    csvButton.addEventListener('click', () => exportAs('csv', 'Tableau CSV (.csv)', 'csv'));
+    (features.exports || []).forEach((e, i) =>
+      exportButtons[i].addEventListener('click', () => exportAs(e.format, e.label, e.extension)),
+    );
     closeButton.addEventListener('click', () => hooks.close(utilityId));
 
     view.attach = (container) => {
