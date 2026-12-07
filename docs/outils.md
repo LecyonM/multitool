@@ -8,6 +8,7 @@ Pour chaque outil : ce qu'il fait, ses limites et ce qui a été vérifié (ou n
 - [Scanner de réseau et scanner de ports](#scanner-de-réseau-et-scanner-de-ports)
 - [Outils de diagnostic réseau](#outils-de-diagnostic-réseau)
 - [Capture de paquets en direct](#capture-de-paquets-en-direct)
+- [Outils réseau de l'informaticien](#outils-réseau-de-linformaticien)
 - [Outils disque](#outils-disque)
 - [Audit de sécurité](#audit-de-sécurité)
 - [Fiche de la machine et gestionnaire de démarrage](#fiche-de-la-machine-et-gestionnaire-de-démarrage)
@@ -161,6 +162,27 @@ planter ; filtre ; mémoire bornée et curseur ; export relu) ; une **vraie capt
 en bout `e2e_capture.py` dans la vraie fenêtre : tableau, traduction, flèches, filtres valides et invalides, synthèse, exports, arrêt, retour sur l'outil,
 fermeture) ; le `.pcap` exporté est relu sans erreur par `tcpdump`. **Non vérifié ici** : tout ce qui touche Windows (chargement de `wpcap.dll` de
 Npcap, noms d'interfaces) et macOS (le code compile mais n'a jamais été lancé), la capture sur une vraie carte Wi-Fi ou Ethernet, et les débits élevés.
+
+## Outils réseau de l'informaticien
+
+Six outils de la famille « Réseau », tous en lecture seule ; chacun est un fichier de `crates/utilities/src/modules/`.
+
+- **Calculateur de sous-réseaux** (`subnet_calc`) : `192.168.1.10/24`, `10.0.0.1 255.255.0.0` (masque ou masque inverse) ou `2001:db8::/32`. Donne réseau, masque, diffusion,
+  plage utilisable, nombre de machines, type d'adresse (privée, CGNAT, APIPA…) et sait **découper** en sous-réseaux (256 lignes affichées au plus). Calcul pur, hors connexion.
+- **Fabricant d'une adresse MAC** (`mac_vendor`) : retrouve le constructeur dans la base officielle de l'IEEE **embarquée** (crate `oui-data`, fonctionne hors connexion ; la base date de
+  la compilation) et repère les adresses aléatoires ou virtuelles. Accepte `aa:bb:cc…`, `aa-bb-cc…`, `aabb.ccdd.eeff` et un préfixe de 3 octets.
+- **Requêtes DNS détaillées** (`dns_lookup`) : A, AAAA, MX, TXT, NS, CNAME, SOA, CAA et DNS inverse (saisir une IP), auprès du serveur de la machine ou d'un serveur choisi ; la case
+  « Comparer » interroge en plus Cloudflare, Google, Quad9 et OpenDNS et dit si les réponses diffèrent (propagation). Repli TCP si la réponse UDP est tronquée. Pas de DNSSEC, DoH ni DoT.
+- **Ports en écoute** (`listening_ports`) : ports ouverts avec le programme et le PID, et s'ils sont joignables depuis le réseau ou seulement depuis la machine. Linux : `/proc` (les programmes
+  des autres comptes demandent root) ; Windows : `netstat -ano` + `tasklist` ; macOS : `lsof`.
+- **Voisins réseau (ARP)** (`arp_neighbors`) : table ARP du système avec fabricant, adresses aléatoires et **adresses MAC en double** (signe possible d'usurpation ARP). La table ne contient
+  que les machines contactées récemment ; la remplir avec le scanner de réseau. IPv4 seulement.
+- **Boîte à outils d'encodage** (`encoding_toolbox`) : empreintes SHA-256 / SHA-512 / SHA-1 / MD5, Base64, hexadécimal, encodage d'URL, lecture d'un **jeton JWT** (signature non vérifiée, alerte si
+  non signé), **empreinte d'une clé SSH publique** (SHA-256 et MD5) et conversion de dates Unix (UTC). Tout est calculé sur la machine.
+
+**Vérifié** : tests unitaires (valeurs de référence connues pour les empreintes et le Base64 ; empreinte SSH recalculée indépendamment avec Python ; faux serveurs DNS locaux pour tous les types
+d'enregistrements, la troncature et la comparaison ; un vrai port ouvert retrouvé avec son PID). **Non vérifié** : les lectures propres à Windows (`netstat`) et macOS (`lsof`) n'ont été testées que
+sur des sorties écrites à la main, et la comparaison avec les serveurs publics n'a pas pu être essayée depuis cet environnement (pas d'accès DNS externe).
 
 ## Outils disque
 

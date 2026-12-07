@@ -5,7 +5,7 @@
 <h1 align="center">Multitool</h1>
 
 <p align="center">
-  Dix-huit utilitaires du quotidien dans une seule application de bureau :<br>
+  Vingt-quatre utilitaires du quotidien dans une seule application de bureau :<br>
   réseau, fichiers, système, sécurité, texte et vidéo.
 </p>
 
@@ -30,7 +30,7 @@
 
 ## Fonctionnalités
 
-- **Dix-huit outils** regroupés par famille, avec recherche rapide (`Ctrl+K`).
+- **Vingt-quatre outils** regroupés par famille, avec recherche rapide (`Ctrl+K`).
 - **Capture réseau en direct**, façon Wireshark, avec traduction de chaque paquet en français (qui parle à qui, pour faire quoi).
 - **Mise à jour proposée** : au lancement, le logiciel compare sa version à la dernière publiée sur GitHub et propose de la télécharger (gratuit, rien n'est installé sans vous).
 - **Interface accessible** : thèmes clair et sombre, mode contraste élevé, navigation complète au clavier.
@@ -42,7 +42,7 @@
 
 | Famille | Outils |
 |---|---|
-| **Réseau** | Scanner de réseau · Scanner de ports · Informations sur ma connexion · Test DNS · Test de latence et de débit · Traceroute · Wake-on-LAN · **Capture de paquets en direct** |
+| **Réseau** | Scanner de réseau · Scanner de ports · Informations sur ma connexion · Test DNS · Test de latence et de débit · Traceroute · Wake-on-LAN · Capture de paquets en direct · **Calculateur de sous-réseaux · Fabricant d'une adresse MAC · Requêtes DNS détaillées · Ports en écoute · Voisins réseau (ARP) · Boîte à outils d'encodage** |
 | **Fichiers** | Vérificateur d'intégrité · Analyseur d'espace disque · Nettoyeur de fichiers temporaires · Détecteur de doublons |
 | **Système** | Fiche de la machine · Gestionnaire de démarrage · Désinstalleur de programmes |
 | **Sécurité** | Audit de sécurité |

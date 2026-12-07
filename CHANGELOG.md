@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-07 (six outils réseau, avant la version 0.7.0)
+
+- Ajout, à la demande de l'utilisateur (« go pour toutes tes propositions ») : **Calculateur de sous-réseaux**, **Fabricant d'une adresse MAC**, **Requêtes DNS détaillées**, **Ports en écoute**, **Voisins réseau (ARP)** et **Boîte à outils d'encodage**. Voir [Outils réseau de l'informaticien](docs/outils.md#outils-réseau-de-linformaticien). Le README passe à 24 outils. Restent à faire dans la même demande : en-têtes HTTP, certificat TLS, Whois / RDAP, détecteur DHCP pirate, ping continu et syslog, puis la licence MIT.
+
 ## 2026-12-07 (version 0.6.1)
 
 - **Capture de paquets : noms d'interfaces lisibles.** Sous Windows la liste affichait les identifiants de Npcap (`NPF_{…}`) et des descriptions de pilote (« Microsoft », « NdisWan Adapter »), sans rapport avec ce que montre `ncpa.cpl`. La liste affiche maintenant le **nom de la connexion tel qu'il apparaît dans `ncpa.cpl`** (« Wi-Fi », « Ethernet », « Tailscale »…), lu dans le registre Windows (repli : `Get-NetAdapter`), suivi de l'**adresse IPv4** de l'interface. L'interface qui sert à sortir sur internet est **présélectionnée et placée en tête** ; les interfaces internes sans nom (miniports WAN) et la boucle locale passent en fin de liste. Le nom lisible figure aussi dans la ligne d'état de la capture. Voir [Capture de paquets en direct](docs/outils.md#capture-de-paquets-en-direct). Vérifié : tests unitaires sur des sorties de `reg query` et de PowerShell écrites à la main, tri, présélection et lecture des adresses ; **non vérifié sur un vrai Windows** (le code qui lance `reg.exe` / PowerShell ne tourne que là).

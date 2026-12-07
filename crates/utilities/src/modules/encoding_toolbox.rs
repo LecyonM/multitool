@@ -1,0 +1,417 @@
+//! « Boîte à outils d'encodage » : empreintes d'un texte, Base64, hexadécimal, encodage d'URL, lecture d'un jeton JWT,
+//! empreinte d'une clé SSH publique, conversion d'une date Unix. Tout se calcule sur la machine, rien n'est envoyé.
+
+use md5::Md5;
+use multitool_core::{Field, Input, Output, Utility, UtilityError, UtilityInfo};
+use serde_json::Value;
+use sha1::Sha1;
+use sha2::{Digest, Sha256, Sha512};
+
+pub fn register(registry: &mut multitool_core::Registry) {
+    registry.register(Box::new(EncodingToolbox));
+}
+
+pub struct EncodingToolbox;
+
+const ACTIONS: [(&str, &str); 10] = [
+    ("hash", "Empreintes du texte (SHA-256, SHA-512, SHA-1, MD5)"),
+    ("b64_encode", "Base64 : encoder"),
+    ("b64_decode", "Base64 : décoder"),
+    ("hex_encode", "Hexadécimal : encoder"),
+    ("hex_decode", "Hexadécimal : décoder"),
+    ("url_encode", "URL : encoder (%xx)"),
+    ("url_decode", "URL : décoder"),
+    ("jwt", "Jeton JWT : lire le contenu (sans vérifier la signature)"),
+    ("ssh", "Clé SSH publique : empreintes SHA-256 et MD5"),
+    ("time", "Date Unix ↔ date lisible"),
+];
+
+impl Utility for EncodingToolbox {
+    fn info(&self) -> UtilityInfo {
+        UtilityInfo::new(
+            "encoding_toolbox",
+            "Boîte à outils d'encodage",
+            "Empreintes, Base64, hexadécimal, encodage d'URL, lecture d'un jeton JWT, empreinte d'une clé SSH et dates Unix. Calculé sur cette machine.",
+            "Réseau",
+        )
+    }
+
+    fn fields(&self) -> Vec<Field> {
+        vec![
+            Field::select("action", "Opération", &ACTIONS),
+            Field::textarea("text", "Texte à traiter"),
+        ]
+    }
+
+    fn run(&self, input: &Input) -> Result<Output, UtilityError> {
+        let text = input.string("text");
+        let action = input.string("action");
+        let bad = UtilityError::InvalidInput;
+        if text.trim().is_empty() && action != "time" {
+            return Err(bad("Saisissez le texte à traiter.".into()));
+        }
+        match action.as_str() {
+            "hash" => Ok(hashes(text.as_bytes())),
+            "b64_encode" => Ok(Output::text(b64_encode(text.as_bytes(), false))),
+            "b64_decode" => {
+                let bytes = b64_decode(&text).map_err(bad)?;
+                Ok(show_bytes(&bytes))
+            }
+            "hex_encode" => Ok(Output::text(hex(text.as_bytes()))),
+            "hex_decode" => Ok(show_bytes(&unhex(&text).map_err(bad)?)),
+            "url_encode" => Ok(Output::text(url_encode(&text))),
+            "url_decode" => Ok(Output::text(url_decode(&text).map_err(bad)?)),
+            "jwt" => jwt(&text).map_err(bad),
+            "ssh" => ssh_fingerprint(&text).map_err(bad),
+            "time" => time_tool(&text).map_err(bad),
+            other => Err(bad(format!("Opération inconnue : {other}"))),
+        }
+    }
+}
+
+fn show_bytes(bytes: &[u8]) -> Output {
+    match std::str::from_utf8(bytes) {
+        Ok(s) => Output::text(s.to_string()),
+        Err(_) => Output::table(vec![
+            ("Contenu", "données binaires (pas du texte)".to_string()),
+            ("Taille", format!("{} octets", bytes.len())),
+            ("Hexadécimal", hex(bytes)),
+        ]),
+    }
+}
+
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn unhex(text: &str) -> Result<Vec<u8>, String> {
+    let digits: String = text.chars().filter(|c| !c.is_whitespace() && *c != ':').collect();
+    let digits = digits.strip_prefix("0x").unwrap_or(&digits).to_string();
+    if !digits.len().is_multiple_of(2) || !digits.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err("Texte hexadécimal invalide (nombre pair de chiffres 0-9 et a-f attendu).".into());
+    }
+    Ok((0..digits.len()).step_by(2).map(|i| u8::from_str_radix(&digits[i..i + 2], 16).unwrap_or(0)).collect())
+}
+
+pub fn hashes(data: &[u8]) -> Output {
+    Output::table(vec![
+        ("SHA-256", hex(&Sha256::digest(data))),
+        ("SHA-512", hex(&Sha512::digest(data))),
+        ("SHA-1", hex(&Sha1::digest(data))),
+        ("MD5", hex(&Md5::digest(data))),
+        ("Taille", format!("{} octets", data.len())),
+    ])
+}
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+pub fn b64_encode(data: &[u8], url_safe_no_pad: bool) -> String {
+    let mut out = String::new();
+    for chunk in data.chunks(3) {
+        let n = (u32::from(chunk[0]) << 16) | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8) | u32::from(*chunk.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            if i <= chunk.len() {
+                let c = B64[((n >> (18 - 6 * i)) & 63) as usize] as char;
+                out.push(match (url_safe_no_pad, c) {
+                    (true, '+') => '-',
+                    (true, '/') => '_',
+                    _ => c,
+                });
+            } else if !url_safe_no_pad {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// Accepte Base64 classique et « URL-safe », avec ou sans `=`, espaces et retours à la ligne ignorés.
+pub fn b64_decode(text: &str) -> Result<Vec<u8>, String> {
+    let mut bits = 0u32;
+    let mut count = 0;
+    let mut out = Vec::new();
+    for c in text.chars().filter(|c| !c.is_whitespace()) {
+        if c == '=' {
+            break;
+        }
+        let v = match c {
+            'A'..='Z' => c as u32 - 'A' as u32,
+            'a'..='z' => c as u32 - 'a' as u32 + 26,
+            '0'..='9' => c as u32 - '0' as u32 + 52,
+            '+' | '-' => 62,
+            '/' | '_' => 63,
+            _ => return Err(format!("Caractère « {c} » interdit en Base64.")),
+        };
+        bits = (bits << 6) | v;
+        count += 6;
+        if count >= 8 {
+            count -= 8;
+            out.push((bits >> count) as u8);
+            bits &= (1 << count) - 1;
+        }
+    }
+    let used = text.chars().filter(|c| !c.is_whitespace() && *c != '=').count();
+    if used % 4 == 1 {
+        return Err("Base64 incomplet (longueur impossible).".into());
+    }
+    Ok(out)
+}
+
+pub fn url_encode(text: &str) -> String {
+    let mut out = String::new();
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+pub fn url_decode(text: &str) -> Result<String, String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'%' => {
+                let h = text.get(i + 1..i + 3).ok_or("Séquence « % » incomplète.")?;
+                out.push(u8::from_str_radix(h, 16).map_err(|_| format!("Séquence « %{h} » invalide."))?);
+                i += 3;
+            }
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).map_err(|_| "Le résultat n'est pas du texte UTF-8 valide.".into())
+}
+
+// ---------- dates ----------
+
+/// (année, mois, jour) à partir du nombre de jours depuis le 1er janvier 1970 (calendrier grégorien).
+pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+pub fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) as i64 + 2) / 5 + d as i64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+pub fn utc_text(secs: i64) -> String {
+    let (y, m, d) = civil_from_days(secs.div_euclid(86_400));
+    let t = secs.rem_euclid(86_400);
+    format!("{d:02}/{m:02}/{y} {:02}:{:02}:{:02} UTC", t / 3600, t % 3600 / 60, t % 60)
+}
+
+fn time_tool(text: &str) -> Result<Output, String> {
+    let text = text.trim();
+    if text.is_empty() {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_secs() as i64;
+        return Ok(Output::table(vec![("Maintenant (Unix)", now.to_string()), ("Date", utc_text(now))]));
+    }
+    if let Ok(n) = text.parse::<i64>() {
+        let (secs, unit) = if n.abs() >= 100_000_000_000 { (n / 1000, "millisecondes") } else { (n, "secondes") };
+        return Ok(Output::table(vec![("Interprété comme", unit.to_string()), ("Date", utc_text(secs)), ("En secondes", secs.to_string())]));
+    }
+    // AAAA-MM-JJ[ T]HH:MM[:SS] ou JJ/MM/AAAA [HH:MM[:SS]], en UTC
+    let norm = text.replace('T', " ");
+    let (date, time) = norm.split_once(' ').unwrap_or((norm.as_str(), "00:00:00"));
+    let parts: Vec<&str> = if date.contains('/') { date.split('/').rev().collect() } else { date.split('-').collect() };
+    let nums: Vec<i64> = parts.iter().filter_map(|p| p.parse().ok()).collect();
+    let t: Vec<i64> = time.trim_end_matches('Z').split(':').filter_map(|p| p.parse().ok()).collect();
+    if nums.len() != 3 || t.is_empty() || t.len() > 3 || !(1..=12).contains(&nums[1]) || !(1..=31).contains(&nums[2]) {
+        return Err("Saisissez un nombre (date Unix) ou une date : 2026-12-07 05:38:00 ou 07/12/2026 05:38 (heure UTC).".into());
+    }
+    let secs = days_from_civil(nums[0], nums[1] as u32, nums[2] as u32) * 86_400 + t[0] * 3600 + t.get(1).unwrap_or(&0) * 60 + t.get(2).unwrap_or(&0);
+    Ok(Output::table(vec![("Date (UTC)", utc_text(secs)), ("Date Unix (secondes)", secs.to_string()), ("Date Unix (millisecondes)", (secs * 1000).to_string())]))
+}
+
+// ---------- JWT ----------
+
+fn jwt(text: &str) -> Result<Output, String> {
+    let token = text.trim().trim_start_matches("Bearer ").trim();
+    let parts: Vec<&str> = token.split('.').collect();
+    if parts.len() != 3 {
+        return Err("Un jeton JWT a trois parties séparées par des points (en-tête.contenu.signature).".into());
+    }
+    let json = |p: &str, what: &str| -> Result<Value, String> {
+        let bytes = b64_decode(p).map_err(|e| format!("{what} illisible : {e}"))?;
+        serde_json::from_slice(&bytes).map_err(|_| format!("{what} : ce n'est pas du JSON."))
+    };
+    let header = json(parts[0], "En-tête")?;
+    let payload = json(parts[1], "Contenu")?;
+    let mut rows = vec![("Algorithme".to_string(), header["alg"].as_str().unwrap_or("?").to_string())];
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    for (key, label) in [("iss", "Émetteur"), ("sub", "Sujet"), ("aud", "Destinataire")] {
+        if let Some(v) = payload.get(key) {
+            rows.push((label.into(), v.as_str().map(String::from).unwrap_or_else(|| v.to_string())));
+        }
+    }
+    for (key, label) in [("iat", "Émis le"), ("nbf", "Valable à partir du"), ("exp", "Expire le")] {
+        if let Some(n) = payload.get(key).and_then(Value::as_i64) {
+            let mut t = utc_text(n);
+            if key == "exp" {
+                t.push_str(if n < now { "  → EXPIRÉ" } else { "  → encore valable" });
+            }
+            rows.push((label.into(), t));
+        }
+    }
+    let mut warnings = Vec::new();
+    if header["alg"].as_str().is_some_and(|a| a.eq_ignore_ascii_case("none")) || parts[2].is_empty() {
+        warnings.push("Ce jeton n'est pas signé (alg « none » ou signature vide) : n'importe qui peut en fabriquer un.");
+    }
+    let mut text = format!(
+        "En-tête :\n{}\n\nContenu :\n{}",
+        serde_json::to_string_pretty(&header).unwrap_or_default(),
+        serde_json::to_string_pretty(&payload).unwrap_or_default()
+    );
+    text.push_str("\n\nLa signature n'est pas vérifiée ici (il faudrait la clé) : ne faites pas confiance à ce contenu sans la contrôler côté serveur.");
+    for w in warnings {
+        text.push_str(&format!("\n\nATTENTION : {w}"));
+    }
+    Ok(Output::table(rows).with_text(text))
+}
+
+// ---------- SSH ----------
+
+fn ssh_fingerprint(text: &str) -> Result<Output, String> {
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')).unwrap_or("");
+    let fields: Vec<&str> = line.split_whitespace().collect();
+    let blob_text = fields.iter().find(|f| f.starts_with("AAAA")).copied().ok_or("Collez une clé publique SSH : « ssh-ed25519 AAAA… commentaire » (fichier .pub ou authorized_keys).")?;
+    let blob = b64_decode(blob_text)?;
+    if blob.len() < 4 {
+        return Err("Clé trop courte.".into());
+    }
+    let n = u32::from_be_bytes([blob[0], blob[1], blob[2], blob[3]]) as usize;
+    let kind = blob.get(4..4 + n).and_then(|b| std::str::from_utf8(b).ok()).ok_or("Clé SSH illisible (type de clé introuvable).")?;
+    let sha = b64_encode(&Sha256::digest(&blob), false).trim_end_matches('=').to_string();
+    let md5 = Md5::digest(&blob).iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":");
+    let mut rows = vec![
+        ("Type de clé".to_string(), kind.to_string()),
+        ("Empreinte SHA-256".into(), format!("SHA256:{sha}")),
+        ("Empreinte MD5 (anciens outils)".into(), format!("MD5:{md5}")),
+    ];
+    if let Some(comment) = fields.iter().skip_while(|f| !f.starts_with("AAAA")).nth(1) {
+        rows.push(("Commentaire".into(), (*comment).to_string()));
+    }
+    if kind == "ssh-rsa" || kind == "ssh-dss" {
+        rows.push(("Remarque".into(), if kind == "ssh-dss" { "Les clés DSA sont abandonnées : à remplacer.".into() } else { "Vérifiez que la clé RSA fait au moins 3072 bits ; ed25519 est préférable.".into() }));
+    }
+    Ok(Output::table(rows))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(action: &str, text: &str) -> Result<Output, UtilityError> {
+        EncodingToolbox.run(&Input::new().with("action", action).with("text", text))
+    }
+    fn value(out: &Output, label: &str) -> String {
+        out.table.iter().find(|e| e.label == label).map(|e| e.value.clone()).unwrap_or_default()
+    }
+
+    #[test]
+    fn hashes_match_known_values() {
+        let out = run("hash", "abc").unwrap();
+        assert_eq!(value(&out, "SHA-256"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(value(&out, "SHA-1"), "a9993e364706816aba3e25717850c26c9cd0d89d");
+        assert_eq!(value(&out, "MD5"), "900150983cd24fb0d6963f7d28e17f72");
+        assert!(value(&out, "SHA-512").starts_with("ddaf35a193617aba"));
+    }
+
+    #[test]
+    fn base64_round_trip_and_variants() {
+        for (plain, enc) in [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foobar", "Zm9vYmFy")] {
+            assert_eq!(b64_encode(plain.as_bytes(), false), enc);
+            assert_eq!(b64_decode(enc).unwrap(), plain.as_bytes());
+        }
+        assert_eq!(b64_decode("Zm9v\nYmFy").unwrap(), b"foobar");
+        assert_eq!(b64_decode("Zg").unwrap(), b"f");
+        assert_eq!(b64_decode("_-8").unwrap(), vec![0xff, 0xef]);
+        assert_eq!(b64_encode(&[0xff, 0xef], true), "_-8");
+        assert!(b64_decode("a$b").is_err() && b64_decode("A").is_err());
+        assert_eq!(run("b64_decode", "w6k=").unwrap().text, "é");
+        assert!(value(&run("b64_decode", "/+8=").unwrap(), "Contenu").contains("binaires"));
+    }
+
+    #[test]
+    fn hex_and_url() {
+        assert_eq!(run("hex_encode", "Hi").unwrap().text, "4869");
+        assert_eq!(run("hex_decode", "48:69").unwrap().text, "Hi");
+        assert!(run("hex_decode", "4g").is_err() && run("hex_decode", "486").is_err());
+        assert_eq!(run("url_encode", "a b&é/~").unwrap().text, "a%20b%26%C3%A9%2F~");
+        assert_eq!(run("url_decode", "a%20b+c%C3%A9").unwrap().text, "a b cé");
+        assert!(run("url_decode", "%zz").is_err() && run("url_decode", "%4").is_err());
+    }
+
+    #[test]
+    fn unix_dates_both_ways() {
+        assert_eq!(utc_text(0), "01/01/1970 00:00:00 UTC");
+        assert_eq!(utc_text(1_000_000_000), "09/09/2001 01:46:40 UTC");
+        assert_eq!(utc_text(1_709_164_800), "29/02/2024 00:00:00 UTC");
+        for d in [-1000, 0, 365, 11_016, 20_000, 47_482] {
+            let (y, m, dd) = civil_from_days(d);
+            assert_eq!(days_from_civil(y, m, dd), d);
+        }
+        let out = run("time", "2026-12-07 05:38:00").unwrap();
+        assert_eq!(value(&out, "Date Unix (secondes)"), "1796621880");
+        assert_eq!(value(&run("time", "07/12/2026 05:38").unwrap(), "Date Unix (secondes)"), "1796621880");
+        assert!(value(&run("time", "1796621880000").unwrap(), "Interprété comme").contains("milli"));
+        assert!(value(&run("time", "").unwrap(), "Date").ends_with("UTC"));
+        assert!(run("time", "demain").is_err() && run("time", "2026-13-40").is_err());
+    }
+
+    #[test]
+    fn jwt_is_decoded_and_flagged() {
+        let header = b64_encode(br#"{"alg":"HS256","typ":"JWT"}"#, true);
+        let payload = b64_encode(br#"{"sub":"eliot","iss":"multitool","exp":1000000000}"#, true);
+        let out = run("jwt", &format!("Bearer {header}.{payload}.c2ln")).unwrap();
+        assert_eq!(value(&out, "Algorithme"), "HS256");
+        assert_eq!(value(&out, "Sujet"), "eliot");
+        assert!(value(&out, "Expire le").contains("EXPIRÉ"));
+        assert!(!out.text.contains("ATTENTION"));
+        let none = b64_encode(br#"{"alg":"none"}"#, true);
+        assert!(run("jwt", &format!("{none}.{payload}.")).unwrap().text.contains("ATTENTION"));
+        assert!(run("jwt", "a.b").is_err() && run("jwt", "!!.!!.!!").is_err());
+    }
+
+    #[test]
+    fn ssh_fingerprints_match_ssh_keygen() {
+        // Empreintes recalculées indépendamment (SHA-256 puis Base64 sans « = » ; MD5 en hexadécimal) avec Python : `ssh-keygen` n'est pas installé ici.
+        let key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl test@multitool";
+        let out = run("ssh", key).unwrap();
+        assert_eq!(value(&out, "Type de clé"), "ssh-ed25519");
+        assert_eq!(value(&out, "Empreinte SHA-256"), "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU");
+        assert_eq!(value(&out, "Commentaire"), "test@multitool");
+        assert_eq!(value(&out, "Empreinte MD5 (anciens outils)"), "MD5:65:96:2d:fc:e8:d5:a9:11:64:0c:0f:ea:00:6e:5b:bd");
+        assert!(run("ssh", "bonjour").is_err());
+    }
+
+    #[test]
+    fn empty_text_and_unknown_action_are_refused() {
+        assert!(run("hash", "  ").is_err());
+        assert!(run("nope", "x").is_err());
+    }
+}

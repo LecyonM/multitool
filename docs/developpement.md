@@ -100,6 +100,12 @@ multitool/
 | `program_uninstaller` | Désinstalleur de programmes | Système | Désinstalle un programme puis cherche et supprime ses restes (Windows uniquement, voir ci-dessous) |
 | `machine_info` | Fiche de la machine | Système | Système, processeur, mémoire, disques et place libre, températures |
 | `startup_manager` | Gestionnaire de démarrage | Système | Désactive / réactive les programmes lancés à l'ouverture de session (Windows et Linux) |
+| `subnet_calc` | Calculateur de sous-réseaux | Réseau | Calcul IPv4 / IPv6 et découpage |
+| `mac_vendor` | Fabricant d'une adresse MAC | Réseau | Base IEEE embarquée (`oui-data`) ; `vendor_of` est réutilisé par `arp_neighbors` |
+| `dns_lookup` | Requêtes DNS détaillées | Réseau | Client DNS UDP/TCP écrit à la main, comparaison de serveurs |
+| `listening_ports` | Ports en écoute | Réseau | `/proc`, `netstat -ano`, `lsof` |
+| `arp_neighbors` | Voisins réseau (ARP) | Réseau | Table ARP + fabricant + doublons |
+| `encoding_toolbox` | Boîte à outils d'encodage | Réseau | Empreintes, Base64, JWT, clé SSH, dates Unix |
 | `packet_capture` | Capture de paquets en direct | Réseau | Écoute une interface comme Wireshark, traduit chaque paquet en français, filtre, synthèse, export .pcap / .csv (voir ci-dessous) |
 | `security_audit` | Audit de sécurité | Sécurité | Contrôle pare-feu, antivirus, chiffrement, accès à distance, ports ouverts… et explique comment corriger (lecture seule) |
 | `file_hash` | Vérificateur d'intégrité de fichier | Fichiers | SHA-256, SHA-1, MD5 d'un fichier, comparés à l'empreinte publiée |
