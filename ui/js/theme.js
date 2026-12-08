@@ -5,6 +5,8 @@
 
   const KEY = 'multitool.prefs';
   const THEMES = ['auto', 'light', 'dark'];
+  // Styles (palette, police, décor) : voir css/designs.css. Chacun existe en clair et en sombre.
+  const DESIGNS = ["classic", "terminal", "ambre", "nord", "blueprint", "solarise", "gruvbox", "tokyo", "synthwave", "cyber", "redteam", "noc", "carbon", "suisse", "papier", "monokai", "nocturne", "fluent"];
   const root = document.documentElement;
 
   const media = (query) => (window.matchMedia ? window.matchMedia(query) : { matches: false });
@@ -30,6 +32,7 @@
   const saved = read();
   const prefs = {
     theme: THEMES.includes(saved.theme) ? saved.theme : 'auto',
+    design: DESIGNS.includes(saved.design) ? saved.design : 'classic',
     // null = suivre le réglage du système.
     contrast: typeof saved.contrast === 'boolean' ? saved.contrast : null,
   };
@@ -41,6 +44,15 @@
     /** Vrai si le contraste élevé est actif (choix de l'utilisateur ou du système). */
     get contrast() {
       return prefs.contrast === null ? Boolean(systemContrast.matches) : prefs.contrast;
+    },
+    get design() {
+      return prefs.design;
+    },
+    setDesign(value) {
+      if (!DESIGNS.includes(value)) return;
+      prefs.design = value;
+      write();
+      apply();
     },
     setTheme(value) {
       if (!THEMES.includes(value)) return;
@@ -59,6 +71,7 @@
     const dark = prefs.theme === 'auto' ? Boolean(systemDark.matches) : prefs.theme === 'dark';
     root.dataset.theme = dark ? 'dark' : 'light';
     root.dataset.contrast = api.contrast ? 'more' : 'normal';
+    root.dataset.design = prefs.design;
     document.dispatchEvent(new CustomEvent('themechange'));
   }
 

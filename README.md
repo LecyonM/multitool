@@ -33,7 +33,7 @@
 - **Vingt-quatre outils** regroupés par famille, avec recherche rapide (`Ctrl+K`).
 - **Capture réseau en direct**, façon Wireshark, avec traduction de chaque paquet en français (qui parle à qui, pour faire quoi).
 - **Mise à jour proposée** : au lancement, le logiciel compare sa version à la dernière publiée sur GitHub et propose de la télécharger (gratuit, rien n'est installé sans vous).
-- **Interface accessible** : thèmes clair et sombre, mode contraste élevé, navigation complète au clavier.
+- **Interface accessible** : 18 styles au choix en clair et en sombre, mode contraste élevé, navigation complète au clavier.
 - **Résultats exploitables** : copie en un clic, export en PDF, historique des dix dernières exécutions de chaque outil.
 - **Suppressions encadrées** : les outils qui suppriment (fichiers temporaires, doublons, restes d'un programme) demandent une confirmation et préviennent quand la corbeille n'est pas utilisée.
 - **Extensible** : un nouvel outil se crée en déposant un seul fichier Rust, l'interface se construit toute seule.
@@ -80,7 +80,7 @@ cargo test      # tests du noyau et des utilitaires
 | Page | Contenu |
 |---|---|
 | [Installation](docs/installation.md) | Télécharger et installer sur Windows, Linux et macOS |
-| [Utilisation](docs/utilisation.md) | Interface, thèmes, contraste élevé, historique, export PDF |
+| [Utilisation](docs/utilisation.md) | Interface, styles, contraste élevé, historique, export PDF |
 | [Outils](docs/outils.md) | Description détaillée de chaque outil, limites et vérifications |
 | [Guide du développeur](docs/developpement.md) | Architecture, ajout d'un outil, compilation, CI, tests, logo |
 | [Journal des modifications](CHANGELOG.md) | Historique daté de chaque changement |

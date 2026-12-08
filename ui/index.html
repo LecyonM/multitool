@@ -1,9 +1,12 @@
 <!doctype html>
-<html lang="fr" data-theme="light" data-contrast="normal">
+<html lang="fr" data-theme="light" data-contrast="normal" data-design="classic">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Multitool</title>
+  <!-- Les styles (designs.css) passent avant style.css : le contraste élevé, défini dans style.css, garde toujours le dernier mot. -->
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/designs.css">
   <link rel="stylesheet" href="css/style.css">
   <!-- Appliqué avant l'affichage pour éviter un flash de mauvais thème. -->
   <script src="js/theme.js"></script>
@@ -21,11 +24,34 @@
 
       <div class="controls">
         <label class="control" for="theme-select">
-          <span>Thème</span>
+          <span>Mode</span>
           <select id="theme-select">
             <option value="auto">Automatique</option>
             <option value="light">Clair</option>
             <option value="dark">Sombre</option>
+          </select>
+        </label>
+        <label class="control" for="design-select">
+          <span>Style</span>
+          <select id="design-select">
+            <option value="classic">Multitool (actuel)</option>
+            <option value="terminal">Terminal</option>
+            <option value="ambre">Ambre</option>
+            <option value="nord">Nord</option>
+            <option value="blueprint">Blueprint</option>
+            <option value="solarise">Solarisé</option>
+            <option value="gruvbox">Gruvbox</option>
+            <option value="tokyo">Tokyo Nuit</option>
+            <option value="synthwave">Synthwave</option>
+            <option value="cyber">Cyberpunk</option>
+            <option value="redteam">Équipe rouge</option>
+            <option value="noc">Salle de supervision</option>
+            <option value="carbon">Carbone</option>
+            <option value="suisse">Suisse</option>
+            <option value="papier">Papier listing</option>
+            <option value="monokai">Monokai</option>
+            <option value="nocturne">Nocturne</option>
+            <option value="fluent">Fenêtre</option>
           </select>
         </label>
         <button type="button" id="contrast-toggle" class="btn btn-toggle" aria-pressed="false">

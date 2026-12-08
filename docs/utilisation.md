@@ -26,8 +26,13 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
   télécharger ou de repousser. Voir [Mises à jour](installation.md#mises-à-jour). La version installée est affichée à côté du nom en haut à gauche.
 - **Champ dossier** : bouton « Parcourir… » (boîte de dialogue du système) ; le dernier dossier choisi est mémorisé
   pour chaque utilitaire.
-- **Thème** : Automatique (suit le système), Clair ou Sombre.
-- **Contraste élevé** : bouton en haut à droite, combinable avec le thème clair ou sombre.
+- **Menu des utilitaires** : une liste déroulante par catégorie (Fichiers, Internet, Réseau, Système, Sécurité, Texte), chacune s'ouvre
+  et se ferme indépendamment des autres ; l'état est mémorisé. La recherche ouvre les catégories qui contiennent des résultats.
+- **Mode** : Automatique (suit le système), Clair ou Sombre.
+- **Style** : 18 styles au choix (couleurs, police et décor) : Multitool (actuel), Terminal, Ambre, Nord, Blueprint, Solarisé, Gruvbox,
+  Tokyo, Synthwave, Cyberpunk, Red Team, Salle de supervision, Carbone, Suisse, Papier, Monokai, Nocturne et Fenêtre. Chaque style existe
+  en clair et en sombre ; le choix est mémorisé.
+- **Contraste élevé** : bouton en haut à droite, combinable avec le mode clair ou sombre et avec chaque style. Les décors sont coupés, la police et l'accent du style sont conservés (accent à 8:1 minimum).
   - Clair + contraste : noir sur blanc, bleu profond, traits de 2 px.
   - Sombre + contraste : blanc sur noir, jaune signal, anneau de focus cyan.
   - L'élément sélectionné est plein et l'interrupteur change de position : l'état ne dépend jamais de la seule couleur.

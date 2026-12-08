@@ -74,7 +74,9 @@ multitool/
 │   └── installer/              Bandeaux de l'assistant d'installation Windows
 ├── ui/                         Interface graphique (aucune étape de build)
 │   ├── index.html
-│   ├── css/style.css           Thèmes clair / sombre / contraste élevé
+│   ├── css/style.css           Structure et thèmes de base (clair / sombre / contraste élevé)
+│   ├── css/designs.css         Les 18 styles (généré, ne pas modifier à la main)
+│   ├── css/fonts.css, fonts/   Polices libres (OFL) fournies avec l'application
 │   ├── img/logo.svg            Logo affiché en haut à gauche
 │   └── js/                     app.js (interface), live.js (vue en direct), theme.js (thèmes)
 ├── docs/                       Documentation détaillée (installation, utilisation, outils, développement)

@@ -2,6 +2,11 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-08 (version 0.6.2)
+
+- **Menu des utilitaires par catégorie** : chaque catégorie est une liste déroulante (bouton avec `aria-expanded`), ouverte ou fermée indépendamment des autres, état mémorisé ; la recherche ouvre les catégories concernées.
+- **Nouveau design et 18 styles au choix** (demandé par l'utilisateur) : menu « Style » en plus du « Mode » (automatique, clair, sombre). Chaque style a ses couleurs, sa police et son décor, en clair et en sombre, et **sa propre variante en contraste élevé** (décors coupés, police et accent du style conservés). Polices libres fournies avec l'application, aucune connexion requise. Les couples de couleurs sont contrôlés au contraste WCAG au moment de la génération (`css/designs.css` est généré). Vérifié : captures de chaque style (clair, sombre, contraste), nouvel essai de bout en bout `e2e_design` (catégories indépendantes, mémorisation, recherche, 18 styles, police chargée, contraste), toutes les autres suites de bout en bout adaptées au menu par catégorie.
+
 ## 2026-12-07 (six outils réseau, avant la version 0.7.0)
 
 - Ajout, à la demande de l'utilisateur (« go pour toutes tes propositions ») : **Calculateur de sous-réseaux**, **Fabricant d'une adresse MAC**, **Requêtes DNS détaillées**, **Ports en écoute**, **Voisins réseau (ARP)** et **Boîte à outils d'encodage**. Voir [Outils réseau de l'informaticien](docs/outils.md#outils-réseau-de-linformaticien). Le README passe à 24 outils. Restent à faire dans la même demande : en-têtes HTTP, certificat TLS, Whois / RDAP, détecteur DHCP pirate, ping continu et syslog, puis la licence MIT.

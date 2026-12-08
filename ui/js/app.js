@@ -28,6 +28,7 @@
     pdf: $('#export-pdf'),
     history: $('#history'),
     themeSelect: $('#theme-select'),
+    designSelect: $('#design-select'),
     contrast: $('#contrast-toggle'),
     announce: $('#announce'),
   };
@@ -157,8 +158,19 @@
       groups.get(utility.category).push(utility);
     }
 
+    // Chaque catégorie est un menu déroulant indépendant. Pendant une recherche, tout ce qui correspond est
+    // déplié (sans toucher au choix mémorisé) ; sinon on respecte les catégories ouvertes par l'utilisateur.
+    const remembered = readNavOpen();
+    const selected = state.utilities.find((u) => u.id === state.selectedId);
+    const firstOpen = selected ? selected.category : [...groups.keys()][0];
+    const isOpen = (category) => Boolean(query) || (remembered ? remembered.has(category) : category === firstOpen);
+
+    let index = 0;
     for (const [category, items] of groups) {
-      const list = h('ul', { class: 'nav-list', role: 'list' });
+      index += 1;
+      const listId = `nav-list-${index}`;
+      const open = isOpen(category);
+      const list = h('ul', { class: 'nav-list', role: 'list', id: listId, hidden: !open });
       for (const utility of items) {
         const button = h('button', {
           type: 'button',
@@ -170,9 +182,56 @@
         });
         list.append(h('li', {}, button));
       }
-      els.nav.append(
-        h('section', { class: 'nav-group' }, h('h2', { class: 'nav-group-title', text: category }), list),
+      const toggle = h(
+        'button',
+        {
+          type: 'button',
+          class: 'nav-group-toggle',
+          'aria-expanded': String(open),
+          'aria-controls': listId,
+          'data-category': category,
+          onclick: () => toggleNavGroup(toggle, list, Boolean(query)),
+        },
+        h('span', { class: 'nav-chevron', 'aria-hidden': 'true' }),
+        h('span', { class: 'nav-group-name', text: category }),
+        h('span', { class: 'nav-count', text: String(items.length), title: `${items.length} utilitaire(s)` }),
       );
+      els.nav.append(h('section', { class: 'nav-group' }, h('h2', { class: 'nav-group-title' }, toggle), list));
+    }
+  }
+
+  const NAV_OPEN_KEY = 'multitool.nav-open';
+
+  /** Catégories ouvertes par l'utilisateur ; `null` tant qu'il n'a rien choisi. */
+  function readNavOpen() {
+    try {
+      const value = JSON.parse(store.get(NAV_OPEN_KEY));
+      return Array.isArray(value) ? new Set(value) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveNavOpen() {
+    const open = [...els.nav.querySelectorAll('.nav-group-toggle[aria-expanded="true"]')].map((b) => b.dataset.category);
+    store.set(NAV_OPEN_KEY, JSON.stringify(open));
+  }
+
+  function toggleNavGroup(toggle, list, searching) {
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', String(open));
+    list.hidden = !open;
+    if (!searching) saveNavOpen();
+  }
+
+  /** Déplie la catégorie d'un utilitaire choisi (par exemple depuis Ctrl+K) et mémorise ce choix. */
+  function revealCategory(category) {
+    const open =
+      readNavOpen() ||
+      new Set([...els.nav.querySelectorAll('.nav-group-toggle[aria-expanded="true"]')].map((b) => b.dataset.category));
+    if (!open.has(category)) {
+      open.add(category);
+      store.set(NAV_OPEN_KEY, JSON.stringify([...open]));
     }
   }
 
@@ -438,6 +497,7 @@
     if (leaving && state.selectedId !== id) leaving.detach();
     state.selectedId = id;
     store.set(LAST_KEY, id);
+    revealCategory(utility.category);
     renderNav();
 
     els.empty.hidden = true;
@@ -1003,6 +1063,7 @@
 
   function syncThemeControls() {
     els.themeSelect.value = theme.theme;
+    els.designSelect.value = theme.design;
     els.contrast.setAttribute('aria-pressed', String(theme.contrast));
   }
 
@@ -1047,6 +1108,7 @@
 
   async function init() {
     els.themeSelect.addEventListener('change', (event) => theme.setTheme(event.target.value));
+    els.designSelect.addEventListener('change', (event) => theme.setDesign(event.target.value));
     els.contrast.addEventListener('click', () => theme.setContrast(!theme.contrast));
     document.addEventListener('themechange', syncThemeControls);
     syncThemeControls();
