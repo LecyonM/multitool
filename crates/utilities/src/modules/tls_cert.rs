@@ -143,16 +143,33 @@ pub fn inspect_with_roots(host: &str, port: u16, timeout: Duration, roots: RootC
         .with_custom_certificate_verifier(Arc::new(Recorder { inner, verdict: verdict.clone() }))
         .with_no_client_auth();
     let name = ServerName::try_from(host.to_string()).map_err(|_| "Nom de serveur invalide.".to_string())?;
-    let addr = (host, port)
-        .to_socket_addrs()
-        .map_err(|_| "Ce nom de domaine est introuvable.".to_string())?
-        .next()
-        .ok_or("Ce nom de domaine est introuvable.")?;
-    let mut tcp = TcpStream::connect_timeout(&addr, timeout).map_err(|e| match e.kind() {
-        std::io::ErrorKind::TimedOut => "Le serveur ne répond pas (délai dépassé).".to_string(),
-        std::io::ErrorKind::ConnectionRefused => "Connexion refusée : aucun service n'écoute sur ce port.".to_string(),
-        _ => format!("Connexion impossible : {e}"),
-    })?;
+    let addrs: Vec<_> = (host, port).to_socket_addrs().map_err(|_| "Ce nom de domaine est introuvable.".to_string())?.collect();
+    if addrs.is_empty() {
+        return Err("Ce nom de domaine est introuvable.".into());
+    }
+    // Un nom peut avoir une adresse IPv6 et une IPv4 : on essaie chacune avant de renoncer.
+    let mut last_error = None;
+    let mut connected = None;
+    for addr in &addrs {
+        match TcpStream::connect_timeout(addr, timeout) {
+            Ok(stream) => {
+                connected = Some(stream);
+                break;
+            }
+            Err(e) => last_error = Some(e),
+        }
+    }
+    let mut tcp = match connected {
+        Some(stream) => stream,
+        None => {
+            let e = last_error.expect("au moins une tentative");
+            return Err(match e.kind() {
+                std::io::ErrorKind::TimedOut => "Le serveur ne répond pas (délai dépassé).".to_string(),
+                std::io::ErrorKind::ConnectionRefused => "Connexion refusée : aucun service n'écoute sur ce port.".to_string(),
+                _ => format!("Connexion impossible : {e}"),
+            });
+        }
+    };
     tcp.set_read_timeout(Some(timeout)).ok();
     tcp.set_write_timeout(Some(timeout)).ok();
     let mut conn = ClientConnection::new(Arc::new(config), name).map_err(|e| e.to_string())?;
