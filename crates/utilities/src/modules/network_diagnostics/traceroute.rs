@@ -121,7 +121,7 @@ fn clean_host(text: &str) -> Result<String, UtilityError> {
     }
 }
 
-fn command_for(host: &str) -> Option<(&'static str, Vec<String>)> {
+pub(crate) fn command_for(host: &str) -> Option<(&'static str, Vec<String>)> {
     let h = host.to_string();
     if cfg!(windows) {
         return Some(("tracert", vec!["-d".into(), "-h".into(), "30".into(), "-w".into(), "1000".into(), h]));

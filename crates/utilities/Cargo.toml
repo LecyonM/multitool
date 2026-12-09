@@ -33,3 +33,4 @@ uninstaller-fixture = []
 
 [dev-dependencies]
 filetime = "0.2"
+rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }

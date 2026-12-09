@@ -184,6 +184,34 @@ Six outils de la famille « Réseau », tous en lecture seule ; chacun est un fi
 d'enregistrements, la troncature et la comparaison ; un vrai port ouvert retrouvé avec son PID). **Non vérifié** : les lectures propres à Windows (`netstat`) et macOS (`lsof`) n'ont été testées que
 sur des sorties écrites à la main, et la comparaison avec les serveurs publics n'a pas pu être essayée depuis cet environnement (pas d'accès DNS externe).
 
+## Outils web, certificats et réseau en direct
+
+Six outils ajoutés en 0.7.0, chacun dans un fichier de `crates/utilities/src/modules/`.
+
+- **En-têtes HTTP et sécurité** (`http_headers`, famille Internet) : suit les redirections **une par une** (10 au plus), puis liste les en-têtes de la réponse finale et signale en français ce qui manque :
+  HSTS (durée, 180 jours conseillés), Content-Security-Policy (et `unsafe-inline` / `unsafe-eval`), `X-Content-Type-Options`, protection contre l'intégration en cadre, `Referrer-Policy`,
+  `Permissions-Policy`, en-têtes qui révèlent une version (`Server`, `X-Powered-By`) et attributs des cookies (`Secure`, `HttpOnly`, `SameSite`). Une seule requête GET par étape.
+- **Certificat TLS d'un serveur** (`tls_cert`, famille Sécurité) : se connecte à `hote:port` et lit la chaîne présentée **même si elle est invalide**. Dit si elle est de confiance (racines Mozilla
+  embarquées, nom, dates), quand elle expire, quels noms elle couvre, qui l'a émise, clé, signature, empreinte SHA-256, protocole et suite négociés. Les erreurs sont traduites (expiré, émetteur inconnu,
+  mauvais nom, certificat de serveur marqué CA:TRUE…). Fonctionne pour tout service TLS (443, 993, 8443…).
+- **Whois / RDAP** (`whois_rdap`, famille Internet) : propriétaire, bureau d'enregistrement, dates (avec le temps restant avant l'expiration), statuts traduits, serveurs de noms et DNSSEC d'un
+  domaine ; réseau, plage, pays et organisme d'une adresse IP ou d'un numéro d'AS (`AS15169`). Utilise **RDAP** (le successeur officiel de Whois, gratuit) via `rdap.org`, qui renvoie vers le registre
+  compétent. Les registres masquent la plupart des données personnelles ; une extension sans service RDAP donne « aucun enregistrement ».
+- **Détecteur de serveurs DHCP** (`dhcp_check`, famille Réseau) : envoie un DHCPDISCOVER en diffusion et liste **tous** les serveurs qui répondent (adresse proposée, masque, passerelle, DNS, domaine, bail).
+  Plusieurs serveurs différents = alerte ; la liste facultative des serveurs autorisés fait signaler les autres comme « NON AUTORISÉ ». **Aucun bail n'est pris** (pas de REQUEST). Il faut écouter le port UDP 68 :
+  droits administrateur sous Linux et macOS ; le champ « adresse de cette machine » force l'interface testée.
+- **Ping continu et route (MTR)** (`ping_monitor`, famille Réseau, en direct) : mesure en continu la perte, la latence (dernière, moyenne, min, max), la gigue et un historique en barres de 1 à 12 cibles.
+  Trois méthodes : connexion TCP (sans droits), ping système (la commande `ping` de la machine) et **route** : découverte des sauts avec `tracert` / `traceroute` puis ping de chaque saut, pour voir où la
+  liaison se dégrade (un saut qui ne répond pas à l'ICMP mais dont les suivants répondent est normal). Export `.csv`.
+- **Récepteur syslog** (`syslog_receiver`, famille Réseau, en direct) : écoute UDP **et** TCP (messages séparés par un saut de ligne ou précédés de leur longueur), comprend RFC 3164 et RFC 5424, et affiche
+  gravité, facilité, hôte, programme et message ; le détail explique le message en français. Filtre : texte libre, `gravite:erreur` (erreur et plus grave), `hote:`, `programme:`, `source:`. Synthèse par
+  gravité et par source, export `.csv` et `.log`. Le port 514 demande les droits administrateur sous Linux et macOS (prendre 5514 sinon). Mémoire limitée à 50 000 messages. Heures affichées en UTC.
+
+**Vérifié** : tests unitaires (faux serveurs HTTP, TLS avec certificats générés, RDAP, DHCP et syslog sur la boucle locale) et essai de bout en bout dans la vraie fenêtre pour les six outils
+(l'empreinte du certificat est identique à celle d'`openssl`). **Non vérifié** : Windows et macOS pour DHCP (port 68), `ping`, `tracert` et `traceroute` (seules leurs sorties écrites à la main sont testées,
+`ping` et `traceroute` n'existent pas dans l'environnement de test) ; Whois / RDAP n'a pu être essayé que sur des réponses écrites à la main (pas d'accès internet dans l'environnement de test) ; l'écoute de
+Windows du port 68 peut être refusée si un autre programme l'occupe sans le partager.
+
 ## Outils disque
 
 Quatre utilitaires dans `crates/utilities/src/modules/disk_tools/`, **sans droits administrateur**. Ils partagent `walk.rs`, un parcours

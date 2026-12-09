@@ -324,7 +324,7 @@
         wrapper = h('div', { class: 'field-row' }, control, browse);
         break;
       }
-      case 'textarea':
+      case 'text_area':
         control = h('textarea', {
           ...common,
           rows: 8,

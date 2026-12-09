@@ -50,6 +50,7 @@ l'affichage.
   `/etc/shadow`) affichent « Non vérifié » pour ce point ; le désinstalleur de programmes n'existe pas sous Linux ; le gestionnaire
   de démarrage agit sur `~/.config/autostart`. Pour le traceroute, installer `traceroute` ou `tracepath` (`sudo apt install traceroute`).
   Pour les pages de sites vidéo : `pip install yt-dlp` (voir [Téléchargeur de vidéo](outils.md#téléchargeur-de-vidéo)).
+  Le **détecteur DHCP** écoute le port UDP 68 et le **récepteur syslog** le port 514 : droits administrateur sous Linux et macOS (pour le syslog, le port 5514 n'en demande pas). Le **ping continu** en mode ping ou route utilise les commandes `ping` et `traceroute` du système ; sans elles, la méthode TCP fonctionne toujours.
 - **Compiler soi-même** : voir [Compiler et lancer](developpement.md#compiler-et-lancer) ; paquets de développement nécessaires :
   `libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`.
 

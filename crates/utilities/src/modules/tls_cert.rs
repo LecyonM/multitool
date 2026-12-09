@@ -1,0 +1,543 @@
+//! « Certificat TLS d'un serveur » : se connecte à `hote:port`, lit la chaîne de certificats présentée par le serveur et dit en
+//! français si elle est de confiance, quand elle expire, pour quels noms elle est valable et par qui elle a été émise.
+//! Le certificat est lu même quand il est invalide (expiré, auto-signé…) : c'est justement ce qu'on veut diagnostiquer.
+
+use std::io::Write;
+use std::net::{TcpStream, ToSocketAddrs};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::client::WebPkiServerVerifier;
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::{ClientConfig, ClientConnection, DigitallySignedStruct, RootCertStore, SignatureScheme};
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use x509_parser::prelude::*;
+
+pub fn register(registry: &mut multitool_core::Registry) {
+    registry.register(Box::new(TlsCert));
+}
+
+pub struct TlsCert;
+
+impl Utility for TlsCert {
+    fn info(&self) -> UtilityInfo {
+        UtilityInfo::new(
+            "tls_cert",
+            "Certificat TLS d'un serveur",
+            "Lit le certificat HTTPS (ou autre service TLS) d'un serveur : validité, expiration, noms couverts, émetteur et chaîne complète.",
+            "Sécurité",
+        )
+    }
+
+    fn fields(&self) -> Vec<Field> {
+        vec![
+            Field::text("host", "Serveur").default_value(json!("www.wikipedia.org")).placeholder("exemple.com, exemple.com:8443 ou https://exemple.com"),
+            Field::number("port", "Port").default_value(json!(443)).range(1.0, 65535.0).optional(),
+        ]
+    }
+
+    fn run(&self, input: &Input) -> Result<Output, UtilityError> {
+        let (host, port) = parse_target(&input.string("host"), input.number("port").map(|n| n as u16)).map_err(UtilityError::InvalidInput)?;
+        let found = inspect(&host, port, Duration::from_secs(8)).map_err(UtilityError::Failed)?;
+        Ok(render(&host, port, &found, now_secs()))
+    }
+}
+
+/// Accepte `hote`, `hote:port`, `https://hote[:port]/chemin`, `[::1]:443`. Le port du champ sert si l'adresse n'en donne pas.
+pub fn parse_target(text: &str, port_field: Option<u16>) -> Result<(String, u16), String> {
+    let mut t = text.trim();
+    if t.is_empty() {
+        return Err("Saisissez un nom de serveur, par exemple exemple.com.".into());
+    }
+    if let Some((_, rest)) = t.split_once("://") {
+        t = rest;
+    }
+    t = t.split(['/', '?', '#']).next().unwrap_or(t);
+    let default = port_field.unwrap_or(443);
+    let (host, port) = if let Some(rest) = t.strip_prefix('[') {
+        let (h, after) = rest.split_once(']').ok_or("Adresse IPv6 incomplète : il manque « ] ».")?;
+        let p = after.strip_prefix(':').map(|p| p.parse::<u16>().map_err(|_| "Port invalide.".to_string())).transpose()?;
+        (h.to_string(), p.unwrap_or(default))
+    } else if t.matches(':').count() == 1 {
+        let (h, p) = t.split_once(':').unwrap();
+        (h.to_string(), p.parse::<u16>().map_err(|_| "Port invalide.".to_string())?)
+    } else {
+        (t.to_string(), default)
+    };
+    if host.is_empty() || host.chars().any(char::is_whitespace) {
+        return Err("Nom de serveur invalide.".into());
+    }
+    if port == 0 {
+        return Err("Port invalide.".into());
+    }
+    Ok((host, port))
+}
+
+fn now_secs() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+#[derive(Debug)]
+pub struct Found {
+    pub chain: Vec<Vec<u8>>,
+    /// `None` : la chaîne est de confiance ; `Some(raison)` : rejetée par la vérification.
+    pub trust_error: Option<String>,
+    pub version: String,
+    pub cipher: String,
+}
+
+/// Accepte toute chaîne mais retient le verdict d'une vraie vérification (racines Mozilla, nom, dates).
+#[derive(Debug)]
+struct Recorder {
+    inner: Arc<WebPkiServerVerifier>,
+    verdict: Arc<Mutex<Option<String>>>,
+}
+
+impl ServerCertVerifier for Recorder {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        server_name: &ServerName<'_>,
+        ocsp: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        if let Err(e) = self.inner.verify_server_cert(end_entity, intermediates, server_name, ocsp, now) {
+            *self.verdict.lock().unwrap() = Some(e.to_string());
+        }
+        Ok(ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(&self, message: &[u8], cert: &CertificateDer<'_>, dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.inner.verify_tls12_signature(message, cert, dss)
+    }
+
+    fn verify_tls13_signature(&self, message: &[u8], cert: &CertificateDer<'_>, dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.inner.verify_tls13_signature(message, cert, dss)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.inner.supported_verify_schemes()
+    }
+}
+
+pub fn inspect(host: &str, port: u16, timeout: Duration) -> Result<Found, String> {
+    inspect_with_roots(host, port, timeout, {
+        let mut roots = RootCertStore::empty();
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        roots
+    })
+}
+
+pub fn inspect_with_roots(host: &str, port: u16, timeout: Duration, roots: RootCertStore) -> Result<Found, String> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let inner = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build().map_err(|e| format!("Vérification impossible : {e}"))?;
+    let verdict = Arc::new(Mutex::new(None));
+    let config = ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| e.to_string())?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(Recorder { inner, verdict: verdict.clone() }))
+        .with_no_client_auth();
+    let name = ServerName::try_from(host.to_string()).map_err(|_| "Nom de serveur invalide.".to_string())?;
+    let addr = (host, port)
+        .to_socket_addrs()
+        .map_err(|_| "Ce nom de domaine est introuvable.".to_string())?
+        .next()
+        .ok_or("Ce nom de domaine est introuvable.")?;
+    let mut tcp = TcpStream::connect_timeout(&addr, timeout).map_err(|e| match e.kind() {
+        std::io::ErrorKind::TimedOut => "Le serveur ne répond pas (délai dépassé).".to_string(),
+        std::io::ErrorKind::ConnectionRefused => "Connexion refusée : aucun service n'écoute sur ce port.".to_string(),
+        _ => format!("Connexion impossible : {e}"),
+    })?;
+    tcp.set_read_timeout(Some(timeout)).ok();
+    tcp.set_write_timeout(Some(timeout)).ok();
+    let mut conn = ClientConnection::new(Arc::new(config), name).map_err(|e| e.to_string())?;
+    while conn.is_handshaking() {
+        conn.complete_io(&mut tcp).map_err(|e| format!("Échange TLS impossible (ce port ne parle peut-être pas TLS) : {e}"))?;
+    }
+    let chain: Vec<Vec<u8>> = conn.peer_certificates().map(|c| c.iter().map(|d| d.as_ref().to_vec()).collect()).unwrap_or_default();
+    if chain.is_empty() {
+        return Err("Le serveur n'a présenté aucun certificat.".into());
+    }
+    let version = conn.protocol_version().map(|v| format!("{v:?}").replace("TLSv1_", "TLS 1.")).unwrap_or_default();
+    let cipher = conn.negotiated_cipher_suite().map(|c| format!("{:?}", c.suite())).unwrap_or_default();
+    conn.send_close_notify();
+    let _ = conn.complete_io(&mut tcp);
+    let _ = tcp.flush();
+    let trust_error = verdict.lock().unwrap().clone();
+    Ok(Found { chain, trust_error, version, cipher })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CertInfo {
+    pub subject: String,
+    pub issuer: String,
+    pub not_before: i64,
+    pub not_after: i64,
+    pub names: Vec<String>,
+    pub key: String,
+    pub signature: String,
+    pub serial: String,
+    pub sha256: String,
+    pub self_signed: bool,
+    pub is_ca: bool,
+}
+
+fn signature_name(oid: &str) -> String {
+    match oid {
+        "1.2.840.113549.1.1.11" => "RSA avec SHA-256",
+        "1.2.840.113549.1.1.12" => "RSA avec SHA-384",
+        "1.2.840.113549.1.1.13" => "RSA avec SHA-512",
+        "1.2.840.113549.1.1.5" => "RSA avec SHA-1 (obsolète)",
+        "1.2.840.113549.1.1.4" => "RSA avec MD5 (obsolète)",
+        "1.2.840.113549.1.1.10" => "RSA-PSS",
+        "1.2.840.10045.4.3.2" => "ECDSA avec SHA-256",
+        "1.2.840.10045.4.3.3" => "ECDSA avec SHA-384",
+        "1.2.840.10045.4.3.4" => "ECDSA avec SHA-512",
+        "1.3.101.112" => "Ed25519",
+        other => return format!("OID {other}"),
+    }
+    .to_string()
+}
+
+pub fn parse_cert(der: &[u8]) -> Result<CertInfo, String> {
+    let (_, cert) = parse_x509_certificate(der).map_err(|e| format!("Certificat illisible : {e}"))?;
+    let mut names = Vec::new();
+    if let Ok(Some(san)) = cert.subject_alternative_name() {
+        for n in &san.value.general_names {
+            match n {
+                GeneralName::DNSName(d) => names.push((*d).to_string()),
+                GeneralName::IPAddress(b) if b.len() == 4 => names.push(format!("{}.{}.{}.{}", b[0], b[1], b[2], b[3])),
+                GeneralName::IPAddress(b) if b.len() == 16 => {
+                    let mut a = [0u8; 16];
+                    a.copy_from_slice(b);
+                    names.push(std::net::Ipv6Addr::from(a).to_string());
+                }
+                _ => {}
+            }
+        }
+    }
+    let spki = cert.public_key();
+    let key = match spki.algorithm.algorithm.to_id_string().as_str() {
+        "1.2.840.113549.1.1.1" => match spki.parsed() {
+            Ok(x509_parser::public_key::PublicKey::RSA(r)) => format!("RSA {} bits", r.key_size()),
+            _ => "RSA".into(),
+        },
+        "1.2.840.10045.2.1" => {
+            let curve = spki.algorithm.parameters.as_ref().and_then(|p| p.as_oid().ok()).map(|o| o.to_id_string()).unwrap_or_default();
+            match curve.as_str() {
+                "1.2.840.10045.3.1.7" => "ECDSA P-256".into(),
+                "1.3.132.0.34" => "ECDSA P-384".into(),
+                "1.3.132.0.35" => "ECDSA P-521".into(),
+                _ => "ECDSA".into(),
+            }
+        }
+        "1.3.101.112" => "Ed25519".into(),
+        other => format!("OID {other}"),
+    };
+    let digest = Sha256::digest(der);
+    let sha256 = digest.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":");
+    Ok(CertInfo {
+        subject: cert.subject().to_string(),
+        issuer: cert.issuer().to_string(),
+        not_before: cert.validity().not_before.timestamp(),
+        not_after: cert.validity().not_after.timestamp(),
+        names,
+        key,
+        signature: signature_name(&cert.signature_algorithm.algorithm.to_id_string()),
+        serial: cert.raw_serial_as_string(),
+        sha256,
+        self_signed: cert.subject() == cert.issuer(),
+        is_ca: cert.is_ca(),
+    })
+}
+
+/// Date `AAAA-MM-JJ` (UTC) d'un horodatage Unix.
+pub fn date(ts: i64) -> String {
+    let days = ts.div_euclid(86_400);
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    format!("{:04}-{:02}-{:02}", if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+pub fn days_left(not_after: i64, now: i64) -> i64 {
+    (not_after - now).div_euclid(86_400)
+}
+
+fn expiry_text(days: i64) -> String {
+    match days {
+        d if d < 0 => format!("expiré depuis {} jour(s)", -d),
+        0 => "expire aujourd'hui".to_string(),
+        d if d <= 14 => format!("expire dans {d} jour(s) : à renouveler en urgence"),
+        d if d <= 30 => format!("expire dans {d} jours : à renouveler bientôt"),
+        d => format!("valable encore {d} jours"),
+    }
+}
+
+/// Traduit l'erreur de vérification de rustls en phrase claire.
+pub fn explain_trust(error: &str) -> String {
+    let e = error.to_ascii_lowercase();
+    if e.contains("expired") {
+        "Certificat expiré.".into()
+    } else if e.contains("notvalidyet") || e.contains("not valid yet") {
+        "Certificat pas encore valable (date de début dans le futur, ou horloge de cet ordinateur en retard).".into()
+    } else if e.contains("unknownissuer") || e.contains("unknown issuer") {
+        "Émetteur inconnu : certificat auto-signé, ou autorité absente des racines de confiance (chaîne incomplète côté serveur, ou autorité privée).".into()
+    } else if e.contains("notvalidforname") || e.contains("not valid for name") || e.contains("notvalidfor") {
+        "Le certificat n'est pas valable pour ce nom de serveur.".into()
+    } else if e.contains("causedasendentity") {
+        "Certificat de serveur marqué comme autorité de certification (CA:TRUE), typique d'un certificat auto-signé créé avec openssl : les navigateurs le refusent aussi.".into()
+    } else if e.contains("revoked") {
+        "Certificat révoqué.".into()
+    } else {
+        format!("Rejeté : {error}")
+    }
+}
+
+pub fn render(host: &str, port: u16, found: &Found, now: i64) -> Output {
+    let parsed: Vec<Result<CertInfo, String>> = found.chain.iter().map(|d| parse_cert(d)).collect();
+    let leaf = parsed.first().and_then(|r| r.as_ref().ok());
+    let mut rows = vec![("Serveur".to_string(), format!("{host}:{port}"))];
+    match &found.trust_error {
+        None => rows.push(("Confiance".to_string(), "Certificat de confiance : chaîne valide, nom correct, dates en cours.".to_string())),
+        Some(e) => rows.push(("Confiance".to_string(), format!("NON DE CONFIANCE : {}", explain_trust(e)))),
+    }
+    if let Some(c) = leaf {
+        let days = days_left(c.not_after, now);
+        rows.push(("Expiration".to_string(), format!("{} ({})", date(c.not_after), expiry_text(days))));
+        rows.push(("Valable à partir du".to_string(), date(c.not_before)));
+        rows.push(("Sujet".to_string(), c.subject.clone()));
+        rows.push(("Émetteur".to_string(), c.issuer.clone()));
+        rows.push(("Noms couverts".to_string(), if c.names.is_empty() { "aucun (nom lu dans le sujet seulement)".to_string() } else { c.names.join(", ") }));
+        rows.push(("Clé publique".to_string(), c.key.clone()));
+        rows.push(("Signature".to_string(), c.signature.clone()));
+        rows.push(("Empreinte SHA-256".to_string(), c.sha256.clone()));
+    }
+    rows.push(("Protocole négocié".to_string(), found.version.clone()));
+    rows.push(("Suite de chiffrement".to_string(), found.cipher.clone()));
+    rows.push(("Certificats dans la chaîne".to_string(), found.chain.len().to_string()));
+
+    let mut grid = Grid::new(&["Rang", "Sujet", "Émetteur", "Valable jusqu'au", "Jours restants", "Clé"]);
+    for (i, r) in parsed.iter().enumerate() {
+        match r {
+            Ok(c) => grid.push(vec![
+                match i {
+                    0 => "Serveur".to_string(),
+                    n if c.self_signed => format!("{n} (racine)"),
+                    n => format!("{n} (intermédiaire)"),
+                },
+                c.subject.clone(),
+                c.issuer.clone(),
+                date(c.not_after),
+                days_left(c.not_after, now).to_string(),
+                c.key.clone(),
+            ]),
+            Err(e) => grid.push(vec![i.to_string(), e.clone(), String::new(), String::new(), String::new(), String::new()]),
+        }
+    }
+    let mut notes = Vec::new();
+    if let Some(c) = leaf {
+        if c.self_signed {
+            notes.push("Le certificat du serveur est auto-signé : les navigateurs afficheront un avertissement.".to_string());
+        }
+        if c.signature.contains("obsolète") {
+            notes.push("La signature utilise un algorithme obsolète.".to_string());
+        }
+        if c.key.starts_with("RSA ") && c.key.split_whitespace().nth(1).and_then(|b| b.parse::<u32>().ok()).is_some_and(|b| b < 2048) {
+            notes.push("Clé RSA de moins de 2048 bits : trop faible.".to_string());
+        }
+    }
+    if found.version.contains("1.0") || found.version.contains("1.1") {
+        notes.push("Protocole ancien négocié.".to_string());
+    }
+    Output::table(rows).with_grid(grid).with_text(notes.join("\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rcgen::{CertificateParams, DnType, KeyPair};
+    use std::net::TcpListener;
+    use std::thread;
+
+    fn make_cert(names: &[&str], not_after_year: i32) -> (Vec<u8>, Vec<u8>) {
+        let mut params = CertificateParams::new(names.iter().map(|s| s.to_string()).collect::<Vec<_>>()).unwrap();
+        params.distinguished_name.push(DnType::CommonName, names[0]);
+        params.not_before = rcgen::date_time_ymd(2020, 1, 1);
+        params.not_after = rcgen::date_time_ymd(not_after_year, 1, 1);
+        let key = KeyPair::generate().unwrap();
+        let cert = params.self_signed(&key).unwrap();
+        (cert.der().to_vec(), key.serialize_der())
+    }
+
+    fn serve_tls(cert: Vec<u8>, key: Vec<u8>) -> u16 {
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let config = rustls::ServerConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![CertificateDer::from(cert)], rustls::pki_types::PrivateKeyDer::try_from(key).unwrap())
+            .unwrap();
+        let config = Arc::new(config);
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        thread::spawn(move || {
+            while let Ok((mut s, _)) = listener.accept() {
+                let mut conn = rustls::ServerConnection::new(config.clone()).unwrap();
+                while conn.is_handshaking() {
+                    if conn.complete_io(&mut s).is_err() {
+                        break;
+                    }
+                }
+                let _ = conn.complete_io(&mut s);
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn targets_are_parsed() {
+        assert_eq!(parse_target("exemple.com", None).unwrap(), ("exemple.com".into(), 443));
+        assert_eq!(parse_target("exemple.com:8443", None).unwrap(), ("exemple.com".into(), 8443));
+        assert_eq!(parse_target("https://exemple.com/a/b?x=1", None).unwrap(), ("exemple.com".into(), 443));
+        assert_eq!(parse_target("https://exemple.com:444/", Some(1)).unwrap(), ("exemple.com".into(), 444));
+        assert_eq!(parse_target("exemple.com", Some(993)).unwrap(), ("exemple.com".into(), 993));
+        assert_eq!(parse_target("[::1]:8443", None).unwrap(), ("::1".into(), 8443));
+        assert_eq!(parse_target("::1", None).unwrap(), ("::1".into(), 443));
+        assert!(parse_target("", None).is_err());
+        assert!(parse_target("a:xx", None).is_err());
+        assert!(parse_target("[::1", None).is_err());
+    }
+
+    #[test]
+    fn dates_are_computed_without_a_calendar_library() {
+        assert_eq!(date(0), "1970-01-01");
+        assert_eq!(date(951_782_400), "2000-02-29");
+        assert_eq!(date(1_700_000_000), "2023-11-14");
+        assert_eq!(days_left(86_400 * 10, 0), 10);
+        assert_eq!(days_left(0, 86_400 * 3), -3);
+    }
+
+    #[test]
+    fn a_certificate_is_parsed() {
+        let (der, _) = make_cert(&["localhost", "exemple.test"], 2099);
+        let c = parse_cert(&der).unwrap();
+        assert!(c.subject.contains("CN=localhost"), "{}", c.subject);
+        assert!(c.self_signed);
+        assert_eq!(c.names, vec!["localhost", "exemple.test"]);
+        assert_eq!(date(c.not_before), "2020-01-01");
+        assert_eq!(date(c.not_after), "2099-01-01");
+        assert_eq!(c.key, "ECDSA P-256");
+        assert_eq!(c.signature, "ECDSA avec SHA-256");
+        assert_eq!(c.sha256.split(':').count(), 32);
+        // L'empreinte doit correspondre à un calcul indépendant du même octet-à-octet.
+        let expected = Sha256::digest(&der).iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":");
+        assert_eq!(c.sha256, expected);
+        assert!(parse_cert(b"pas un certificat").is_err());
+    }
+
+    #[test]
+    fn a_self_signed_server_is_read_and_reported_untrusted() {
+        let (cert, key) = make_cert(&["localhost"], 2099);
+        let port = serve_tls(cert.clone(), key);
+        let found = inspect("localhost", port, Duration::from_secs(5)).unwrap();
+        assert_eq!(found.chain.len(), 1);
+        assert_eq!(found.chain[0], cert);
+        assert!(found.trust_error.is_some());
+        assert!(found.version.starts_with("TLS 1."), "{}", found.version);
+        let out = render("localhost", port, &found, now_secs());
+        let confiance = out.table.iter().find(|e| e.label == "Confiance").unwrap();
+        assert!(confiance.value.starts_with("NON DE CONFIANCE"), "{}", confiance.value);
+        assert!(confiance.value.contains("Émetteur inconnu"), "{}", confiance.value);
+        assert!(out.text.contains("auto-signé"));
+    }
+
+    #[test]
+    fn a_trusted_chain_is_accepted_when_the_root_is_known() {
+        let (cert, key) = make_cert(&["localhost"], 2099);
+        let port = serve_tls(cert.clone(), key);
+        let mut roots = RootCertStore::empty();
+        roots.add(CertificateDer::from(cert)).unwrap();
+        let found = inspect_with_roots("localhost", port, Duration::from_secs(5), roots).unwrap();
+        assert_eq!(found.trust_error, None, "{:?}", found.trust_error);
+        let out = render("localhost", port, &found, now_secs());
+        assert!(out.table.iter().any(|e| e.label == "Confiance" && e.value.starts_with("Certificat de confiance")));
+    }
+
+    #[test]
+    fn an_expired_certificate_is_reported_with_days() {
+        let (cert, key) = make_cert(&["localhost"], 2021);
+        let port = serve_tls(cert.clone(), key);
+        let mut roots = RootCertStore::empty();
+        roots.add(CertificateDer::from(cert)).unwrap();
+        let found = inspect_with_roots("localhost", port, Duration::from_secs(5), roots).unwrap();
+        let out = render("localhost", port, &found, now_secs());
+        let confiance = out.table.iter().find(|e| e.label == "Confiance").unwrap();
+        assert!(confiance.value.contains("expiré"), "{}", confiance.value);
+        let exp = out.table.iter().find(|e| e.label == "Expiration").unwrap();
+        assert!(exp.value.contains("expiré depuis"), "{}", exp.value);
+    }
+
+    #[test]
+    fn a_ca_certificate_used_as_server_certificate_is_explained() {
+        let mut params = CertificateParams::new(vec!["localhost".to_string()]).unwrap();
+        params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+        let key = KeyPair::generate().unwrap();
+        let cert = params.self_signed(&key).unwrap();
+        let port = serve_tls(cert.der().to_vec(), key.serialize_der());
+        let mut roots = RootCertStore::empty();
+        roots.add(cert.der().clone()).unwrap();
+        let found = inspect_with_roots("localhost", port, Duration::from_secs(5), roots).unwrap();
+        let out = render("localhost", port, &found, now_secs());
+        let confiance = out.table.iter().find(|e| e.label == "Confiance").unwrap();
+        assert!(confiance.value.contains("CA:TRUE"), "{}", confiance.value);
+    }
+
+    #[test]
+    fn a_wrong_name_is_reported() {
+        let (cert, key) = make_cert(&["autre.test"], 2099);
+        let port = serve_tls(cert.clone(), key);
+        let mut roots = RootCertStore::empty();
+        roots.add(CertificateDer::from(cert)).unwrap();
+        let found = inspect_with_roots("localhost", port, Duration::from_secs(5), roots).unwrap();
+        let out = render("localhost", port, &found, now_secs());
+        let confiance = out.table.iter().find(|e| e.label == "Confiance").unwrap();
+        assert!(confiance.value.contains("pas valable pour ce nom"), "{}", confiance.value);
+    }
+
+    #[test]
+    fn a_non_tls_port_and_a_closed_port_give_readable_errors() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        thread::spawn(move || {
+            if let Ok((mut s, _)) = l.accept() {
+                let _ = s.write_all(b"SSH-2.0-test\r\n");
+            }
+        });
+        let err = inspect("localhost", port, Duration::from_secs(3)).unwrap_err();
+        assert!(err.contains("TLS"), "{err}");
+        let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let err = inspect("localhost", closed, Duration::from_secs(3)).unwrap_err();
+        assert!(err.contains("refusée") || err.contains("impossible"), "{err}");
+    }
+
+    #[test]
+    fn trust_errors_are_translated() {
+        assert!(explain_trust("invalid peer certificate: Expired").contains("expiré"));
+        assert!(explain_trust("invalid peer certificate: UnknownIssuer").contains("Émetteur inconnu"));
+        assert!(explain_trust("invalid peer certificate: NotValidForName").contains("nom de serveur"));
+        assert!(explain_trust("invalid peer certificate: Other(OtherError(CaUsedAsEndEntity))").contains("CA:TRUE"));
+        assert!(explain_trust("autre chose").starts_with("Rejeté"));
+    }
+}

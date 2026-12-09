@@ -1,0 +1,399 @@
+//! « Whois / RDAP » : qui possède un nom de domaine, une adresse IP ou un numéro d'AS, chez quel bureau d'enregistrement,
+//! jusqu'à quand. Utilise RDAP, le successeur officiel de Whois (réponses structurées en JSON, service public et gratuit,
+//! `rdap.org` renvoie vers le registre compétent). Les données personnelles sont le plus souvent masquées par les registres.
+
+use std::net::IpAddr;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use multitool_core::{Field, Input, Output, Utility, UtilityError, UtilityInfo};
+use serde_json::{json, Value};
+
+pub fn register(registry: &mut multitool_core::Registry) {
+    registry.register(Box::new(WhoisRdap));
+}
+
+pub struct WhoisRdap;
+
+const BOOTSTRAP: &str = "https://rdap.org";
+
+impl Utility for WhoisRdap {
+    fn info(&self) -> UtilityInfo {
+        UtilityInfo::new(
+            "whois_rdap",
+            "Whois / RDAP",
+            "Propriétaire, bureau d'enregistrement, dates d'expiration et serveurs de noms d'un domaine ; réseau et organisme d'une adresse IP ou d'un numéro d'AS.",
+            "Internet",
+        )
+    }
+
+    fn fields(&self) -> Vec<Field> {
+        vec![Field::text("query", "Domaine, adresse IP ou numéro d'AS")
+            .default_value(json!("wikipedia.org"))
+            .placeholder("exemple.com, 8.8.8.8, 2001:4860::8888 ou AS15169")]
+    }
+
+    fn run(&self, input: &Input) -> Result<Output, UtilityError> {
+        let query = classify(&input.string("query")).map_err(UtilityError::InvalidInput)?;
+        let json = fetch(BOOTSTRAP, &query).map_err(UtilityError::Failed)?;
+        Ok(summarize(&query, &json, now_secs()))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Query {
+    Domain(String),
+    Ip(IpAddr),
+    Asn(u32),
+}
+
+pub fn classify(text: &str) -> Result<Query, String> {
+    let mut t = text.trim();
+    if t.is_empty() {
+        return Err("Saisissez un domaine, une adresse IP ou un numéro d'AS (AS15169).".into());
+    }
+    if let Some((_, rest)) = t.split_once("://") {
+        t = rest;
+    }
+    t = t.split(['/', '?', '#']).next().unwrap_or(t).trim_end_matches('.');
+    if let Ok(ip) = t.parse::<IpAddr>() {
+        return Ok(Query::Ip(ip));
+    }
+    let upper = t.to_ascii_uppercase();
+    if let Some(n) = upper.strip_prefix("AS") {
+        if let Ok(n) = n.parse::<u32>() {
+            return Ok(Query::Asn(n));
+        }
+    }
+    if !t.is_ascii() {
+        return Err("Utilisez la forme ASCII (punycode, xn--…) pour un nom de domaine international.".into());
+    }
+    let domain = t.to_ascii_lowercase();
+    let valid = domain.contains('.')
+        && domain.len() <= 253
+        && domain.split('.').all(|l| !l.is_empty() && l.len() <= 63 && !l.starts_with('-') && !l.ends_with('-') && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+    if !valid {
+        return Err("Ce n'est ni un nom de domaine, ni une adresse IP, ni un numéro d'AS valide.".into());
+    }
+    Ok(Query::Domain(domain))
+}
+
+fn url_for(base: &str, q: &Query) -> String {
+    match q {
+        Query::Domain(d) => format!("{base}/domain/{d}"),
+        Query::Ip(ip) => format!("{base}/ip/{ip}"),
+        Query::Asn(n) => format!("{base}/autnum/{n}"),
+    }
+}
+
+pub fn fetch(base: &str, q: &Query) -> Result<Value, String> {
+    let config = ureq::Agent::config_builder()
+        .user_agent("Multitool (RDAP)")
+        .http_status_as_error(false)
+        .timeout_global(Some(Duration::from_secs(15)))
+        .build();
+    let agent = ureq::Agent::new_with_config(config);
+    let mut response = agent
+        .get(&url_for(base, q))
+        .header("Accept", "application/rdap+json, application/json")
+        .call()
+        .map_err(|e| match e {
+            ureq::Error::HostNotFound => "Service RDAP introuvable (pas de connexion internet ?).".to_string(),
+            ureq::Error::Timeout(_) => "Le service RDAP ne répond pas (délai dépassé).".to_string(),
+            other => format!("Requête RDAP impossible : {other}"),
+        })?;
+    match response.status().as_u16() {
+        200 => {
+            let text = response.body_mut().read_to_string().map_err(|e| format!("Réponse illisible : {e}"))?;
+            serde_json::from_str(&text).map_err(|e| format!("Réponse RDAP illisible : {e}"))
+        }
+        404 => Err(match q {
+            Query::Domain(d) => format!("Aucun enregistrement RDAP pour « {d} » : domaine non enregistré, ou extension sans service RDAP."),
+            _ => "Aucun enregistrement RDAP pour cette ressource.".to_string(),
+        }),
+        429 => Err("Trop de requêtes : le service RDAP demande d'attendre un peu.".into()),
+        code => Err(format!("Le service RDAP a répondu {code}.")),
+    }
+}
+
+fn now_secs() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// `AAAA-MM-JJ…` -> jours depuis 1970.
+fn day_number(date: &str) -> Option<i64> {
+    let d = date.get(..10)?;
+    let mut p = d.split('-');
+    Some(days_from_civil(p.next()?.parse().ok()?, p.next()?.parse().ok()?, p.next()?.parse().ok()?))
+}
+
+fn text(v: &Value, key: &str) -> Option<String> {
+    v.get(key).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string)
+}
+
+fn translate_status(s: &str) -> String {
+    match s {
+        "active" | "ok" => "actif",
+        "client transfer prohibited" => "transfert verrouillé par le titulaire",
+        "server transfer prohibited" => "transfert verrouillé par le registre",
+        "client update prohibited" => "modification verrouillée par le titulaire",
+        "server update prohibited" => "modification verrouillée par le registre",
+        "client delete prohibited" => "suppression verrouillée par le titulaire",
+        "server delete prohibited" => "suppression verrouillée par le registre",
+        "client hold" | "server hold" => "suspendu (ne répond plus)",
+        "pending delete" => "suppression en cours",
+        "redemption period" => "période de rédemption (domaine expiré, récupérable)",
+        "pending transfer" => "transfert en cours",
+        "inactive" => "inactif",
+        "associated" => "associé",
+        other => return other.to_string(),
+    }
+    .to_string()
+}
+
+fn event_date(v: &Value, action: &str) -> Option<String> {
+    v.get("events")?.as_array()?.iter().find(|e| e.get("eventAction").and_then(Value::as_str) == Some(action)).and_then(|e| text(e, "eventDate"))
+}
+
+fn vcard_field(entity: &Value, name: &str) -> Option<String> {
+    let props = entity.get("vcardArray")?.as_array()?.get(1)?.as_array()?;
+    props.iter().find_map(|p| {
+        let p = p.as_array()?;
+        if p.first()?.as_str()? == name {
+            p.get(3).and_then(|v| v.as_str().map(str::to_string))
+        } else {
+            None
+        }
+    })
+}
+
+fn entities_with_role<'a>(v: &'a Value, role: &str) -> Vec<&'a Value> {
+    v.get("entities")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter(|e| e.get("roles").and_then(Value::as_array).is_some_and(|r| r.iter().any(|x| x.as_str() == Some(role)))).collect())
+        .unwrap_or_default()
+}
+
+fn date_line(date: &str, now: i64, expiry: bool) -> String {
+    let shown = date.get(..10).unwrap_or(date).to_string();
+    if !expiry {
+        return shown;
+    }
+    match day_number(date) {
+        Some(n) => {
+            let left = n - now.div_euclid(86_400);
+            if left < 0 {
+                format!("{shown} (expiré depuis {} jour(s))", -left)
+            } else if left <= 30 {
+                format!("{shown} (expire dans {left} jour(s))")
+            } else {
+                format!("{shown} (dans {left} jours)")
+            }
+        }
+        None => shown,
+    }
+}
+
+pub fn summarize(q: &Query, v: &Value, now: i64) -> Output {
+    let mut rows: Vec<(String, String)> = Vec::new();
+    let mut push = |k: &str, val: Option<String>| {
+        if let Some(val) = val {
+            rows.push((k.to_string(), val));
+        }
+    };
+    match q {
+        Query::Domain(_) => {
+            push("Domaine", text(v, "ldhName").or_else(|| text(v, "unicodeName")));
+            let status: Vec<String> = v.get("status").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(translate_status).collect()).unwrap_or_default();
+            if !status.is_empty() {
+                push("Statut", Some(status.join(" ; ")));
+            }
+            push("Enregistré le", event_date(v, "registration").map(|d| date_line(&d, now, false)));
+            push("Expire le", event_date(v, "expiration").map(|d| date_line(&d, now, true)));
+            push("Dernière modification", event_date(v, "last changed").map(|d| date_line(&d, now, false)));
+            let registrar = entities_with_role(v, "registrar").first().and_then(|e| vcard_field(e, "fn").or_else(|| text(e, "handle")));
+            push("Bureau d'enregistrement", registrar);
+            let registrant = entities_with_role(v, "registrant").first().and_then(|e| vcard_field(e, "fn").or_else(|| vcard_field(e, "org")));
+            push("Titulaire", registrant.or(Some("masqué par le registre (protection des données personnelles)".into())));
+            let ns: Vec<String> = v.get("nameservers").and_then(Value::as_array).map(|a| a.iter().filter_map(|n| text(n, "ldhName")).map(|s| s.to_ascii_lowercase()).collect()).unwrap_or_default();
+            if !ns.is_empty() {
+                push("Serveurs de noms", Some(ns.join(", ")));
+            }
+            if let Some(signed) = v.get("secureDNS").and_then(|s| s.get("delegationSigned")).and_then(Value::as_bool) {
+                push("DNSSEC", Some(if signed { "activé".into() } else { "non activé".into() }));
+            }
+        }
+        Query::Ip(_) | Query::Asn(_) => {
+            push("Nom du réseau", text(v, "name"));
+            push("Identifiant", text(v, "handle"));
+            if let (Some(a), Some(b)) = (text(v, "startAddress"), text(v, "endAddress")) {
+                push("Plage d'adresses", Some(format!("{a} – {b}")));
+            } else if let (Some(a), Some(b)) = (v.get("startAutnum").and_then(Value::as_u64), v.get("endAutnum").and_then(Value::as_u64)) {
+                push("Plage d'AS", Some(if a == b { format!("AS{a}") } else { format!("AS{a} – AS{b}") }));
+            }
+            let cidrs: Vec<String> = v
+                .get("cidr0_cidrs")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|c| {
+                            let p = c.get("v4prefix").or_else(|| c.get("v6prefix")).and_then(Value::as_str)?;
+                            Some(format!("{p}/{}", c.get("length").and_then(Value::as_u64)?))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            if !cidrs.is_empty() {
+                push("Réseau (CIDR)", Some(cidrs.join(", ")));
+            }
+            push("Type", text(v, "type"));
+            push("Pays", text(v, "country"));
+            push("Enregistré le", event_date(v, "registration").map(|d| date_line(&d, now, false)));
+            push("Dernière modification", event_date(v, "last changed").map(|d| date_line(&d, now, false)));
+            let org = v
+                .get("entities")
+                .and_then(Value::as_array)
+                .and_then(|a| a.iter().find_map(|e| vcard_field(e, "fn").or_else(|| vcard_field(e, "org"))));
+            push("Organisme", org);
+        }
+    }
+    let notes: Vec<String> = v.get("notices").and_then(Value::as_array).map(|a| a.iter().filter_map(|n| n.get("description").and_then(Value::as_array)).filter_map(|d| d.first().and_then(Value::as_str)).take(2).map(str::to_string).collect()).unwrap_or_default();
+    let empty = rows.is_empty();
+    let mut out = Output::table(rows);
+    if empty {
+        out = out.with_text("La réponse du registre ne contient aucune information exploitable.");
+    } else if !notes.is_empty() {
+        out = out.with_text(notes.join("\n"));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::thread;
+
+    #[test]
+    fn queries_are_classified() {
+        assert_eq!(classify("Exemple.COM.").unwrap(), Query::Domain("exemple.com".into()));
+        assert_eq!(classify("https://www.exemple.com/page?x").unwrap(), Query::Domain("www.exemple.com".into()));
+        assert_eq!(classify("8.8.8.8").unwrap(), Query::Ip("8.8.8.8".parse().unwrap()));
+        assert_eq!(classify("2001:4860::8888").unwrap(), Query::Ip("2001:4860::8888".parse().unwrap()));
+        assert_eq!(classify("as15169").unwrap(), Query::Asn(15169));
+        assert!(classify("").is_err());
+        assert!(classify("pasdepoint").is_err());
+        assert!(classify("a b.fr").is_err());
+        assert!(classify("-a.fr").is_err());
+        assert!(classify("café.fr").unwrap_err().contains("punycode"));
+    }
+
+    #[test]
+    fn day_numbers_match_known_dates() {
+        assert_eq!(day_number("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(day_number("2000-03-01"), Some(11_017));
+        assert_eq!(day_number("n'importe quoi"), None);
+    }
+
+    fn domain_json() -> Value {
+        json!({
+            "objectClassName": "domain", "ldhName": "EXEMPLE.COM",
+            "status": ["client transfer prohibited", "active"],
+            "events": [
+                {"eventAction": "registration", "eventDate": "1995-08-14T04:00:00Z"},
+                {"eventAction": "expiration", "eventDate": "2030-08-13T04:00:00Z"},
+                {"eventAction": "last changed", "eventDate": "2024-08-14T07:01:38Z"}],
+            "nameservers": [{"ldhName": "A.IANA-SERVERS.NET"}, {"ldhName": "B.IANA-SERVERS.NET"}],
+            "secureDNS": {"delegationSigned": true},
+            "entities": [{"roles": ["registrar"], "vcardArray": ["vcard", [["version", {}, "text", "4.0"], ["fn", {}, "text", "Registrar Test SA"]]]}],
+            "notices": [{"title": "Terms", "description": ["Conditions d'utilisation du service."]}]
+        })
+    }
+
+    fn value<'a>(out: &'a Output, label: &str) -> &'a str {
+        &out.table.iter().find(|e| e.label == label).unwrap_or_else(|| panic!("{label} absent")).value
+    }
+
+    #[test]
+    fn a_domain_answer_is_summarized_in_french() {
+        let now = day_number("2026-12-09").unwrap() * 86_400;
+        let out = summarize(&Query::Domain("exemple.com".into()), &domain_json(), now);
+        assert_eq!(value(&out, "Domaine"), "EXEMPLE.COM");
+        assert_eq!(value(&out, "Statut"), "transfert verrouillé par le titulaire ; actif");
+        assert_eq!(value(&out, "Enregistré le"), "1995-08-14");
+        assert!(value(&out, "Expire le").starts_with("2030-08-13 (dans "), "{}", value(&out, "Expire le"));
+        assert_eq!(value(&out, "Bureau d'enregistrement"), "Registrar Test SA");
+        assert!(value(&out, "Titulaire").starts_with("masqué"));
+        assert_eq!(value(&out, "Serveurs de noms"), "a.iana-servers.net, b.iana-servers.net");
+        assert_eq!(value(&out, "DNSSEC"), "activé");
+        assert!(out.text.contains("Conditions"));
+    }
+
+    #[test]
+    fn expiry_wording_depends_on_the_remaining_time() {
+        let day = |s: &str| day_number(s).unwrap() * 86_400;
+        assert_eq!(date_line("2026-12-20T00:00:00Z", day("2026-12-09"), true), "2026-12-20 (expire dans 11 jour(s))");
+        assert_eq!(date_line("2026-12-01T00:00:00Z", day("2026-12-09"), true), "2026-12-01 (expiré depuis 8 jour(s))");
+        assert_eq!(date_line("2027-12-09T00:00:00Z", day("2026-12-09"), true), "2027-12-09 (dans 365 jours)");
+    }
+
+    #[test]
+    fn an_ip_answer_is_summarized() {
+        let v = json!({
+            "objectClassName": "ip network", "handle": "NET-8-8-8-0-2", "name": "GOGL", "type": "DIRECT ALLOCATION",
+            "startAddress": "8.8.8.0", "endAddress": "8.8.8.255", "country": "US",
+            "cidr0_cidrs": [{"v4prefix": "8.8.8.0", "length": 24}],
+            "entities": [{"roles": ["registrant"], "vcardArray": ["vcard", [["fn", {}, "text", "Google LLC"]]]}],
+            "events": [{"eventAction": "registration", "eventDate": "2023-12-28T17:24:56Z"}]
+        });
+        let out = summarize(&Query::Ip("8.8.8.8".parse().unwrap()), &v, 0);
+        assert_eq!(value(&out, "Nom du réseau"), "GOGL");
+        assert_eq!(value(&out, "Plage d'adresses"), "8.8.8.0 – 8.8.8.255");
+        assert_eq!(value(&out, "Réseau (CIDR)"), "8.8.8.0/24");
+        assert_eq!(value(&out, "Organisme"), "Google LLC");
+        assert_eq!(value(&out, "Pays"), "US");
+        let asn = summarize(&Query::Asn(15169), &json!({"handle": "AS15169", "name": "GOOGLE", "startAutnum": 15169, "endAutnum": 15169}), 0);
+        assert_eq!(value(&asn, "Plage d'AS"), "AS15169");
+        let empty = summarize(&Query::Asn(1), &json!({}), 0);
+        assert!(empty.text.contains("aucune information"));
+    }
+
+    fn serve_once(status_line: &str, body: &str) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let response = format!("HTTP/1.1 {status_line}\r\nContent-Type: application/rdap+json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+        thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 4096];
+            let n = s.read(&mut buf).unwrap();
+            let request = String::from_utf8_lossy(&buf[..n]).to_string();
+            assert!(request.starts_with("GET /domain/exemple.com "), "{request}");
+            assert!(request.to_ascii_lowercase().contains("application/rdap+json"));
+            s.write_all(response.as_bytes()).unwrap();
+        });
+        format!("http://127.0.0.1:{port}")
+    }
+
+    #[test]
+    fn the_service_is_queried_and_errors_are_explained() {
+        let q = Query::Domain("exemple.com".into());
+        let base = serve_once("200 OK", &domain_json().to_string());
+        let v = fetch(&base, &q).unwrap();
+        assert_eq!(v["ldhName"], "EXEMPLE.COM");
+        let base = serve_once("404 Not Found", "{}");
+        assert!(fetch(&base, &q).unwrap_err().contains("Aucun enregistrement"));
+        let base = serve_once("429 Too Many Requests", "{}");
+        assert!(fetch(&base, &q).unwrap_err().contains("Trop de requêtes"));
+        let base = serve_once("200 OK", "pas du json");
+        assert!(fetch(&base, &q).unwrap_err().contains("illisible"));
+    }
+}

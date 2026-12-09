@@ -5,7 +5,7 @@
 <h1 align="center">Multitool</h1>
 
 <p align="center">
-  Vingt-quatre utilitaires du quotidien dans une seule application de bureau :<br>
+  Trente utilitaires du quotidien dans une seule application de bureau :<br>
   réseau, fichiers, système, sécurité, texte et vidéo.
 </p>
 
@@ -30,7 +30,7 @@
 
 ## Fonctionnalités
 
-- **Vingt-quatre outils** regroupés par famille, avec recherche rapide (`Ctrl+K`).
+- **Trente outils** regroupés par famille, avec recherche rapide (`Ctrl+K`).
 - **Capture réseau en direct**, façon Wireshark, avec traduction de chaque paquet en français (qui parle à qui, pour faire quoi).
 - **Mise à jour proposée** : au lancement, le logiciel compare sa version à la dernière publiée sur GitHub et propose de la télécharger (gratuit, rien n'est installé sans vous).
 - **Interface accessible** : 18 styles au choix en clair et en sombre, mode contraste élevé, navigation complète au clavier.
@@ -42,11 +42,11 @@
 
 | Famille | Outils |
 |---|---|
-| **Réseau** | Scanner de réseau · Scanner de ports · Informations sur ma connexion · Test DNS · Test de latence et de débit · Traceroute · Wake-on-LAN · Capture de paquets en direct · **Calculateur de sous-réseaux · Fabricant d'une adresse MAC · Requêtes DNS détaillées · Ports en écoute · Voisins réseau (ARP) · Boîte à outils d'encodage** |
+| **Réseau** | Scanner de réseau · Scanner de ports · Informations sur ma connexion · Test DNS · Test de latence et de débit · Traceroute · Wake-on-LAN · Capture de paquets en direct · **Calculateur de sous-réseaux · Fabricant d'une adresse MAC · Requêtes DNS détaillées · Ports en écoute · Voisins réseau (ARP) · Boîte à outils d'encodage · Détecteur de serveurs DHCP · Ping continu et route (MTR) · Récepteur syslog** |
 | **Fichiers** | Vérificateur d'intégrité · Analyseur d'espace disque · Nettoyeur de fichiers temporaires · Détecteur de doublons |
 | **Système** | Fiche de la machine · Gestionnaire de démarrage · Désinstalleur de programmes |
-| **Sécurité** | Audit de sécurité |
-| **Internet** | Téléchargeur de vidéo |
+| **Sécurité** | Audit de sécurité · **Certificat TLS d'un serveur** |
+| **Internet** | Téléchargeur de vidéo · **En-têtes HTTP et sécurité · Whois / RDAP** |
 | **Texte** | Traducteur (plus de 60 langues) |
 
 La capture de paquets demande Npcap (Windows) ou libpcap et des droits sur la carte réseau (voir [Installation](docs/installation.md#capture-de-paquets-npcap-libpcap-et-droits)). Quelques outils dépendent du système : le désinstalleur est réservé à Windows, le gestionnaire de démarrage et l'audit de sécurité à Windows et Linux
@@ -84,6 +84,10 @@ cargo test      # tests du noyau et des utilitaires
 | [Outils](docs/outils.md) | Description détaillée de chaque outil, limites et vérifications |
 | [Guide du développeur](docs/developpement.md) | Architecture, ajout d'un outil, compilation, CI, tests, logo |
 | [Journal des modifications](CHANGELOG.md) | Historique daté de chaque changement |
+
+## Licence
+
+Multitool est publié sous [licence MIT](LICENSE).
 
 ## Contribuer
 

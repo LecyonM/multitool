@@ -2,6 +2,13 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-09 (version 0.7.0)
+
+- **Six nouveaux outils**, qui terminent la demande « go pour toutes tes propositions » : **En-têtes HTTP et sécurité**, **Certificat TLS d'un serveur**, **Whois / RDAP**, **Détecteur de serveurs DHCP**, **Ping continu et route (MTR)** et **Récepteur syslog**. Voir [Outils web, certificats et réseau en direct](docs/outils.md#outils-web-certificats-et-réseau-en-direct). Le README passe à 30 outils. Vérifié par tests unitaires (faux serveurs sur la boucle locale, certificats générés) et par un essai de bout en bout dans la vraie fenêtre ; **non vérifié** : Windows et macOS pour DHCP, `ping` et `traceroute`, et le vrai service RDAP (voir la documentation).
+- **Licence MIT** ajoutée (fichier `LICENSE`, mention dans le README).
+- **Correction** : les champs de saisie sur plusieurs lignes (cibles du ping, texte du Traducteur, de la Boîte à outils d'encodage, adresses MAC) s'affichaient comme une ligne simple, car l'interface attendait `textarea` alors que le noyau envoie `text_area`. Ils s'affichent maintenant en zone de texte.
+- Interne : `traceroute::command_for` est partagé avec le ping continu ; dépendance de test `rcgen`.
+
 ## 2026-12-08 (version 0.6.2)
 
 - **Menu des utilitaires par catégorie** : chaque catégorie est une liste déroulante (bouton avec `aria-expanded`), ouverte ou fermée indépendamment des autres, état mémorisé ; la recherche ouvre les catégories concernées.

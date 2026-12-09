@@ -10,7 +10,7 @@
 pub(crate) mod connection_info;
 mod dns_test;
 mod latency;
-mod traceroute;
+pub(crate) mod traceroute;
 mod wake_on_lan;
 
 use std::process::Command;
