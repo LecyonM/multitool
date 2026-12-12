@@ -2356,7 +2356,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-app"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "multitool-core",
  "multitool-export",
@@ -2364,6 +2364,7 @@ dependencies = [
  "open",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -2372,7 +2373,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-core"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2380,7 +2381,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-export"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "genpdf",
  "multitool-core",
@@ -2389,7 +2390,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-utilities"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "dns-lookup",
  "filetime",

@@ -228,8 +228,16 @@ Le décodage ne doit jamais faire planter (paquets tronqués, longueurs fausses)
 `src-tauri/src/update.rs` : interroge `https://api.github.com/repos/LecyonM/multitool/releases/latest` (gratuit, 60 requêtes par heure et par adresse IP sans
 jeton), compare numériquement à `CARGO_PKG_VERSION` (brouillons et préversions ignorés), n'accepte qu'un lien de téléchargement sous l'adresse du dépôt, et
 l'ouvre avec le navigateur du système (`open_update_page`). Une erreur (hors-ligne, limite atteinte, aucune version publiée = 404) est silencieuse.
-L'interface (`checkForUpdate()` dans `app.js`) affiche le bandeau ; « Plus tard » ne vaut que pour la session. Pas d'installation automatique : elle exigerait la
-clé de signature du mécanisme `tauri-plugin-updater` (gratuite, mais à créer et à stocker comme secret GitHub par le propriétaire du dépôt).
+L'interface (`checkForUpdate()` dans `app.js`) affiche le bandeau ; « Plus tard » ne vaut que pour la session.
+
+**Installation automatique** (`install_update`, `update::install`) : choix de l'utilisateur, **sans** `tauri-plugin-updater` (qui exigerait une clé de signature à créer et
+à stocker comme secret GitHub). À la place : le fichier est téléchargé dans `%TEMP%/multitool-update` depuis un lien du dépôt seulement, avec un nom de fichier
+nettoyé, puis son **SHA-256 est comparé à l'empreinte `digest` que GitHub publie pour chaque fichier de la release** (à défaut, la taille exacte ; sans l'une ni
+l'autre, refus). Fichier non conforme = supprimé, rien n'est lancé. Windows : `powershell Start-Process <setup.exe> /P /R /UPDATE` (mode passif de l'installateur
+NSIS de Tauri, relance à la fin ; `Start-Process` pour que l'élévation s'affiche si besoin), puis fermeture de l'application 2,5 s plus tard. Linux : seulement si la
+variable `APPIMAGE` désigne le fichier en cours d'exécution, qui est remplacé par renommage atomique, puis relancé. Le bandeau n'affiche « Mettre à jour maintenant »
+que si `auto` est vrai (système compatible + empreinte ou taille connue). Limite de sécurité : l'empreinte vient de GitHub, donc protège contre un fichier corrompu
+ou remplacé en route, pas contre un compte GitHub piraté (aucune signature de code n'est vérifiée).
 Pour les tests, la variable `MULTITOOL_UPDATE_URL` redirige la vérification, uniquement dans une compilation avec la fonction `uninstaller-fixture`.
 
 ### Afficher une barre de progression

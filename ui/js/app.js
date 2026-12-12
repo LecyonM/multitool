@@ -1086,7 +1086,9 @@
       notes.hidden = !info.notes;
       const hint = $('#update-hint');
       hint.hidden = true;
-      $('#update-open').onclick = async () => {
+      const openBtn = $('#update-open');
+      const laterBtn = $('#update-later');
+      const openPage = async () => {
         try {
           await invoke('open_update_page', { url: info.download || info.url });
           hint.textContent = info.download
@@ -1097,6 +1099,30 @@
         }
         hint.hidden = false;
       };
+      const installNow = async () => {
+        openBtn.disabled = true;
+        laterBtn.disabled = true;
+        hint.hidden = false;
+        hint.textContent = 'Téléchargement de la mise à jour…';
+        const channel = new tauri.core.Channel();
+        channel.onmessage = (p) => {
+          if (p.message) hint.textContent = p.message;
+        };
+        try {
+          await invoke('install_update', { download: info.download, sha256: info.sha256, size: info.size, onProgress: channel });
+          hint.textContent = 'Mise à jour téléchargée et vérifiée. Multitool se ferme et se réinstalle tout seul : il se relancera à la fin.';
+        } catch (error) {
+          hint.textContent = `${String(error)} Vous pouvez aussi la télécharger à la main.`;
+          openBtn.disabled = false;
+          laterBtn.disabled = false;
+          openBtn.textContent = 'Ouvrir la page de téléchargement';
+          openBtn.onclick = openPage;
+        }
+      };
+      openBtn.disabled = false;
+      laterBtn.disabled = false;
+      openBtn.textContent = info.auto ? 'Mettre à jour maintenant' : 'Télécharger la mise à jour';
+      openBtn.onclick = info.auto ? installNow : openPage;
       $('#update-later').onclick = () => {
         toast.hidden = true;
       };

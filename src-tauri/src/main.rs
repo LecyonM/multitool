@@ -147,6 +147,30 @@ async fn check_update() -> Result<Option<update::UpdateInfo>, String> {
         .map_err(|err| format!("Tâche interrompue : {err}"))?
 }
 
+/// « Mettre à jour maintenant » : télécharge l'installateur, vérifie son empreinte, lance l'installation puis ferme
+/// l'application (après une courte pause pour que l'interface affiche le message).
+#[tauri::command]
+async fn install_update(
+    app: tauri::AppHandle,
+    download: String,
+    sha256: Option<String>,
+    size: Option<u64>,
+    on_progress: Channel<ProgressUpdate>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        update::install(&download, sha256.as_deref(), size, &|fraction, message| {
+            let _ = on_progress.send(ProgressUpdate::new(fraction, message));
+        })
+    })
+    .await
+    .map_err(|err| format!("Tâche interrompue : {err}"))??;
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(2500));
+        app.exit(0);
+    });
+    Ok(())
+}
+
 /// Ouvre la page de téléchargement dans le navigateur.
 #[tauri::command]
 async fn open_update_page(url: String) -> Result<(), String> {
@@ -272,6 +296,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_utilities,
             check_update,
+            install_update,
             open_update_page,
             app_version,
             run_utility,

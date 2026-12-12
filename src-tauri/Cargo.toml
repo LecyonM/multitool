@@ -21,6 +21,7 @@ multitool-export = { path = "../crates/export" }
 tauri-plugin-dialog = "2"
 ureq = "3"
 open = "5"
+sha2 = "0.10"
 
 [features]
 # Active le faux système du désinstalleur (essais de bout en bout sous Linux) ; jamais dans les installateurs.

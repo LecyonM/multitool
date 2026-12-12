@@ -32,7 +32,7 @@
 
 - **Trente et un outils** regroupés par famille, avec recherche rapide (`Ctrl+K`).
 - **Capture réseau en direct**, façon Wireshark, avec traduction de chaque paquet en français (qui parle à qui, pour faire quoi).
-- **Mise à jour proposée** : au lancement, le logiciel compare sa version à la dernière publiée sur GitHub et propose de la télécharger (gratuit, rien n'est installé sans vous).
+- **Mise à jour en un clic** : au lancement, le logiciel compare sa version à la dernière publiée sur GitHub ; « Mettre à jour maintenant » télécharge l'installateur, vérifie son intégrité, l'installe et relance le logiciel (gratuit, rien ne se fait sans votre clic).
 - **Interface accessible** : 18 styles au choix en clair et en sombre, mode contraste élevé, navigation complète au clavier.
 - **Résultats exploitables** : copie en un clic, export en PDF, historique des dix dernières exécutions de chaque outil.
 - **Suppressions encadrées** : les outils qui suppriment (fichiers temporaires, doublons, restes d'un programme) demandent une confirmation et préviennent quand la corbeille n'est pas utilisée.

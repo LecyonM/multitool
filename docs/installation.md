@@ -104,7 +104,16 @@ Multitool ne contient pas de pilote de capture : il utilise celui du système, e
 ## Mises à jour
 
 Au lancement, Multitool demande à GitHub quelle est la dernière version publiée (service **gratuit**, sans compte ni clé) et la compare à la sienne. Si une version
-plus récente existe, un bandeau propose de **télécharger la mise à jour** (ouvre la page de téléchargement dans le navigateur) ou de repousser (« Plus tard »,
-valable jusqu'à la prochaine ouverture). Rien n'est téléchargé ni installé sans votre action. Sans internet, ou si GitHub ne répond pas, rien ne s'affiche : la
+plus récente existe, un bandeau propose de **mettre à jour maintenant** ou de repousser (« Plus tard », valable jusqu'à la prochaine ouverture). Rien n'est
+téléchargé ni installé sans votre clic.
+
+**Mise à jour automatique** (Windows, et Linux quand le logiciel est lancé en AppImage) : un clic sur « Mettre à jour maintenant » télécharge le nouvel
+installateur depuis la page *Releases* du dépôt, **vérifie son empreinte SHA-256** (publiée par GitHub : un fichier corrompu ou modifié est refusé et supprimé),
+lance l'installation, ferme Multitool puis le relance à la fin. Sous Windows l'installateur s'exécute en mode « passif » (barre de progression, aucune
+question). Si quelque chose échoue, un message l'explique, l'ancienne version reste en place et le bouton devient « Ouvrir la page de téléchargement ». Pour un
+.deb, un .rpm ou macOS (pas de fichier .dmg publié), l'installation reste manuelle : le bouton « Télécharger la mise à jour » ouvre la page du navigateur.
+
+**Première mise à jour automatique** : la fonction n'existe qu'à partir de la version 0.8.1. Une copie plus ancienne (0.8.0 et avant) se contente d'ouvrir la
+page de téléchargement ; il faut installer la 0.8.1 à la main une fois, les suivantes se feront d'un clic. Sans internet, ou si GitHub ne répond pas, rien ne s'affiche : la
 vérification ne gêne jamais le démarrage. Seules les versions **publiées** (onglet *Releases* du dépôt, étiquette `v…`) sont proposées, pas les versions de
 travail ni les préversions. Le numéro de version actuelle est affiché dans la barre du haut.
