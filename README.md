@@ -30,7 +30,7 @@
 
 ## Fonctionnalités
 
-- **Trente outils** regroupés par famille, avec recherche rapide (`Ctrl+K`).
+- **Trente et un outils** regroupés par famille, avec recherche rapide (`Ctrl+K`).
 - **Capture réseau en direct**, façon Wireshark, avec traduction de chaque paquet en français (qui parle à qui, pour faire quoi).
 - **Mise à jour proposée** : au lancement, le logiciel compare sa version à la dernière publiée sur GitHub et propose de la télécharger (gratuit, rien n'est installé sans vous).
 - **Interface accessible** : 18 styles au choix en clair et en sombre, mode contraste élevé, navigation complète au clavier.
@@ -45,7 +45,7 @@
 | **Réseau** | Scanner de réseau · Scanner de ports · Informations sur ma connexion · Test DNS · Test de latence et de débit · Traceroute · Wake-on-LAN · Capture de paquets en direct · **Calculateur de sous-réseaux · Fabricant d'une adresse MAC · Requêtes DNS détaillées · Ports en écoute · Voisins réseau (ARP) · Boîte à outils d'encodage · Détecteur de serveurs DHCP · Ping continu et route (MTR) · Récepteur syslog** |
 | **Fichiers** | Vérificateur d'intégrité · Analyseur d'espace disque · Nettoyeur de fichiers temporaires · Détecteur de doublons |
 | **Système** | Fiche de la machine · Gestionnaire de démarrage · Désinstalleur de programmes |
-| **Sécurité** | Audit de sécurité · **Certificat TLS d'un serveur** |
+| **Sécurité** | Audit de sécurité (étendu : persistance, durcissement, comptes et secrets, réseau) · **Vérificateur de fichiers** · Certificat TLS d'un serveur |
 | **Internet** | Téléchargeur de vidéo · **En-têtes HTTP et sécurité · Whois / RDAP** |
 | **Texte** | Traducteur (plus de 60 langues) |
 

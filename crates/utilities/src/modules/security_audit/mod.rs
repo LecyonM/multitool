@@ -11,8 +11,12 @@
 
 mod host;
 mod linux;
+mod linux_deep;
+mod network;
 mod ports;
+mod secrets;
 mod windows;
+mod windows_deep;
 
 use host::{Host, Os, RealHost};
 use multitool_core::{Field, Grid, Input, Output, Registry, Utility, UtilityError, UtilityInfo};
@@ -91,10 +95,22 @@ impl Utility for SecurityAudit {
 
 pub fn audit(host: &dyn Host) -> Vec<Finding> {
     let mut findings = match host.os() {
-        Os::Windows => windows::checks(host),
-        Os::Linux => linux::checks(host),
+        Os::Windows => {
+            let mut f = windows::checks(host);
+            f.extend(windows_deep::checks(host));
+            f
+        }
+        Os::Linux => {
+            let mut f = linux::checks(host);
+            f.extend(linux_deep::checks(host));
+            f
+        }
         Os::Other => Vec::new(),
     };
+    if host.os() != Os::Other {
+        findings.extend(secrets::checks(host));
+        findings.extend(network::checks(host));
+    }
     findings.extend(ports::checks(host));
     findings.sort_by_key(|f| f.level);
     findings
@@ -166,6 +182,29 @@ mod tests {
                 assert!(!f.fix.is_empty(), "pas de correction pour « {} »", f.title);
                 assert!(!f.detail.is_empty());
             }
+        }
+    }
+
+    #[test]
+    fn windows_audit_merges_basic_and_advanced_checks() {
+        let host = FakeHost::windows(&[("smb1", "True")]).deep_windows("wdigest=1\nautorun=HKCU:|U|powershell -enc AA\nadmin=a|U|L\n");
+        let findings = audit(&host);
+        assert!(findings.iter().any(|f| f.title == "Protocole SMBv1"));
+        assert!(findings.iter().any(|f| f.title.starts_with("WDigest") && f.level == Level::Critical));
+        assert!(findings.iter().any(|f| f.title.starts_with("Programmes suspects lancés")));
+        assert!(findings.iter().filter(|f| f.level < Level::Ok).all(|f| !f.fix.is_empty()));
+        assert!(findings.len() >= 20, "{}", findings.len());
+    }
+
+    #[test]
+    fn linux_audit_covers_persistence_hardening_secrets_and_network() {
+        let mut host = FakeHost::linux_bad();
+        host.files.insert("/etc/ld.so.preload".into(), "/lib/x.so\n".into());
+        host.files.insert("/home/eliot/.aws/credentials".into(), "aws_secret_access_key=x".into());
+        host.files.insert("/etc/hosts".into(), "0.0.0.0 update.kaspersky.com\n".into());
+        let titles: Vec<String> = audit(&host).into_iter().map(|f| f.title).collect();
+        for t in ["Bibliothèque préchargée dans tous les programmes", "Identifiants stockés en clair", "Fichier hosts : sites de sécurité ou de mises à jour détournés", "Droits sudo sans mot de passe"] {
+            assert!(titles.iter().any(|x| x == t || x.starts_with(t)), "{t} absent de {titles:?}");
         }
     }
 

@@ -32,6 +32,8 @@ pub trait Host: Send + Sync {
     fn list(&self, dir: &str) -> Vec<String>;
     /// Droits Unix d'un fichier (`0o644`…), `None` hors Unix ou si absent.
     fn mode(&self, path: &str) -> Option<u32>;
+    /// Dossier personnel de l'utilisateur qui lance l'audit.
+    fn home(&self) -> Option<String>;
     /// Sortie standard d'une commande **en lecture seule**, `None` si elle échoue ou dépasse 40 s.
     fn run(&self, program: &str, args: &[&str]) -> Option<String>;
 }
@@ -57,6 +59,10 @@ impl Host for RealHost {
         fs::read_dir(dir)
             .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
             .unwrap_or_default()
+    }
+
+    fn home(&self) -> Option<String> {
+        std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok().filter(|h| !h.is_empty())
     }
 
     #[cfg(unix)]
@@ -95,12 +101,13 @@ pub struct FakeHost {
     pub files: HashMap<String, String>,
     pub modes: HashMap<String, u32>,
     pub commands: HashMap<String, String>,
+    pub home: Option<String>,
 }
 
 #[cfg(test)]
 impl FakeHost {
     fn empty(os: Os) -> Self {
-        Self { os, files: HashMap::new(), modes: HashMap::new(), commands: HashMap::new() }
+        Self { os, files: HashMap::new(), modes: HashMap::new(), commands: HashMap::new(), home: Some(if os == Os::Windows { "C:\\Users\\eliot".into() } else { "/home/eliot".into() }) }
     }
 
     /// Windows : le script PowerShell répond `clé=valeur` pour chaque paire donnée.
@@ -109,6 +116,12 @@ impl FakeHost {
         let script: String = pairs.iter().map(|(k, v)| format!("{k}={v}\n")).collect();
         host.commands.insert("powershell".into(), script);
         host
+    }
+
+    /// Sortie du second script PowerShell (contrôles avancés).
+    pub fn deep_windows(mut self, text: &str) -> Self {
+        self.commands.insert("powershell:deep".into(), text.to_string());
+        self
     }
 
     pub fn linux_good() -> Self {
@@ -152,7 +165,20 @@ impl Host for FakeHost {
     fn mode(&self, path: &str) -> Option<u32> {
         self.modes.get(path).copied()
     }
-    fn run(&self, program: &str, _args: &[&str]) -> Option<String> {
+    fn home(&self) -> Option<String> {
+        self.home.clone()
+    }
+    /// Cherche d'abord « programme arg1 arg2 », puis « programme:deep » pour le second script PowerShell (repéré par
+    /// son marqueur), puis « programme ».
+    fn run(&self, program: &str, args: &[&str]) -> Option<String> {
+        let joined = args.join(" ");
+        if let Some(v) = self.commands.get(&format!("{program} {joined}")) {
+            return Some(v.clone());
+        }
+        if joined.contains("multitool:deep") {
+            return self.commands.get(&format!("{program}:deep")).cloned();
+        }
         self.commands.get(program).cloned()
     }
+
 }

@@ -243,11 +243,19 @@ rien n'est envoyé sur internet. Chaque point faible est affiché avec sa gravit
 **la marche à suivre pour le corriger** ; l'outil ne corrige rien lui-même, pour qu'aucun réglage ne change sans que vous le décidiez.
 Résultat exportable en PDF. Case « Afficher aussi les contrôles réussis ».
 
-- **Windows** (un script PowerShell en lecture seule, `windows.rs`) : protection en temps réel et définitions de Defender, pare-feu
+- **Windows, contrôles de base** (un script PowerShell en lecture seule, `windows.rs`) : protection en temps réel et définitions de Defender, pare-feu
   (domaine, privé, public), UAC, SMBv1, Bureau à distance et NLA, compte Invité, ouverture de session automatique, Secure Boot, âge de
   la dernière mise à jour, BitLocker.
-- **Linux** (`linux.rs`) : ASLR, pare-feu (ufw, firewalld), SSH (connexion root, mots de passe, y compris `sshd_config.d`), comptes
+- **Windows, contrôles avancés** (second script PowerShell, `windows_deep.rs`) :
+  - *Durcissement* : SmartScreen, protection LSA, WDigest (mots de passe en clair en mémoire), Credential Guard, macros Word et Excel, PowerShell 2.0, journalisation des scripts PowerShell, signature SMB, LLMNR, NetBIOS, service Journal d'événements.
+  - *Persistance et programmes suspects* : clés `Run`/`RunOnce`, dossiers Démarrage, tâches planifiées hors Microsoft, services hors dossiers Windows / Program Files, exécutables et faux « documents » (double extension) dans Temp, Public et AppData\Roaming, exclusions de Defender dangereuses, abonnements WMI permanents, extensions Chrome / Edge trop permissives. Une entrée est jugée suspecte sur ce qu'elle *fait* (commande encodée, téléchargement, exécution cachée, lancement depuis un dossier temporaire), pas sur son seul nom.
+  - *Comptes* : administrateurs locaux, comptes actifs sans mot de passe obligatoire, mots de passe qui n'expirent jamais.
+  - *Réseau* : dossiers partagés (et partages ouverts à « Tout le monde » en contrôle total), programmes à l'écoute sur toutes les interfaces, Wi-Fi mémorisés en WEP ou ouverts, proxy et script de configuration automatique, serveurs DNS inhabituels.
+- **Linux, contrôles de base** (`linux.rs`) : ASLR, pare-feu (ufw, firewalld), SSH (connexion root, mots de passe, y compris `sshd_config.d`), comptes
   sans mot de passe, droits de `/etc/shadow` et `/etc/passwd`, redémarrage en attente.
+- **Linux, contrôles avancés** (`linux_deep.rs`) : réglages `sysctl` réseau et noyau (SYN cookies, redirections, rp_filter, kptr_restrict, liens protégés…), `ip_forward`, `ptrace_scope`, AppArmor / SELinux, règles `sudo` sans mot de passe (`/etc/sudoers`, `sudoers.d`), comptes autres que root avec l'UID 0, programmes setuid inattendus (dont ceux placés dans `/tmp` ou `/home`), fichiers système modifiables par tous, `/etc/ld.so.preload` (rootkits), tâches cron qui téléchargent ou ouvrent un shell à distance, démarrage de session (`autostart`, `.bashrc`…), droits du dossier personnel.
+- **Windows et Linux, comptes et secrets** (`secrets.rs`) : clés SSH privées **sans phrase secrète** (lue dans l'en-tête de la clé, sans l'afficher) ou lisibles par d'autres, `authorized_keys`, fichiers d'identifiants (`.aws/credentials`, `.git-credentials`, `.netrc`, `.docker/config.json`, jetons npm / GitHub…), fichiers nommés « mots de passe », « clé privée »… laissés dans Bureau, Documents ou Téléchargements, secrets tapés en clair dans l'historique des commandes. **Aucun secret n'est recopié dans le rapport** : seuls le nom du fichier et le type de problème apparaissent.
+- **Windows et Linux, réseau** (`network.rs`) : fichier `hosts` (sites d'antivirus ou de mises à jour détournés = gravité élevée ; autre redirection = moyenne ; simple blocage de publicités = conforme), serveurs DNS, programmes joignables depuis le réseau (`ss -tulpn` sous Linux), proxy système.
 - **Tous les systèmes** (`ports.rs`) : ports TCP en écoute sur toutes les interfaces (liste de services risqués : Telnet, FTP, SMB,
   RDP, VNC, bases de données, Redis, Docker non chiffré…). Lu dans `/proc/net/tcp`, `netstat -ano` (indépendant de la langue) ou
   `netstat -an` (macOS). Sous macOS, seuls les ports sont contrôlés.
@@ -256,10 +264,60 @@ Résultat exportable en PDF. Case « Afficher aussi les contrôles réussis ».
 Limites : ce n'est ni un antivirus ni un scanner de vulnérabilités logicielles (pas de recherche de CVE dans les programmes installés) ;
 il vérifie des réglages courants. Les contrôles se testent avec un faux système (`host.rs`) : mêmes tests sur n'importe quel OS.
 
-Tests : 16 (chaque contrôle en version défaillante, saine et « non vérifiée », lecture des ports sur des sorties réelles Linux / Windows
-en français / macOS, ordre et filtrage du rapport, correction fournie pour chaque problème, `sshd_config.d`). Dans l'application
-réelle (`e2e_audit.py`) : liste, rapport, case des contrôles réussis. **Non vérifié ici** : le script PowerShell sur un vrai Windows
-(syntaxe et sorties des commandes `Get-MpComputerStatus`, `Get-NetFirewallProfile`, etc.), et tout contrôle sous macOS.
+Tests : 42 (chaque contrôle en version défaillante, saine et « non vérifiée », lecture des ports sur des sorties réelles Linux / Windows
+en français / macOS, ordre et filtrage du rapport, correction fournie pour chaque problème, clés SSH protégées ou non, aucun secret recopié,
+fichier `hosts`, `sudo`, setuid, persistance). Dans l'application réelle (`e2e_audit.py`, `e2e_filescan.py`) : un faux dossier personnel avec clé
+sans phrase secrète, fichier de mots de passe, identifiants AWS lisibles, historique et `.bashrc` piégés, tous retrouvés. **Non vérifié ici** : les
+deux scripts PowerShell sur un vrai Windows (sorties de `Get-MpComputerStatus`, `Get-ScheduledTask`, `netsh wlan`, etc. ; la logique qui les
+lit est testée sur des sorties écrites à la main, pas leur exécution), les Wi-Fi sous Windows dont le texte dépend de la langue (le repérage de « WEP »
+et « ouvert » est approximatif), et tout contrôle sous macOS.
+
+## Vérificateur de fichiers
+
+`crates/utilities/src/modules/file_scanner/`. On indique le chemin d'un fichier **qu'on vient de télécharger ou de récupérer sur une clé**, et
+l'outil l'examine **avant** qu'on l'ouvre ou le lance. Tout se passe sur la machine, **sans connexion** et **sans jamais exécuter ni ouvrir
+le fichier**. Résultat : un verdict, une note de risque, le vrai type du fichier, les empreintes SHA-256 / SHA-1 / MD5 et un tableau de
+constats (gravité, contrôle, constat, que faire).
+
+**Ce que ce n'est pas : un antivirus.** Il n'a aucune base de signatures et n'appelle ni Defender, ni ClamAV, ni VirusTotal. Il repère des
+*caractéristiques* (structure, motifs de code, techniques de camouflage). Il ne dit donc **jamais « sûr »** : le meilleur verdict est « Aucun
+signe inquiétant détecté dans le contenu », accompagné du rappel qu'un fichier peut être dangereux sans qu'on le voie ici. L'empreinte SHA-256
+affichée permet de la chercher soi-même sur virustotal.com (on n'y envoie que l'empreinte, pas le fichier).
+
+Verdicts : *Très suspect* (au moins un constat critique), *Suspect* (note ≥ 20), *À vérifier* (note ≥ 6), *Aucun signe inquiétant*. Poids : critique 60,
+élevée 25, moyenne 10, faible 3.
+
+- **Vrai type** (`kinds.rs`) : reconnu d'après les premiers octets, jamais d'après l'extension (programme Windows PE, Linux ELF, Mach-O, ZIP / Office moderne, document
+  Office ancien, PDF, RTF, raccourci `.lnk`, RAR, 7z, gzip, ISO, SQLite, images, scripts, pages web, texte, UTF-16 compris). Nom : double extension
+  (`facture.pdf.exe`), caractère d'inversion de lecture (RTLO), nom rempli d'espaces, programme déguisé en document ou en image, contenu qui ne correspond pas à l'extension.
+- **Programmes** (`binary.rs`, bibliothèque `goblin`) : structure PE (sections, packers UPX / ASPack / Themida / VMProtect, entropie, section écriture + exécution,
+  point d'entrée hors du code, données ajoutées, date falsifiée, imports) et groupes de fonctions suspectes (injection dans un autre processus, enregistreur de frappe,
+  anti-débogage, persistance, chiffrement + parcours de fichiers, privilèges) ; ELF (UPX, segments inscriptibles et exécutables).
+- **Scripts et texte** (`content.rs`) : PowerShell (commande encodée, `IEX`, téléchargement, exécution cachée, contournement, **exclusions Defender**), lots (certutil, bitsadmin,
+  suppression des clichés instantanés = signature des rançongiciels), VBScript / JScript, shells distants Linux, `curl | sh`, web shells PHP / ASP / JSP, obfuscation (blocs
+  Base64, chaînes construites caractère par caractère), « télécharge puis exécute ».
+- **Injection SQL** : `' OR '1'='1`, `UNION SELECT`, `; DROP TABLE`, `xp_cmdshell`, `INTO OUTFILE`, `LOAD_FILE`, `SLEEP` / `WAITFOR`, exploration de `information_schema`, et plusieurs
+  techniques réunies. L'outil précise qu'**un fichier n'exécute pas du SQL tout seul** : le risque apparaît quand son contenu est collé dans une application ou importé dans une base.
+  Les scripts `.sql` sont relus pour les instructions sensibles (`DROP DATABASE`, `GRANT ALL`, `CREATE USER`, chargement d'extensions) ; un script d'insertion ordinaire ne déclenche rien.
+- **Autres injections** : formules de tableur dans un CSV (`=cmd|…`, `=HYPERLINK`), scripts et iframes invisibles dans une page web / SVG, entités externes XML (XXE), HTA.
+- **Documents** : macros VBA (présence, exécution à l'ouverture, appels système) dans les anciens et nouveaux documents Office ; Éditeur d'équations ; liens DDE, modèles distants
+  (injection de modèle), objets intégrés ; PDF (`/Launch`, JavaScript à l'ouverture, fichiers joints, noms masqués `/J#61vaScript`) ; RTF (`\objdata`) ; raccourcis qui lancent
+  `powershell` / `mshta` / etc.
+- **Archives** (`archive.rs`) : ZIP lu sans extraction (programmes et faux documents dedans, chemins `../` piégés « Zip-Slip », archive-bombe, éléments chiffrés non analysables, archives imbriquées).
+  RAR, 7z, gzip et ISO sont signalés comme **non analysés** : il faut les extraire dans un dossier séparé et analyser chaque fichier.
+- **Image qui cache un programme** : un programme ou un script collé après la fin réelle d'une image PNG / JPEG / GIF.
+- **Origine et signature (Windows seulement)** : marque « téléchargé depuis Internet » (`Zone.Identifier` : zone, adresse de téléchargement, page d'origine) et signature numérique
+  Authenticode (valide, absente, **modifiée après signature** = critique), vérifiées par PowerShell avec le chemin transmis par variable d'environnement.
+- **EICAR** : la chaîne de test antivirus est reconnue (critique, avec la précision qu'elle est inoffensive).
+
+Limites : analyse statique et heuristique ; les contenus chiffrés, compressés ou protégés par mot de passe ne sont pas lisibles ; un logiciel malveillant bien fait peut ne
+rien déclencher ; des faux positifs sont possibles (un texte qui *explique* une injection SQL est signalé, mais seulement à un niveau modéré). Les 64 premiers Mo seuls sont analysés
+(les empreintes couvrent tout le fichier). **Non vérifié ici** : la vérification de signature et la lecture de `Zone.Identifier` sous un vrai Windows (leurs lecteurs de texte sont testés
+sur des sorties écrites à la main) ; l'analyse PE n'est testée que sur des exécutables fabriqués par les tests, pas sur de vrais programmes Windows.
+
+Tests : 48 (types réels, nom, chaque famille de motifs dans sa version piégée et sa version inoffensive, PE fabriqué octet par octet, ZIP fabriqués, verdicts, sans écrire la chaîne
+EICAR sur le disque pour ne pas déclencher l'antivirus des machines de test). Dans l'application réelle (`e2e_filescan.py`) : douze fichiers d'essai (dont EICAR, faux PDF
+`.pdf.exe`, dropper PowerShell, requêtes SQL, web shell, PDF JavaScript, ZIP piégé, document avec macro) analysés, aucun fichier modifié, message clair pour un chemin absent.
 
 ## Fiche de la machine et gestionnaire de démarrage
 
