@@ -22,42 +22,47 @@
         <span class="brand-version" id="app-version"></span>
       </div>
 
-      <div class="controls">
-        <label class="control" for="theme-select">
-          <span>Mode</span>
-          <select id="theme-select">
-            <option value="auto">Automatique</option>
-            <option value="light">Clair</option>
-            <option value="dark">Sombre</option>
-          </select>
-        </label>
-        <label class="control" for="design-select">
-          <span>Style</span>
-          <select id="design-select">
-            <option value="classic">Multitool (actuel)</option>
-            <option value="terminal">Terminal</option>
-            <option value="ambre">Ambre</option>
-            <option value="nord">Nord</option>
-            <option value="blueprint">Blueprint</option>
-            <option value="solarise">Solarisé</option>
-            <option value="gruvbox">Gruvbox</option>
-            <option value="tokyo">Tokyo Nuit</option>
-            <option value="synthwave">Synthwave</option>
-            <option value="cyber">Cyberpunk</option>
-            <option value="redteam">Équipe rouge</option>
-            <option value="noc">Salle de supervision</option>
-            <option value="carbon">Carbone</option>
-            <option value="suisse">Suisse</option>
-            <option value="papier">Papier listing</option>
-            <option value="monokai">Monokai</option>
-            <option value="nocturne">Nocturne</option>
-            <option value="fluent">Fenêtre</option>
-          </select>
-        </label>
-        <button type="button" id="contrast-toggle" class="btn btn-toggle" aria-pressed="false">
-          <span class="switch" aria-hidden="true"></span>
-          Contraste élevé
+      <div class="settings">
+        <button type="button" id="settings-toggle" class="settings-button" aria-haspopup="true" aria-expanded="false" aria-controls="settings-menu" aria-label="Apparence" title="Apparence">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
         </button>
+        <div id="settings-menu" class="settings-menu" role="group" aria-label="Apparence" hidden>
+          <label class="control" for="theme-select">
+            <span>Mode</span>
+            <select id="theme-select">
+              <option value="auto">Automatique</option>
+              <option value="light">Clair</option>
+              <option value="dark">Sombre</option>
+            </select>
+          </label>
+          <label class="control" for="design-select">
+            <span>Style</span>
+            <select id="design-select">
+                <option value="classic">Multitool (actuel)</option>
+                <option value="terminal">Terminal</option>
+                <option value="ambre">Ambre</option>
+                <option value="nord">Nord</option>
+                <option value="blueprint">Blueprint</option>
+                <option value="solarise">Solarisé</option>
+                <option value="gruvbox">Gruvbox</option>
+                <option value="tokyo">Tokyo Nuit</option>
+                <option value="synthwave">Synthwave</option>
+                <option value="cyber">Cyberpunk</option>
+                <option value="redteam">Équipe rouge</option>
+                <option value="noc">Salle de supervision</option>
+                <option value="carbon">Carbone</option>
+                <option value="suisse">Suisse</option>
+                <option value="papier">Papier listing</option>
+                <option value="monokai">Monokai</option>
+                <option value="nocturne">Nocturne</option>
+                <option value="fluent">Fenêtre</option>
+              </select>
+          </label>
+          <button type="button" id="contrast-toggle" class="btn btn-toggle" aria-pressed="false">
+            <span class="switch" aria-hidden="true"></span>
+            Contraste élevé
+          </button>
+        </div>
       </div>
     </header>
 

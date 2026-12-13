@@ -28,15 +28,16 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
   pour chaque utilitaire.
 - **Menu des utilitaires** : une liste déroulante par catégorie (Fichiers, Internet, Réseau, Système, Sécurité, Texte), chacune s'ouvre
   et se ferme indépendamment des autres ; l'état est mémorisé. La recherche ouvre les catégories qui contiennent des résultats.
-- **Mode** : Automatique (suit le système), Clair ou Sombre.
-- **Style** : 18 styles au choix (couleurs, police et décor) : Multitool (actuel), Terminal, Ambre, Nord, Blueprint, Solarisé, Gruvbox,
-  Tokyo, Synthwave, Cyberpunk, Red Team, Salle de supervision, Carbone, Suisse, Papier, Monokai, Nocturne et Fenêtre. Chaque style existe
-  en clair et en sombre ; le choix est mémorisé.
-- **Contraste élevé** : bouton en haut à droite, combinable avec le mode clair ou sombre et avec chaque style. Les décors sont coupés, la police et l'accent du style sont conservés (accent à 8:1 minimum).
-  - Clair + contraste : noir sur blanc, bleu profond, traits de 2 px.
-  - Sombre + contraste : blanc sur noir, jaune signal, anneau de focus cyan.
-  - L'élément sélectionné est plein et l'interrupteur change de position : l'état ne dépend jamais de la seule couleur.
-  - Au premier lancement, le contraste suit le réglage du système (`prefers-contrast`) ; le choix est ensuite mémorisé.
+- **Menu Apparence** : une seule icône discrète en haut à droite regroupe les réglages ci-dessous (Échap ou un clic ailleurs referme le menu).
+  - **Mode** : Automatique (suit le système), Clair ou Sombre.
+  - **Style** : 18 styles au choix (couleurs, police et décor) : Multitool (actuel), Terminal, Ambre, Nord, Blueprint, Solarisé, Gruvbox,
+    Tokyo, Synthwave, Cyberpunk, Red Team, Salle de supervision, Carbone, Suisse, Papier, Monokai, Nocturne et Fenêtre. Chaque style existe
+    en clair et en sombre ; le choix est mémorisé.
+  - **Contraste élevé** : interrupteur du menu, combinable avec le mode clair ou sombre et avec chaque style. Les décors sont coupés, la police et l'accent du style sont conservés (accent à 8:1 minimum).
+    - Clair + contraste : noir sur blanc, bleu profond, traits de 2 px.
+    - Sombre + contraste : blanc sur noir, jaune signal, anneau de focus cyan.
+    - L'élément sélectionné est plein et l'interrupteur change de position : l'état ne dépend jamais de la seule couleur.
+    - Au premier lancement, le contraste suit le réglage du système (`prefers-contrast`) ; le choix est ensuite mémorisé.
 - Navigation complète au clavier, focus toujours visible, lien « Aller au contenu », annonces pour lecteurs d'écran.
 - Compatible avec le mode « Contraste » de Windows (couleurs forcées).
 

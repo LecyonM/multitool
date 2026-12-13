@@ -69,6 +69,7 @@ multitool/
 │           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
 ├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
 │   ├── src/update.rs           Vérification de la dernière version publiée sur GitHub
+│   ├── src/elevate.rs         Relance en administrateur (demande UAC sous Windows)
 │   ├── tauri.conf.json         Nom, fenêtre, sécurité, formats d'installeurs
 │   ├── capabilities/           Permissions de la fenêtre
 │   ├── icons/                  Icônes générées depuis le logo (Windows, macOS, Linux)
@@ -194,6 +195,15 @@ Au clic, l'interface appelle `Utility::result_action(action, clés_cochées, con
 résultat. `selection.context` est un texte libre renvoyé tel quel (ex. le programme concerné). Les boutons se désactivent hors des
 bornes `min`/`max`, l'état des cases est gardé avec la mémoire de session, et la boîte de confirmation est intégrée à l'interface
 (accessible, focus sur « Annuler »). Le contenu du tableau part aussi dans l'export PDF et la copie.
+`selection.push_warned(clé, cellules, coché, "avertissement")` ajoute à une ligne un avertissement rappelé, dans un encadré, par la boîte de
+confirmation quand la ligne est cochée (ex. dossiers sensibles du nettoyeur).
+
+### Demander les droits administrateur avant l'exécution
+
+`Utility::elevation_needed(&Input) -> Option<String>` renvoie la raison pour laquelle l'utilitaire voudrait les droits administrateur
+(utiliser `multitool_core::is_elevated()` pour ne rien demander s'ils sont déjà acquis). Avant de lancer l'exécution, l'interface affiche alors
+une fenêtre « Relancer en administrateur » (commande `relaunch_as_admin`, demande UAC sous Windows) / « Continuer sans » / « Annuler ».
+Exemple : `temp_cleaner` (dossier `Windows\Temp`).
 
 ### Types de résultats
 

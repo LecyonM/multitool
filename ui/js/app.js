@@ -30,6 +30,8 @@
     themeSelect: $('#theme-select'),
     designSelect: $('#design-select'),
     contrast: $('#contrast-toggle'),
+    settingsToggle: $('#settings-toggle'),
+    settingsMenu: $('#settings-menu'),
     announce: $('#announce'),
   };
 
@@ -53,6 +55,7 @@
     pdfTimer: null,
     copyTimer: null,
     runId: 0, // identifie l'exécution en cours : ignore les messages d'une exécution terminée
+    elevationSkipped: new Set(), // utilitaires pour lesquels l’utilisateur a choisi « Continuer sans » droits administrateur
     running: false,
     runningId: null, // utilitaire en cours d'exécution
   };
@@ -723,7 +726,7 @@
   }
 
   /** Boîte de confirmation intégrée (accessible, aux couleurs du thème) : renvoie true ou false. */
-  function confirmDialog(message, danger) {
+  function confirmDialog(message, danger, warnings = []) {
     return new Promise((resolve) => {
       const dialog = h('dialog', { class: 'confirm-dialog', 'aria-labelledby': 'confirm-title' });
       const finish = (answer) => {
@@ -734,6 +737,16 @@
       dialog.append(
         h('h3', { id: 'confirm-title', text: 'Confirmation' }),
         h('p', { text: message }),
+        ...(warnings.length
+          ? [
+              h(
+                'div',
+                { class: 'confirm-warning', role: 'group', 'aria-label': 'Avertissements' },
+                h('p', { class: 'confirm-warning-title', text: 'Attention à ces dossiers :' }),
+                h('ul', {}, ...warnings.map((text) => h('li', { text }))),
+              ),
+            ]
+          : []),
         h(
           'div',
           { class: 'confirm-buttons' },
@@ -751,9 +764,69 @@
     });
   }
 
+  /**
+   * Demande avant l'analyse quand l'utilitaire voudrait les droits administrateur :
+   * renvoie true pour continuer (avec ou sans), false si l'utilisateur annule ou si Multitool se relance.
+   */
+  function elevationDialog(message) {
+    return new Promise((resolve) => {
+      const dialog = h('dialog', { class: 'confirm-dialog', 'aria-labelledby': 'elevate-title' });
+      const finish = (answer) => {
+        dialog.close();
+        dialog.remove();
+        resolve(answer);
+      };
+      dialog.append(
+        h('h3', { id: 'elevate-title', text: 'Droits administrateur' }),
+        h('p', { text: message }),
+        h('p', { class: 'confirm-hint', text: 'Windows affichera sa propre demande d’autorisation. Multitool se fermera puis se rouvrira en administrateur : relancez ensuite l’analyse.' }),
+        h(
+          'div',
+          { class: 'confirm-buttons' },
+          h('button', { type: 'button', class: 'btn', id: 'elevate-cancel', text: 'Annuler', onclick: () => finish('cancel') }),
+          h('button', { type: 'button', class: 'btn', id: 'elevate-skip', text: 'Continuer sans', onclick: () => finish('skip') }),
+          h('button', { type: 'button', class: 'btn btn-primary', id: 'elevate-yes', text: 'Relancer en administrateur', onclick: () => finish('admin') }),
+        ),
+      );
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        finish('cancel');
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+      dialog.querySelector('#elevate-yes').focus();
+    });
+  }
+
+  async function askElevation(utility) {
+    if (!invoke || state.elevationSkipped.has(utility.id)) return true;
+    let reason = null;
+    try {
+      reason = await invoke('elevation_needed', { id: utility.id, input: readValues(utility) });
+    } catch {
+      return true; // une vérification impossible ne doit jamais bloquer l'analyse
+    }
+    if (!reason) return true;
+    const answer = await elevationDialog(reason);
+    if (answer === 'skip') {
+      state.elevationSkipped.add(utility.id); // une seule question par session
+      return true;
+    }
+    if (answer === 'admin') {
+      try {
+        await invoke('relaunch_as_admin');
+        announce('Multitool se relance en administrateur.');
+      } catch (error) {
+        showError(String(error));
+      }
+    }
+    return false;
+  }
+
   async function onResultAction(utility, selection, action, keys) {
     if (state.running || !utility || state.selectedId !== utility.id) return;
-    if (action.confirm && !(await confirmDialog(action.confirm.replaceAll('{n}', String(keys.length)), action.danger))) return;
+    const warnings = selection.rows.filter((row) => keys.includes(row.key) && row.warning).map((row) => row.warning);
+    if (action.confirm && !(await confirmDialog(action.confirm.replaceAll('{n}', String(keys.length)), action.danger, warnings))) return;
     const label = keys.length ? `${action.label} (${keys.length})` : action.label;
     await execute(utility, readValues(utility), [label], (channel, values) =>
       invoke('result_action', {
@@ -791,6 +864,7 @@
       await startLive(utility, readValues(utility));
       return;
     }
+    if (!(await askElevation(utility))) return;
     await execute(utility, readValues(utility), null, (channel, values) =>
       invoke('run_utility', { id: utility.id, input: values, onProgress: channel }),
     );
@@ -1138,6 +1212,24 @@
     els.contrast.addEventListener('click', () => theme.setContrast(!theme.contrast));
     document.addEventListener('themechange', syncThemeControls);
     syncThemeControls();
+
+    // Menu « Apparence » : un seul bouton discret qui regroupe mode, style et contraste.
+    const setSettingsOpen = (open, { focusButton = false } = {}) => {
+      els.settingsMenu.hidden = !open;
+      els.settingsToggle.setAttribute('aria-expanded', String(open));
+      if (open) els.themeSelect.focus();
+      else if (focusButton) els.settingsToggle.focus();
+    };
+    els.settingsToggle.addEventListener('click', () => setSettingsOpen(els.settingsMenu.hidden));
+    document.addEventListener('click', (event) => {
+      if (!els.settingsMenu.hidden && !event.target.closest('.settings')) setSettingsOpen(false);
+    });
+    els.settingsMenu.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setSettingsOpen(false, { focusButton: true });
+      }
+    });
 
     els.search.addEventListener('input', renderNav);
     els.search.addEventListener('keydown', (event) => {

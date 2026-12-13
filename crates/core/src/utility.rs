@@ -298,6 +298,9 @@ pub struct SelectableRow {
     pub key: String,
     pub cells: Vec<String>,
     pub checked: bool,
+    /// Avertissement affiché dans la boîte de confirmation quand cette ligne est cochée (vide : aucun).
+    #[serde(default)]
+    pub warning: String,
 }
 
 /// Bouton sous un tableau sélectionnable ; son clic appelle [`Utility::result_action`].
@@ -375,7 +378,22 @@ impl Selection {
             key: key.into(),
             cells,
             checked,
+            warning: String::new(),
         });
+    }
+
+    /// Comme [`Selection::push`], avec un avertissement rappelé dans la confirmation si la ligne est cochée.
+    pub fn push_warned(
+        &mut self,
+        key: impl Into<String>,
+        cells: Vec<String>,
+        checked: bool,
+        warning: &str,
+    ) {
+        self.push(key, cells, checked);
+        if let Some(row) = self.rows.last_mut() {
+            row.warning = warning.into();
+        }
     }
 }
 
@@ -525,6 +543,13 @@ pub trait Utility: Send + Sync {
 
     fn field_action(&self, action: &str, _input: &Input) -> Result<ActionOutcome, UtilityError> {
         Err(UtilityError::NotFound(format!("action « {action} »")))
+    }
+
+    /// Appelé avant de lancer l'exécution : renvoie la raison pour laquelle l'utilitaire donnerait un
+    /// meilleur résultat avec les droits administrateur (et que le logiciel ne les a pas), sinon `None`.
+    /// L'interface propose alors de relancer Multitool en administrateur ou de continuer sans.
+    fn elevation_needed(&self, _input: &Input) -> Option<String> {
+        None
     }
 }
 

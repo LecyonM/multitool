@@ -1,6 +1,7 @@
 // Empêche l'ouverture d'une console supplémentaire sous Windows en version finale.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod elevate;
 mod update;
 
 use std::collections::HashMap;
@@ -234,6 +235,32 @@ async fn result_action(
     .map_err(|err| err.to_string())
 }
 
+/// Avant l'exécution : raison pour laquelle l'utilitaire voudrait les droits administrateur (`None` : rien à demander).
+#[tauri::command]
+async fn elevation_needed(
+    state: State<'_, AppState>,
+    id: String,
+    input: Input,
+) -> Result<Option<String>, String> {
+    let registry = Arc::clone(&state.registry);
+    tauri::async_runtime::spawn_blocking(move || registry.elevation_needed(&id, &input))
+        .await
+        .map_err(|err| format!("Tâche interrompue : {err}"))
+}
+
+/// Relance Multitool en administrateur (demande UAC) puis ferme cette instance si la demande est acceptée.
+#[tauri::command]
+async fn relaunch_as_admin(app: tauri::AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(elevate::relaunch_as_admin)
+        .await
+        .map_err(|err| format!("Tâche interrompue : {err}"))??;
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        app.exit(0);
+    });
+    Ok(())
+}
+
 /// Clic sur le bouton d'un champ (ex. « Ajouter mes réseaux ») : renvoie la nouvelle valeur du champ.
 #[tauri::command]
 async fn field_action(
@@ -302,6 +329,8 @@ fn main() {
             run_utility,
             field_action,
             result_action,
+            elevation_needed,
+            relaunch_as_admin,
             pdf_coverage,
             export_pdf,
             live_start,

@@ -26,6 +26,12 @@ pub struct Location {
     pub paths: Vec<PathBuf>,
     /// Coché d'office dans la liste.
     pub default_checked: bool,
+    /// Avertissement rappelé dans la boîte de confirmation quand l'emplacement est coché (vide : aucun).
+    pub warning: String,
+    /// Dossier que le nettoyeur affiche toujours (même sans fichier assez ancien) : il montre ainsi qu'il l'a bien analysé.
+    pub always_listed: bool,
+    /// Dossier protégé : sans droits administrateur, une partie des fichiers ne peut pas être supprimée.
+    pub needs_admin: bool,
 }
 
 pub struct TempCleaner {
@@ -63,6 +69,22 @@ impl Utility for TempCleaner {
         self.run_with_progress(input, &|_| {})
     }
 
+    fn elevation_needed(&self, _input: &Input) -> Option<String> {
+        let protected: Vec<&str> = self
+            .locations
+            .iter()
+            .filter(|l| l.needs_admin)
+            .map(|l| l.label.as_str())
+            .collect();
+        if protected.is_empty() || multitool_core::is_elevated() {
+            return None;
+        }
+        Some(format!(
+            "Pour analyser et nettoyer « {} », Windows exige les droits administrateur. Sans eux, ces fichiers seront ignorés.",
+            protected.join(" », « ")
+        ))
+    }
+
     fn run_with_progress(
         &self,
         input: &Input,
@@ -94,6 +116,14 @@ impl Utility for TempCleaner {
     }
 }
 
+fn join_notes(first: &str, second: &str) -> String {
+    if first.is_empty() {
+        second.to_string()
+    } else {
+        format!("{first} ; {second}")
+    }
+}
+
 fn hours_of(input: &Input) -> f64 {
     input.number("hours").unwrap_or(24.0).clamp(0.0, 720.0)
 }
@@ -104,28 +134,37 @@ impl TempCleaner {
         selection.context = hours.to_string();
         selection.empty_message = "Aucun emplacement connu sur ce système.".into();
         let (mut total_files, mut total_size) = (0u64, 0u64);
+        let elevated = multitool_core::is_elevated();
         for (index, location) in self.locations.iter().enumerate() {
             progress(ProgressUpdate::new(
                 index as f64 / self.locations.len().max(1) as f64,
                 format!("Analyse : {}", location.label),
             ));
             let found = measure(location, hours);
-            if found.files == 0 {
+            if found.files == 0 && !location.always_listed {
                 continue;
             }
             total_files += found.files;
             total_size += found.size;
-            selection.push(
+            let mut note = location.note.clone();
+            if location.needs_admin && !elevated {
+                note = join_notes(&note, "lancez Multitool en administrateur pour tout voir");
+            }
+            if found.files == 0 {
+                note = join_notes(&note, "rien d'assez ancien à supprimer");
+            }
+            selection.push_warned(
                 location.id.clone(),
-                vec![location.label.clone(), found.files.to_string(), format_size(found.size), location.note.clone()],
-                location.default_checked,
+                vec![location.label.clone(), found.files.to_string(), format_size(found.size), note],
+                location.default_checked && found.files > 0,
+                &location.warning,
             );
         }
         selection.actions = vec![
             ResultAction::new("clean", "Supprimer définitivement la sélection")
                 .danger()
                 .selecting(1, None)
-                .confirm("Supprimer définitivement les fichiers temporaires de {n} emplacement(s) ? Ils ne passent pas par la corbeille. Fermez d'abord les navigateurs dont vous videz le cache."),
+                .confirm("Supprimer définitivement les fichiers temporaires de {n} emplacement(s) ? Ils ne passent pas par la corbeille. Fermez d'abord les navigateurs dont vous videz le cache. Les dossiers marqués d'un avertissement sont rappelés ci-dessous."),
             ResultAction::new("rescan", "Analyser de nouveau"),
         ];
         let mut text = String::from("Seuls les fichiers non modifiés depuis le délai indiqué sont concernés : ceux utilisés en ce moment par un programme sont laissés tranquilles. Vider un cache de navigateur est sans danger mais les pages se rechargeront plus lentement la première fois.");
@@ -266,6 +305,31 @@ fn location(id: &str, label: &str, note: &str, paths: Vec<PathBuf>, checked: boo
         note: note.into(),
         paths: paths.into_iter().filter(|p| p.is_dir()).collect(),
         default_checked: checked,
+        warning: String::new(),
+        always_listed: false,
+        needs_admin: false,
+    }
+}
+
+impl Location {
+    /// Ajoute l'avertissement montré à la suppression et fait toujours apparaître le dossier dans la liste.
+    fn warned(mut self, warning: &str) -> Self {
+        self.warning = warning.into();
+        self.always_listed = !self.paths.is_empty();
+        self
+    }
+
+    fn admin_only(mut self) -> Self {
+        self.needs_admin = true;
+        self
+    }
+}
+
+/// Vrai si les deux chemins désignent le même dossier (casse ignorée, pour `TEMP` et `TMP` sous Windows).
+fn same_folder(a: &Path, b: &Path) -> bool {
+    match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy()),
     }
 }
 
@@ -280,8 +344,28 @@ fn system_locations() -> Vec<Location> {
     if cfg!(windows) {
         let local = env_path("LOCALAPPDATA");
         let under = |tail: &str| local.as_ref().map(|p| p.join(tail)).into_iter().collect::<Vec<_>>();
-        list.push(location("user_temp", "Fichiers temporaires de l'utilisateur", "", env_path("TEMP").into_iter().collect(), true));
-        list.push(location("windows_temp", "Fichiers temporaires de Windows", "droits administrateur conseillés", env_path("WINDIR").map(|p| p.join("Temp")).into_iter().collect(), true));
+        let temps: Vec<PathBuf> = [env_path("TEMP"), env_path("TMP")]
+            .into_iter()
+            .flatten()
+            .fold(Vec::new(), |mut all, path| {
+                if !all.iter().any(|known| same_folder(known, &path)) {
+                    all.push(path);
+                }
+                all
+            });
+        list.push(
+            location("user_temp", "Fichiers temporaires de l'utilisateur (%TEMP%)", "", temps, true)
+                .warned("%TEMP% : fermez les programmes en cours d'installation ou d'utilisation, ils y gardent des fichiers de travail."),
+        );
+        list.push(
+            location("windows_temp", "Fichiers temporaires de Windows (C:\\Windows\\Temp)", "", env_path("WINDIR").map(|p| p.join("Temp")).into_iter().collect(), true)
+                .warned("Dossier Temp de Windows : ne supprimez pas pendant une installation ou une mise à jour de Windows. Il demande les droits administrateur.")
+                .admin_only(),
+        );
+        list.push(
+            location("recent", "Éléments récents (Recent)", "raccourcis seulement, vos fichiers restent en place", env_path("APPDATA").map(|p| p.join(r"Microsoft\Windows\Recent")).into_iter().collect(), true)
+                .warned("Éléments récents : la liste « Fichiers récents » de l'Explorateur et des listes de raccourcis sera vidée. Vos fichiers d'origine ne sont pas touchés."),
+        );
         list.push(location("thumbnails", "Cache des miniatures", "se reconstruit tout seul", under(r"Microsoft\Windows\Explorer"), true));
         list.push(location("inet_cache", "Cache internet de Windows", "", under(r"Microsoft\Windows\INetCache"), true));
         list.push(location("crash", "Rapports d'erreurs et vidages mémoire", "", [under("CrashDumps"), under(r"Microsoft\Windows\WER")].concat(), true));
@@ -301,7 +385,10 @@ fn system_locations() -> Vec<Location> {
         list.push(location("logs", "Journaux des applications", "", under("Library/Logs"), true));
     } else {
         let under = |tail: &str| home.as_ref().map(|p| p.join(tail)).into_iter().collect::<Vec<_>>();
-        list.push(location("tmp", "Fichiers temporaires (/tmp)", "", vec![PathBuf::from("/tmp")], true));
+        list.push(
+            location("tmp", "Fichiers temporaires (/tmp)", "", vec![PathBuf::from("/tmp")], true)
+                .warned("/tmp : des programmes en cours peuvent y garder des fichiers de travail ; fermez-les d'abord."),
+        );
         list.push(location("thumbnails", "Cache des miniatures", "se reconstruit tout seul", under(".cache/thumbnails"), true));
         list.push(location("app_caches", "Caches des applications", "se reconstruisent tout seuls", under(".cache"), false));
     }
@@ -395,5 +482,74 @@ mod tests {
             assert!(!l.id.is_empty() && !l.paths.is_empty());
             assert!(l.paths.iter().all(|p| p.components().count() >= 2), "{l:?}");
         }
+    }
+
+    #[test]
+    fn warned_folders_stay_listed_and_carry_their_warning() {
+        let base = scratch("cleaner-warned");
+        put(&base.join("recent/vieux.lnk"), b"x");
+        age(&base.join("recent/vieux.lnk"), 100);
+        put(&base.join("temp/neuf.tmp"), b"x"); // trop récent : rien à supprimer
+        let cleaner = TempCleaner::with_locations(vec![
+            location("temp", "Temp", "", vec![base.join("temp")], true)
+                .warned("Attention temp"),
+            location("recent", "Récents", "", vec![base.join("recent")], true)
+                .warned("Attention récents"),
+            location("cache", "Cache", "", vec![base.join("recent")], false),
+        ]);
+        let output = cleaner.run(&Input::default()).unwrap();
+        let selection = output.selection.unwrap();
+        let temp = selection.rows.iter().find(|r| r.key == "temp").expect("temp toujours listé");
+        assert_eq!(temp.cells[1], "0");
+        assert!(!temp.checked, "rien à supprimer : pas coché");
+        assert!(temp.cells[3].contains("rien d'assez ancien"));
+        assert_eq!(temp.warning, "Attention temp");
+        let recent = selection.rows.iter().find(|r| r.key == "recent").unwrap();
+        assert_eq!(recent.cells[1], "1");
+        assert!(recent.checked);
+        assert_eq!(recent.warning, "Attention récents");
+        let cache = selection.rows.iter().find(|r| r.key == "cache").unwrap();
+        assert!(cache.warning.is_empty());
+    }
+
+    #[test]
+    fn the_windows_locations_include_temp_windows_temp_and_recent() {
+        // Vérifié sur la liste construite à la main : les trois dossiers demandés portent un avertissement.
+        let base = scratch("cleaner-windows-like");
+        for name in ["temp", "wintemp", "recent"] {
+            put(&base.join(name).join("a"), b"x");
+        }
+        let list = [
+            location("user_temp", "Temp", "", vec![base.join("temp")], true).warned("w1"),
+            location("windows_temp", "Win", "", vec![base.join("wintemp")], true).warned("w2").admin_only(),
+            location("recent", "Recent", "", vec![base.join("recent")], true).warned("w3"),
+        ];
+        assert!(list.iter().all(|l| !l.warning.is_empty() && l.always_listed));
+        assert!(list.iter().filter(|l| l.needs_admin).count() == 1);
+    }
+
+    #[test]
+    fn administrator_rights_are_only_asked_for_protected_folders() {
+        let base = scratch("cleaner-admin");
+        put(&base.join("a/f"), b"x");
+        let plain = TempCleaner::with_locations(vec![location("a", "A", "", vec![base.join("a")], true)]);
+        assert_eq!(plain.elevation_needed(&Input::default()), None);
+        let protected = TempCleaner::with_locations(vec![
+            location("w", "Dossier Windows", "", vec![base.join("a")], true).admin_only(),
+        ]);
+        let reason = protected.elevation_needed(&Input::default());
+        if multitool_core::is_elevated() {
+            assert_eq!(reason, None);
+        } else {
+            assert!(reason.unwrap().contains("Dossier Windows"));
+        }
+    }
+
+    #[test]
+    fn the_same_folder_is_not_listed_twice() {
+        let base = scratch("cleaner-same");
+        put(&base.join("t/f"), b"x");
+        assert!(same_folder(&base.join("t"), &base.join("t")));
+        assert!(!same_folder(&base.join("t"), &base));
     }
 }

@@ -1,0 +1,59 @@
+//! Relance de Multitool avec les droits administrateur (Windows : demande UAC).
+
+use std::path::Path;
+
+/// Commande qui relance `exe` en administrateur : `Start-Process -Verb RunAs` fait apparaître la demande UAC.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn relaunch_command(exe: &Path) -> (String, Vec<String>) {
+    let path = exe.display().to_string().replace('\'', "''");
+    (
+        "powershell".to_string(),
+        vec![
+            "-NoProfile".into(),
+            "-WindowStyle".into(),
+            "Hidden".into(),
+            "-Command".into(),
+            format!("Start-Process -FilePath '{path}' -Verb RunAs -ErrorAction Stop"),
+        ],
+    )
+}
+
+/// Lance la nouvelle instance en administrateur. `Ok` seulement si l'utilisateur a accepté la demande UAC ;
+/// l'appelant ferme alors cette instance.
+pub fn relaunch_as_admin() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let exe = std::env::current_exe().map_err(|e| format!("Programme introuvable : {e}"))?;
+        let (program, args) = relaunch_command(&exe);
+        let status = std::process::Command::new(program)
+            .args(args)
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .status()
+            .map_err(|e| format!("Impossible de demander les droits administrateur : {e}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err("La demande de droits administrateur a été refusée ou annulée.".into())
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        Err("La relance en administrateur n'existe que sous Windows.".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_relaunch_asks_for_elevation_and_quotes_the_path() {
+        let (program, args) = relaunch_command(Path::new(r"C:\Users\L'équipe\Multitool.exe"));
+        assert_eq!(program, "powershell");
+        let command = args.last().unwrap();
+        assert!(command.contains("-Verb RunAs"));
+        assert!(command.contains("L''équipe"), "{command}");
+        assert!(command.contains("-ErrorAction Stop"));
+    }
+}

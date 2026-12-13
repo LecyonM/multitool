@@ -223,10 +223,12 @@ de dossiers qui **ne suit jamais les liens symboliques ni les jonctions** (pas d
 - **Analyseur d'espace disque** : taille de chaque sous-dossier et des fichiers directs, du plus gros au plus petit, et les 10 plus gros
   fichiers. Boutons : « Ouvrir le dossier coché », « Dossier parent », « Actualiser ».
 - **Nettoyeur de fichiers temporaires** : emplacements fixes par système, cochés ou non selon le risque. Windows : `%TEMP%`,
-  `Windows\Temp`, miniatures, cache internet, rapports d'erreurs (cochés) ; caches de Chrome, Edge et Firefox (non cochés, à
+  `Windows\Temp`, **Éléments récents** (`%APPDATA%\Microsoft\Windows\Recent` : raccourcis des fichiers récents, jamais les fichiers d'origine), miniatures, cache internet, rapports d'erreurs (cochés) ; caches de Chrome, Edge et Firefox (non cochés, à
   fermer avant). Linux : `/tmp` et miniatures (cochés), `~/.cache` (non coché). macOS : journaux (coché), `~/Library/Caches` (non coché).
   Ne retient que les **fichiers ordinaires modifiés il y a plus de N heures** (24 par défaut) : un fichier récent n'est jamais touché.
-  Le nom des emplacements vient d'une liste fermée, jamais de la saisie. Confirmation avant suppression, bilan en octets libérés.
+  Le nom des emplacements vient d'une liste fermée, jamais de la saisie. `%TEMP%`, `Windows\Temp`, `Recent` et `/tmp` restent **toujours listés** (à 0 fichier s'ils sont trop récents). **Avant l'analyse**, si un dossier protégé
+  (`Windows\Temp`) est présent et que Multitool n'est pas administrateur, une fenêtre propose « Relancer en administrateur » (demande UAC), « Continuer sans »
+  ou « Annuler ». **À la suppression**, la confirmation rappelle l'avertissement de chaque dossier sensible coché. Bilan en octets libérés.
 - **Détecteur de doublons** : regroupe par taille, puis par empreinte des 64 premiers Kio, puis par empreinte complète (SHA-256).
   Vous cochez les copies à supprimer ; **la dernière copie d'un contenu n'est jamais supprimée** : à la suppression, chaque fichier
   est recalculé et il doit exister un autre fichier identique non supprimé, sinon il est épargné et signalé.

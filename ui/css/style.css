@@ -247,17 +247,62 @@ textarea {
   text-shadow: var(--glow);
 }
 
-.controls {
+.settings {
+  position: relative;
+}
+
+/* Bouton discret : une simple icône, sans cadre tant qu'on ne la survole pas. */
+.settings-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: transparent;
+  border: var(--bw) solid transparent;
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.settings-button:hover,
+.settings-button[aria-expanded="true"] {
+  background: var(--surface-2, var(--surface));
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
   display: flex;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  gap: 12px;
+  width: 260px;
+  max-width: calc(100vw - 32px);
+  padding: 14px;
+  background: var(--surface);
+  border: calc(var(--bw) + 1px) solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.settings-menu[hidden] {
+  display: none;
 }
 
 .control {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
   color: var(--ink-soft);
+}
+
+.settings-menu .btn-toggle {
+  justify-content: flex-start;
 }
 
 .sidebar {
@@ -1065,7 +1110,33 @@ textarea {
   line-height: 1.45;
 }
 
+.confirm-dialog .confirm-hint {
+  margin-top: -6px;
+  font-size: 0.9em;
+  color: var(--muted, var(--ink));
+}
+
+.confirm-warning {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: calc(var(--bw) + 1px) solid var(--danger);
+  border-radius: var(--radius);
+}
+
+.confirm-dialog .confirm-warning-title {
+  margin: 0 0 6px;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.confirm-warning ul {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.45;
+}
+
 .confirm-buttons {
+  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
   gap: 10px;

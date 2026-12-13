@@ -113,6 +113,11 @@ impl Registry {
             .result_action(action, keys, context, input, progress)
     }
 
+    /// Raison pour laquelle l'utilitaire `id` voudrait les droits administrateur avant de s'exécuter.
+    pub fn elevation_needed(&self, id: &str, input: &Input) -> Option<String> {
+        self.get(id)?.elevation_needed(input)
+    }
+
     /// Clic sur le bouton d'un champ de l'utilitaire `id`.
     pub fn field_action(
         &self,

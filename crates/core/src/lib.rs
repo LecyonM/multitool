@@ -4,10 +4,12 @@
 //! contrat que doit respecter chaque utilitaire ([`Utility`]) et le registre
 //! qui les regroupe ([`Registry`]).
 
+mod elevation;
 mod live;
 mod registry;
 mod utility;
 
+pub use elevation::is_elevated;
 pub use live::{LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSection, LiveSession};
 pub use registry::{Registry, UtilityDescriptor};
 pub use utility::{
