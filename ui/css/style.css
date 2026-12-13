@@ -1474,6 +1474,22 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
+/* Tableau remis à jour en entier à chaque mesure (ping continu) : il prend la largeur de son contenu
+   et réserve d'avance la place de la dernière colonne (30 marques d'historique), pour que rien ne bouge
+   quand les chiffres ou l'historique se remplissent. */
+.live-table.is-snapshot table {
+  width: auto;
+  min-width: 0;
+}
+
+.live-table.is-snapshot th:last-child,
+.live-table.is-snapshot td:last-child {
+  min-width: 26em;
+  max-width: none;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
 .live-table th {
   position: sticky;
   top: 0;

@@ -168,6 +168,17 @@
       if (view.follow && features.follow) scroller.scrollTop = scroller.scrollHeight;
     }
 
+    /** Les colonnes ne font que s'élargir (jamais se rétrécir) : un chiffre de plus ne décale plus le reste. */
+    const columnWidths = [];
+    function lockColumnWidths() {
+      const cells = [...head.children];
+      cells.forEach((th, i) => {
+        const width = Math.ceil(th.getBoundingClientRect().width);
+        if (!columnWidths[i] || width > columnWidths[i]) columnWidths[i] = width;
+        th.style.minWidth = `${columnWidths[i]}px`;
+      });
+    }
+
     async function poll() {
       if (view.polling || view.closed || !view.attached) return;
       view.polling = true;
@@ -178,8 +189,10 @@
         status.textContent = result.status;
         if (result.snapshot) {
           const keep = view.selected;
+          scroller.classList.add('is-snapshot');
           body.replaceChildren();
           addRows(result.rows);
+          lockColumnWidths();
           if (keep !== null) {
             const again = body.querySelector(`tr[data-no="${keep}"]`);
             if (again) {

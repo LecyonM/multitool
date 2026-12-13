@@ -200,7 +200,7 @@ Six outils ajoutés en 0.7.0, chacun dans un fichier de `crates/utilities/src/mo
 - **Détecteur de serveurs DHCP** (`dhcp_check`, famille Réseau) : envoie un DHCPDISCOVER en diffusion et liste **tous** les serveurs qui répondent (adresse proposée, masque, passerelle, DNS, domaine, bail).
   Plusieurs serveurs différents = alerte ; la liste facultative des serveurs autorisés fait signaler les autres comme « NON AUTORISÉ ». **Aucun bail n'est pris** (pas de REQUEST). Il faut écouter le port UDP 68 :
   droits administrateur sous Linux et macOS ; le champ « adresse de cette machine » force l'interface testée.
-- **Ping continu et route (MTR)** (`ping_monitor`, famille Réseau, en direct) : mesure en continu la perte, la latence (dernière, moyenne, min, max), la gigue et un historique en barres de 1 à 12 cibles.
+- **Ping continu et route (MTR)** (`ping_monitor`, famille Réseau, en direct) : mesure en continu la perte, la latence (dernière, moyenne, min, max), la gigue et un historique en barres de 1 à 12 cibles. Le tableau reste immobile pendant les mesures (largeur de l'historique réservée, colonnes qui ne se rétrécissent jamais).
   Trois méthodes : connexion TCP (sans droits), ping système (la commande `ping` de la machine) et **route** : découverte des sauts avec `tracert` / `traceroute` puis ping de chaque saut, pour voir où la
   liaison se dégrade (un saut qui ne répond pas à l'ICMP mais dont les suivants répondent est normal). Export `.csv`.
 - **Récepteur syslog** (`syslog_receiver`, famille Réseau, en direct) : écoute UDP **et** TCP (messages séparés par un saut de ligne ou précédés de leur longueur), comprend RFC 3164 et RFC 5424, et affiche

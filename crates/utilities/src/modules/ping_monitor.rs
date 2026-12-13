@@ -390,7 +390,8 @@ impl LiveSession for Monitor {
     }
 
     fn columns(&self) -> Vec<String> {
-        COLUMNS.iter().map(|s| s.to_string()).collect()
+        // Chaque ligne commence par son numéro : il faut un titre de plus que dans l'export CSV.
+        std::iter::once("N°").chain(COLUMNS).map(str::to_string).collect()
     }
 
     fn poll(&self, _cursor: u64, _filter: &str) -> Result<LivePoll, String> {
@@ -607,5 +608,12 @@ mod tests {
         // Les fils gardent des références aux données, pas au moniteur : l'abandon seul doit les arrêter.
         drop(monitor);
         assert!(!running.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn every_row_has_one_cell_per_column() {
+        let monitor = Monitor::start(Method::Tcp, vec!["127.0.0.1:9".into()], 443, Duration::from_millis(200)).unwrap();
+        let poll = monitor.poll(0, "").unwrap();
+        assert_eq!(monitor.columns().len(), poll.rows[0].len(), "titres et cellules alignés");
     }
 }

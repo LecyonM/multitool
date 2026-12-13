@@ -2,6 +2,12 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-13 (version 0.8.3)
+
+- **Ping continu : plus aucun décalage de l'interface** (signalé par l'utilisateur sur deux captures : les croix de l'historique qui s'allongent décalaient les colonnes). Le tableau prend la largeur de son contenu, **réserve d'avance la place des 30 marques de l'historique** et ses colonnes ne peuvent que s'élargir, jamais se rétrécir : un chiffre de plus (ex. 9 → 10 envois) ne bouge plus rien. La capture de paquets, dont le tableau garde la pleine largeur, n'est pas touchée.
+- **Correction (même écran)** : les titres étaient décalés d'une colonne par rapport aux valeurs (chaque ligne commence par son numéro, sans titre). Ajout du titre « N° ».
+- Vérifié : test unitaire (autant de titres que de cellules) ; essai de bout en bout `e2e_netpro` dans la vraie fenêtre : position de chaque colonne et hauteur du tableau identiques à 5 secondes d'intervalle, pendant que l'historique grandit ; `e2e_capture` inchangé ; `cargo fmt`, `cargo clippy` sans avertissement.
+
 ## 2026-12-13 (version 0.8.2)
 
 - **Nettoyeur de fichiers temporaires : dossiers `temp`, `%TEMP%` et `Recent` pris en compte** (demandé par l'utilisateur). Windows : `%TEMP%` (et `%TMP%` s'il désigne un autre dossier), `C:\Windows\Temp` et le nouveau dossier **Éléments récents** (`%APPDATA%\Microsoft\Windows\Recent`, les raccourcis des fichiers récents ; vos fichiers d'origine ne sont pas touchés). Ces dossiers apparaissent **toujours** dans la liste, même quand rien n'est assez ancien (ligne à 0 fichier, non cochée, avec la raison) : on voit qu'ils ont été analysés. Cause probable de l'impression qu'ils étaient ignorés : une ligne sans fichier de plus de 24 h était masquée, et `Recent` n'existait pas. Linux : `/tmp` reçoit le même traitement.
