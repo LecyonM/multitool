@@ -26,7 +26,7 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
   télécharger ou de repousser. Voir [Mises à jour](installation.md#mises-à-jour). La version installée est affichée à côté du nom en haut à gauche.
 - **Champ dossier** : bouton « Parcourir… » (boîte de dialogue du système) ; le dernier dossier choisi est mémorisé
   pour chaque utilitaire.
-- **Menu des utilitaires** : une liste déroulante par catégorie (Fichiers, Internet, Réseau, Système, Sécurité, Texte), chacune s'ouvre
+- **Menu des utilitaires** : une liste déroulante par catégorie (affichées en anglais, volontairement : Files, Internet, Network, System, Security, Text), chacune s'ouvre
   et se ferme indépendamment des autres ; l'état est mémorisé. La recherche ouvre les catégories qui contiennent des résultats.
 - **Menu Apparence** : une seule icône discrète en haut à droite regroupe les réglages ci-dessous (Échap ou un clic ailleurs referme le menu).
   - **Mode** : Automatique (suit le système), Clair ou Sombre.

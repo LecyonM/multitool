@@ -2,6 +2,11 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-14 (version 0.8.4)
+
+- **Menu de gauche : titres des familles en anglais** (demandé par l'utilisateur) : Network, Files, Internet, Security, System, Text. Seul l'affichage du menu change ; l'en-tête de chaque outil, la recherche, les données et le reste de l'interface restent en français. Table de correspondance `NAV_TITLES` dans `ui/js/app.js` (une nouvelle famille s'affiche telle quelle tant qu'elle n'y figure pas).
+- Vérifié : `e2e_disk` (contrôle des familles « Files / Network… » et absence de « Fichiers / Réseau » dans le menu), `e2e_design`. `e2e_full` échoue uniquement sur le scan d'un réseau privé inexistant, car le réseau de l'environnement de test accepte instantanément toute connexion : sans rapport avec ce changement.
+
 ## 2026-12-13 (version 0.8.3)
 
 - **Ping continu : plus aucun décalage de l'interface** (signalé par l'utilisateur sur deux captures : les croix de l'historique qui s'allongent décalaient les colonnes). Le tableau prend la largeur de son contenu, **réserve d'avance la place des 30 marques de l'historique** et ses colonnes ne peuvent que s'élargir, jamais se rétrécir : un chiffre de plus (ex. 9 → 10 envois) ne bouge plus rien. La capture de paquets, dont le tableau garde la pleine largeur, n'est pas touchée.

@@ -196,7 +196,7 @@
           onclick: () => toggleNavGroup(toggle, list, Boolean(query)),
         },
         h('span', { class: 'nav-chevron', 'aria-hidden': 'true' }),
-        h('span', { class: 'nav-group-name', text: category }),
+        h('span', { class: 'nav-group-name', text: navTitle(category), lang: 'en' }),
         h('span', { class: 'nav-count', text: String(items.length), title: `${items.length} utilitaire(s)` }),
       );
       els.nav.append(h('section', { class: 'nav-group' }, h('h2', { class: 'nav-group-title' }, toggle), list));
@@ -228,6 +228,10 @@
   }
 
   /** Déplie la catégorie d'un utilitaire choisi (par exemple depuis Ctrl+K) et mémorise ce choix. */
+  // Titres des familles du menu de gauche : affichés en anglais (volontaire), les données restent en français.
+  const NAV_TITLES = { Réseau: 'Network', Fichiers: 'Files', Internet: 'Internet', Sécurité: 'Security', Système: 'System', Texte: 'Text' };
+  const navTitle = (category) => NAV_TITLES[category] || category;
+
   function revealCategory(category) {
     const open =
       readNavOpen() ||
