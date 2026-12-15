@@ -57,7 +57,7 @@ La capture de paquets demande Npcap (Windows) ou libpcap et des droits sur la ca
 | Système | Fichier | À savoir |
 |---|---|---|
 | **Windows** | `Multitool_<version>_x64-setup.exe` | Sans droits administrateur. SmartScreen peut demander une confirmation (installateur non signé). |
-| **Linux** | `.deb`, `.rpm` ou `.AppImage` | Ubuntu 22.04, Debian 12 ou Fedora 36 et plus récents. |
+| **Linux** | `.deb`, `.rpm`, `.AppImage` ou **`sudo apt install multitool`** ([une commande](docs/installation.md#une-seule-commande-ubuntu-debian-linux-mint)) | Ubuntu 22.04, Debian 12 ou Fedora 36 et plus récents. |
 | **macOS** | `Multitool_<version>_universal.dmg` | Intel et Apple Silicon. Première ouverture à autoriser à la main (application non signée). |
 
 Les installeurs se téléchargent sur GitHub : onglet **Actions**, dernière exécution réussie, rubrique **Artifacts** (ou onglet **Releases** pour une version étiquetée).

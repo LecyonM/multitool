@@ -32,6 +32,41 @@ Les fichiers se récupèrent dans l'artefact `multitool-linux` (onglet *Actions*
 distribution au moins aussi récente (Ubuntu 22.04, Debian 12, Fedora 36 ou plus). L'application utilise WebKitGTK 4.1 pour
 l'affichage.
 
+### Une seule commande (Ubuntu, Debian, Linux Mint…)
+
+```bash
+curl -fsSL https://lecyonm.github.io/multitool/install.sh | sudo sh
+```
+
+Cette commande ajoute une fois pour toutes le dépôt APT signé de Multitool, puis installe le paquet. Ensuite, c'est le fonctionnement
+habituel : `sudo apt install multitool` pour (ré)installer, **`sudo apt update && sudo apt upgrade` pour les mises à jour**,
+`sudo apt remove multitool` pour désinstaller. Attention : APT distingue les majuscules, le nom du paquet est `multitool` en minuscules.
+Seule l'architecture 64 bits (amd64) est proposée. À la main, sans le script :
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://lecyonm.github.io/multitool/key.gpg -o /etc/apt/keyrings/multitool.gpg
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/multitool.gpg] https://lecyonm.github.io/multitool stable main" | sudo tee /etc/apt/sources.list.d/multitool.list
+sudo apt update && sudo apt install multitool
+```
+
+Les paquets du dépôt sont signés (clé GPG dédiée) : APT refuse tout ce qui ne correspond pas à la signature. Le dépôt est mis à jour
+automatiquement à chaque version publiée (les six dernières versions y restent disponibles).
+
+#### Mise en service du dépôt (pour le mainteneur, une seule fois)
+
+Le dépôt est construit par la CI (tâche « Dépôt APT ») et publié sur la branche `gh-pages`. Tant que le secret ci-dessous est absent,
+la tâche affiche un avertissement et ne publie rien.
+
+1. Créer une clé de signature **sans mot de passe** et l'exporter :
+   `gpg --batch --passphrase '' --quick-generate-key "Multitool APT" rsa4096 sign never`, puis
+   `gpg --armor --export-secret-keys "Multitool APT"` (texte à copier, à garder confidentiel).
+2. Sur GitHub : *Settings > Secrets and variables > Actions > New repository secret*, nom **`APT_GPG_PRIVATE_KEY`**, valeur : le texte exporté.
+3. Publier une version (étiquette `vX.Y.Z`) : la CI crée la branche `gh-pages`.
+4. *Settings > Pages* : source **Deploy from a branch**, branche **`gh-pages`**, dossier `/ (root)`.
+
+La construction du dépôt (`scripts/build-apt-repo.sh`) est testée en local avec `apt` réel : signature vérifiée, installation, version candidate.
+
 | Format | Pour quelles distributions | Installation |
 |---|---|---|
 | `.deb` | Ubuntu, Debian, Linux Mint… | `sudo apt install ./Multitool_<version>_amd64.deb` (apt installe les dépendances tout seul) |

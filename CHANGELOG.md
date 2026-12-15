@@ -2,6 +2,13 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-15 (outillage, sans nouvelle version de l'application)
+
+- **Installation Linux en une commande** (demandé par l'utilisateur) : dépôt APT signé publié sur GitHub Pages. `curl -fsSL https://lecyonm.github.io/multitool/install.sh | sudo sh` l'ajoute et installe Multitool ; ensuite `sudo apt install multitool` et `sudo apt update && sudo apt upgrade` pour les mises à jour. (Le nom APT est `multitool` en minuscules : APT distingue les majuscules, `Multitool` n'est pas possible.)
+  - `scripts/build-apt-repo.sh` : construit le dépôt (`pool/`, `Packages`, `Release`, `InRelease`, `Release.gpg`, clé publique) avec `dpkg-scanpackages` et `gpg` ; `docs/apt/install.sh` : script d'installation.
+  - `.github/workflows/build.yml` : nouvelle tâche `apt-repo` à chaque étiquette `v*` (six dernières versions), publication sur la branche `gh-pages`. Sans le secret `APT_GPG_PRIVATE_KEY`, elle avertit et ne publie rien.
+  - Vérifié en local avec `apt` réel : dépôt construit avec une clé jetable, signature `InRelease` valide, `install.sh` exécuté (clé, source, `apt-get update`, installation, version candidate correcte), puis nettoyage. **Non vérifié** : la tâche CI elle-même, la publication GitHub Pages et le contenu du vrai paquet `.deb` de Tauri (nom `multitool` relevé dans la documentation d'installation, version 0.5.0). **Reste à faire par le propriétaire** (clé GPG, secret, activation de Pages) : voir [Installation](docs/installation.md#mise-en-service-du-dépôt-pour-le-mainteneur-une-seule-fois).
+
 ## 2026-12-14 (version 0.8.4)
 
 - **Menu de gauche : titres des familles en anglais** (demandé par l'utilisateur) : Network, Files, Internet, Security, System, Text. Seul l'affichage du menu change ; l'en-tête de chaque outil, la recherche, les données et le reste de l'interface restent en français. Table de correspondance `NAV_TITLES` dans `ui/js/app.js` (une nouvelle famille s'affiche telle quelle tant qu'elle n'y figure pas).
