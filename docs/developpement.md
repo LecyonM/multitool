@@ -84,7 +84,9 @@ multitool/
 ├── docs/                       Documentation détaillée (installation, utilisation, outils, développement)
 ├── logos/                      12 propositions de logo (SVG et PNG) ; le n° 9 est utilisé
 ├── scripts/                    set-logo.mjs (changer de logo), installer-images.py (bandeaux)
-├── .github/workflows/build.yml Compilation Windows, Linux et macOS
+├── .github/workflows/build.yml Compilation Windows, Linux et macOS, dépôt APT (tâche `apt-repo`)
+├── scripts/build-apt-repo.sh   Construit et signe le dépôt APT (`sudo apt install multitool`)
+├── docs/apt/install.sh        Script d'installation publié sur GitHub Pages
 ├── CHANGELOG.md                Journal des modifications
 └── CLAUDE.md                   Rappel de la règle de mise à jour du README
 ```
