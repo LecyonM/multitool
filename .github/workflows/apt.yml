@@ -51,6 +51,8 @@ jobs:
           fi
           if ! gpg --batch --import key.bin 2>import.log || ! gpg --list-secret-keys --with-colons | grep -q '^sec'; then
             cat import.log
+            # Diagnostic sans rien révéler : taille et forme du secret (une clé base64 fait environ 3 000 à 8 000 caractères sur 1 ligne).
+            echo "Secret reçu : $(wc -c < key.raw) caractères, $(wc -l < key.raw) ligne(s), commence par un bloc PGP : $(grep -c 'BEGIN PGP' key.raw), contient des espaces : $(grep -c ' ' key.raw), contient 'gpg:' ou 'error' : $(grep -ci 'gpg:\|error\|no secret' key.raw)"
             echo "::error::Le secret APT_GPG_PRIVATE_KEY ne contient pas de clé PRIVÉE GPG lisible. Recréez-le avec « gpg --export-secret-keys \"Multitool APT\" | base64 -w0 » (voir docs/installation.md)."
             exit 1
           fi
