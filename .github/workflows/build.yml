@@ -137,7 +137,20 @@ jobs:
         if: steps.key.outputs.ok == 'true'
         run: |
           cp artifact/*.deb debs/
-          echo "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
+          # Deux formes acceptées : bloc PGP complet (--armor) ou, plus sûr au collage, une seule ligne
+          # base64 (gpg --export-secret-keys "Multitool APT" | base64 -w0).
+          printf '%s\n' "$APT_GPG_PRIVATE_KEY" | tr -d '\r' > key.raw
+          if ! grep -q 'BEGIN PGP PRIVATE KEY BLOCK' key.raw; then
+            base64 -d key.raw > key.bin 2>/dev/null || cp key.raw key.bin
+          else
+            cp key.raw key.bin
+          fi
+          if ! gpg --batch --import key.bin 2>import.log || ! gpg --list-secret-keys --with-colons | grep -q '^sec'; then
+            cat import.log
+            echo "::error::Le secret APT_GPG_PRIVATE_KEY ne contient pas de clé PRIVÉE GPG lisible. Recréez-le avec le texte complet de « gpg --armor --export-secret-keys \"Multitool APT\" », lignes BEGIN et END comprises (voir docs/installation.md)."
+            exit 1
+          fi
+          rm -f key.raw key.bin import.log
           fpr=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
           scripts/build-apt-repo.sh debs apt-site "$fpr"
 

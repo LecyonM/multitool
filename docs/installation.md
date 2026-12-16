@@ -58,9 +58,10 @@ automatiquement à chaque version publiée (les six dernières versions y resten
 Le dépôt est construit par la CI (tâche « Dépôt APT ») et publié sur la branche `gh-pages`. Tant que le secret ci-dessous est absent,
 la tâche affiche un avertissement et ne publie rien.
 
-1. Créer une clé de signature **sans mot de passe** et l'exporter :
+1. Créer une clé de signature **sans mot de passe** et l'exporter en **une seule ligne** (plus sûr au collage qu'un bloc de plusieurs lignes) :
    `gpg --batch --passphrase '' --quick-generate-key "Multitool APT" rsa4096 sign never`, puis
-   `gpg --armor --export-secret-keys "Multitool APT"` (texte à copier, à garder confidentiel).
+   `gpg --export-secret-keys "Multitool APT" | base64 -w0` (texte à copier, à garder confidentiel ; le bloc `gpg --armor --export-secret-keys`,
+   lignes BEGIN et END comprises, est aussi accepté).
 2. Sur GitHub : *Settings > Secrets and variables > Actions > New repository secret*, nom **`APT_GPG_PRIVATE_KEY`**, valeur : le texte exporté.
 3. Publier une version (étiquette `vX.Y.Z`) : la CI crée la branche `gh-pages`.
 4. *Settings > Pages* : source **Deploy from a branch**, branche **`gh-pages`**, dossier `/ (root)`.
