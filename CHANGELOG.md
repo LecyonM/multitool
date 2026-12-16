@@ -13,6 +13,10 @@ Une entrée par tâche ou modification, la plus récente en premier.
 
 - **Dépôt APT : échec de la tâche CI de la v0.8.4 diagnostiqué** : les compilations Windows, Linux et macOS étaient réussies ; seule la tâche « Dépôt APT » a échoué à l'import de la clé (`gpg: no valid OpenPGP data found`) : le secret `APT_GPG_PRIVATE_KEY` ne contenait pas une clé privée lisible (probablement un collage mal formé). La tâche accepte maintenant le bloc PGP complet **ou** une clé exportée en une ligne base64 (recommandé), et s'arrête avec un message explicite si le secret n'est pas une clé privée. Testé en local avec les deux formes et avec une clé publique (message d'erreur attendu).
 
+## 2026-12-16 (outillage, suite)
+
+- **Dépôt APT séparé des compilations** : la v0.8.4.1 n'a pas publié le dépôt car le job macOS n'a jamais obtenu de serveur (« The job was not acquired by Runner of type hosted… capacity constraints », annulé après 15 min, deux fois), et la tâche APT attendait *toutes* les compilations. Elle est maintenant un workflow à part, `.github/workflows/apt.yml` : déclenché à la fin de « Compilation » sur une étiquette `v*` **ou à la main** (Actions > Dépôt APT > Run workflow), et il prend les `.deb` dans les versions GitHub (six dernières). Plus besoin de republier pour l'obtenir. Non vérifié : l'exécution sur GitHub (validité YAML seulement).
+
 ## 2026-12-14 (version 0.8.4)
 
 - **Menu de gauche : titres des familles en anglais** (demandé par l'utilisateur) : Network, Files, Internet, Security, System, Text. Seul l'affichage du menu change ; l'en-tête de chaque outil, la recherche, les données et le reste de l'interface restent en français. Table de correspondance `NAV_TITLES` dans `ui/js/app.js` (une nouvelle famille s'affiche telle quelle tant qu'elle n'y figure pas).

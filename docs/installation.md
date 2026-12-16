@@ -55,7 +55,7 @@ automatiquement à chaque version publiée (les six dernières versions y resten
 
 #### Mise en service du dépôt (pour le mainteneur, une seule fois)
 
-Le dépôt est construit par la CI (tâche « Dépôt APT ») et publié sur la branche `gh-pages`. Tant que le secret ci-dessous est absent,
+Le dépôt est construit par la CI (workflow « Dépôt APT ») et publié sur la branche `gh-pages`. Tant que le secret ci-dessous est absent,
 la tâche affiche un avertissement et ne publie rien.
 
 1. Créer une clé de signature **sans mot de passe** et l'exporter en **une seule ligne** (plus sûr au collage qu'un bloc de plusieurs lignes) :
@@ -63,7 +63,7 @@ la tâche affiche un avertissement et ne publie rien.
    `gpg --export-secret-keys "Multitool APT" | base64 -w0` (texte à copier, à garder confidentiel ; le bloc `gpg --armor --export-secret-keys`,
    lignes BEGIN et END comprises, est aussi accepté).
 2. Sur GitHub : *Settings > Secrets and variables > Actions > New repository secret*, nom **`APT_GPG_PRIVATE_KEY`**, valeur : le texte exporté.
-3. Publier une version (étiquette `vX.Y.Z`) : la CI crée la branche `gh-pages`.
+3. Onglet **Actions** > workflow **Dépôt APT** > **Run workflow** (ou publier une version) : la CI crée la branche `gh-pages`. Ce workflow est séparé des compilations : une plateforme lente (macOS) ne le bloque pas.
 4. *Settings > Pages* : source **Deploy from a branch**, branche **`gh-pages`**, dossier `/ (root)`.
 
 La construction du dépôt (`scripts/build-apt-repo.sh`) est testée en local avec `apt` réel : signature vérifiée, installation, version candidate.
