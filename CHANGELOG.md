@@ -13,6 +13,10 @@ Une entrée par tâche ou modification, la plus récente en premier.
 
 - **Dépôt APT : échec de la tâche CI de la v0.8.4 diagnostiqué** : les compilations Windows, Linux et macOS étaient réussies ; seule la tâche « Dépôt APT » a échoué à l'import de la clé (`gpg: no valid OpenPGP data found`) : le secret `APT_GPG_PRIVATE_KEY` ne contenait pas une clé privée lisible (probablement un collage mal formé). La tâche accepte maintenant le bloc PGP complet **ou** une clé exportée en une ligne base64 (recommandé), et s'arrête avec un message explicite si le secret n'est pas une clé privée. Testé en local avec les deux formes et avec une clé publique (message d'erreur attendu).
 
+## 2026-12-17 (outillage)
+
+- **Dépôt APT en ligne** : le workflow « Dépôt APT » (lancé à la main) a réussi une fois le secret de clé corrigé ; la branche `gh-pages` contient le dépôt signé (`InRelease`, `Release.gpg`, `Packages`, `key.gpg`, `install.sh`) et les paquets des versions 0.6.2, 0.8.0, 0.8.1, 0.8.2 et 0.8.4. Le nom réel du paquet des `.deb` Tauri est confirmé : `multitool` (architecture amd64). Reste, côté propriétaire : activer GitHub Pages sur la branche `gh-pages`. L'accès au site `github.io` n'est pas possible depuis l'environnement de développement : l'installation réelle est à essayer sur une machine Ubuntu.
+
 ## 2026-12-16 (outillage, suite)
 
 - **Dépôt APT séparé des compilations** : la v0.8.4.1 n'a pas publié le dépôt car le job macOS n'a jamais obtenu de serveur (« The job was not acquired by Runner of type hosted… capacity constraints », annulé après 15 min, deux fois), et la tâche APT attendait *toutes* les compilations. Elle est maintenant un workflow à part, `.github/workflows/apt.yml` : déclenché à la fin de « Compilation » sur une étiquette `v*` **ou à la main** (Actions > Dépôt APT > Run workflow), et il prend les `.deb` dans les versions GitHub (six dernières). Plus besoin de republier pour l'obtenir. Non vérifié : l'exécution sur GitHub (validité YAML seulement).
