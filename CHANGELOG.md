@@ -2,6 +2,11 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-18 (v0.11.0)
+
+- **Taille de l'interface réglable** (demandé par l'utilisateur) : nouveau réglage « Taille du texte et des tableaux » dans le menu Apparence (85, 100, 115, 130 ou 150 %). La fenêtre ne change pas de taille : le texte, les champs, les tableaux, le tableau de bord, le menu de gauche et la fenêtre d'aide grossissent ou rétrécissent à l'intérieur (CSS `zoom`, variable `--ui-zoom`). Le menu de gauche s'élargit à moitié moins vite pour garder les noms lisibles. Raccourcis `Ctrl` + `+` / `-` / `0` (agrandir, réduire, revenir à 100 %). Choix mémorisé, avec les autres réglages d'apparence ; la barre du haut reste à taille fixe.
+- Vérifié : nouvelle suite e2e `e2e_scale` (14 contrôles : cinq tailles, rapport de taille réel 1,5 et 0,85, fenêtre inchangée, pas de défilement horizontal à 150 %, persistance après rechargement, raccourcis et plafonds, tableaux de résultats plus hauts, fenêtre d'aide contenue dans l'écran). Non vérifié : rendu sous WebView2 (Windows) ; `zoom` y est pris en charge (moteur Chromium), mais je n'ai pu tester que WebKitGTK.
+
 ## 2026-12-18 (v0.10.0)
 
 - **Tableau de bord de l'informaticien** (demandé par l'utilisateur) : l'application s'ouvre maintenant sur un tableau de bord en tuiles, au lieu de rouvrir le dernier outil. Contenu :

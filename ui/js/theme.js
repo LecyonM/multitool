@@ -7,6 +7,8 @@
   const THEMES = ['auto', 'light', 'dark'];
   // Styles (palette, police, décor) : voir css/designs.css. Chacun existe en clair et en sombre.
   const DESIGNS = ["classic", "terminal", "ambre", "nord", "blueprint", "solarise", "gruvbox", "tokyo", "synthwave", "cyber", "redteam", "noc", "carbon", "suisse", "papier", "monokai", "nocturne", "fluent"];
+  // Taille de l'interface en % (la fenêtre ne change pas : texte, champs et tableaux grossissent ou rétrécissent à l'intérieur).
+  const SCALES = [85, 100, 115, 130, 150];
   const root = document.documentElement;
 
   const media = (query) => (window.matchMedia ? window.matchMedia(query) : { matches: false });
@@ -34,6 +36,7 @@
     theme: THEMES.includes(saved.theme) ? saved.theme : 'auto',
     design: DESIGNS.includes(saved.design) ? saved.design : 'classic',
     // null = suivre le réglage du système.
+    scale: SCALES.includes(saved.scale) ? saved.scale : 100,
     contrast: typeof saved.contrast === 'boolean' ? saved.contrast : null,
   };
 
@@ -47,6 +50,25 @@
     },
     get design() {
       return prefs.design;
+    },
+    get scale() {
+      return prefs.scale;
+    },
+    get scales() {
+      return SCALES.slice();
+    },
+    setScale(value) {
+      const number = Number(value);
+      if (!SCALES.includes(number)) return;
+      prefs.scale = number;
+      write();
+      apply();
+    },
+    /** Plus grand (+1) ou plus petit (-1) ; 0 revient à 100 %. */
+    stepScale(direction) {
+      if (direction === 0) return api.setScale(100);
+      const at = SCALES.indexOf(prefs.scale) + direction;
+      if (at >= 0 && at < SCALES.length) api.setScale(SCALES[at]);
     },
     setDesign(value) {
       if (!DESIGNS.includes(value)) return;
@@ -72,6 +94,8 @@
     root.dataset.theme = dark ? 'dark' : 'light';
     root.dataset.contrast = api.contrast ? 'more' : 'normal';
     root.dataset.design = prefs.design;
+    root.dataset.scale = String(prefs.scale);
+    root.style.setProperty('--ui-zoom', String(prefs.scale / 100));
     document.dispatchEvent(new CustomEvent('themechange'));
   }
 

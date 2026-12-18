@@ -209,7 +209,8 @@ textarea {
 
 .app {
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
+  /* Le menu s'élargit à moitié moins vite que le texte : les noms d'outils restent lisibles sans voler la place du contenu. */
+  grid-template-columns: calc(272px * (1 + (var(--ui-zoom, 1) - 1) * 0.5)) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
 }
@@ -2201,4 +2202,19 @@ textarea {
 .panel-head {
   padding-bottom: 14px;
   border-bottom: var(--bw) solid var(--line);
+}
+
+/* ==========================================================================
+   Taille de l'interface (réglage « Taille du texte et des tableaux »)
+   La fenêtre reste fixe : le contenu du menu, de la page et de l'aide est agrandi ou réduit à l'intérieur.
+   ========================================================================== */
+
+.sidebar > *,
+.main > *,
+.help-card {
+  zoom: var(--ui-zoom, 1);
+}
+
+.help-card {
+  max-height: calc((100vh - 54px) / var(--ui-zoom, 1));
 }

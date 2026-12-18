@@ -30,6 +30,7 @@
     pdf: $('#export-pdf'),
     history: $('#history'),
     themeSelect: $('#theme-select'),
+    scaleSelect: $('#scale-select'),
     designSelect: $('#design-select'),
     contrast: $('#contrast-toggle'),
     helpButton: $('#help-button'),
@@ -1256,6 +1257,7 @@
   function syncThemeControls() {
     els.themeSelect.value = theme.theme;
     els.designSelect.value = theme.design;
+    els.scaleSelect.value = String(theme.scale);
     els.contrast.setAttribute('aria-pressed', String(theme.contrast));
   }
 
@@ -1328,6 +1330,7 @@
 
   async function init() {
     els.themeSelect.addEventListener('change', (event) => theme.setTheme(event.target.value));
+    els.scaleSelect.addEventListener('change', (event) => theme.setScale(event.target.value));
     els.designSelect.addEventListener('change', (event) => theme.setDesign(event.target.value));
     els.contrast.addEventListener('click', () => theme.setContrast(!theme.contrast));
     document.addEventListener('themechange', syncThemeControls);
@@ -1384,6 +1387,10 @@
         event.preventDefault();
         els.search.focus();
         els.search.select();
+      } else if (mod && (event.key === '+' || event.key === '=' || event.key === '-' || event.key === '0')) {
+        // Ctrl + / Ctrl - / Ctrl 0 : taille de l'interface, comme dans un navigateur.
+        event.preventDefault();
+        theme.stepScale(event.key === '0' ? 0 : event.key === '-' ? -1 : 1);
       } else if (mod && event.key === 'Enter' && els.form.contains(document.activeElement)) {
         event.preventDefault();
         els.form.requestSubmit();
