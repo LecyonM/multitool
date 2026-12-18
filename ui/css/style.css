@@ -1806,10 +1806,6 @@ textarea {
   border-bottom-color: var(--accent);
 }
 
-.dashboard {
-  max-width: 1180px;
-}
-
 .dashboard[hidden] {
   display: none;
 }

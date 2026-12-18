@@ -8,7 +8,7 @@
   // Styles (palette, police, décor) : voir css/designs.css. Chacun existe en clair et en sombre.
   const DESIGNS = ["classic", "terminal", "ambre", "nord", "blueprint", "solarise", "gruvbox", "tokyo", "synthwave", "cyber", "redteam", "noc", "carbon", "suisse", "papier", "monokai", "nocturne", "fluent"];
   // Taille de l'interface en % (la fenêtre ne change pas : texte, champs et tableaux grossissent ou rétrécissent à l'intérieur).
-  const SCALES = [85, 100, 115, 130, 150];
+  const SCALES = [75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125];
   const root = document.documentElement;
 
   const media = (query) => (window.matchMedia ? window.matchMedia(query) : { matches: false });
@@ -36,7 +36,8 @@
     theme: THEMES.includes(saved.theme) ? saved.theme : 'auto',
     design: DESIGNS.includes(saved.design) ? saved.design : 'classic',
     // null = suivre le réglage du système.
-    scale: SCALES.includes(saved.scale) ? saved.scale : 100,
+    // Une ancienne valeur hors liste (ex. 150) est ramenée à la taille permise la plus proche.
+    scale: typeof saved.scale === 'number' ? SCALES.reduce((best, s) => (Math.abs(s - saved.scale) < Math.abs(best - saved.scale) ? s : best), 100) : 100,
     contrast: typeof saved.contrast === 'boolean' ? saved.contrast : null,
   };
 

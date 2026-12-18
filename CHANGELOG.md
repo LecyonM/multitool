@@ -2,6 +2,12 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-18 (v0.11.1)
+
+- **Plage de zoom revue** (demandé par l'utilisateur) : de 75 % à 125 % par pas de 5 % (75, 80, … 100 par défaut, … 125). Avant : 85 à 150 % en cinq crans. Une ancienne valeur enregistrée (ex. 150 %) est ramenée à la taille permise la plus proche. `Ctrl` + `+` / `-` avancent de 5 % ; `Ctrl` + `0` revient à 100 %.
+- **Tableau de bord sur toute la largeur** (demandé, d'après une capture en 1920 px) : la limite de largeur de 1180 px laissait une grande zone vide à droite, qui changeait avec le zoom. Elle est supprimée : les tuiles occupent toute la place.
+- Vérifié (e2e_scale, 17 contrôles) : onze tailles, rapports de taille réels (1,25 et 0,75), plafond 125 % et plancher 75 %, ancienne valeur 150 → 125, tableau de bord collé au bord droit à 1900 px (écart 0), aide contenue dans l'écran.
+
 ## 2026-12-18 (v0.11.0)
 
 - **Taille de l'interface réglable** (demandé par l'utilisateur) : nouveau réglage « Taille du texte et des tableaux » dans le menu Apparence (85, 100, 115, 130 ou 150 %). La fenêtre ne change pas de taille : le texte, les champs, les tableaux, le tableau de bord, le menu de gauche et la fenêtre d'aide grossissent ou rétrécissent à l'intérieur (CSS `zoom`, variable `--ui-zoom`). Le menu de gauche s'élargit à moitié moins vite pour garder les noms lisibles. Raccourcis `Ctrl` + `+` / `-` / `0` (agrandir, réduire, revenir à 100 %). Choix mémorisé, avec les autres réglages d'apparence ; la barre du haut reste à taille fixe.
