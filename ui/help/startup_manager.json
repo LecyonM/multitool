@@ -1,0 +1,18 @@
+{
+ "intro": "Liste les programmes lancés à l'ouverture de votre session et les désactive ou les réactive. Rien n'est supprimé : chaque changement est réversible.",
+ "steps": [
+  "Cliquez sur « Exécuter » : la liste des programmes au démarrage s'affiche.",
+  "Cochez ceux que vous ne voulez plus lancer au démarrage.",
+  "Validez : ils sont désactivés mais restent dans la liste, vous pouvez les réactiver à tout moment."
+ ],
+ "example": {
+  "title": "Exemple : liste des programmes lancés au démarrage.",
+  "values": {},
+  "caption": "Chaque ligne indique le programme, son emplacement de démarrage et son état.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : liste des programmes lancés au démarrage."
+ },
+ "tips": [
+  "Désactiver un programme de démarrage ne le désinstalle pas.",
+  "Un programme inconnu au démarrage peut être contrôlé avec « Vérificateur de fichiers »."
+ ]
+}

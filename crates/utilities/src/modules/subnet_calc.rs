@@ -22,7 +22,7 @@ impl Utility for SubnetCalc {
             "Calculateur de sous-réseaux",
             "Réseau, masque, diffusion, plage d'adresses utilisables et nombre de machines d'un réseau IPv4 ou IPv6, avec découpage en sous-réseaux.",
             "Réseau",
-        )
+        ).order(160)
     }
 
     fn fields(&self) -> Vec<Field> {

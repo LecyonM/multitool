@@ -1,0 +1,21 @@
+{
+ "intro": "Contrôle la configuration de cette machine (pare-feu, antivirus, chiffrement, accès à distance, ports ouverts, mises à jour, persistance, secrets) et indique comment corriger chaque point faible. Lecture seule : rien n'est modifié.",
+ "steps": [
+  "Cochez « Afficher aussi les contrôles réussis » pour voir tout ce qui a été vérifié (facultatif).",
+  "Cliquez sur « Exécuter » : l'audit prend quelques dizaines de secondes.",
+  "Lisez d'abord les points critiques et élevés ; chaque ligne explique le risque et la correction.",
+  "Exportez le résultat en PDF pour le garder ou le transmettre."
+ ],
+ "example": {
+  "title": "Exemple : audit sans les contrôles réussis.",
+  "values": {
+   "show_ok": false
+  },
+  "caption": "Les points faibles sont classés par gravité, avec la marche à suivre pour chacun.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : audit sans les contrôles réussis."
+ },
+ "tips": [
+  "Corrigez en priorité ce qui est critique, puis relancez l'audit pour vérifier.",
+  "Sur Windows, certains contrôles sont plus complets avec les droits administrateur."
+ ]
+}

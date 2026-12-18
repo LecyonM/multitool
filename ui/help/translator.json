@@ -1,0 +1,23 @@
+{
+ "intro": "Traduit un texte entre plus de 60 langues (anglais, chinois, hindi, espagnol, arabe…). Nécessite internet.",
+ "steps": [
+  "Collez ou saisissez le texte à traduire.",
+  "Choisissez la langue d'origine (ou « Détecter la langue ») et la langue de destination.",
+  "Facultatif : saisissez une adresse e-mail pour relever la limite quotidienne gratuite.",
+  "Cliquez sur « Exécuter »."
+ ],
+ "example": {
+  "title": "Exemple : du français vers l'anglais.",
+  "values": {
+   "text": "Bonjour, comment allez-vous ?",
+   "from": "fr",
+   "to": "en"
+  },
+  "caption": "Capture du formulaire prêt à lancer. La traduction apparaît ensuite sous le formulaire, avec la langue détectée.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : du français vers l'anglais."
+ },
+ "tips": [
+  "Le texte est envoyé à un service de traduction en ligne : évitez les informations confidentielles.",
+  "Le résultat peut être exporté en PDF."
+ ]
+}

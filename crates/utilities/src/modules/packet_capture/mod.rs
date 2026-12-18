@@ -32,7 +32,7 @@ impl Utility for PacketCapture {
             "Capture de paquets en direct",
             "Écoute une interface réseau en direct, comme Wireshark : chaque paquet est décodé et expliqué en français (qui parle à qui, pour faire quoi). Filtre, synthèse, export .pcap.",
             "Réseau",
-        )
+        ).order(140)
         .live()
     }
 

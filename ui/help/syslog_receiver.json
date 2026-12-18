@@ -1,0 +1,21 @@
+{
+ "intro": "Reçoit en direct les journaux (syslog) des routeurs, pare-feu, serveurs et NAS du réseau, avec gravité, origine et filtre.",
+ "steps": [
+  "Choisissez le port d'écoute (514 par défaut ; un port au-dessus de 1024 évite les droits administrateur).",
+  "Cliquez sur « Démarrer l'écoute ».",
+  "Dans l'équipement à surveiller, configurez l'envoi syslog vers l'adresse IP de cette machine et ce port.",
+  "Les messages arrivent en direct ; filtrez-les par gravité ou par texte."
+ ],
+ "example": {
+  "title": "Exemple : écoute sur le port 5514.",
+  "values": {
+   "port": 5514
+  },
+  "caption": "Chaque message affiche l'heure, la machine d'origine, la gravité et le texte.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : écoute sur le port 5514."
+ },
+ "tips": [
+  "Autorisez ce port dans le pare-feu de cette machine.",
+  "UDP et TCP sont tous deux écoutés."
+ ]
+}

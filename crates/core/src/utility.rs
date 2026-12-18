@@ -20,12 +20,26 @@ pub struct UtilityInfo {
     /// (voir `LiveSession`).
     #[serde(default)]
     pub live: bool,
+    /// Place dans sa catégorie : plus petit = plus haut dans la liste (puis ordre alphabétique).
+    /// Sert à ranger les outils dans l'ordre où on s'en sert (ex. « Informations sur ma connexion » d'abord).
+    #[serde(default = "default_order")]
+    pub order: u16,
+}
+
+fn default_order() -> u16 {
+    500
 }
 
 impl UtilityInfo {
     /// Marque l'utilitaire comme « en direct ».
     pub fn live(mut self) -> Self {
         self.live = true;
+        self
+    }
+
+    /// Fixe la place de l'utilitaire dans sa catégorie (10, 20, 30… ; 500 par défaut).
+    pub fn order(mut self, order: u16) -> Self {
+        self.order = order;
         self
     }
 
@@ -36,6 +50,7 @@ impl UtilityInfo {
             description: description.into(),
             category: category.into(),
             live: false,
+            order: default_order(),
         }
     }
 }

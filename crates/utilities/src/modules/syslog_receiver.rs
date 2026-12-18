@@ -33,7 +33,7 @@ impl Utility for SyslogReceiver {
             "Récepteur syslog",
             "Reçoit en direct les journaux (syslog) des routeurs, pare-feu, serveurs et NAS du réseau, avec gravité, origine et filtre.",
             "Réseau",
-        )
+        ).order(150)
         .live()
     }
 

@@ -1,0 +1,20 @@
+{
+ "intro": "Analyse un fichier téléchargé ou venu d'une clé avant de l'ouvrir : vrai type, double extension, macros, scripts piégés, injections SQL, archives, signature. Rien n'est exécuté ni envoyé.",
+ "steps": [
+  "Choisissez le fichier à analyser avec le bouton « Parcourir ».",
+  "Cliquez sur « Exécuter » : le fichier est examiné sur cette machine.",
+  "Lisez le verdict et le détail des alertes : chaque point explique pourquoi il inquiète."
+ ],
+ "example": {
+  "title": "Exemple : un fichier qui se fait passer pour un PDF.",
+  "values": {
+   "path": "/tmp/demo/facture.pdf.exe"
+  },
+  "caption": "Un verdict clair, puis la liste des constats classés par gravité.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : un fichier qui se fait passer pour un PDF."
+ },
+ "tips": [
+  "Une double extension (facture.pdf.exe) est un classique des programmes déguisés.",
+  "L'analyse ne remplace pas un antivirus : elle repère des signes, pas tous les virus."
+ ]
+}

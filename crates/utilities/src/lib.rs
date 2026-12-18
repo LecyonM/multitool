@@ -27,6 +27,33 @@ mod tests {
         assert!(!registry().is_empty());
     }
 
+    /// Chaque outil doit avoir sa documentation (`ui/help/<id>.json`) et sa capture (`ui/help/img/<id>.png`),
+    /// sinon le bouton « ? » n'afficherait rien d'utile.
+    #[test]
+    fn every_utility_has_help_and_screenshot() {
+        let help = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/help");
+        for descriptor in registry().descriptors() {
+            let id = &descriptor.info.id;
+            let json = help.join(format!("{id}.json"));
+            let text = std::fs::read_to_string(&json)
+                .unwrap_or_else(|_| panic!("{id} : documentation manquante ({})", json.display()));
+            let doc: serde_json::Value = serde_json::from_str(&text)
+                .unwrap_or_else(|e| panic!("{id} : JSON invalide : {e}"));
+            assert!(
+                doc["intro"].as_str().is_some_and(|s| !s.trim().is_empty()),
+                "{id} : « intro » manquante"
+            );
+            assert!(
+                doc["steps"].as_array().is_some_and(|a| !a.is_empty()),
+                "{id} : « steps » manquantes"
+            );
+            assert!(
+                help.join("img").join(format!("{id}.png")).is_file(),
+                "{id} : capture ui/help/img/{id}.png manquante"
+            );
+        }
+    }
+
     #[test]
     fn every_utility_declares_valid_metadata() {
         for descriptor in registry().descriptors() {

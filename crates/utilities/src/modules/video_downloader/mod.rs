@@ -26,7 +26,7 @@ impl Utility for VideoDownloader {
             "Téléchargeur de vidéo",
             "Télécharge une vidéo à partir d'un lien internet : fichier direct ou page d'un site vidéo (avec yt-dlp).",
             "Internet",
-        )
+        ).order(30)
     }
 
     fn fields(&self) -> Vec<Field> {

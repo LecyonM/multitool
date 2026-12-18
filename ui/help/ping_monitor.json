@@ -1,0 +1,24 @@
+{
+ "intro": "Surveille en direct la perte et la latence de plusieurs cibles, ou de chaque saut vers une destination, pour trouver où une liaison se dégrade. Le tableau se met à jour tout seul.",
+ "steps": [
+  "Choisissez la méthode : « Connexion TCP » (sans droits particuliers), « Ping système (ICMP) » ou « Route » pour voir chaque saut.",
+  "Saisissez une ou plusieurs cibles (une par ligne ou séparées par des virgules ; une seule en mode route).",
+  "Réglez le port (méthode TCP) et l'intervalle entre deux mesures.",
+  "Cliquez sur « Démarrer l'écoute » ; « Arrêter » met la surveillance en pause et « Exporter .csv » enregistre les mesures."
+ ],
+ "example": {
+  "title": "Exemple : surveiller la machine locale en TCP.",
+  "values": {
+   "method": "tcp",
+   "targets": "127.0.0.1",
+   "port": 22,
+   "interval": 1
+  },
+  "caption": "Le tableau se remplit à chaque mesure ; la colonne Historique montre les dernières réponses.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : surveiller la machine locale en TCP."
+ },
+ "tips": [
+  "Pour un dépannage, mettez d'abord votre passerelle, puis un site internet : la perte apparaît au premier saut qui la subit.",
+  "Le mode ICMP peut demander des droits administrateur selon le système."
+ ]
+}

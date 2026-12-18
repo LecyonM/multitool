@@ -1,0 +1,22 @@
+{
+ "intro": "Premier outil à lancer quand on dépanne un réseau : il donne l'identité de votre connexion (carte réseau, adresse IP, passerelle, serveurs DNS, adresse publique). Ces informations servent ensuite de point de départ aux autres outils.",
+ "steps": [
+  "Cliquez sur « Exécuter » : la fiche s'affiche en quelques secondes.",
+  "Notez l'adresse IP de la machine, la passerelle (votre box ou routeur) et les serveurs DNS.",
+  "Réutilisez ces valeurs dans les autres outils : la passerelle dans « Traceroute » ou « Ping continu », le réseau (ex. 192.168.1.0/24) dans « Scanner de réseau », les DNS dans « Test DNS ».",
+  "Laissez la case de l'adresse publique cochée pour connaître l'adresse vue depuis internet (elle contacte le service api.ipify.org)."
+ ],
+ "example": {
+  "title": "Exemple : fiche de la connexion sans interroger internet.",
+  "values": {
+   "public_ip": false
+  },
+  "caption": "Les cartes réseau actives, la passerelle et les serveurs DNS de la machine.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : fiche de la connexion sans interroger internet."
+ },
+ "tips": [
+  "Décochez la case de l'adresse publique pour que rien ne sorte de la machine.",
+  "Plusieurs cartes (Wi-Fi, câble, VPN) peuvent apparaître : repérez celle qui a une passerelle.",
+  "Un résultat copiable en un clic grâce au bouton « Copier le résultat »."
+ ]
+}

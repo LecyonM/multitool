@@ -48,7 +48,7 @@ impl Utility for Translator {
             "Traducteur",
             "Traduit un texte entre plus de 60 langues (anglais, chinois, hindi, espagnol, arabe…). Nécessite internet.",
             "Texte",
-        )
+        ).order(10)
     }
 
     fn fields(&self) -> Vec<Field> {

@@ -33,7 +33,7 @@ impl Utility for EncodingToolbox {
             "Boîte à outils d'encodage",
             "Empreintes, Base64, hexadécimal, encodage d'URL, lecture d'un jeton JWT, empreinte d'une clé SSH et dates Unix. Calculé sur cette machine.",
             "Réseau",
-        )
+        ).order(170)
     }
 
     fn fields(&self) -> Vec<Field> {

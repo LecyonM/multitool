@@ -1,0 +1,23 @@
+{
+ "intro": "Écoute une interface réseau en direct, comme Wireshark : chaque paquet est décodé et expliqué en français (qui parle à qui, pour faire quoi). Filtre, synthèse et export .pcap.",
+ "steps": [
+  "Choisissez l'interface à écouter (celle qui porte votre adresse IP).",
+  "Facultatif : saisissez un filtre de capture (ex. « port 53 » ou « host 192.168.1.1 »).",
+  "Cliquez sur « Démarrer l'écoute » : les paquets défilent, un clic sur une ligne en détaille le contenu.",
+  "« Arrêter » fige la capture, « Exporter .pcap » l'enregistre pour Wireshark."
+ ],
+ "example": {
+  "title": "Exemple : écouter la boucle locale.",
+  "values": {
+   "interface": "lo",
+   "promisc": false,
+   "bpf": ""
+  },
+  "caption": "Chaque paquet est expliqué en français ; la synthèse résume les échanges.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : écouter la boucle locale."
+ },
+ "tips": [
+  "Sans filtre, le trafic est très abondant : filtrez dès le départ.",
+  "Sur certains systèmes, la capture demande des droits administrateur."
+ ]
+}

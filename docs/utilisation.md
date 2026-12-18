@@ -28,6 +28,9 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
   pour chaque utilitaire.
 - **Menu des utilitaires** : une liste déroulante par catégorie (affichées en anglais, volontairement : Files, Internet, Network, System, Security, Text), chacune s'ouvre
   et se ferme indépendamment des autres ; l'état est mémorisé. La recherche ouvre les catégories qui contiennent des résultats.
+- **Aide « ? »** : à droite du titre de chaque outil, l'icône « ? » ouvre une fenêtre avec le mode d'emploi, un exemple et une capture réelle.
+  Elle se ferme avec la croix, `Échap` ou un clic en dehors.
+- **Ordre des outils** : dans chaque catégorie, ils suivent un ordre de travail (ex. Réseau : « Informations sur ma connexion » d'abord, car ses résultats servent aux autres outils).
 - **Menu Apparence** : une seule icône discrète en haut à droite regroupe les réglages ci-dessous (Échap ou un clic ailleurs referme le menu).
   - **Mode** : Automatique (suit le système), Clair ou Sombre.
   - **Style** : 18 styles au choix (couleurs, police et décor) : Multitool (actuel), Terminal, Ambre, Nord, Blueprint, Solarisé, Gruvbox,

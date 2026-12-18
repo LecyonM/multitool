@@ -40,7 +40,7 @@ impl Utility for DnsLookup {
             "Requêtes DNS détaillées",
             "Interroge les enregistrements DNS d'un nom (A, AAAA, MX, TXT, NS, SOA, CAA, inverse) et compare plusieurs serveurs pour suivre une propagation.",
             "Réseau",
-        )
+        ).order(120)
     }
 
     fn fields(&self) -> Vec<Field> {

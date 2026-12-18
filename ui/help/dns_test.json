@@ -1,0 +1,23 @@
+{
+ "intro": "Compare la réponse et la rapidité de plusieurs serveurs DNS pour un même site. Pratique pour vérifier qu'un Pi-hole, une box ou un DNS public répondent bien et lequel est le plus rapide.",
+ "steps": [
+  "Saisissez le nom du site à résoudre (ex. wikipedia.org).",
+  "Facultatif : ajoutez un autre serveur DNS à tester (l'adresse de votre Pi-hole, par exemple).",
+  "Laissez « Inclure les serveurs DNS de cette machine » coché pour les comparer aux DNS publics.",
+  "Cliquez sur « Exécuter » : chaque serveur est interrogé et classé."
+ ],
+ "example": {
+  "title": "Exemple : comparer le serveur DNS interne 127.0.0.1 aux serveurs publics pour exemple.test.",
+  "values": {
+   "name": "exemple.test",
+   "custom": "127.0.0.1",
+   "system": false
+  },
+  "caption": "Chaque serveur répond avec les adresses trouvées et son temps de réponse.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : comparer le serveur DNS interne 127.0.0.1 aux serveurs publics pour exemple.test."
+ },
+ "tips": [
+  "Les adresses de vos DNS sont données par « Informations sur ma connexion ».",
+  "Un serveur qui ne répond pas ou donne une autre adresse que les autres mérite une vérification."
+ ]
+}

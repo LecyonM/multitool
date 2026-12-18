@@ -34,7 +34,7 @@ impl Utility for Duplicates {
             "Détecteur de doublons",
             "Trouve les fichiers strictement identiques dans un dossier et vous laisse supprimer les copies en trop.",
             "Fichiers",
-        )
+        ).order(20)
     }
 
     fn fields(&self) -> Vec<Field> {

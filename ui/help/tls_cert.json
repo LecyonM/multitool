@@ -1,0 +1,21 @@
+{
+ "intro": "Lit le certificat HTTPS (ou d'un autre service TLS) d'un serveur : validité, expiration, noms couverts, émetteur et chaîne complète.",
+ "steps": [
+  "Saisissez le nom du serveur et le port (443 pour un site web).",
+  "Cliquez sur « Exécuter ».",
+  "Vérifiez la date d'expiration et que le nom du site figure bien dans les noms couverts."
+ ],
+ "example": {
+  "title": "Exemple : lire le certificat d'un serveur de test.",
+  "values": {
+   "host": "127.0.0.1",
+   "port": 8443
+  },
+  "caption": "Validité, noms couverts, émetteur et chaîne de certification.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : lire le certificat d'un serveur de test."
+ },
+ "tips": [
+  "Un certificat qui expire bientôt s'affiche en avertissement.",
+  "D'autres ports (993 pour le courrier, 636 pour l'annuaire) fonctionnent aussi."
+ ]
+}

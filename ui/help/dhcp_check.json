@@ -1,0 +1,21 @@
+{
+ "intro": "Liste les serveurs DHCP qui répondent sur le réseau local et repère un serveur pirate ou en double (cause fréquente de pannes d'adresses).",
+ "steps": [
+  "Réglez la durée d'écoute (5 secondes par défaut).",
+  "Facultatif : indiquez les serveurs DHCP autorisés, séparés par des virgules, pour que tout autre serveur soit signalé.",
+  "Facultatif : indiquez l'adresse IPv4 de cette machine si plusieurs cartes réseau sont présentes.",
+  "Cliquez sur « Exécuter » : chaque serveur qui répond est listé avec l'adresse qu'il propose."
+ ],
+ "example": {
+  "title": "Exemple : écoute de 5 secondes.",
+  "values": {
+   "wait": 5
+  },
+  "caption": "Un résultat vide signifie qu'aucun serveur DHCP n'a répondu dans le délai.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : écoute de 5 secondes."
+ },
+ "tips": [
+  "Plus d'un serveur, ou un serveur inconnu, est le signe d'une box branchée en double ou d'un appareil pirate.",
+  "L'outil demande parfois des droits administrateur pour envoyer sa requête."
+ ]
+}

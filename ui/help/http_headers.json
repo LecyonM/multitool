@@ -1,0 +1,20 @@
+{
+ "intro": "Affiche les redirections et les en-têtes d'une adresse web, et signale les protections de sécurité absentes (HSTS, CSP, cookies…).",
+ "steps": [
+  "Saisissez l'adresse complète, avec http:// ou https://.",
+  "Cliquez sur « Exécuter » : la chaîne de redirections, puis les en-têtes de la réponse finale s'affichent.",
+  "Lisez les avertissements : chaque protection manquante est expliquée."
+ ],
+ "example": {
+  "title": "Exemple : analyser les en-têtes d'un serveur web de test (redirection vers /accueil).",
+  "values": {
+   "url": "http://127.0.0.1:8081/"
+  },
+  "caption": "Redirections, en-têtes de réponse et liste des protections de sécurité absentes.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : analyser les en-têtes d'un serveur web de test (redirection vers /accueil)."
+ },
+ "tips": [
+  "Vérifiez que l'adresse HTTP redirige bien vers HTTPS.",
+  "Un en-tête absent n'est pas toujours une faille : le texte indique pourquoi il compte."
+ ]
+}

@@ -85,7 +85,16 @@
       <section id="utility-panel" hidden>
         <header class="panel-head">
           <p id="utility-category" class="panel-category"></p>
-          <h1 id="utility-title" class="panel-title"></h1>
+          <div class="panel-title-row">
+            <h1 id="utility-title" class="panel-title"></h1>
+            <button type="button" id="help-button" class="help-button" aria-haspopup="dialog" aria-controls="help-dialog" aria-label="Aide : comment utiliser cet outil" title="Aide : comment utiliser cet outil">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M9.2 9.3a2.9 2.9 0 1 1 4.4 2.5c-.9.6-1.6 1.1-1.6 2.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                <circle cx="12" cy="17.2" r="1.15" fill="currentColor"/>
+              </svg>
+            </button>
+          </div>
           <p id="utility-description" class="panel-description"></p>
         </header>
 
@@ -113,6 +122,18 @@
       </section>
     </main>
   </div>
+
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
+    <article class="help-card">
+      <header class="help-head">
+        <h2 id="help-title" class="help-title"></h2>
+        <button type="button" id="help-close" class="help-close" aria-label="Fermer l'aide">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div id="help-body" class="help-body" tabindex="0"></div>
+    </article>
+  </dialog>
 
   <p id="announce" class="sr-only" role="status" aria-live="polite"></p>
 

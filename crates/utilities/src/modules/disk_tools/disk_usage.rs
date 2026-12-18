@@ -21,7 +21,7 @@ impl Utility for DiskUsage {
             "Analyseur d'espace disque",
             "Montre ce qui occupe la place dans un dossier ou un disque, du plus gros au plus petit, et permet de descendre dans les sous-dossiers.",
             "Fichiers",
-        )
+        ).order(10)
     }
 
     fn fields(&self) -> Vec<Field> {

@@ -39,7 +39,7 @@ impl Utility for PortScanner {
             "Scanner de ports",
             "Teste les ports TCP d'une machine (de quelques-uns aux 65 535) et liste ceux qui sont ouverts.",
             "Réseau",
-        )
+        ).order(100)
     }
 
     fn fields(&self) -> Vec<Field> {

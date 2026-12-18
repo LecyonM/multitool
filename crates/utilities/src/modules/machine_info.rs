@@ -17,7 +17,7 @@ impl Utility for MachineInfo {
             "Fiche de la machine",
             "Résume votre ordinateur : système, processeur, mémoire, disques et place libre, températures. Exportable en PDF.",
             "Système",
-        )
+        ).order(10)
     }
 
     fn fields(&self) -> Vec<Field> {

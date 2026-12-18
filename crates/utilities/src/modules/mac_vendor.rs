@@ -48,7 +48,7 @@ impl Utility for MacVendor {
             "Fabricant d'une adresse MAC",
             "Retrouve le constructeur d'une ou plusieurs adresses MAC (base IEEE intégrée, sans internet) et repère les adresses aléatoires.",
             "Réseau",
-        )
+        ).order(90)
     }
 
     fn fields(&self) -> Vec<Field> {

@@ -26,7 +26,7 @@ impl Utility for DhcpCheck {
             "Détecteur de serveurs DHCP",
             "Liste les serveurs DHCP qui répondent sur le réseau local et repère un serveur pirate ou en double.",
             "Réseau",
-        )
+        ).order(60)
     }
 
     fn fields(&self) -> Vec<Field> {

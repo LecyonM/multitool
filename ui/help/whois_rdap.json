@@ -1,0 +1,19 @@
+{
+ "intro": "Donne le propriétaire, le bureau d'enregistrement, les dates d'expiration et les serveurs de noms d'un domaine ; le réseau et l'organisme d'une adresse IP ou d'un numéro d'AS.",
+ "steps": [
+  "Saisissez un nom de domaine, une adresse IP ou un numéro d'AS (ex. AS13335).",
+  "Cliquez sur « Exécuter » : les informations publiques s'affichent."
+ ],
+ "example": {
+  "title": "Exemple : informations publiques sur un domaine.",
+  "values": {
+   "query": "wikipedia.org"
+  },
+  "caption": "Capture du formulaire prêt à lancer. Une fois la recherche terminée, les dates, le bureau d'enregistrement et les serveurs de noms s'affichent sous le formulaire.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : informations publiques sur un domaine."
+ },
+ "tips": [
+  "Beaucoup de données personnelles sont masquées par les registres : c'est normal.",
+  "Pour une adresse IP, vous obtenez le réseau et l'organisme qui la gère."
+ ]
+}

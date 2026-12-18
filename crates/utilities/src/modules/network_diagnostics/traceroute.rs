@@ -19,7 +19,7 @@ impl Utility for Traceroute {
             "Traceroute",
             "Affiche le chemin suivi par vos données jusqu'à un site ou une machine, saut par saut, avec les temps de réponse.",
             "Réseau",
-        )
+        ).order(50)
     }
 
     fn fields(&self) -> Vec<Field> {

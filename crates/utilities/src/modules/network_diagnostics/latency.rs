@@ -31,7 +31,7 @@ impl Utility for LatencyTest {
             "Test de latence et de débit",
             "Mesure le temps de réponse vers plusieurs serveurs (min, moyenne, max, instabilité, pertes) et, au choix, le débit de téléchargement.",
             "Réseau",
-        )
+        ).order(30)
     }
 
     fn fields(&self) -> Vec<Field> {

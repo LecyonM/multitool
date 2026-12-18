@@ -1,0 +1,24 @@
+{
+ "intro": "Interroge les enregistrements DNS d'un nom (A, AAAA, MX, TXT, NS, SOA, CAA, inverse) et peut comparer plusieurs serveurs pour suivre une propagation.",
+ "steps": [
+  "Saisissez le nom de domaine, ou une adresse IP pour le DNS inverse.",
+  "Choisissez le type d'enregistrement, ou « Tous les types courants ».",
+  "Facultatif : indiquez le serveur DNS à interroger.",
+  "Cochez la comparaison de serveurs publics pour vérifier que tous donnent la même réponse après un changement."
+ ],
+ "example": {
+  "title": "Exemple : tous les enregistrements courants d'un nom.",
+  "values": {
+   "name": "exemple.test",
+   "kind": "ALL",
+   "server": "127.0.0.1",
+   "compare": false
+  },
+  "caption": "Un tableau par type d'enregistrement, avec les valeurs et la durée de vie (TTL).",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : tous les enregistrements courants d'un nom."
+ },
+ "tips": [
+  "Après un changement de DNS, comparer plusieurs serveurs montre où la nouvelle valeur n'est pas encore arrivée.",
+  "Le TTL indique combien de temps une réponse peut rester en mémoire."
+ ]
+}

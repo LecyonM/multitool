@@ -56,7 +56,7 @@ impl Utility for TempCleaner {
             "Nettoyeur de fichiers temporaires",
             "Liste les fichiers temporaires et les caches qui prennent de la place, et supprime ceux que vous cochez.",
             "Fichiers",
-        )
+        ).order(30)
     }
 
     fn fields(&self) -> Vec<Field> {

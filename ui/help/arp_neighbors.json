@@ -1,0 +1,20 @@
+{
+ "intro": "Affiche la table ARP : adresse IP, adresse MAC et fabricant des machines voisines, et signale les adresses MAC en double (usurpation ARP possible).",
+ "steps": [
+  "Cliquez sur « Exécuter » : la table des voisins s'affiche.",
+  "Laissez cochée la détection des adresses aléatoires pour repérer les téléphones et machines virtuelles.",
+  "Cherchez une même adresse MAC associée à plusieurs adresses IP : c'est le signe d'une usurpation possible."
+ ],
+ "example": {
+  "title": "Exemple : table des voisins de cette machine.",
+  "values": {
+   "randomized": true
+  },
+  "caption": "La liste dépend des machines avec lesquelles vous avez récemment échangé.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : table des voisins de cette machine."
+ },
+ "tips": [
+  "Lancez d'abord « Scanner de réseau » pour remplir la table.",
+  "« Fabricant d'une adresse MAC » permet d'identifier une adresse précise."
+ ]
+}

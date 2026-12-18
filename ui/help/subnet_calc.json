@@ -1,0 +1,21 @@
+{
+ "intro": "Calcule réseau, masque, diffusion, plage d'adresses utilisables et nombre de machines d'un réseau IPv4 ou IPv6, avec découpage en sous-réseaux.",
+ "steps": [
+  "Saisissez une adresse avec son masque, par exemple 192.168.1.10/24.",
+  "Facultatif : indiquez la longueur de préfixe des sous-réseaux souhaités (ex. 26) pour découper le réseau.",
+  "Cliquez sur « Exécuter »."
+ ],
+ "example": {
+  "title": "Exemple : découper un /24 en quatre sous-réseaux /26.",
+  "values": {
+   "network": "192.168.1.0/24",
+   "split": 26
+  },
+  "caption": "Les informations du réseau, puis un tableau des sous-réseaux avec leurs plages.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : découper un /24 en quatre sous-réseaux /26."
+ },
+ "tips": [
+  "Le masque peut aussi s'écrire sous forme décimale (255.255.255.0).",
+  "Le calcul se fait sur cette machine, sans réseau."
+ ]
+}

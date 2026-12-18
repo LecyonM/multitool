@@ -1,0 +1,18 @@
+{
+ "intro": "Résume votre ordinateur : système, processeur, mémoire, disques et place libre, températures. Exportable en PDF.",
+ "steps": [
+  "Cliquez sur « Exécuter » : la fiche s'affiche.",
+  "Utilisez « Exporter en PDF » pour garder une fiche technique de la machine.",
+  "Servez-vous-en pour répondre vite à « quelle machine, combien de mémoire, quel disque ? » lors d'un dépannage."
+ ],
+ "example": {
+  "title": "Exemple : fiche de la machine actuelle.",
+  "values": {},
+  "caption": "Système, processeur, mémoire, disques avec espace libre et températures disponibles.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : fiche de la machine actuelle."
+ },
+ "tips": [
+  "Un disque presque plein se voit tout de suite ; poursuivez avec « Analyseur d'espace disque ».",
+  "Les températures ne sont pas disponibles sur toutes les machines."
+ ]
+}

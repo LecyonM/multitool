@@ -21,7 +21,7 @@ impl Utility for FileHash {
             "Vérificateur d'intégrité de fichier",
             "Calcule les empreintes SHA-256, SHA-1 et MD5 d'un fichier et vérifie qu'il correspond à l'empreinte publiée par le site de téléchargement.",
             "Fichiers",
-        )
+        ).order(40)
     }
 
     fn fields(&self) -> Vec<Field> {

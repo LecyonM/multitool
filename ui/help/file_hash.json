@@ -1,0 +1,21 @@
+{
+ "intro": "Calcule les empreintes SHA-256, SHA-1 et MD5 d'un fichier et vérifie qu'il correspond à l'empreinte publiée par le site de téléchargement.",
+ "steps": [
+  "Choisissez le fichier à vérifier.",
+  "Collez l'empreinte indiquée par le site de téléchargement (facultatif).",
+  "Cliquez sur « Exécuter » : si l'empreinte correspond, le fichier n'a pas été modifié ou corrompu."
+ ],
+ "example": {
+  "title": "Exemple : vérifier un fichier téléchargé avec son empreinte SHA-256.",
+  "values": {
+   "file": "/tmp/demo/installateur.bin",
+   "expected": "fd069d6705962dd57492d3610fba36013875393dfb2fa18896bb37ac9b5f5500"
+  },
+  "caption": "Les trois empreintes, et un verdict « correspond » ou « ne correspond pas ».",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : vérifier un fichier téléchargé avec son empreinte SHA-256."
+ },
+ "tips": [
+  "Une empreinte différente signifie un téléchargement incomplet ou un fichier modifié : ne l'ouvrez pas.",
+  "Les majuscules et les espaces n'ont pas d'importance dans l'empreinte collée."
+ ]
+}

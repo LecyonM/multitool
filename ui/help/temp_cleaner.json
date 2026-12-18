@@ -1,0 +1,21 @@
+{
+ "intro": "Liste les fichiers temporaires et les caches qui prennent de la place, et supprime ceux que vous cochez. Sous Windows : %TEMP%, Windows\\Temp, éléments récents, miniatures et caches des navigateurs.",
+ "steps": [
+  "Réglez l'âge minimum des fichiers à nettoyer (24 heures par défaut) : les fichiers plus récents sont ignorés.",
+  "Cliquez sur « Exécuter » : chaque emplacement s'affiche avec le nombre de fichiers et la place gagnée.",
+  "Cochez les emplacements à vider ; une fenêtre d'avertissement rappelle les précautions pour les dossiers sensibles.",
+  "Sous Windows, si un dossier protégé est concerné, l'outil propose de relancer Multitool en administrateur avant l'analyse."
+ ],
+ "example": {
+  "title": "Exemple : fichiers temporaires de plus de 24 heures.",
+  "values": {
+   "hours": 24
+  },
+  "caption": "Un tableau par emplacement, avec la place récupérable.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : fichiers temporaires de plus de 24 heures."
+ },
+ "tips": [
+  "Fermez vos navigateurs avant de vider leur cache.",
+  "La suppression est définitive : les fichiers ne passent pas par la corbeille."
+ ]
+}

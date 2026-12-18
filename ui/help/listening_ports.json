@@ -1,0 +1,21 @@
+{
+ "intro": "Liste les ports ouverts sur cette machine avec le programme qui les utilise, et indique lesquels sont joignables depuis le réseau.",
+ "steps": [
+  "Cliquez sur « Exécuter » : tous les ports en écoute s'affichent.",
+  "Cochez « Afficher aussi les connexions en cours » pour voir qui est connecté à quoi.",
+  "Utilisez le filtre pour retrouver un port, un programme ou un service."
+ ],
+ "example": {
+  "title": "Exemple : tous les ports en écoute de cette machine.",
+  "values": {
+   "established": false,
+   "filter": ""
+  },
+  "caption": "Chaque ligne indique le port, le programme et si le port est ouvert au réseau ou seulement à la machine.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : tous les ports en écoute de cette machine."
+ },
+ "tips": [
+  "Un port accessible depuis le réseau que vous ne reconnaissez pas mérite une vérification.",
+  "Complétez avec l'« Audit de sécurité »."
+ ]
+}

@@ -35,7 +35,7 @@ impl Utility for PingMonitor {
             "Ping continu et route (MTR)",
             "Surveille en direct la perte et la latence de plusieurs cibles, ou de chaque saut vers une destination, pour trouver où la liaison se dégrade.",
             "Réseau",
-        )
+        ).order(40)
         .live()
     }
 

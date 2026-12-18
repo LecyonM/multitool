@@ -43,7 +43,7 @@ impl Utility for FileScanner {
             "Vérificateur de fichiers",
             "Analyse un fichier téléchargé ou venu d'une clé avant de l'ouvrir : vrai type, double extension, macros, scripts piégés, injections SQL, archives, signature. Rien n'est exécuté ni envoyé.",
             "Sécurité",
-        )
+        ).order(20)
     }
 
     fn fields(&self) -> Vec<Field> {

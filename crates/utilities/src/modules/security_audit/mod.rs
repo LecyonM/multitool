@@ -81,7 +81,7 @@ impl Utility for SecurityAudit {
             "Audit de sécurité",
             "Contrôle la configuration de cette machine (pare-feu, antivirus, chiffrement, accès à distance, ports ouverts, mises à jour) et indique comment corriger chaque point faible. Lecture seule : rien n'est modifié.",
             "Sécurité",
-        )
+        ).order(10)
     }
 
     fn fields(&self) -> Vec<Field> {

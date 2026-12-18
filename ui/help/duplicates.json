@@ -1,0 +1,22 @@
+{
+ "intro": "Trouve les fichiers strictement identiques dans un dossier et vous laisse supprimer les copies en trop.",
+ "steps": [
+  "Choisissez le dossier à analyser.",
+  "Indiquez la taille minimale des fichiers à comparer : ignorer les petits fichiers accélère l'analyse.",
+  "Cliquez sur « Exécuter » : les groupes de doublons s'affichent.",
+  "Cochez les copies à supprimer (une au moins est conservée dans chaque groupe), puis confirmez."
+ ],
+ "example": {
+  "title": "Exemple : doublons dans un dossier de photos, fichiers de plus de 100 Ko.",
+  "values": {
+   "folder": "/tmp/demo/Photos",
+   "min_kb": 100
+  },
+  "caption": "Chaque groupe liste les copies identiques avec leur taille et leur emplacement.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : doublons dans un dossier de photos, fichiers de plus de 100 Ko."
+ },
+ "tips": [
+  "Les fichiers sont comparés par leur contenu, pas par leur nom.",
+  "La suppression est définitive : relisez la sélection avant de confirmer."
+ ]
+}

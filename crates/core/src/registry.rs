@@ -12,6 +12,24 @@ pub struct UtilityDescriptor {
     pub fields: Vec<Field>,
 }
 
+/// Ordre d'affichage des catégories dans le menu : du plus fondamental au plus occasionnel.
+/// Une catégorie absente de cette liste passe après, par ordre alphabétique.
+pub const CATEGORY_ORDER: [&str; 6] = [
+    "Réseau",
+    "Internet",
+    "Sécurité",
+    "Système",
+    "Fichiers",
+    "Texte",
+];
+
+fn category_rank(category: &str) -> usize {
+    CATEGORY_ORDER
+        .iter()
+        .position(|c| *c == category)
+        .unwrap_or(CATEGORY_ORDER.len())
+}
+
 /// Regroupe tous les utilitaires disponibles.
 #[derive(Default)]
 pub struct Registry {
@@ -53,7 +71,7 @@ impl Registry {
         self.utilities.is_empty()
     }
 
-    /// Liste triée par catégorie puis par nom.
+    /// Liste triée par catégorie (ordre de [`CATEGORY_ORDER`], les autres ensuite), puis par `order`, puis par nom.
     pub fn descriptors(&self) -> Vec<UtilityDescriptor> {
         let mut list: Vec<UtilityDescriptor> = self
             .utilities
@@ -64,7 +82,15 @@ impl Registry {
             })
             .collect();
         list.sort_by(|a, b| {
-            (&a.info.category, &a.info.name).cmp(&(&b.info.category, &b.info.name))
+            let key = |d: &UtilityDescriptor| {
+                (
+                    category_rank(&d.info.category),
+                    d.info.category.clone(),
+                    d.info.order,
+                    d.info.name.clone(),
+                )
+            };
+            key(a).cmp(&key(b))
         });
         list
     }
@@ -264,5 +290,46 @@ mod tests {
         let json = serde_json::to_value(registry.descriptors()).unwrap();
         assert_eq!(json[0]["id"], "echo");
         assert_eq!(json[0]["fields"][0]["kind"]["type"], "text");
+    }
+
+    struct Placed(UtilityInfo);
+
+    impl Utility for Placed {
+        fn info(&self) -> UtilityInfo {
+            self.0.clone()
+        }
+        fn fields(&self) -> Vec<Field> {
+            Vec::new()
+        }
+        fn run(&self, _input: &Input) -> Result<Output, UtilityError> {
+            Ok(Output::text(""))
+        }
+    }
+
+    #[test]
+    fn descriptors_follow_category_order_then_order_then_name() {
+        let mut registry = Registry::new();
+        for (id, category, order) in [
+            ("z_late", "Réseau", 500),
+            ("b_second", "Réseau", 20),
+            ("a_first", "Réseau", 10),
+            ("text", "Texte", 10),
+            ("files", "Fichiers", 10),
+            ("odd", "Zèbre", 10),
+            ("web", "Internet", 10),
+        ] {
+            registry.register(Box::new(Placed(
+                UtilityInfo::new(id, id, "", category).order(order),
+            )));
+        }
+        let ids: Vec<String> = registry
+            .descriptors()
+            .into_iter()
+            .map(|d| d.info.id)
+            .collect();
+        assert_eq!(
+            ids,
+            ["a_first", "b_second", "z_late", "web", "files", "text", "odd"]
+        );
     }
 }

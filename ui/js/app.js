@@ -30,6 +30,11 @@
     themeSelect: $('#theme-select'),
     designSelect: $('#design-select'),
     contrast: $('#contrast-toggle'),
+    helpButton: $('#help-button'),
+    helpDialog: $('#help-dialog'),
+    helpTitle: $('#help-title'),
+    helpBody: $('#help-body'),
+    helpClose: $('#help-close'),
     settingsToggle: $('#settings-toggle'),
     settingsMenu: $('#settings-menu'),
     announce: $('#announce'),
@@ -228,6 +233,88 @@
   }
 
   /** Déplie la catégorie d'un utilitaire choisi (par exemple depuis Ctrl+K) et mémorise ce choix. */
+  // ---------- Aide de l'outil : fenêtre modale avec fondu ----------
+  const helpCache = new Map();
+
+  async function loadHelp(id) {
+    if (helpCache.has(id)) return helpCache.get(id);
+    let doc = null;
+    try {
+      const response = await fetch(`help/${encodeURIComponent(id)}.json`);
+      if (response.ok) doc = await response.json();
+    } catch {
+      doc = null;
+    }
+    helpCache.set(id, doc);
+    return doc;
+  }
+
+  function section(title, ...nodes) {
+    return [h('h3', { text: title }), ...nodes];
+  }
+
+  function renderHelp(utility, doc) {
+    const body = els.helpBody;
+    body.replaceChildren();
+    if (!doc) {
+      body.append(h('p', { class: 'help-missing', text: "Pas encore d'aide écrite pour cet outil." }));
+      return;
+    }
+    const labelOf = (fieldId) => (utility.fields.find((f) => f.id === fieldId) || {}).label || fieldId;
+    body.append(h('p', { text: doc.intro }));
+    if (doc.steps && doc.steps.length) {
+      body.append(...section("Comment s'en servir", h('ol', {}, ...doc.steps.map((text) => h('li', { text })))));
+    }
+    if (doc.example) {
+      const rows = Object.entries(doc.example.values || {}).map(([key, value]) =>
+        h('tr', {}, h('th', { scope: 'row', text: labelOf(key) }), h('td', { text: String(value) })),
+      );
+      const nodes = [];
+      if (doc.example.title) nodes.push(h('p', { text: doc.example.title }));
+      if (rows.length) nodes.push(h('table', { class: 'help-values' }, h('tbody', {}, ...rows)));
+      nodes.push(
+        h('img', {
+          class: 'help-shot',
+          src: `help/img/${encodeURIComponent(utility.id)}.png`,
+          alt: doc.example.alt || `Capture d'écran de l'outil ${utility.name} avec l'exemple ci-dessus`,
+          loading: 'lazy',
+        }),
+      );
+      if (doc.example.caption) nodes.push(h('p', { class: 'help-caption', text: doc.example.caption }));
+      body.append(...section('Exemple', ...nodes));
+    }
+    if (doc.tips && doc.tips.length) {
+      body.append(...section('Bon à savoir', h('ul', {}, ...doc.tips.map((text) => h('li', { text })))));
+    }
+  }
+
+  let helpReturnFocus = null;
+
+  async function openHelp() {
+    const utility = current();
+    if (!utility || els.helpDialog.open) return;
+    helpReturnFocus = document.activeElement;
+    els.helpTitle.textContent = `Aide : ${utility.name.trim()}`;
+    renderHelp(utility, await loadHelp(utility.id));
+    els.helpBody.scrollTop = 0;
+    els.helpDialog.showModal();
+    // Le navigateur doit peindre l'état « fermé » une fois avant que la classe lance la transition.
+    requestAnimationFrame(() => requestAnimationFrame(() => els.helpDialog.classList.add('is-open')));
+    els.helpClose.focus();
+  }
+
+  function closeHelp() {
+    if (!els.helpDialog.open) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    els.helpDialog.classList.remove('is-open');
+    const finish = () => {
+      if (els.helpDialog.open) els.helpDialog.close();
+      if (helpReturnFocus && helpReturnFocus.focus) helpReturnFocus.focus();
+    };
+    if (reduced) finish();
+    else setTimeout(finish, 280);
+  }
+
   // Titres des familles du menu de gauche : affichés en anglais (volontaire), les données restent en français.
   const NAV_TITLES = { Réseau: 'Network', Fichiers: 'Files', Internet: 'Internet', Sécurité: 'Security', Système: 'System', Texte: 'Text' };
   const navTitle = (category) => NAV_TITLES[category] || category;
@@ -1216,6 +1303,17 @@
     els.contrast.addEventListener('click', () => theme.setContrast(!theme.contrast));
     document.addEventListener('themechange', syncThemeControls);
     syncThemeControls();
+
+    // Aide : bouton « ? », croix, Échap et clic sur le fond ferment avec un fondu.
+    els.helpButton.addEventListener('click', openHelp);
+    els.helpClose.addEventListener('click', closeHelp);
+    els.helpDialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeHelp();
+    });
+    els.helpDialog.addEventListener('click', (event) => {
+      if (event.target === els.helpDialog) closeHelp(); // clic sur le fond, hors de la carte
+    });
 
     // Menu « Apparence » : un seul bouton discret qui regroupe mode, style et contraste.
     const setSettingsOpen = (open, { focusButton = false } = {}) => {

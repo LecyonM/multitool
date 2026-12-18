@@ -1,0 +1,22 @@
+{
+ "intro": "Allume à distance un ordinateur du réseau local à partir de son adresse MAC en envoyant un « paquet magique ».",
+ "steps": [
+  "Saisissez l'adresse MAC de l'ordinateur à allumer.",
+  "Gardez l'adresse de diffusion et le port 9 par défaut, sauf besoin particulier.",
+  "Cliquez sur « Exécuter » : le paquet est envoyé."
+ ],
+ "example": {
+  "title": "Exemple : réveiller l'ordinateur d'adresse MAC 00:1A:2B:3C:4D:5E.",
+  "values": {
+   "mac": "00:1A:2B:3C:4D:5E",
+   "broadcast": "255.255.255.255",
+   "port": 9
+  },
+  "caption": "L'outil confirme l'envoi, pas le démarrage de la machine.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : réveiller l'ordinateur d'adresse MAC 00:1A:2B:3C:4D:5E."
+ },
+ "tips": [
+  "Le Wake-on-LAN doit être activé dans le BIOS et dans la carte réseau de l'ordinateur à réveiller.",
+  "Il fonctionne sur le réseau local, pas à travers internet."
+ ]
+}

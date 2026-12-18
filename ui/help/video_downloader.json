@@ -1,0 +1,23 @@
+{
+ "intro": "Télécharge une vidéo à partir d'un lien internet : fichier direct ou page d'un site vidéo (avec yt-dlp).",
+ "steps": [
+  "Collez le lien de la vidéo.",
+  "Choisissez le dossier de destination.",
+  "Pour un site vidéo, choisissez la qualité maximale souhaitée.",
+  "Cliquez sur « Exécuter » : la progression s'affiche, puis l'emplacement du fichier."
+ ],
+ "example": {
+  "title": "Exemple : télécharger un fichier vidéo direct.",
+  "values": {
+   "url": "http://127.0.0.1:8765/exemple.mp4",
+   "folder": "/tmp/demo/Videos",
+   "quality": "best"
+  },
+  "caption": "Une barre de progression, puis le nom et l'emplacement du fichier enregistré.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : télécharger un fichier vidéo direct."
+ },
+ "tips": [
+  "Pour les sites vidéo, le programme yt-dlp doit être installé (le premier lancement l'indique).",
+  "Ne téléchargez que des contenus que vous avez le droit de copier."
+ ]
+}

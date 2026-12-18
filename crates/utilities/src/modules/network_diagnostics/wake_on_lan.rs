@@ -14,7 +14,7 @@ impl Utility for WakeOnLan {
             "Wake-on-LAN",
             "Allume à distance un ordinateur du réseau local à partir de son adresse MAC.",
             "Réseau",
-        )
+        ).order(130)
     }
 
     fn fields(&self) -> Vec<Field> {

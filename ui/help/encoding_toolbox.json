@@ -1,0 +1,21 @@
+{
+ "intro": "Boîte à outils de poche : empreintes de texte, Base64, hexadécimal, encodage d'URL, lecture d'un jeton JWT, empreinte d'une clé SSH et dates Unix. Tout est calculé sur cette machine.",
+ "steps": [
+  "Choisissez l'opération dans la liste.",
+  "Collez le texte à traiter.",
+  "Cliquez sur « Exécuter » et copiez le résultat."
+ ],
+ "example": {
+  "title": "Exemple : encoder un texte en Base64.",
+  "values": {
+   "action": "b64_encode",
+   "text": "bonjour le monde"
+  },
+  "caption": "Le résultat s'affiche sous le formulaire, prêt à être copié.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : encoder un texte en Base64."
+ },
+ "tips": [
+  "La lecture d'un jeton JWT n'en vérifie pas la signature : elle montre seulement son contenu.",
+  "Rien ne sort de la machine : vous pouvez coller des données sensibles."
+ ]
+}

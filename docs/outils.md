@@ -2,6 +2,8 @@
 
 Pour chaque outil : ce qu'il fait, ses limites et ce qui a été vérifié (ou non) pendant le développement. Retour à l'[accueil](../README.md).
 
+**Aide intégrée** : chaque outil a une icône « ? » à côté de son titre (mode d'emploi, exemple, capture réelle). Les captures viennent de l'application sous Linux avec des données de démonstration et des serveurs locaux : les valeurs sont illustratives. **Ordre** : dans chaque catégorie, les outils suivent un ordre de travail, « Informations sur ma connexion » en tête de Réseau.
+
 **Sommaire**
 
 - [Téléchargeur de vidéo](#téléchargeur-de-vidéo)

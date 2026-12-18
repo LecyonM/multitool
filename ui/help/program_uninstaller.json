@@ -1,0 +1,22 @@
+{
+ "intro": "Désinstalle un programme, puis cherche et supprime ce qu'il a laissé sur la machine (fichiers, dossiers, entrées de registre), comme Revo Uninstaller.",
+ "steps": [
+  "Choisissez « Choisir un programme installé », puis filtrez la liste avec le nom si besoin.",
+  "Sélectionnez le programme et lancez la désinstallation avec son propre désinstalleur.",
+  "L'outil cherche les restes ; relisez la liste et cochez ce que vous voulez supprimer.",
+  "Pour un programme déjà désinstallé, choisissez « Chercher les restes d'un programme déjà désinstallé » et saisissez son nom."
+ ],
+ "example": {
+  "title": "Exemple : liste des programmes installés (programmes d'exemple).",
+  "values": {
+   "mode": "installed",
+   "name": ""
+  },
+  "caption": "Capture réalisée avec des programmes d'exemple, pour ne montrer aucun logiciel réel.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : liste des programmes installés (programmes d'exemple)."
+ },
+ "tips": [
+  "Rien n'est supprimé sans votre confirmation, et seuls les restes qui portent le nom du programme sont proposés.",
+  "Cet outil n'existe que sous Windows."
+ ]
+}

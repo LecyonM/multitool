@@ -30,7 +30,7 @@
 
 ## Fonctionnalités
 
-- **Trente et un outils** regroupés par famille, avec recherche rapide (`Ctrl+K`).
+- **Trente et un outils** regroupés par famille, avec recherche rapide (`Ctrl+K`) et une aide illustrée (« ? ») sur chaque page.
 - **Capture réseau en direct**, façon Wireshark, avec traduction de chaque paquet en français (qui parle à qui, pour faire quoi).
 - **Mise à jour en un clic** : au lancement, le logiciel compare sa version à la dernière publiée sur GitHub ; « Mettre à jour maintenant » télécharge l'installateur, vérifie son intégrité, l'installe et relance le logiciel (gratuit, rien ne se fait sans votre clic).
 - **Interface accessible** : 18 styles au choix en clair et en sombre, mode contraste élevé, navigation complète au clavier.

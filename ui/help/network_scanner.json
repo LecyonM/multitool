@@ -1,0 +1,22 @@
+{
+ "intro": "Détecte les machines allumées sur un réseau (ping, connexions TCP, table ARP), à la manière de « nmap -sn ». Utile pour faire l'inventaire d'un réseau local.",
+ "steps": [
+  "Saisissez le réseau à scanner, par exemple 192.168.1.0/24 (obtenez-le avec « Informations sur ma connexion »).",
+  "Laissez cochée la recherche des noms de machines pour un résultat plus lisible (c'est plus lent).",
+  "Pour scanner hors de votre réseau local, cochez la confirmation : n'analysez que ce que vous avez le droit d'analyser.",
+  "Cliquez sur « Exécuter » : les machines trouvées s'affichent avec leur adresse, leur nom et leur fabricant."
+ ],
+ "example": {
+  "title": "Exemple : scanner la machine locale.",
+  "values": {
+   "target": "127.0.0.1",
+   "names": false
+  },
+  "caption": "Une ligne par machine détectée, avec adresse IP, nom et méthode de détection.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : scanner la machine locale."
+ },
+ "tips": [
+  "Une machine qui bloque le ping peut échapper à l'analyse : le scan complète avec TCP et ARP.",
+  "Poursuivez avec « Scanner de ports » sur une machine intéressante."
+ ]
+}

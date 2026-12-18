@@ -38,7 +38,7 @@ impl Utility for NetworkScanner {
             "Scanner de réseau",
             "Détecte les machines allumées sur un réseau (ping, connexions TCP, table ARP), comme « nmap -sn 192.168.1.0/24 ».",
             "Réseau",
-        )
+        ).order(70)
     }
 
     fn fields(&self) -> Vec<Field> {

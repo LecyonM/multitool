@@ -1,0 +1,20 @@
+{
+ "intro": "Montre ce qui occupe la place dans un dossier ou un disque, du plus gros au plus petit, et permet de descendre dans les sous-dossiers.",
+ "steps": [
+  "Choisissez le dossier ou le disque à analyser avec « Parcourir ».",
+  "Cliquez sur « Exécuter » : les dossiers et fichiers sont classés par taille.",
+  "Cliquez sur un dossier pour descendre dedans et trouver ce qui pèse le plus."
+ ],
+ "example": {
+  "title": "Exemple : analyser un dossier de projets.",
+  "values": {
+   "folder": "/tmp/demo/Projets"
+  },
+  "caption": "Des barres proportionnelles montrent la part de chaque élément.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : analyser un dossier de projets."
+ },
+ "tips": [
+  "Analysez le disque entier pour trouver les gros dossiers, puis descendez.",
+  "Rien n'est supprimé par cet outil."
+ ]
+}

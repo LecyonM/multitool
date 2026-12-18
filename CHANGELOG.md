@@ -2,6 +2,15 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-18 (v0.9.0)
+
+- **Aide intégrée à chaque outil** (demandé par l'utilisateur) : une icône « ? » à côté du titre de chaque outil ouvre une fenêtre devant le logiciel (apparition en fondu, fermeture par ×, Échap ou clic à côté ; le focus revient au bouton). Elle contient : à quoi sert l'outil, les étapes d'utilisation, un exemple (valeurs saisies + **capture réelle de l'application**) et des conseils. Contenu dans `ui/help/<id>.json` et `ui/help/img/<id>.png` pour les 31 outils. Le fondu est coupé si le système demande moins d'animations.
+  - Les captures ont été prises dans l'application réelle (Linux, sans internet) avec des données de démonstration et de petits serveurs locaux (web, TLS, DNS) : les valeurs affichées (adresses, temps) sont donc illustratives. Whois / RDAP et Traducteur sont montrés sans résultat (internet requis). Le désinstalleur (Windows) est montré avec des programmes fictifs.
+  - `src-tauri/tauri.conf.json` : la politique de sécurité (CSP) autorise `fetch` vers les fichiers de l'application (`connect-src 'self'`), nécessaire pour lire les fichiers d'aide.
+  - Nouveau test `every_utility_has_help_and_screenshot` : un outil sans documentation ou sans capture fait échouer `cargo test`.
+- **Ordre logique des outils** (demandé par l'utilisateur) : dans chaque catégorie, les outils suivent un ordre de travail (`UtilityInfo::order`, 500 par défaut) ; « Informations sur ma connexion » est le premier de la liste. Catégories : Réseau, Internet, Sécurité, Système, Fichiers, Texte. Réseau : connexion, DNS, latence, ping continu, traceroute, DHCP, scanner de réseau, ARP, fabricant MAC, ports, ports en écoute, requêtes DNS, Wake-on-LAN, capture, syslog, sous-réseaux, encodage.
+- Vérifié : e2e de la fenêtre d'aide (ouverture, fondu, focus, fermeture ×/Échap/arrière-plan, aide complète pour les 30 outils présents sur Linux, lisibilité dans les 18 styles × contraste normal/élevé).
+
 ## 2026-12-15 (outillage, sans nouvelle version de l'application)
 
 - **Installation Linux en une commande** (demandé par l'utilisateur) : dépôt APT signé publié sur GitHub Pages. `curl -fsSL https://lecyonm.github.io/multitool/install.sh | sudo sh` l'ajoute et installe Multitool ; ensuite `sudo apt install multitool` et `sudo apt update && sudo apt upgrade` pour les mises à jour. (Le nom APT est `multitool` en minuscules : APT distingue les majuscules, `Multitool` n'est pas possible.)

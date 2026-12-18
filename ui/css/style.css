@@ -1579,3 +1579,178 @@ textarea {
     outline: 2px solid Highlight;
   }
 }
+
+
+/* ---------- Aide de chaque outil : bouton « ? » et fenêtre en fondu ---------- */
+.panel-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.help-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  color: var(--accent, var(--ink));
+  border: var(--bw) solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.help-button:hover {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.help-dialog {
+  width: min(860px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: calc(var(--bw) + 1px) solid var(--field-line);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  /* Fondu : on part de transparent, la classe .is-open ramène à l'opacité pleine. */
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+.help-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.help-dialog.is-open {
+  opacity: 1;
+  transform: none;
+}
+
+.help-dialog.is-open::backdrop {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-dialog,
+  .help-dialog::backdrop {
+    transition: none;
+  }
+}
+
+.help-card {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 54px);
+}
+
+.help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: var(--bw) solid var(--line);
+}
+
+.help-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.help-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.help-close:hover {
+  background: var(--bg);
+}
+
+.help-body {
+  padding: 18px 22px 24px;
+  overflow-y: auto;
+  line-height: 1.55;
+}
+
+.help-body h3 {
+  margin: 22px 0 8px;
+  font-size: 1.05rem;
+}
+
+.help-body h3:first-child {
+  margin-top: 0;
+}
+
+.help-body p {
+  margin: 0 0 10px;
+}
+
+.help-body ol,
+.help-body ul {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+.help-body li + li {
+  margin-top: 6px;
+}
+
+.help-values {
+  width: 100%;
+  margin: 0 0 12px;
+  border-collapse: collapse;
+}
+
+.help-values th,
+.help-values td {
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+  border: var(--bw) solid var(--line);
+}
+
+.help-values th {
+  width: 40%;
+  font-weight: 600;
+}
+
+.help-values td {
+  font-family: var(--mono, ui-monospace, monospace);
+  overflow-wrap: anywhere;
+}
+
+.help-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0 6px;
+  border: calc(var(--bw) + 1px) solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.help-caption {
+  margin: 0 0 6px;
+  font-size: 0.92em;
+  color: var(--ink-soft);
+}
+
+.help-missing {
+  color: var(--ink-soft);
+}

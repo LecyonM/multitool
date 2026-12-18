@@ -28,7 +28,7 @@ impl Utility for DnsTest {
             "Test DNS",
             "Compare la réponse et la vitesse de plusieurs serveurs DNS pour un nom de site (utile pour vérifier un Pi-hole ou une box).",
             "Réseau",
-        )
+        ).order(20)
     }
 
     fn fields(&self) -> Vec<Field> {

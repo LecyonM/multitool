@@ -1,0 +1,20 @@
+{
+ "intro": "Retrouve le constructeur d'une ou plusieurs adresses MAC grâce à une base IEEE intégrée (aucune connexion internet) et repère les adresses aléatoires.",
+ "steps": [
+  "Collez une ou plusieurs adresses MAC (une par ligne ou séparées par des espaces).",
+  "Tous les formats courants sont acceptés : 00:1A:2B:3C:4D:5E, 00-1A-2B-3C-4D-5E, 001A.2B3C.4D5E.",
+  "Cliquez sur « Exécuter » : le fabricant s'affiche pour chaque adresse."
+ ],
+ "example": {
+  "title": "Exemple : trois adresses d'appareils différents.",
+  "values": {
+   "macs": "3C:22:FB:12:34:56\nB8:27:EB:AA:BB:CC\nDA:A1:19:00:11:22"
+  },
+  "caption": "Le constructeur est indiqué, ainsi que la mention « aléatoire » pour les adresses privées des téléphones.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : trois adresses d'appareils différents."
+ },
+ "tips": [
+  "Une adresse « aléatoire » est normale sur un téléphone récent : l'appareil protège sa vie privée.",
+  "Les adresses de votre réseau se trouvent avec « Voisins réseau (table ARP) »."
+ ]
+}

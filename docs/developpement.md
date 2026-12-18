@@ -75,6 +75,7 @@ multitool/
 │   ├── icons/                  Icônes générées depuis le logo (Windows, macOS, Linux)
 │   └── installer/              Bandeaux de l'assistant d'installation Windows
 ├── ui/                         Interface graphique (aucune étape de build)
+│   ├── help/                   Aide « ? » : <id>.json + img/<id>.png pour chaque outil
 │   ├── index.html
 │   ├── css/style.css           Structure et thèmes de base (clair / sombre / contraste élevé)
 │   ├── css/designs.css         Les 18 styles (généré, ne pas modifier à la main)
@@ -164,6 +165,20 @@ pub fn register(registry: &mut Registry) {
     registry.register(Box::new(Doubleur));
 }
 ```
+
+4. Ajouter sa **place** dans la catégorie avec `.order(n)` (ex. `UtilityInfo::new(…).order(25)` ; 500 par défaut, tri : catégorie, `order`, nom).
+5. Écrire son **aide** (obligatoire, `cargo test` échoue sinon) : `ui/help/<id>.json` et une capture `ui/help/img/<id>.png`.
+
+```json
+{
+  "intro": "À quoi sert l'outil.",
+  "steps": ["Première étape.", "Deuxième étape."],
+  "example": { "title": "Exemple : …", "values": { "<id du champ>": "valeur" }, "caption": "Ce que montre la capture." },
+  "tips": ["Conseil ou limite."]
+}
+```
+
+Les clés de `values` sont des identifiants de champs (affichés avec leur libellé). La capture est prise dans l'application, panneau de l'outil après l'exemple.
 
 Un fichier peut enregistrer plusieurs utilitaires (plusieurs appels à `registry.register`).
 Un utilitaire plus gros peut vivre dans un dossier `modules/mon_utilitaire/mod.rs`.
