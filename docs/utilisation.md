@@ -6,6 +6,7 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
 
 ## Interface et modes d'affichage
 
+- **Tableau de bord** (écran d'accueil, aussi via « Tableau de bord » en haut du menu, le logo ou le fil d'Ariane d'un outil) : tuiles processeur, mémoire, réseau, activité et disques mises à jour toutes les 2 secondes ; **Alertes** (disque ou mémoire presque pleins, audit avec points graves, certificat non fiable, fichier suspect, mise à jour) ; **Derniers résultats** des outils lancés depuis l'ouverture ; raccourcis. Les résultats et alertes d'outils sont gardés pour la session en cours seulement.
 - **Liste à gauche**, regroupée par catégorie, avec recherche (`Ctrl+K`, `Échap` pour vider).
 - **Formulaire à gauche du contenu, afficheur de résultat à droite**, avec un bouton « Copier le résultat ».
   `Ctrl+Entrée` lance l'utilitaire depuis n'importe quel champ.

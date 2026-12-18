@@ -286,6 +286,16 @@ fn explain_error(stderr: &str, code: Option<i32>) -> String {
         Some(text) if text.to_lowercase().contains("ffmpeg") => format!(
             "yt-dlp a besoin de ffmpeg pour cette vidéo. Installez ffmpeg (Windows : « winget install ffmpeg »), puis réessayez. Détail : {text}"
         ),
+        // Le site a changé sa façon de servir les vidéos : une version récente de yt-dlp suffit souvent.
+        Some(text)
+            if text.contains("No video formats found")
+                || text.contains("latest version")
+                || text.contains("Unable to extract") =>
+        {
+            format!(
+                "yt-dlp n'arrive plus à lire ce site, ce qui arrive quand le site change : mettez yt-dlp à jour (Windows : « yt-dlp -U » ou « winget upgrade yt-dlp » ; macOS : « brew upgrade yt-dlp » ; Linux : « pip install -U yt-dlp »), puis réessayez. Si l'erreur persiste après la mise à jour, le site n'est pas (ou plus) pris en charge. Détail : {text}"
+            )
+        }
         Some(text) => format!("yt-dlp n'a pas pu télécharger cette vidéo : {text}"),
         None => match code {
             Some(code) => format!("yt-dlp s'est arrêté avec le code {code}."),
@@ -453,6 +463,8 @@ mod tests {
     fn explains_ytdlp_errors() {
         assert!(explain_error("ERROR: Unsupported URL: x", Some(1)).contains("prise en charge"));
         assert!(explain_error("ERROR: ffmpeg not found", Some(1)).contains("ffmpeg"));
+        let outdated = explain_error("ERROR: [XNXX] abc: No video formats found!; please report this issue", Some(1));
+        assert!(outdated.contains("mettez yt-dlp à jour") && outdated.contains("No video formats found"));
         assert!(explain_error("WARNING: x\nERROR: Video unavailable", Some(1))
             .contains("Video unavailable"));
         assert!(explain_error("", Some(3)).contains("code 3"));

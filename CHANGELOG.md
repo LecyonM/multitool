@@ -2,6 +2,19 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-18 (v0.10.0)
+
+- **Tableau de bord de l'informaticien** (demandé par l'utilisateur) : l'application s'ouvre maintenant sur un tableau de bord en tuiles, au lieu de rouvrir le dernier outil. Contenu :
+  - **État de la machine en direct** (relevé toutes les 2 s, en pause quand la fenêtre est cachée) : processeur (jauge + courbe des 2 dernières minutes), mémoire, débit réseau reçu / émis, durée d'activité, disques et place libre.
+  - **Alertes** : disque ≥ 90 % (critique dès 97 %), mémoire ≥ 90 %, processeur saturé plusieurs relevés de suite, machine allumée depuis plus de 30 jours, mise à jour de Multitool disponible, et verdicts des outils lancés pendant la session (audit de sécurité avec points graves, certificat TLS non fiable, fichier analysé suspect). Chaque alerte renvoie vers l'outil concerné.
+  - **Derniers résultats** de chaque outil lancé (clic : retour à l'outil et à son résultat) et **raccourcis** vers le premier outil de chaque famille. Sans résultat, un lien mène à « Informations sur ma connexion ».
+  - Les états ne reposent jamais sur la couleur seule (texte « presque plein », badges, jauge hachurée en contraste élevé).
+- **Mise en page des outils reprise** : fil d'Ariane « Tableau de bord / Famille », formulaire en carte comme les tuiles, entrée « Tableau de bord » en haut du menu (le logo y ramène aussi). Les 18 styles, le mode clair / sombre et le contraste élevé s'appliquent aux tuiles (toutes les couleurs passent par les variables).
+- Nouvelle commande interne `machine_status` (`crates/utilities/src/status.rs`, `StatusMonitor`, via `sysinfo`) ; nouveau fichier `ui/js/dashboard.js`.
+- **Téléchargeur de vidéo** : quand yt-dlp échoue avec « No video formats found » / « Unable to extract » (site qui a changé), l'erreur explique maintenant qu'il faut mettre yt-dlp à jour et comment (constat à partir d'une capture de l'utilisateur sous Windows).
+- Captures d'aide (« ? ») refaites avec la nouvelle mise en page.
+- Vérifié : nouvelle suite e2e du tableau de bord (27 contrôles : tuiles, relevés qui se renouvellent, liens, résultats, alerte d'audit, pas de défilement horizontal à 1320 / 1000 / 780 px), absence de débordement dans les 18 styles × 4 modes, et toutes les suites e2e existantes. **Non vérifié** : les relevés sous Windows / macOS (la bibliothèque `sysinfo` est la même, mais je n'ai pu l'exécuter que sous Linux ; ce bac à sable signale d'ailleurs ses disques virtuels presque pleins, ce qui a servi de test réel des alertes).
+
 ## 2026-12-18 (v0.9.0)
 
 - **Aide intégrée à chaque outil** (demandé par l'utilisateur) : une icône « ? » à côté du titre de chaque outil ouvre une fenêtre devant le logiciel (apparition en fondu, fermeture par ×, Échap ou clic à côté ; le focus revient au bouton). Elle contient : à quoi sert l'outil, les étapes d'utilisation, un exemple (valeurs saisies + **capture réelle de l'application**) et des conseils. Contenu dans `ui/help/<id>.json` et `ui/help/img/<id>.png` pour les 31 outils. Le fondu est coupé si le système demande moins d'animations.

@@ -76,6 +76,7 @@ multitool/
 │   └── installer/              Bandeaux de l'assistant d'installation Windows
 ├── ui/                         Interface graphique (aucune étape de build)
 │   ├── help/                   Aide « ? » : <id>.json + img/<id>.png pour chaque outil
+│   ├── js/dashboard.js         Tableau de bord d'accueil (tuiles, alertes) ; les relevés viennent de la commande `machine_status`
 │   ├── index.html
 │   ├── css/style.css           Structure et thèmes de base (clair / sombre / contraste élevé)
 │   ├── css/designs.css         Les 18 styles (généré, ne pas modifier à la main)

@@ -6,6 +6,9 @@
 
 use multitool_core::Registry;
 
+mod status;
+pub use status::{DiskStatus, MachineStatus, StatusMonitor};
+
 mod modules {
     include!(concat!(env!("OUT_DIR"), "/modules_generated.rs"));
 }

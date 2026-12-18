@@ -21,6 +21,8 @@ struct AppState {
     /// Sessions « en direct » ouvertes (capture de paquets…), par identifiant.
     live: Mutex<HashMap<String, Arc<dyn LiveSession>>>,
     next_live: AtomicU64,
+    /// Relevés de l'état de la machine (tableau de bord) : garde le relevé précédent pour les débits.
+    status: Mutex<multitool_utilities::StatusMonitor>,
 }
 
 impl AppState {
@@ -312,6 +314,18 @@ async fn export_pdf(
     .map_err(|err| format!("Tâche interrompue : {err}"))?
 }
 
+/// État de la machine en direct pour le tableau de bord (processeur, mémoire, disques, réseau).
+#[tauri::command]
+async fn machine_status(
+    state: State<'_, AppState>,
+) -> Result<multitool_utilities::MachineStatus, String> {
+    state
+        .status
+        .lock()
+        .map(|mut monitor| monitor.sample())
+        .map_err(|_| "État interne verrouillé".to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -319,9 +333,11 @@ fn main() {
             registry: Arc::new(multitool_utilities::registry()),
             live: Mutex::new(HashMap::new()),
             next_live: AtomicU64::new(1),
+            status: Mutex::new(multitool_utilities::StatusMonitor::new()),
         })
         .invoke_handler(tauri::generate_handler![
             list_utilities,
+            machine_status,
             check_update,
             install_update,
             open_update_page,

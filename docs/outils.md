@@ -4,6 +4,8 @@ Pour chaque outil : ce qu'il fait, ses limites et ce qui a été vérifié (ou n
 
 **Aide intégrée** : chaque outil a une icône « ? » à côté de son titre (mode d'emploi, exemple, capture réelle). Les captures viennent de l'application sous Linux avec des données de démonstration et des serveurs locaux : les valeurs sont illustratives. **Ordre** : dans chaque catégorie, les outils suivent un ordre de travail, « Informations sur ma connexion » en tête de Réseau.
 
+**Tableau de bord** : l'accueil lit l'état de la machine avec `sysinfo` (`crates/utilities/src/status.rs`) et réutilise les résultats des outils lancés ; ses seuils d'alerte (disque 90 / 97 %, mémoire 90 %, processeur 90 % sur 5 relevés, 30 jours d'activité) sont des constantes en tête de `ui/js/dashboard.js`.
+
 **Sommaire**
 
 - [Téléchargeur de vidéo](#téléchargeur-de-vidéo)

@@ -1754,3 +1754,451 @@ textarea {
 .help-missing {
   color: var(--ink-soft);
 }
+
+/* ==========================================================================
+   Tableau de bord (accueil) : tuiles
+   Tout passe par les variables des styles : les 18 styles et le contraste élevé s'appliquent sans règle à part.
+   ========================================================================== */
+
+.home-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 14px 4px;
+  padding: 9px 12px;
+  background: transparent;
+  border: var(--bw) solid transparent;
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-link:hover {
+  background: var(--accent-wash);
+}
+
+.home-link[aria-current="true"] {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+:root[data-contrast="more"] .home-link[aria-current="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.crumb {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-bottom: var(--bw) solid var(--line);
+  color: var(--ink-soft);
+  font: inherit;
+  cursor: pointer;
+}
+
+.crumb:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.dashboard {
+  max-width: 1180px;
+}
+
+.dashboard[hidden] {
+  display: none;
+}
+
+.dash-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.dash-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-spacing);
+  text-shadow: var(--glow);
+  line-height: 1.2;
+}
+
+.dash-subtitle {
+  margin-top: 4px;
+  color: var(--ink-soft);
+}
+
+.dash-live {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.dash-live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: dash-pulse 2s ease-in-out infinite;
+}
+
+.dash-live.is-stale .dash-live-dot {
+  background: var(--danger);
+  animation: none;
+}
+
+@keyframes dash-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (min-width: 1180px) {
+  .dash-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .tile-alerts,
+  .tile-results {
+    grid-column: span 2;
+  }
+
+  .tile-wide {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 1179px) {
+  .tile-alerts,
+  .tile-results,
+  .tile-wide,
+  .tile-shortcuts {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .main {
+    padding: 20px 16px 32px;
+  }
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+  background: var(--surface);
+  border: var(--bw) solid var(--line);
+  border-radius: calc(var(--radius) * 1.5);
+}
+
+.tile-title {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.metric {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.metric-value {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-spacing);
+  line-height: 1.1;
+  text-shadow: var(--glow);
+  overflow-wrap: anywhere;
+}
+
+.metric-unit {
+  color: var(--ink-soft);
+  font-size: 16px;
+}
+
+.tile-note {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.tile-empty {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  color: var(--ink-soft);
+}
+
+/* Jauge à segments : vide = contour, plein = segments pleins ; l'état est aussi écrit en toutes lettres. */
+.meter {
+  position: relative;
+  height: 12px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 9px);
+  border-radius: 2px;
+}
+
+.meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 9px);
+  border-radius: 2px;
+  transition: width 0.6s ease;
+}
+
+.meter.is-warn .meter-fill {
+  background: repeating-linear-gradient(90deg, var(--danger) 0 6px, transparent 6px 9px);
+}
+
+.meter.is-crit .meter-fill {
+  background: var(--danger);
+}
+
+:root[data-contrast="more"] .meter {
+  background: none;
+  border: var(--bw) solid var(--line);
+  height: 16px;
+}
+
+:root[data-contrast="more"] .meter-fill {
+  background: var(--accent);
+  inset: 0 auto 0 0;
+}
+
+:root[data-contrast="more"] .meter.is-warn .meter-fill,
+:root[data-contrast="more"] .meter.is-crit .meter-fill {
+  background: repeating-linear-gradient(135deg, var(--danger) 0 4px, var(--surface) 4px 7px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meter-fill {
+    transition: none;
+  }
+
+  .dash-live-dot {
+    animation: none;
+  }
+}
+
+.spark {
+  display: block;
+  width: 100%;
+  height: 34px;
+}
+
+.spark-line {
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.rates {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rate-label {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.rate-value {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: var(--display-weight);
+}
+
+.tile-link {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-bottom: var(--bw) solid var(--accent);
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tile-link:hover {
+  background: var(--accent-wash);
+}
+
+:root[data-contrast="more"] .tile-link {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.disk-list,
+.alert-list,
+.result-list,
+.shortcut-list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.disk {
+  display: grid;
+  gap: 6px;
+}
+
+.disk-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.disk-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.disk-free,
+.disk-note {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.flag {
+  color: var(--danger);
+}
+
+.alert {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding-left: 10px;
+  border-left: calc(var(--bw) + 3px) solid var(--line);
+}
+
+.alert.is-critical {
+  border-left-color: var(--danger);
+}
+
+.alert.is-warning {
+  border-left-color: var(--accent);
+}
+
+.alert-badge {
+  min-width: 7.5em;
+  padding: 2px 8px;
+  border: var(--bw) solid currentColor;
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.alert.is-critical .alert-badge {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--surface);
+}
+
+.alert-title {
+  font-weight: 600;
+}
+
+.alert-detail {
+  margin: 2px 0 4px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.result-item,
+.shortcut {
+  display: grid;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 8px 10px;
+  background: transparent;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.result-item {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.result-item:hover,
+.shortcut:hover {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+}
+
+.result-name,
+.shortcut-name {
+  font-weight: 600;
+}
+
+.result-when,
+.shortcut-cat {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.result-sum {
+  grid-column: 1 / -1;
+  color: var(--ink-soft);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shortcut-list {
+  gap: 8px;
+}
+
+.shortcut {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Écran d'un outil : le formulaire devient une carte, comme les tuiles de l'accueil. */
+.workspace > .form {
+  padding: 18px 20px 20px;
+  background: var(--surface);
+  border: var(--bw) solid var(--line);
+  border-radius: calc(var(--radius) * 1.5);
+}
+
+.panel-head {
+  padding-bottom: 14px;
+  border-bottom: var(--bw) solid var(--line);
+}

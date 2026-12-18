@@ -16,6 +16,8 @@
     empty: $('#empty-state'),
     panel: $('#utility-panel'),
     category: $('#utility-category'),
+    main: $('#main'),
+    homeLink: $('#home-link'),
     title: $('#utility-title'),
     description: $('#utility-description'),
     form: $('#utility-form'),
@@ -40,7 +42,6 @@
     announce: $('#announce'),
   };
 
-  const LAST_KEY = 'multitool.last';
   const COPY_LABEL = 'Copier le résultat';
   const PDF_LABEL = 'Exporter en PDF';
   const FOLDERS_KEY = 'multitool.folders';
@@ -583,14 +584,39 @@
     if (!state.running || state.runningId !== utility.id) showOutput(entry.output, entry);
   }
 
+  /** Écran d'accueil : le tableau de bord (état de la machine, alertes, derniers résultats). */
+  function showHome({ focus = true } = {}) {
+    saveValues();
+    const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
+    if (leaving) leaving.detach();
+    state.selectedId = null;
+    els.panel.hidden = true;
+    els.empty.hidden = false;
+    els.homeLink.setAttribute('aria-current', 'true');
+    renderNav();
+    window.MultitoolDashboard.show();
+    if (focus) els.main.focus();
+  }
+
+  /** Dernier résultat de chaque outil lancé pendant cette session, le plus récent en premier. */
+  function latestResults() {
+    const list = [];
+    for (const [id, session] of state.sessions) {
+      const entry = session.history[0];
+      if (entry) list.push({ id, name: entry.name, at: entry.at, output: entry.output });
+    }
+    return list.sort((a, b) => b.at - a.at);
+  }
+
   function selectUtility(id, { focus = true } = {}) {
     const utility = state.utilities.find((u) => u.id === id);
     if (!utility) return;
+    window.MultitoolDashboard.hide();
+    els.homeLink.removeAttribute('aria-current');
     saveValues();
     const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
     if (leaving && state.selectedId !== id) leaving.detach();
     state.selectedId = id;
-    store.set(LAST_KEY, id);
     revealCategory(utility.category);
     renderNav();
 
@@ -1012,6 +1038,7 @@
       session.history.unshift(entry);
       session.history.length = Math.min(session.history.length, HISTORY_LIMIT);
       session.shown = entry;
+      window.MultitoolDashboard.refresh();
     } else {
       session.error = outcome.error;
     }
@@ -1245,6 +1272,8 @@
     try {
       const info = await invoke('check_update');
       if (!info) return;
+      state.update = info;
+      window.MultitoolDashboard.refresh();
       $('#update-title').textContent = `La version ${info.version} est disponible (vous avez la ${info.current}).`;
       const notes = $('#update-notes');
       notes.textContent = info.notes;
@@ -1333,6 +1362,10 @@
       }
     });
 
+    els.homeLink.addEventListener('click', () => showHome());
+    $('#back-home').addEventListener('click', () => showHome());
+    $('.brand').addEventListener('click', () => showHome());
+
     els.search.addEventListener('input', renderNav);
     els.search.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && els.search.value) {
@@ -1357,9 +1390,18 @@
       }
     });
 
+    window.MultitoolDashboard.configure({
+      invoke,
+      utilities: () => state.utilities,
+      results: latestResults,
+      open: (id) => selectUtility(id),
+      update: () => state.update || null,
+    });
+
     if (!invoke) {
       showBanner('Aperçu hors application : lancez « npm run dev » pour utiliser les utilitaires.');
       renderNav();
+      showHome({ focus: false });
       return;
     }
 
@@ -1374,9 +1416,7 @@
       showBanner(`Impossible de charger les utilitaires : ${error}`);
     }
     renderNav();
-
-    const last = store.get(LAST_KEY);
-    if (last && state.utilities.some((u) => u.id === last)) selectUtility(last, { focus: false });
+    showHome({ focus: false });
   }
 
   init();
