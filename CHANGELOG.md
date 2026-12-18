@@ -2,6 +2,11 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-18 (v0.11.2)
+
+- **Apparence par défaut : sombre + Terminal** (demandé par l'utilisateur), au lieu de Automatique + Multitool. Cela concerne les premiers lancements ; un choix déjà enregistré (mode, style, contraste, taille) est conservé. Le contraste élevé suit toujours le système tant qu'il n'est pas réglé à la main.
+- Vérifié : nouvelle suite e2e `e2e_default` (premier lancement, menu synchronisé, un choix de l'utilisateur reste prioritaire) et les suites design, tableau de bord, taille et aide.
+
 ## 2026-12-18 (v0.11.1)
 
 - **Plage de zoom revue** (demandé par l'utilisateur) : de 75 % à 125 % par pas de 5 % (75, 80, … 100 par défaut, … 125). Avant : 85 à 150 % en cinq crans. Une ancienne valeur enregistrée (ex. 150 %) est ramenée à la taille permise la plus proche. `Ctrl` + `+` / `-` avancent de 5 % ; `Ctrl` + `0` revient à 100 %.

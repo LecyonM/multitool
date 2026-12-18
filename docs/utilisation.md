@@ -34,8 +34,8 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
 - **Ordre des outils** : dans chaque catégorie, ils suivent un ordre de travail (ex. Réseau : « Informations sur ma connexion » d'abord, car ses résultats servent aux autres outils).
 - **Menu Apparence** : une seule icône discrète en haut à droite regroupe les réglages ci-dessous (Échap ou un clic ailleurs referme le menu).
   - **Taille du texte et des tableaux** : 75 à 125 % par pas de 5 %. La fenêtre garde sa taille, le contenu grossit ou rétrécit à l'intérieur. Raccourcis `Ctrl` + `+` / `-`, `Ctrl` + `0` pour revenir à 100 %.
-  - **Mode** : Automatique (suit le système), Clair ou Sombre.
-  - **Style** : 18 styles au choix (couleurs, police et décor) : Multitool (actuel), Terminal, Ambre, Nord, Blueprint, Solarisé, Gruvbox,
+  - **Mode** : Sombre (par défaut), Clair ou Automatique (suit le système).
+  - **Style** : 18 styles au choix (couleurs, police et décor) : Terminal (par défaut), Multitool (ancien style par défaut), Ambre, Nord, Blueprint, Solarisé, Gruvbox,
     Tokyo, Synthwave, Cyberpunk, Red Team, Salle de supervision, Carbone, Suisse, Papier, Monokai, Nocturne et Fenêtre. Chaque style existe
     en clair et en sombre ; le choix est mémorisé.
   - **Contraste élevé** : interrupteur du menu, combinable avec le mode clair ou sombre et avec chaque style. Les décors sont coupés, la police et l'accent du style sont conservés (accent à 8:1 minimum).
