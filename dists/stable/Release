@@ -1,0 +1,10 @@
+Origin: Multitool
+Label: Multitool
+Suite: stable
+Codename: stable
+Architectures: amd64
+Components: main
+Date: Fri, 18 Dec 2026 12:34:39 UTC
+SHA256:
+ 48a4b60b3afc166fbf4df3b5a47f79549a4f9a31ab54922f4d7d638c85c4f888             2898 main/binary-amd64/Packages
+ f8544dae49314237c45f5d9d2b216eb230c9665f5cd5d32127102a45e76e2d39              870 main/binary-amd64/Packages.gz
