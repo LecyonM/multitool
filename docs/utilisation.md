@@ -46,6 +46,27 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
 - Navigation complète au clavier, focus toujours visible, lien « Aller au contenu », annonces pour lecteurs d'écran.
 - Compatible avec le mode « Contraste » de Windows (couleurs forcées).
 
+## Historique, comparaison et liens entre outils
+
+- **Historique conservé** : les 5 derniers résultats de chaque outil sont gardés d'un lancement à l'autre (stockage local de l'application, rien n'est envoyé).
+  Ils apparaissent dans la liste d'historique de l'outil, avec la date quand ils ne sont pas d'aujourd'hui, et dans « Derniers résultats » du tableau de bord.
+  Un résultat de plus de 250 000 caractères (capture de paquets, très gros inventaire) n'est pas conservé. Effacer les données du site dans le navigateur de
+  l'application les supprime.
+- **Comparer avec le relevé précédent** : bouton au-dessus du résultat, proposé quand le même outil a déjà tourné avec les **mêmes réglages**. Il liste ce qui est
+  nouveau (+), disparu (−) ou modifié (~) : une machine apparue sur le réseau, un port qui s'est ouvert, un disque qui a rempli. Le signe et le mot sont écrits
+  en plus de la couleur.
+- **Envoyer vers un autre outil** : à côté d'une adresse IP, d'un nom de domaine ou d'une adresse MAC dans un résultat, le bouton « ↗ » propose les outils adaptés
+  (scanner de ports, ping, traceroute, Whois, certificat TLS, en-têtes HTTP, requêtes DNS ; fabricant MAC et Wake-on-LAN pour une MAC). L'outil s'ouvre avec le champ rempli ;
+  **rien n'est lancé tout seul**.
+
+## Exporter un résultat (PDF, CSV, JSON)
+
+Trois boutons « Exporter en PDF », « Exporter en CSV » et « Exporter en JSON » fonctionnent pour tous les utilitaires.
+
+- **CSV** : séparateur « ; » et BOM UTF-8 (s'ouvre directement dans Excel en français). Un résultat à plusieurs parties (récapitulatif, tableau) donne plusieurs
+  blocs séparés par une ligne vide. Les cellules qui commenceraient par `=`, `+`, `-` ou `@` reçoivent une apostrophe pour qu'un tableur ne les exécute pas comme une formule.
+- **JSON** : outil, date, version de Multitool et résultat ; chaque ligne d'un tableau est un objet « colonne : valeur », prêt pour un script.
+
 ## Exporter un résultat en PDF
 
 Le bouton **Exporter en PDF**, à côté de « Copier le résultat », fonctionne pour tous les utilitaires. Il produit un rapport A4 :

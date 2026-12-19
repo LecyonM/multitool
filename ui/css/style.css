@@ -2214,3 +2214,136 @@ textarea {
 .help-card {
   max-height: calc((100vh - 54px) / var(--ui-zoom, 1));
 }
+
+/* Comparaison avec le relevé précédent */
+.diff-panel {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: var(--bw) solid var(--line);
+  border-left-width: calc(var(--bw) + 3px);
+  border-left-color: var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.diff-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.diff-section {
+  margin-top: 10px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.diff-none,
+.diff-more {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.diff-list {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diff-item {
+  display: grid;
+  grid-template-columns: 1.2em 5.5em minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+}
+
+.diff-sign {
+  font-weight: 700;
+}
+
+.diff-word {
+  color: var(--ink-soft);
+}
+
+.diff-text {
+  overflow-wrap: anywhere;
+}
+
+.diff-item.is-removed .diff-text {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.diff-item.is-added .diff-sign {
+  color: var(--accent);
+}
+
+.diff-item.is-removed .diff-sign {
+  color: var(--danger);
+}
+
+#compare-result[aria-pressed="true"] {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+}
+
+/* « Envoyer vers… » */
+.link-button {
+  margin-left: 8px;
+  padding: 0 6px;
+  background: none;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--radius);
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  min-width: 1.6em;
+  cursor: pointer;
+}
+
+.link-button::before {
+  /* La flèche est dessinée par la feuille de style : elle n'entre ni dans le texte copié ni dans la lecture du tableau. */
+  content: "↗";
+}
+
+.link-button:hover,
+.link-button[aria-expanded="true"] {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+}
+
+:root[data-contrast="more"] .link-button {
+  color: var(--ink);
+}
+
+.link-menu {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  min-width: 190px;
+  padding: 4px;
+  background: var(--surface);
+  border: var(--bw) solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.28);
+  zoom: var(--ui-zoom, 1);
+}
+
+.link-menu-item {
+  padding: 7px 10px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.link-menu-item:hover,
+.link-menu-item:focus-visible {
+  background: var(--accent-wash);
+}

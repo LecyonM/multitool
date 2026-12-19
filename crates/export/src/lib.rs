@@ -17,6 +17,108 @@ use multitool_core::{Grid, Output};
 const REGULAR: &[u8] = include_bytes!("../fonts/DejaVuSans.ttf");
 const BOLD: &[u8] = include_bytes!("../fonts/DejaVuSans-Bold.ttf");
 
+/// Une cellule CSV : entre guillemets si elle contient le séparateur ou un guillemet.
+/// Les cellules qui commencent par `=`, `+`, `-` ou `@` (hors nombres) sont précédées d'une apostrophe : sans cela,
+/// un tableur les exécuterait comme une formule (injection CSV), et les résultats viennent parfois du réseau.
+fn csv_cell(text: &str) -> String {
+    let mut text = text.replace(['\r', '\n'], " ");
+    if text.starts_with(['=', '+', '-', '@']) && text.parse::<f64>().is_err() {
+        text.insert(0, '\'');
+    }
+    if text.contains([';', '"']) {
+        format!("\"{}\"", text.replace('"', "\"\""))
+    } else {
+        text
+    }
+}
+
+fn csv_line(cells: &[String]) -> String {
+    cells
+        .iter()
+        .map(|c| csv_cell(c))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+/// Résultat au format CSV (séparateur « ; » et BOM UTF-8, ce que le tableur français ouvre correctement).
+/// Un résultat à plusieurs parties donne plusieurs blocs séparés par une ligne vide.
+pub fn render_csv(output: &Output) -> String {
+    let mut blocks: Vec<String> = Vec::new();
+    if !output.table.is_empty() {
+        let mut lines = vec![csv_line(&["Élément".into(), "Valeur".into()])];
+        lines.extend(
+            output
+                .table
+                .iter()
+                .map(|e| csv_line(&[e.label.clone(), e.value.clone()])),
+        );
+        blocks.push(lines.join("\r\n"));
+    }
+    if let Some(grid) = &output.grid {
+        let mut lines = vec![csv_line(&grid.columns)];
+        lines.extend(grid.rows.iter().map(|r| csv_line(r)));
+        blocks.push(lines.join("\r\n"));
+    }
+    if let Some(selection) = &output.selection {
+        let mut lines = vec![csv_line(&selection.columns)];
+        lines.extend(selection.rows.iter().map(|r| csv_line(&r.cells)));
+        blocks.push(lines.join("\r\n"));
+    }
+    if blocks.is_empty() {
+        let mut lines = vec![csv_line(&["Texte".into()])];
+        lines.extend(output.text.lines().map(|l| csv_line(&[l.to_string()])));
+        blocks.push(lines.join("\r\n"));
+    }
+    format!("\u{feff}{}\r\n", blocks.join("\r\n\r\n"))
+}
+
+/// Lignes d'un tableau sous forme d'objets « colonne : valeur », plus pratiques pour un script.
+fn rows_as_objects(columns: &[String], rows: &[Vec<String>]) -> Vec<serde_json::Value> {
+    rows.iter()
+        .map(|row| {
+            let map: serde_json::Map<String, serde_json::Value> = columns
+                .iter()
+                .cloned()
+                .zip(row.iter().map(|c| serde_json::Value::String(c.clone())))
+                .collect();
+            serde_json::Value::Object(map)
+        })
+        .collect()
+}
+
+/// Résultat au format JSON, avec l'outil, la date et la version de Multitool.
+pub fn render_json(
+    tool: &str,
+    generated_at: &str,
+    version: &str,
+    output: &Output,
+) -> Result<String, String> {
+    let document = serde_json::json!({
+        "outil": tool,
+        "genere_le": generated_at,
+        "version_multitool": version,
+        "resultat": {
+            "texte": output.text,
+            "tableau": output.table.iter()
+                .map(|e| serde_json::json!({"element": e.label, "valeur": e.value}))
+                .collect::<Vec<_>>(),
+            "grille": output.grid.as_ref().map(|g| serde_json::json!({
+                "colonnes": g.columns,
+                "lignes": rows_as_objects(&g.columns, &g.rows),
+            })),
+            "selection": output.selection.as_ref().map(|s| {
+                let rows: Vec<Vec<String>> = s.rows.iter().map(|r| r.cells.clone()).collect();
+                serde_json::json!({
+                    "titre": s.title,
+                    "colonnes": s.columns,
+                    "lignes": rows_as_objects(&s.columns, &rows),
+                })
+            }),
+        }
+    });
+    serde_json::to_string_pretty(&document).map_err(|e| e.to_string())
+}
+
 /// Ce que l'appelant doit savoir sur le document produit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Report {
@@ -325,5 +427,48 @@ mod tests {
             count_unsupported("x", &Output::default().with_grid(grid)),
             1
         );
+    }
+}
+
+#[cfg(test)]
+mod export_formats_tests {
+    use super::*;
+    use multitool_core::{Grid, Output};
+
+    fn sample() -> Output {
+        let mut grid = Grid::new(&["Nom", "Détail"]);
+        grid.push(vec!["a;b".into(), "il dit \"oui\"".into()]);
+        grid.push(vec!["=CMD()".into(), "-12".into()]);
+        Output::table(vec![("Machine", "PC-1")]).with_grid(grid)
+    }
+
+    #[test]
+    fn csv_escapes_and_blocks_formulas() {
+        let csv = render_csv(&sample());
+        assert!(csv.starts_with('\u{feff}'), "BOM pour Excel");
+        assert!(csv.contains("Élément;Valeur\r\nMachine;PC-1"));
+        assert!(
+            csv.contains("\"a;b\";\"il dit \"\"oui\"\"\""),
+            "séparateur et guillemets protégés : {csv}"
+        );
+        assert!(
+            csv.contains("'=CMD();-12"),
+            "formule neutralisée, nombre négatif conservé : {csv}"
+        );
+    }
+
+    #[test]
+    fn csv_of_plain_text_has_one_line_per_row() {
+        let csv = render_csv(&Output::text("un\ndeux"));
+        assert!(csv.contains("Texte\r\nun\r\ndeux"));
+    }
+
+    #[test]
+    fn json_rows_are_objects() {
+        let json = render_json("Test", "now", "1.0", &sample()).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(value["outil"], "Test");
+        assert_eq!(value["resultat"]["tableau"][0]["valeur"], "PC-1");
+        assert_eq!(value["resultat"]["grille"]["lignes"][1]["Nom"], "=CMD()");
     }
 }

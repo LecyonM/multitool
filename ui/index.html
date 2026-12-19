@@ -138,8 +138,11 @@
               <div class="readout-actions">
                 <label for="history" class="sr-only">Historique des exécutions</label>
                 <select id="history" class="history-select" hidden></select>
+                <button type="button" id="compare-result" class="btn btn-ghost" aria-pressed="false" hidden>Comparer avec le relevé précédent</button>
                 <button type="button" id="copy-result" class="btn btn-ghost" hidden>Copier le résultat</button>
                 <button type="button" id="export-pdf" class="btn btn-ghost" hidden>Exporter en PDF</button>
+                <button type="button" id="export-csv" class="btn btn-ghost" hidden>Exporter en CSV</button>
+                <button type="button" id="export-json" class="btn btn-ghost" hidden>Exporter en JSON</button>
               </div>
             </div>
             <div id="readout-body" class="readout-body"></div>
@@ -164,6 +167,8 @@
   <p id="announce" class="sr-only" role="status" aria-live="polite"></p>
 
   <script src="js/live.js" defer></script>
+  <script src="js/history.js" defer></script>
+  <script src="js/links.js" defer></script>
   <script src="js/dashboard.js" defer></script>
   <script src="js/app.js" defer></script>
   <aside id="update-toast" class="update-toast" role="status" aria-live="polite" hidden>

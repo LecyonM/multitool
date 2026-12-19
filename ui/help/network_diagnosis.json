@@ -1,0 +1,22 @@
+{
+ "intro": "Répond à « pourquoi ça ne marche pas ? » en un clic : il teste dans l'ordre l'adresse IP, la passerelle, les serveurs DNS, internet par adresse IP, l'accès web et la qualité de la liaison, puis conclut en une phrase par le premier maillon défaillant, avec quoi faire.",
+ "steps": [
+  "Laissez le site de test par défaut, ou saisissez un site qui pose problème (ex. exemple.com).",
+  "Cliquez sur « Exécuter » : les six contrôles prennent une dizaine de secondes.",
+  "Lisez d'abord le verdict, la conclusion et « À faire » en haut du résultat.",
+  "Le tableau détaille chaque maillon : OK, À surveiller, PROBLÈME ou Non testé (un maillon n'est testé que si le précédent fonctionne)."
+ ],
+ "example": {
+  "title": "Exemple : diagnostic avec le site de test par défaut.",
+  "values": {
+   "site": "www.wikipedia.org"
+  },
+  "caption": "Ici la machine a une adresse, la passerelle répond et internet est joignable par adresse IP, mais les serveurs DNS répondent sans connaître le site : le verdict désigne le DNS. (Capture prise sur un poste sans accès à internet ; chez vous, tout est normalement « OK ».)",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : diagnostic avec le site de test par défaut."
+ },
+ "tips": [
+  "Une passerelle « À surveiller » est souvent normale : beaucoup de box ignorent les connexions de test.",
+  "Pour creuser un maillon, ouvrez l'outil correspondant : « Informations sur ma connexion », « Test DNS », « Traceroute », « Ping continu ».",
+  "Rien n'est modifié sur la machine : seules des connexions de test sont ouvertes."
+ ]
+}

@@ -2,6 +2,16 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-19 (v0.12.0)
+
+Premier lot de l'approfondissement des outils (demandé par l'utilisateur : « approfondir chaque outil au maximum »).
+
+- **Export CSV et JSON pour tous les outils** (en plus du PDF). CSV pour tableur français (`;`, BOM UTF-8) avec protection contre l'injection de formules ; JSON avec outil, date, version et lignes en objets. Fonctions `render_csv` / `render_json` (`crates/export`), commande `export_data`.
+- **Historique conservé entre deux lancements** (5 relevés par outil, `ui/js/history.js`) et **comparaison avec le relevé précédent** (nouveau / disparu / modifié) pour les mêmes réglages. Le tableau de bord montre aussi les résultats et alertes d'un lancement précédent (alertes gardées 7 jours, avec leur âge).
+- **« Envoyer vers… »** : adresses IP, noms de domaine et adresses MAC des résultats se transmettent à l'outil adapté, champ rempli, sans lancement automatique (`ui/js/links.js`).
+- **Nouvel outil : Diagnostic réseau en un clic** (proposé puis accepté par l'utilisateur) : six maillons testés dans l'ordre (adresse, passerelle, DNS, internet par IP, web, qualité), conclusion et conseil en clair. 32 outils ; aide « ? » et capture ajoutées. Placé juste après « Informations sur ma connexion ».
+- Vérifié : tests unitaires (CSV, JSON, conclusions du diagnostic, détection des valeurs), e2e `e2e_export`, `e2e_history`, `e2e_links`. Le diagnostic a tourné dans l'application : sur ce poste sans internet il désigne correctement le DNS. **Non vérifié** : le diagnostic sous Windows et macOS (sur une vraie connexion avec passerelle qui filtre), et les boîtes « Enregistrer sous » (les fichiers ont été écrits par la commande, pas par la boîte).
+
 ## 2026-12-18 (v0.11.2)
 
 - **Apparence par défaut : sombre + Terminal** (demandé par l'utilisateur), au lieu de Automatique + Multitool. Cela concerne les premiers lancements ; un choix déjà enregistré (mode, style, contraste, taille) est conservé. Le contraste élevé suit toujours le système tant qu'il n'est pas réglé à la main.

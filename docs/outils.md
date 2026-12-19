@@ -93,13 +93,20 @@ séparé par des tabulations, prêt à coller dans un tableur.
 
 ## Outils de diagnostic réseau
 
-Cinq utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans droits administrateur**.
+Six utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans droits administrateur**.
 
 - **Informations sur ma connexion** : nom de la machine, passerelle (box ou routeur), serveurs DNS, adresse publique, et la liste des
   cartes réseau (adresse, masque, type : privée, publique, automatique, boucle locale). Passerelle lue dans `/proc/net/route`,
   `route print -4` (Windows) ou `route -n get default` (macOS) ; DNS dans `/etc/resolv.conf` ou par PowerShell
   (`Get-DnsClientServerAddress`). L'adresse publique interroge `api.ipify.org` : la case est cochée par défaut, décochez-la pour ne
   contacter aucun site.
+- **Diagnostic réseau en un clic** (`diagnosis.rs`, ajouté à la demande de l'utilisateur) : teste dans l'ordre six maillons et conclut par le
+  premier qui défaille, avec « À faire ». 1) adresse IP de la machine (une adresse 169.254.x.x = DHCP muet) ; 2) passerelle : connexion TCP
+  de test sur 443, 80, 53, 22, où **un refus compte comme une réponse** (il prouve que la machine est là) ; sans réponse = « À surveiller », pas une panne,
+  beaucoup de box ignorent ces tests ; 3) chaque serveur DNS de la machine, interrogé pour le site de test (distingue « ne répond pas » de
+  « répond mais ne connaît pas le site ») ; 4) internet par adresse IP (1.1.1.1 et 8.8.8.8, port 443, sans DNS) ; 5) résolution et accès web du site de test ;
+  6) qualité : 8 mesures TCP vers 1.1.1.1, « À surveiller » à partir de 10 % de pertes, 150 ms de moyenne ou 60 ms de gigue. Un maillon n'est
+  testé que si les précédents fonctionnent (« Non testé » sinon). Lecture seule, sans droits administrateur. Seuils en constantes dans `diagnosis.rs`.
 - **Test DNS** : demande l'adresse d'un nom de site à votre serveur (champ facultatif, ex. votre Pi-hole), aux DNS de la machine
   et à Cloudflare, Google, Quad9, OpenDNS, et compare réponses et temps. Un serveur qui répond `0.0.0.0` ou « inconnu » alors que
   les autres trouvent le site est signalé « Bloqué ». La requête DNS (UDP, type A) est écrite à la main, sans dépendance.

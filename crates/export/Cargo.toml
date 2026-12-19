@@ -7,4 +7,5 @@ edition.workspace = true
 [dependencies]
 multitool-core = { path = "../core" }
 genpdf = "0.2"
+serde_json = "1"
 ttf-parser = "0.25"

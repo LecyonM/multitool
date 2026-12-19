@@ -76,7 +76,8 @@
     const s = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
     if (s < 60) return "à l'instant";
     if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
-    return `il y a ${Math.floor(s / 3600)} h`;
+    if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`;
+    return `il y a ${Math.floor(s / 86400)} j`;
   }
 
   /* ---------- Éléments visuels ---------- */
@@ -154,8 +155,10 @@
       alerts.push({ level: 'info', title: `Multitool ${update.version} est disponible`, detail: `Vous utilisez la version ${update.current}. Le bandeau en bas à droite permet de l'installer.` });
     }
     for (const entry of api.results()) {
+      // Un relevé d'un lancement précédent compte encore une semaine ; sa date est rappelée dans l'alerte.
+      if (entry.restored && Date.now() - entry.at.getTime() > 7 * 86400000) continue;
       const found = judge(entry);
-      if (found) alerts.push({ ...found, tool: entry.id, when: entry.at });
+      if (found) alerts.push({ ...found, detail: `${entry.restored ? `Relevé ${ago(entry.at)}. ` : ''}${found.detail}`, tool: entry.id, when: entry.at });
     }
     return alerts.sort((a, b) => SEVERITY[a.level] - SEVERITY[b.level]);
   }

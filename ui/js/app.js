@@ -28,6 +28,9 @@
     readoutTitle: $('#readout-title'),
     copy: $('#copy-result'),
     pdf: $('#export-pdf'),
+    csv: $('#export-csv'),
+    json: $('#export-json'),
+    compare: $('#compare-result'),
     history: $('#history'),
     themeSelect: $('#theme-select'),
     scaleSelect: $('#scale-select'),
@@ -127,7 +130,8 @@
     if (!state.sessions.has(id)) {
       state.sessions.set(id, {
         values: null, // réglages saisis dans le formulaire
-        history: [], // exécutions réussies, la plus récente en premier
+        history: window.MultitoolHistory.load(id), // exécutions réussies (celles des lancements précédents comprises), la plus récente en premier
+        compare: false, // afficher la comparaison avec le relevé précédent
         shown: null, // entrée de l'historique affichée
         error: null, // dernier échec (affiché tant qu'on n'a pas relancé)
         progress: null, // avancement de l'exécution en cours
@@ -557,6 +561,8 @@
     else resetReadout();
   }
 
+  /** « 18/12 » devant l'heure quand le relevé n'est pas d'aujourd'hui. */
+  const dayLabel = (at) => (at.toDateString() === new Date().toDateString() ? '' : `${at.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} `);
   const timeLabel = (at) => at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
   function renderHistoryMenu(session) {
@@ -566,7 +572,7 @@
       ...entries.map((entry, index) =>
         h('option', {
           value: String(index),
-          text: `${index === 0 ? 'Dernier : ' : ''}${timeLabel(entry.at)}${entry.params[0] ? ` : ${entry.params[0].split(' : ').pop()}` : ''}`,
+          text: `${index === 0 ? 'Dernier : ' : ''}${dayLabel(entry.at)}${timeLabel(entry.at)}${entry.params[0] ? ` : ${entry.params[0].split(' : ').pop()}` : ''}`,
         }),
       ),
     );
@@ -604,7 +610,7 @@
     const list = [];
     for (const [id, session] of state.sessions) {
       const entry = session.history[0];
-      if (entry) list.push({ id, name: entry.name, at: entry.at, output: entry.output });
+      if (entry) list.push({ id, name: entry.name, at: entry.at, output: entry.output, restored: Boolean(entry.restored) });
     }
     return list.sort((a, b) => b.at - a.at);
   }
@@ -645,6 +651,9 @@
     els.pdf.textContent = PDF_LABEL;
     els.copy.hidden = !visible;
     els.pdf.hidden = !visible;
+    els.csv.hidden = !visible;
+    els.json.hidden = !visible;
+    if (!visible) els.compare.hidden = true;
     els.copy.textContent = COPY_LABEL;
   }
 
@@ -716,7 +725,7 @@
               // Une valeur longue (chemin, titre) passe sous son libellé au lieu de le recouvrir.
               { class: entry.value.length > 14 ? 'row is-long' : 'row' },
               h('dt', { text: entry.label }),
-              h('dd', { text: entry.value }),
+              h('dd', {}, ...linkable(entry.value)),
             ),
           ),
         ),
@@ -737,7 +746,7 @@
             h(
               'tbody',
               {},
-              ...grid.rows.map((row) => h('tr', {}, ...row.map((cell) => h('td', { text: cell })))),
+              ...grid.rows.map((row) => h('tr', {}, ...row.map((cell) => h('td', {}, ...linkable(cell))))),
             ),
           ),
         ),
@@ -758,6 +767,86 @@
     return { nodes, parts };
   }
 
+  /* ---------- « Envoyer vers… » ---------- */
+
+  let linkMenu = null;
+
+  function closeLinkMenu({ restore = true } = {}) {
+    if (!linkMenu) return;
+    const { menu, anchor } = linkMenu;
+    menu.remove();
+    anchor.setAttribute('aria-expanded', 'false');
+    linkMenu = null;
+    if (restore) anchor.focus();
+  }
+
+  /** Remplit un champ du formulaire de l'outil qui vient de s'ouvrir (sans lancer l'outil). */
+  function sendTo(target) {
+    selectUtility(target.tool, { focus: false });
+    const input = document.getElementById(`field-${target.field}`);
+    if (input) {
+      input.value = target.value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    }
+    announce(`${current() ? current().name : 'Outil'} ouvert avec « ${target.value} ». Lancez l'outil quand vous êtes prêt.`);
+  }
+
+  function openLinkMenu(anchor, targets) {
+    closeLinkMenu({ restore: false });
+    const menu = h(
+      'div',
+      { class: 'link-menu', role: 'menu', 'aria-label': 'Envoyer vers un autre outil' },
+      ...targets.map((t) => h('button', { type: 'button', role: 'menuitem', class: 'link-menu-item', text: t.label, onclick: () => { closeLinkMenu({ restore: false }); sendTo(t); } })),
+    );
+    document.body.append(menu);
+    const box = anchor.getBoundingClientRect();
+    const left = Math.min(box.left, window.innerWidth - menu.offsetWidth - 12);
+    const top = box.bottom + menu.offsetHeight + 8 > window.innerHeight ? Math.max(8, box.top - menu.offsetHeight - 4) : box.bottom + 4;
+    menu.style.left = `${Math.max(8, left)}px`;
+    menu.style.top = `${top}px`;
+    anchor.setAttribute('aria-expanded', 'true');
+    linkMenu = { menu, anchor };
+    menu.querySelector('button').focus();
+  }
+
+  /** Texte d'une cellule, suivi d'un petit bouton « Envoyer vers… » quand c'est une adresse IP, un domaine ou une MAC. */
+  function linkable(text) {
+    const nodes = [text];
+    const id = state.selectedId;
+    const targets = window.MultitoolLinks.targetsFor(text, state.utilities, id);
+    if (targets.length) {
+      const button = h('button', {
+        type: 'button',
+        class: 'link-button',
+        'aria-haspopup': 'menu',
+        'aria-expanded': 'false',
+        'aria-label': `Envoyer ${text} vers un autre outil`,
+        title: 'Envoyer vers un autre outil',
+      });
+      button.addEventListener('click', () => openLinkMenu(button, targets));
+      nodes.push(button);
+    }
+    return nodes;
+  }
+
+  /** Relevé plus ancien du même outil, avec les mêmes réglages, auquel comparer celui qui est affiché. */
+  function comparisonTarget(entry) {
+    if (!entry || state.selectedId === null) return null;
+    const history = sessionOf(state.selectedId).history;
+    const at = history.indexOf(entry);
+    if (at < 0) return null;
+    const same = JSON.stringify(entry.params);
+    return history.slice(at + 1).find((older) => JSON.stringify(older.params) === same) || null;
+  }
+
+  function onCompare() {
+    const session = sessionOf(state.selectedId);
+    session.compare = !session.compare;
+    if (session.shown) showOutput(session.shown.output, session.shown, { silent: true });
+    announce(session.compare ? 'Comparaison affichée.' : 'Comparaison masquée.');
+  }
+
   function showOutput(output, entry, { silent = false } = {}) {
     const { nodes, parts } = buildOutput(output);
     state.lastText = parts.join('\n\n');
@@ -768,6 +857,14 @@
     // Un tableau à colonnes passe sous le formulaire pour disposer de toute la largeur.
     const workspace = els.readout.closest('.workspace');
     if (workspace) workspace.classList.toggle('has-grid', nodes.some((n) => n.matches('.readout-grid, .readout-selection')));
+    const previous = comparisonTarget(entry);
+    els.compare.hidden = !previous;
+    els.compare.setAttribute('aria-pressed', String(Boolean(previous && sessionOf(state.selectedId).compare)));
+    els.compare.textContent = 'Comparer avec le relevé précédent';
+    if (previous && sessionOf(state.selectedId).compare) {
+      const when = `${dayLabel(previous.at)}${timeLabel(previous.at)}`;
+      nodes.unshift(window.MultitoolHistory.render(window.MultitoolHistory.diff(previous.output, output), when));
+    }
     els.readoutBody.replaceChildren(...nodes);
     setCopyVisible(Boolean(state.lastText));
     if (!silent) announce('Résultat disponible.');
@@ -1037,6 +1134,7 @@
       rememberFolders(utility, values);
       entry = { name: utility.name, params: params || describeParams(utility, values), at: new Date(), output: outcome.output };
       session.history.unshift(entry);
+      window.MultitoolHistory.save(utility.id, entry);
       session.history.length = Math.min(session.history.length, HISTORY_LIMIT);
       session.shown = entry;
       window.MultitoolDashboard.refresh();
@@ -1191,6 +1289,33 @@
       }
     }
     printReport();
+  }
+
+  /** Boutons « Exporter en CSV / JSON » : même principe que le PDF, sans solution de repli (aucune impression). */
+  async function onExportData(format, button) {
+    if (!state.lastText || !state.lastRun || !state.lastOutput) return;
+    const dialog = tauri && tauri.dialog;
+    if (!(invoke && dialog && dialog.save)) {
+      announce("L'export de fichiers n'est disponible que dans l'application.");
+      return;
+    }
+    const { name, at } = state.lastRun;
+    const label = button.textContent;
+    try {
+      const path = await dialog.save({
+        title: format === 'csv' ? 'Enregistrer le CSV' : 'Enregistrer le JSON',
+        defaultPath: `${pdfFileName(name, at)}.${format}`,
+        filters: [{ name: format === 'csv' ? 'Tableur CSV' : 'Données JSON', extensions: [format] }],
+      });
+      if (!path) return;
+      const generatedAt = at.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+      const saved = await invoke('export_data', { format, title: name, generatedAt, output: state.lastOutput, path });
+      button.textContent = 'Fichier enregistré';
+      announce(`Fichier enregistré : ${saved}`);
+      window.setTimeout(() => (button.textContent = label), 3000);
+    } catch (error) {
+      announce(`Export impossible : ${error}`);
+    }
   }
 
   /* ---------- Utilitaires en direct (capture de paquets) ---------- */
@@ -1379,6 +1504,23 @@
     els.form.addEventListener('submit', onSubmit);
     els.copy.addEventListener('click', onCopy);
     els.pdf.addEventListener('click', onExportPdf);
+    els.compare.addEventListener('click', onCompare);
+    document.addEventListener('click', (event) => {
+      if (linkMenu && !linkMenu.menu.contains(event.target) && event.target !== linkMenu.anchor) closeLinkMenu({ restore: false });
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && linkMenu) {
+        event.preventDefault();
+        closeLinkMenu();
+      } else if (linkMenu && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+        const items = [...linkMenu.menu.querySelectorAll('button')];
+        const at = items.indexOf(document.activeElement);
+        items[(at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+      }
+    });
+    els.csv.addEventListener('click', () => onExportData('csv', els.csv));
+    els.json.addEventListener('click', () => onExportData('json', els.json));
     els.history.addEventListener('change', onHistoryChange);
 
     document.addEventListener('keydown', (event) => {

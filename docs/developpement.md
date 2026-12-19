@@ -102,6 +102,7 @@ multitool/
 | `network_scanner` | Scanner de réseau | Réseau | Liste les machines allumées d'un réseau (`192.168.1.0/24`), avec nom et adresse MAC |
 | `port_scanner` | Scanner de ports | Réseau | Teste les ports TCP d'une machine (de quelques ports aux 65 535) et liste les ports ouverts |
 | `connection_info` | Informations sur ma connexion | Réseau | Cartes réseau, passerelle, serveurs DNS, adresse publique |
+| `network_diagnosis` | Diagnostic réseau en un clic | Réseau | Enchaîne carte, passerelle, DNS, internet, web et qualité, puis conclut |
 | `dns_test` | Test DNS | Réseau | Compare réponse et vitesse de plusieurs serveurs DNS (détecte un blocage Pi-hole) |
 | `latency_test` | Test de latence et de débit | Réseau | Latence TCP (min, moyenne, max, instabilité, pertes) et débit descendant |
 | `traceroute` | Traceroute | Réseau | Chemin jusqu'à un site, saut par saut |

@@ -284,6 +284,48 @@ fn pdf_coverage(title: String, output: Output) -> usize {
     multitool_export::count_unsupported(&title, &output)
 }
 
+/// Écrit le résultat en CSV ou en JSON, à l'endroit choisi par l'utilisateur. Renvoie le chemin écrit.
+#[tauri::command]
+async fn export_data(
+    format: String,
+    title: String,
+    generated_at: String,
+    output: Output,
+    path: String,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (extension, content) = match format.as_str() {
+            "csv" => ("csv", multitool_export::render_csv(&output)),
+            "json" => (
+                "json",
+                multitool_export::render_json(
+                    &title,
+                    &generated_at,
+                    env!("CARGO_PKG_VERSION"),
+                    &output,
+                )?,
+            ),
+            other => return Err(format!("Format d'export inconnu : {other}")),
+        };
+        let mut target = std::path::PathBuf::from(path);
+        if !target
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
+        {
+            target.as_mut_os_string().push(format!(".{extension}"));
+        }
+        std::fs::write(&target, content).map_err(|err| {
+            format!(
+                "Impossible d'écrire le fichier « {} » : {err}",
+                target.display()
+            )
+        })?;
+        Ok(target.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|err| format!("Tâche interrompue : {err}"))?
+}
+
 /// Écrit le résultat dans un fichier PDF, à l'endroit choisi par l'utilisateur.
 /// Renvoie le chemin réellement écrit (l'extension `.pdf` est ajoutée si elle manque).
 #[tauri::command]
@@ -349,6 +391,7 @@ fn main() {
             relaunch_as_admin,
             pdf_coverage,
             export_pdf,
+            export_data,
             live_start,
             live_poll,
             live_detail,
