@@ -3,7 +3,7 @@
 
 use std::io::Read;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -20,6 +20,8 @@ const HOSTS: [(&str, &str); 4] = [
     ("Google", "www.google.com:443"),
     ("Wikipédia", "www.wikipedia.org:443"),
 ];
+const UPLOAD_URL: &str = "https://speed.cloudflare.com/__up";
+const UPLOAD_BYTES: usize = 8_000_000;
 const DOWNLOAD_URL: &str = "https://speed.cloudflare.com/__down?bytes=25000000";
 const PROBE_TIMEOUT: Duration = Duration::from_millis(1500);
 const PAUSE: Duration = Duration::from_millis(120);
@@ -29,7 +31,7 @@ impl Utility for LatencyTest {
         UtilityInfo::new(
             "latency_test",
             "Test de latence et de débit",
-            "Mesure le temps de réponse vers plusieurs serveurs (min, moyenne, max, instabilité, pertes) et, au choix, le débit de téléchargement.",
+            "Mesure le temps de réponse vers plusieurs serveurs (min, médiane, moyenne, max, instabilité, pertes, profil) et, au choix, les débits descendant et montant et la latence en charge (bufferbloat).",
             "Réseau",
         ).order(30)
     }
@@ -42,7 +44,8 @@ impl Utility for LatencyTest {
             Field::number("count", "Nombre de mesures par serveur")
                 .range(3.0, 50.0)
                 .default_value(json!(10)),
-            Field::checkbox("speed", "Mesurer aussi le débit descendant (télécharge environ 25 Mo)"),
+            Field::checkbox("speed", "Mesurer aussi le débit descendant (télécharge environ 25 Mo) et la latence en charge (bufferbloat)"),
+            Field::checkbox("upload", "Mesurer aussi le débit montant (envoie environ 8 Mo)"),
         ]
     }
 
@@ -92,10 +95,10 @@ impl Utility for LatencyTest {
             handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
         });
 
-        let mut grid = Grid::new(&["Serveur", "Adresse", "Min", "Moyenne", "Max", "Instabilité", "Pertes"]);
+        let mut grid = Grid::new(&["Serveur", "Adresse", "Min", "Moyenne", "Max", "Instabilité", "Pertes", "Médiane", "Profil"]);
         for ((label, address), s) in targets.iter().zip(&stats) {
             grid.push(if s.received == 0 {
-                vec![label.clone(), address.clone(), "—".into(), "—".into(), "—".into(), "—".into(), format!("{} %", s.loss_percent())]
+                vec![label.clone(), address.clone(), "—".into(), "—".into(), "—".into(), "—".into(), format!("{} %", s.loss_percent()), "—".into(), s.profile.clone()]
             } else {
                 vec![
                     label.clone(),
@@ -105,6 +108,8 @@ impl Utility for LatencyTest {
                     ms(s.max),
                     ms(s.jitter),
                     format!("{} %", s.loss_percent()),
+                    ms(s.median),
+                    s.profile.clone(),
                 ]
             });
         }
@@ -120,12 +125,25 @@ impl Utility for LatencyTest {
         }
 
         if want_speed {
-            let outcome = measure_download(DOWNLOAD_URL, Duration::from_secs(15), |bytes, secs| {
-                progress(ProgressUpdate::new(
-                    0.66 + 0.33 * (secs / 15.0).min(1.0),
-                    format!("Débit : {} reçus ({}/s)", format_size(bytes), format_size((bytes as f64 / secs.max(0.1)) as u64)),
-                ));
+            let stop = AtomicBool::new(false);
+            let (outcome, loaded) = thread::scope(|scope| {
+                let loaded = scope.spawn(|| probe_until("1.1.1.1:443", &stop));
+                let outcome = measure_download(DOWNLOAD_URL, Duration::from_secs(15), |bytes, secs| {
+                    progress(ProgressUpdate::new(
+                        0.66 + 0.33 * (secs / 15.0).min(1.0),
+                        format!("Débit : {} reçus ({}/s)", format_size(bytes), format_size((bytes as f64 / secs.max(0.1)) as u64)),
+                    ));
+                });
+                stop.store(true, Ordering::Relaxed);
+                (outcome, loaded.join().unwrap_or_default())
             });
+            let loaded_stats = Stats::from(loaded.clone(), loaded.len());
+            if loaded_stats.received >= 3 {
+                if let Some(idle) = stats.iter().zip(&targets).find(|(s, (_, a))| a == "1.1.1.1:443" && s.received > 0).map(|(s, _)| s.mean) {
+                    rows.push(("Latence en charge (pendant le téléchargement)".into(), format!("{} (au repos : {})", ms(loaded_stats.mean), ms(idle))));
+                    rows.push(("Bufferbloat".into(), bufferbloat_grade(idle, loaded_stats.mean).into()));
+                }
+            }
             match outcome {
                 Ok((bytes, secs)) => {
                     let mbit = bytes as f64 * 8.0 / secs / 1_000_000.0;
@@ -135,9 +153,19 @@ impl Utility for LatencyTest {
                 Err(error) => rows.push(("Débit descendant".into(), format!("mesure impossible : {error}"))),
             }
         }
+        if input.bool("upload") {
+            progress(ProgressUpdate::new(0.95, "Mesure du débit montant…"));
+            match measure_upload(UPLOAD_URL, UPLOAD_BYTES, Duration::from_secs(20)) {
+                Ok((bytes, secs)) => {
+                    let mbit = bytes as f64 * 8.0 / secs / 1_000_000.0;
+                    rows.push(("Débit montant".into(), format!("{} Mb/s ({}/s)", format_mbit(mbit), format_size((bytes as f64 / secs) as u64))));
+                }
+                Err(error) => rows.push(("Débit montant".into(), format!("mesure impossible : {error}"))),
+            }
+        }
         Ok(Output::table(rows)
             .with_grid(grid)
-            .with_text("La latence est mesurée par des connexions TCP (port 443 par défaut) : elle est proche d'un ping mais n'en est pas un. « Instabilité » = écart entre les mesures ; plus il est faible, plus la connexion est régulière."))
+            .with_text("La latence est mesurée par des connexions TCP (port 443 par défaut) : elle est proche d'un ping mais n'en est pas un. « Instabilité » = écart entre les mesures ; plus il est faible, plus la connexion est régulière. « Profil » dessine les mesures successives (▁ = rapide, █ = lent). « Bufferbloat » : de combien la latence grimpe quand la ligne est saturée ; une forte hausse gêne les jeux et les appels vidéo."))
     }
 }
 
@@ -193,8 +221,86 @@ fn with_default_port(text: &str) -> Result<String, UtilityError> {
     }
 }
 
+/// Évalue la hausse de latence sous charge : plus elle est forte, plus le routeur « gonfle » ses files d'attente.
+pub fn bufferbloat_grade(idle_ms: f64, loaded_ms: f64) -> &'static str {
+    let extra = (loaded_ms - idle_ms).max(0.0);
+    if extra < 30.0 {
+        "aucun (A) : la latence reste stable sous charge"
+    } else if extra < 60.0 {
+        "léger (B)"
+    } else if extra < 200.0 {
+        "notable (C) : visioconférences et jeux peuvent saccader pendant un gros transfert"
+    } else {
+        "fort (D) : la ligne sature ; activer le SQM / la gestion de file de la box aiderait"
+    }
+}
+
+/// Dessine les mesures successives avec des blocs ; `·` pour une mesure perdue.
+pub fn sparkline(samples: &[Option<f64>]) -> String {
+    const BLOCKS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+    let values: Vec<f64> = samples.iter().flatten().copied().collect();
+    let (low, high) = (
+        values.iter().copied().fold(f64::MAX, f64::min),
+        values.iter().copied().fold(0.0, f64::max),
+    );
+    samples
+        .iter()
+        .map(|s| match s {
+            None => '·',
+            Some(v) if high - low < 1.0 => BLOCKS[1],
+            Some(v) => BLOCKS[(((v - low) / (high - low)) * 7.0).round() as usize],
+        })
+        .collect()
+}
+
+fn median(values: &[f64]) -> f64 {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let mid = sorted.len() / 2;
+    if sorted.len().is_multiple_of(2) { (sorted[mid - 1] + sorted[mid]) / 2.0 } else { sorted[mid] }
+}
+
+/// Mesures en boucle (jusqu'à `stop`) : sert à observer la latence pendant un transfert.
+fn probe_until(address: &str, stop: &AtomicBool) -> Vec<Option<f64>> {
+    let resolved: Option<SocketAddr> = address.to_socket_addrs().ok().and_then(|mut a| a.next());
+    let mut samples = Vec::new();
+    while !stop.load(Ordering::Relaxed) && samples.len() < 200 {
+        samples.push(resolved.and_then(|socket_address| {
+            let start = Instant::now();
+            TcpStream::connect_timeout(&socket_address, Duration::from_millis(3000))
+                .ok()
+                .map(|_| start.elapsed().as_secs_f64() * 1000.0)
+        }));
+        thread::sleep(Duration::from_millis(150));
+    }
+    samples
+}
+
+/// Envoie `size` octets en POST ; renvoie (octets envoyés, secondes).
+pub fn measure_upload(url: &str, size: usize, max: Duration) -> Result<(u64, f64), String> {
+    let config = ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(5)))
+        .timeout_global(Some(max))
+        .http_status_as_error(false)
+        .build();
+    let agent = ureq::Agent::new_with_config(config);
+    let body = vec![0x55u8; size];
+    let start = Instant::now();
+    let response = agent.post(url).send(&body[..]).map_err(|e| e.to_string())?;
+    if !response.status().is_success() {
+        return Err(format!("le serveur répond {}", response.status().as_u16()));
+    }
+    let secs = start.elapsed().as_secs_f64();
+    if secs <= 0.0 {
+        return Err("durée nulle".into());
+    }
+    Ok((size as u64, secs))
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct Stats {
+    pub median: f64,
+    pub profile: String,
     pub sent: usize,
     pub received: usize,
     pub min: f64,
@@ -205,14 +311,17 @@ pub struct Stats {
 
 impl Stats {
     pub fn from(samples: Vec<Option<f64>>, sent: usize) -> Self {
+        let profile = sparkline(&samples);
         let values: Vec<f64> = samples.into_iter().flatten().collect();
         if values.is_empty() {
-            return Self { sent, ..Self::default() };
+            return Self { sent, profile, ..Self::default() };
         }
         let mean = values.iter().sum::<f64>() / values.len() as f64;
         let variance = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / values.len() as f64;
         Self {
             sent,
+            median: median(&values),
+            profile,
             received: values.len(),
             min: values.iter().copied().fold(f64::MAX, f64::min),
             max: values.iter().copied().fold(0.0, f64::max),
@@ -352,5 +461,51 @@ mod tests {
         assert!(with_default_port(":80").is_err());
         assert_eq!(ms(3.2), "3,2 ms");
         assert_eq!(ms(42.4), "42 ms");
+    }
+
+    #[test]
+    fn median_profile_and_bufferbloat_are_computed() {
+        let s = Stats::from(vec![Some(10.0), None, Some(30.0), Some(20.0), Some(100.0)], 5);
+        assert_eq!(s.median, 25.0);
+        assert_eq!(s.profile.chars().count(), 5);
+        assert!(s.profile.starts_with('▁') && s.profile.ends_with('█') && s.profile.contains('·'));
+        assert_eq!(sparkline(&[Some(5.0), Some(5.2)]), "▂▂");
+        assert!(bufferbloat_grade(20.0, 35.0).starts_with("aucun"));
+        assert!(bufferbloat_grade(20.0, 70.0).starts_with("léger"));
+        assert!(bufferbloat_grade(20.0, 150.0).starts_with("notable"));
+        assert!(bufferbloat_grade(20.0, 900.0).starts_with("fort"));
+        assert!(bufferbloat_grade(50.0, 20.0).starts_with("aucun"));
+    }
+
+    #[test]
+    fn upload_speed_is_measured_against_a_local_server() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let received = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut data = Vec::new();
+            let mut chunk = [0u8; 65536];
+            loop {
+                let n = stream.read(&mut chunk).unwrap_or(0);
+                if n == 0 {
+                    break;
+                }
+                data.extend_from_slice(&chunk[..n]);
+                let text = String::from_utf8_lossy(&data[..data.len().min(400)]).to_lowercase();
+                if let (Some(split), Some(at)) = (data.windows(4).position(|w| w == b"\r\n\r\n"), text.find("content-length: ")) {
+                    let len: usize = text[at + 16..].split("\r\n").next().unwrap().trim().parse().unwrap();
+                    if data.len() >= split + 4 + len {
+                        break;
+                    }
+                }
+            }
+            let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            data.len()
+        });
+        let (bytes, secs) = measure_upload(&format!("http://127.0.0.1:{port}/up"), 500_000, Duration::from_secs(5)).unwrap();
+        assert_eq!(bytes, 500_000);
+        assert!(secs > 0.0);
+        assert!(received.join().unwrap() >= 500_000);
+        assert!(measure_upload("http://127.0.0.1:1/up", 10, Duration::from_secs(1)).is_err());
     }
 }

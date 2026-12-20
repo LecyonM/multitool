@@ -114,9 +114,10 @@ Six utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans
   renvoyée est signalée « Détourné », typique des pages de pub de certains fournisseurs), **DNSSEC** (requête avec le bit DO sur
   `cloudflare.com` : « Vérifié » si le serveur valide les signatures, drapeau AD) et **DNS chiffré (DoT)** (le port TCP 853 est ouvert).
 - **Test de latence et de débit** : connexions TCP (port 443) vers Cloudflare, Google DNS, Google, Wikipédia et un serveur de votre
-  choix ; min, moyenne, max, instabilité, pertes, verdict. Ce n'est pas un `ping` (qui demanderait des droits ou l'analyse d'une
-  sortie traduite). Case facultative « débit descendant » : télécharge jusqu'à 25 Mo (15 s au plus) depuis Cloudflare ; le débit montant
-  n'est pas mesuré.
+  choix ; min, médiane, moyenne, max, instabilité, pertes, verdict et un « profil » (petit graphique en blocs des mesures successives, `·` = mesure perdue). Ce n'est pas un `ping` (qui demanderait des droits ou l'analyse d'une
+  sortie traduite). Case facultative « débit descendant » : télécharge jusqu'à 25 Mo (15 s au plus) depuis Cloudflare et mesure en même temps la
+  latence vers 1.1.1.1 : l'écart avec la latence au repos donne la note de **bufferbloat** (A à D). Case « débit montant » : envoie 8 Mo à
+  Cloudflare (`speed.cloudflare.com/__up`).
 - **Traceroute** : enveloppe de `tracert` (Windows), `traceroute` ou `tracepath` (Linux, macOS). Seuls les nombres et adresses sont lus,
   donc la langue du système n'a pas d'importance. Le nom saisi ne peut jamais devenir une option de la commande.
 - **Wake-on-LAN** : paquet magique (6 × `FF` puis 16 fois l'adresse MAC, envoyé 3 fois en UDP) vers l'adresse de diffusion et le port

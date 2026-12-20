@@ -1,9 +1,9 @@
 {
- "intro": "Mesure le temps de réponse (latence) vers plusieurs serveurs : minimum, moyenne, maximum, instabilité (gigue) et pertes. Peut aussi mesurer le débit de téléchargement.",
+ "intro": "Mesure le temps de réponse (latence) vers plusieurs serveurs : minimum, médiane, moyenne, maximum, instabilité (gigue), pertes et profil. Peut aussi mesurer les débits descendant et montant, et la latence sous charge (bufferbloat).",
  "steps": [
   "Indiquez éventuellement un serveur supplémentaire à tester.",
   "Choisissez le nombre de mesures par serveur (10 par défaut ; plus il y en a, plus le résultat est fiable).",
-  "Cochez la mesure du débit seulement si vous acceptez de télécharger environ 25 Mo.",
+  "Cochez la mesure du débit seulement si vous acceptez de télécharger environ 25 Mo (elle donne aussi la note de bufferbloat) ; le débit montant envoie environ 8 Mo.",
   "Cliquez sur « Exécuter » et comparez les serveurs entre eux."
  ],
  "example": {
@@ -16,6 +16,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : 10 mesures par serveur, sans test de débit."
  },
  "tips": [
+  "La colonne « Profil » montre les mesures dans l'ordre : des pics isolés (█) trahissent une ligne irrégulière.",
   "Une gigue élevée gêne surtout la voix et la visioconférence, même si la moyenne est bonne.",
   "Des pertes, même faibles, indiquent un problème de liaison : utilisez ensuite « Ping continu et route (MTR) »."
  ]

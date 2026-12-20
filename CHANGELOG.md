@@ -2,6 +2,15 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-20 (v0.12.3)
+
+Quatrième lot : approfondissement de « Test de latence et de débit ».
+
+- Colonnes **Médiane** et **Profil** (graphique en blocs ▁…█ des mesures successives, `·` pour une perte).
+- **Bufferbloat** : avec la mesure du débit descendant, la latence vers 1.1.1.1 est mesurée pendant le téléchargement et comparée à la latence au repos (note A à D avec conseil).
+- Nouvelle case **débit montant** (envoi de 8 Mo vers `speed.cloudflare.com/__up`).
+- Tests hors ligne : médiane, profil, notes de bufferbloat, envoi contre un serveur HTTP local. Non vérifié : les mesures réelles vers Cloudflare (pas d'internet dans le bac à sable).
+
 ## 2026-12-20 (v0.12.2)
 
 Troisième lot : approfondissement de « Test DNS ».
