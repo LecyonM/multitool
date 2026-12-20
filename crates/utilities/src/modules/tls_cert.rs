@@ -35,12 +35,30 @@ impl Utility for TlsCert {
     fn fields(&self) -> Vec<Field> {
         vec![
             Field::text("host", "Serveur").default_value(json!("www.wikipedia.org")).placeholder("exemple.com, exemple.com:8443 ou https://exemple.com"),
+            Field::textarea("more", "Surveiller plusieurs serveurs (un par ligne, ajoutés au serveur ci-dessus)")
+                .placeholder("exemple.com\nmail.exemple.com:993")
+                .optional(),
             Field::number("port", "Port").default_value(json!(443)).range(1.0, 65535.0).optional(),
         ]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let (host, port) = parse_target(&input.string("host"), input.number("port").map(|n| n as u16)).map_err(UtilityError::InvalidInput)?;
+        let more = input.string("more");
+        if !more.trim().is_empty() {
+            let mut targets = vec![(host, port)];
+            for line in more.lines().map(str::trim).filter(|l| !l.is_empty()) {
+                targets.push(parse_target(line, None).map_err(|e| UtilityError::InvalidInput(format!("« {line} » : {e}")))?);
+            }
+            if targets.len() > 40 {
+                return Err(UtilityError::InvalidInput("40 serveurs au plus à la fois.".into()));
+            }
+            let results: Vec<Result<Found, String>> = std::thread::scope(|s| {
+                let handles: Vec<_> = targets.iter().map(|(h, p)| s.spawn(move || inspect(h, *p, Duration::from_secs(8)))).collect();
+                handles.into_iter().map(|h| h.join().unwrap_or(Err("erreur interne".into()))).collect()
+            });
+            return Ok(render_watch(&targets, &results, now_secs()));
+        }
         let found = inspect(&host, port, Duration::from_secs(8)).map_err(UtilityError::Failed)?;
         Ok(render(&host, port, &found, now_secs()))
     }
@@ -322,6 +340,73 @@ pub fn explain_trust(error: &str) -> String {
     }
 }
 
+/// Tableau de surveillance : un serveur par ligne, les plus proches de l'expiration d'abord.
+pub fn render_watch(targets: &[(String, u16)], results: &[Result<Found, String>], now: i64) -> Output {
+    struct Line {
+        days: Option<i64>,
+        cells: Vec<String>,
+    }
+    let mut lines: Vec<Line> = Vec::new();
+    let (mut urgent, mut untrusted, mut failed) = (0, 0, 0);
+    for ((host, port), result) in targets.iter().zip(results) {
+        let name = if *port == 443 { host.clone() } else { format!("{host}:{port}") };
+        match result {
+            Err(e) => {
+                failed += 1;
+                lines.push(Line { days: None, cells: vec![name, "Injoignable".into(), "—".into(), "—".into(), "—".into(), e.clone()] });
+            }
+            Ok(found) => {
+                let leaf = found.chain.first().and_then(|d| parse_cert(d).ok());
+                let days = leaf.as_ref().map(|c| days_left(c.not_after, now));
+                if days.is_some_and(|d| d <= 30) {
+                    urgent += 1;
+                }
+                let trust = match &found.trust_error {
+                    None => "De confiance".to_string(),
+                    Some(e) => {
+                        untrusted += 1;
+                        format!("NON : {}", explain_trust(e))
+                    }
+                };
+                lines.push(Line {
+                    days,
+                    cells: vec![
+                        name,
+                        trust,
+                        leaf.as_ref().map_or("—".into(), |c| date(c.not_after)),
+                        days.map_or("—".into(), |d| d.to_string()),
+                        leaf.as_ref().map_or("—".into(), |c| c.issuer.clone()),
+                        found.version.clone(),
+                    ],
+                });
+            }
+        }
+    }
+    lines.sort_by_key(|l| l.days.unwrap_or(i64::MIN));
+    let mut grid = Grid::new(&["Serveur", "Confiance", "Expire le", "Jours restants", "Émetteur", "Protocole"]);
+    for l in lines {
+        grid.push(l.cells);
+    }
+    let mut text = Vec::new();
+    if urgent > 0 {
+        text.push(format!("{urgent} certificat(s) expirent dans 30 jours ou moins (ou sont déjà expirés) : à renouveler."));
+    }
+    if untrusted > 0 {
+        text.push(format!("{untrusted} certificat(s) ne sont pas de confiance."));
+    }
+    if text.is_empty() && failed == 0 {
+        text.push("Tous les certificats sont valides pour plus de 30 jours.".into());
+    }
+    Output::table(vec![
+        ("Serveurs vérifiés".to_string(), targets.len().to_string()),
+        ("À renouveler (30 jours ou moins)".into(), urgent.to_string()),
+        ("Non fiables".into(), untrusted.to_string()),
+        ("Injoignables".into(), failed.to_string()),
+    ])
+    .with_grid(grid)
+    .with_text(text.join("\n"))
+}
+
 pub fn render(host: &str, port: u16, found: &Found, now: i64) -> Output {
     let parsed: Vec<Result<CertInfo, String>> = found.chain.iter().map(|d| parse_cert(d)).collect();
     let leaf = parsed.first().and_then(|r| r.as_ref().ok());
@@ -556,5 +641,22 @@ mod tests {
         assert!(explain_trust("invalid peer certificate: NotValidForName").contains("nom de serveur"));
         assert!(explain_trust("invalid peer certificate: Other(OtherError(CaUsedAsEndEntity))").contains("CA:TRUE"));
         assert!(explain_trust("autre chose").starts_with("Rejeté"));
+    }
+
+    #[test]
+    fn the_watch_table_is_sorted_by_expiry_and_counts_problems() {
+        let targets = vec![("a.fr".to_string(), 443), ("b.fr".to_string(), 8443)];
+        let results: Vec<Result<Found, String>> = vec![
+            Err("Connexion impossible".into()),
+            Ok(Found { chain: vec![], trust_error: Some("invalid peer certificate: UnknownIssuer".into()), version: "TLS 1.3".into(), cipher: String::new() }),
+        ];
+        let out = render_watch(&targets, &results, 0);
+        let grid = out.grid.unwrap();
+        assert_eq!(grid.rows.len(), 2);
+        assert_eq!(grid.rows[0][0], "a.fr");
+        assert_eq!(grid.rows[0][1], "Injoignable");
+        assert!(grid.rows[1][0].ends_with(":8443") && grid.rows[1][1].starts_with("NON"));
+        assert_eq!(out.table[2].value, "1");
+        assert_eq!(out.table[3].value, "1");
     }
 }

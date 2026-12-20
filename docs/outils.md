@@ -190,7 +190,7 @@ Six outils de la famille « Réseau », tous en lecture seule ; chacun est un fi
 - **Fabricant d'une adresse MAC** (`mac_vendor`) : retrouve le constructeur dans la base officielle de l'IEEE **embarquée** (crate `oui-data`, fonctionne hors connexion ; la base date de
   la compilation) et repère les adresses aléatoires ou virtuelles, avec leur **origine probable** (Docker, QEMU/KVM, VirtualBox, VMware, Hyper-V, Wi-Fi privé) et les trois écritures (Windows `AA-BB-…`, Cisco `aabb.ccdd.eeff`). Accepte `aa:bb:cc…`, `aa-bb-cc…`, `aabb.ccdd.eeff` et un préfixe de 3 octets.
 - **Requêtes DNS détaillées** (`dns_lookup`) : A, AAAA, MX, TXT, NS, CNAME, SOA, CAA et DNS inverse (saisir une IP), auprès du serveur de la machine ou d'un serveur choisi ; la case
-  « Comparer » interroge en plus Cloudflare, Google, Quad9 et OpenDNS et dit si les réponses diffèrent (propagation). Repli TCP si la réponse UDP est tronquée. Pas de DNSSEC, DoH ni DoT.
+  « Comparer » interroge en plus Cloudflare, Google, Quad9 et OpenDNS et dit si les réponses diffèrent (propagation). Repli TCP si la réponse UDP est tronquée. Le type **« Sécurité du courrier »** analyse MX, SPF (politique `-all`/`~all`, limite de 10 recherches), DMARC (`p=`, rapports) et DKIM (si un sélecteur est saisi) et donne un score en pourcentage. DNSSEC et DoT sont contrôlés par « Test DNS » ; pas de DoH.
 - **Ports en écoute** (`listening_ports`) : ports ouverts avec le programme et le PID, et s'ils sont joignables depuis le réseau ou seulement depuis la machine. Linux : `/proc` (les programmes
   des autres comptes demandent root) ; Windows : `netstat -ano` + `tasklist` ; macOS : `lsof`.
 - **Voisins réseau (ARP)** (`arp_neighbors`) : table ARP du système avec fabricant, adresses aléatoires et **adresses MAC en double** (signe possible d'usurpation ARP). La table ne contient
@@ -209,9 +209,11 @@ Six outils ajoutés en 0.7.0, chacun dans un fichier de `crates/utilities/src/mo
 - **En-têtes HTTP et sécurité** (`http_headers`, famille Internet) : suit les redirections **une par une** (10 au plus), puis liste les en-têtes de la réponse finale et signale en français ce qui manque :
   HSTS (durée, 180 jours conseillés), Content-Security-Policy (et `unsafe-inline` / `unsafe-eval`), `X-Content-Type-Options`, protection contre l'intégration en cadre, `Referrer-Policy`,
   `Permissions-Policy`, en-têtes qui révèlent une version (`Server`, `X-Powered-By`) et attributs des cookies (`Secure`, `HttpOnly`, `SameSite`). Une seule requête GET par étape.
+  Ajouts : **note de sécurité de A à F** (part des contrôles réussis), analyse de la politique CSP (jokers `*`, `data:`, `object-src` absent), CORS (`*` avec identifiants), et de la chaîne de redirections (http→https présent, retour https→http signalé).
 - **Certificat TLS d'un serveur** (`tls_cert`, famille Sécurité) : se connecte à `hote:port` et lit la chaîne présentée **même si elle est invalide**. Dit si elle est de confiance (racines Mozilla
   embarquées, nom, dates), quand elle expire, quels noms elle couvre, qui l'a émise, clé, signature, empreinte SHA-256, protocole et suite négociés. Les erreurs sont traduites (expiré, émetteur inconnu,
   mauvais nom, certificat de serveur marqué CA:TRUE…). Fonctionne pour tout service TLS (443, 993, 8443…).
+  Le champ « Surveiller plusieurs serveurs » (un par ligne, 40 au plus) remplace le détail par un **tableau de surveillance** trié par date d'expiration (confiance, expiration, jours restants, émetteur, protocole) avec le nombre de certificats à renouveler sous 30 jours.
 - **Whois / RDAP** (`whois_rdap`, famille Internet) : propriétaire, bureau d'enregistrement, dates (avec le temps restant avant l'expiration), statuts traduits, serveurs de noms et DNSSEC d'un
   domaine ; réseau, plage, pays et organisme d'une adresse IP ou d'un numéro d'AS (`AS15169`). Utilise **RDAP** (le successeur officiel de Whois, gratuit) via `rdap.org`, qui renvoie vers le registre
   compétent. Les registres masquent la plupart des données personnelles ; une extension sans service RDAP donne « aucun enregistrement ».

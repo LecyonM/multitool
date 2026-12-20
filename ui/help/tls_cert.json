@@ -15,6 +15,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : lire le certificat d'un serveur de test."
  },
  "tips": [
+  "Pour surveiller plusieurs sites, listez-les dans « Surveiller plusieurs serveurs » : le tableau les trie par date d'expiration.",
   "Un certificat qui expire bientôt s'affiche en avertissement.",
   "D'autres ports (993 pour le courrier, 636 pour l'annuaire) fonctionnent aussi."
  ]

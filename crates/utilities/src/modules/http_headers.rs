@@ -180,7 +180,20 @@ pub fn audit(headers: &[(String, String)], https: bool) -> Vec<(String, Level, S
         Some(v) if v.contains("'unsafe-inline'") || v.contains("'unsafe-eval'") => {
             add("Content-Security-Policy", Level::Warn, "Présente, mais autorise 'unsafe-inline' ou 'unsafe-eval', ce qui affaiblit sa protection.")
         }
+        Some(v) if csp_weaknesses(v).is_some() => {
+            add("Content-Security-Policy", Level::Warn, &format!("Présente, mais {}.", csp_weaknesses(v).unwrap_or_default()))
+        }
         Some(_) => add("Content-Security-Policy", Level::Good, "Politique définie."),
+    }
+    if let Some(origin) = header(headers, "access-control-allow-origin") {
+        let credentials = header(headers, "access-control-allow-credentials").is_some_and(|v| v.eq_ignore_ascii_case("true"));
+        if origin.trim() == "*" && credentials {
+            add("CORS (Access-Control-Allow-Origin)", Level::Warn, "« * » avec identifiants autorisés : configuration dangereuse (les navigateurs la refusent, mais elle trahit une erreur).");
+        } else if origin.trim() == "*" {
+            add("CORS (Access-Control-Allow-Origin)", Level::Info, "Ouvert à tous les sites : normal pour une API publique, à éviter pour des données privées.");
+        } else {
+            add("CORS (Access-Control-Allow-Origin)", Level::Good, &format!("Limité à {origin}."));
+        }
     }
     match header(headers, "x-content-type-options") {
         Some(v) if v.eq_ignore_ascii_case("nosniff") => add("X-Content-Type-Options", Level::Good, "nosniff : le navigateur respecte le type de contenu annoncé."),
@@ -235,10 +248,76 @@ pub fn audit(headers: &[(String, String)], https: bool) -> Vec<(String, Level, S
     out
 }
 
+/// Points faibles d'une politique CSP (jokers, sources de données, absence de `object-src`), ou `None`.
+pub fn csp_weaknesses(csp: &str) -> Option<String> {
+    let mut issues = Vec::new();
+    let directive = |name: &str| csp.split(';').map(str::trim).find(|d| d.split_whitespace().next().is_some_and(|n| n.eq_ignore_ascii_case(name)));
+    let script = directive("script-src").or_else(|| directive("default-src"));
+    if let Some(d) = script {
+        let sources: Vec<&str> = d.split_whitespace().skip(1).collect();
+        if sources.contains(&"*") {
+            issues.push("les scripts peuvent venir de n'importe où (*)");
+        }
+        if sources.iter().any(|s| *s == "data:" || *s == "http:" || *s == "https:") {
+            issues.push("les scripts peuvent venir de sources trop larges (data:, http: ou https:)");
+        }
+    } else {
+        issues.push("ni script-src ni default-src : les scripts ne sont pas encadrés");
+    }
+    if directive("object-src").is_none() && directive("default-src").is_none() {
+        issues.push("object-src absent (plugins non restreints)");
+    }
+    (!issues.is_empty()).then(|| issues.join(" ; "))
+}
+
+/// Contrôles sur la chaîne de redirections : passage à HTTPS, retour en arrière vers http://.
+pub fn redirect_findings(hops: &[Hop]) -> Vec<(String, Level, String)> {
+    let is_https = |u: &str| u.to_ascii_lowercase().starts_with("https://");
+    let mut out = Vec::new();
+    if let (Some(first), Some(last)) = (hops.first(), hops.last()) {
+        if !is_https(&first.url) {
+            if is_https(&last.url) {
+                out.push(("Redirection http → https".into(), Level::Good, "L'adresse en http:// renvoie bien vers la version chiffrée.".into()));
+            } else {
+                out.push(("Redirection http → https".into(), Level::Missing, "Le site répond en http:// sans rediriger vers https:// : les échanges ne sont pas chiffrés.".into()));
+            }
+        }
+    }
+    if hops.windows(2).any(|w| is_https(&w[0].url) && !is_https(&w[1].url)) {
+        out.push(("Redirection https → http".into(), Level::Warn, "Une étape repasse de https:// à http:// : le chiffrement est perdu en route.".into()));
+    }
+    out
+}
+
+/// Note de A à F : un contrôle correct vaut 1, à améliorer 0,5, absent 0 ; les informations ne comptent pas.
+pub fn grade(findings: &[(String, Level, String)]) -> (&'static str, u32) {
+    let (mut points, mut count) = (0.0_f64, 0.0_f64);
+    for (_, level, _) in findings {
+        match level {
+            Level::Good => points += 1.0,
+            Level::Warn => points += 0.5,
+            Level::Missing => {}
+            Level::Info => continue,
+        }
+        count += 1.0;
+    }
+    let percent = if count == 0.0 { 0 } else { (points * 100.0 / count).round() as u32 };
+    let letter = match percent {
+        90..=100 => "A",
+        75..=89 => "B",
+        60..=74 => "C",
+        40..=59 => "D",
+        _ => "F",
+    };
+    (letter, percent)
+}
+
 fn render(report: &Report) -> Output {
     let last = report.hops.last().expect("au moins une réponse");
     let https = last.url.to_ascii_lowercase().starts_with("https://");
-    let findings = audit(&last.headers, https);
+    let mut findings = redirect_findings(&report.hops);
+    findings.extend(audit(&last.headers, https));
+    let (letter, percent) = grade(&findings);
     let problems = findings.iter().filter(|(_, l, _)| matches!(l, Level::Missing | Level::Warn)).count();
 
     let mut summary = vec![
@@ -247,6 +326,7 @@ fn render(report: &Report) -> Output {
         ("Redirections".to_string(), (report.hops.len() - 1).to_string()),
         ("Temps de la dernière réponse".to_string(), format!("{} ms", last.millis)),
         ("Points de sécurité à revoir".to_string(), problems.to_string()),
+        ("Note de sécurité".to_string(), format!("{letter} ({percent} % des contrôles réussis)")),
     ];
     if report.too_many {
         summary.push(("Attention".to_string(), format!("Arrêt après {MAX_HOPS} redirections : la chaîne ne se termine peut-être jamais.")));
@@ -431,5 +511,27 @@ mod tests {
         let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let err = fetch(&format!("http://127.0.0.1:{port}/")).unwrap_err();
         assert!(!err.is_empty());
+    }
+
+    #[test]
+    fn csp_cors_redirects_and_grade_are_evaluated() {
+        assert!(csp_weaknesses("default-src 'self'").is_none());
+        assert!(csp_weaknesses("script-src *; object-src 'none'").unwrap().contains("n'importe où"));
+        assert!(csp_weaknesses("img-src 'self'").unwrap().contains("ni script-src"));
+        assert!(csp_weaknesses("script-src 'self' data:; object-src 'none'").unwrap().contains("trop larges"));
+        let cors = audit(&h(&[("access-control-allow-origin", "*"), ("access-control-allow-credentials", "true")]), true);
+        assert_eq!(level_of(&cors, "CORS"), Level::Warn);
+        let open = audit(&h(&[("access-control-allow-origin", "*")]), true);
+        assert_eq!(level_of(&open, "CORS"), Level::Info);
+        let hop = |u: &str| Hop { url: u.into(), status: 200, headers: vec![], millis: 1 };
+        assert_eq!(level_of(&redirect_findings(&[hop("http://a.fr"), hop("https://a.fr")]), "Redirection http"), Level::Good);
+        assert_eq!(level_of(&redirect_findings(&[hop("http://a.fr")]), "Redirection http"), Level::Missing);
+        assert_eq!(level_of(&redirect_findings(&[hop("https://a.fr"), hop("http://b.fr")]), "Redirection https"), Level::Warn);
+        assert!(redirect_findings(&[hop("https://a.fr")]).is_empty());
+        let good = vec![("a".to_string(), Level::Good, String::new()); 10];
+        assert_eq!(grade(&good), ("A", 100));
+        let mixed = vec![("a".to_string(), Level::Good, String::new()), ("b".to_string(), Level::Missing, String::new())];
+        assert_eq!(grade(&mixed), ("D", 50));
+        assert_eq!(grade(&[]).0, "F");
     }
 }

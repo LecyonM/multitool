@@ -18,6 +18,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : tous les enregistrements courants d'un nom."
  },
  "tips": [
+  "Choisissez « Sécurité du courrier » pour vérifier SPF, DMARC, MX et (avec un sélecteur) DKIM : un score indique si le domaine peut être usurpé.",
   "Après un changement de DNS, comparer plusieurs serveurs montre où la nouvelle valeur n'est pas encore arrivée.",
   "Le TTL indique combien de temps une réponse peut rester en mémoire."
  ]

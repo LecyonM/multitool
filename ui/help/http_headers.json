@@ -14,6 +14,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : analyser les en-têtes d'un serveur web de test (redirection vers /accueil)."
  },
  "tips": [
+  "La « Note de sécurité » (A à F) résume les contrôles réussis ; la politique CSP, le CORS et les redirections http→https sont aussi analysés.",
   "Vérifiez que l'adresse HTTP redirige bien vers HTTPS.",
   "Un en-tête absent n'est pas toujours une faille : le texte indique pourquoi il compte."
  ]

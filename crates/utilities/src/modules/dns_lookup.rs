@@ -49,8 +49,9 @@ impl Utility for DnsLookup {
             Field::select(
                 "kind",
                 "Type d'enregistrement",
-                &[("ALL", "Tous les types courants"), ("A", "A (adresse IPv4)"), ("AAAA", "AAAA (adresse IPv6)"), ("MX", "MX (serveurs de messagerie)"), ("TXT", "TXT (SPF, DKIM, vérifications…)"), ("NS", "NS (serveurs de noms)"), ("CNAME", "CNAME (alias)"), ("SOA", "SOA (autorité de la zone)"), ("CAA", "CAA (autorités de certification autorisées)")],
+                &[("ALL", "Tous les types courants"), ("MAIL", "Sécurité du courrier (SPF, DMARC, DKIM, MX)"), ("A", "A (adresse IPv4)"), ("AAAA", "AAAA (adresse IPv6)"), ("MX", "MX (serveurs de messagerie)"), ("TXT", "TXT (SPF, DKIM, vérifications…)"), ("NS", "NS (serveurs de noms)"), ("CNAME", "CNAME (alias)"), ("SOA", "SOA (autorité de la zone)"), ("CAA", "CAA (autorités de certification autorisées)")],
             ),
+            Field::text("selector", "Sélecteur DKIM (mode courrier, facultatif)").placeholder("ex. default, google, selector1").optional(),
             Field::text("server", "Serveur DNS à interroger").placeholder("vide = serveur de cette machine ; ex. 192.168.1.20").optional(),
             Field::checkbox("compare", "Comparer plusieurs serveurs publics (propagation)").default_value(json!(false)),
         ]
@@ -76,8 +77,12 @@ impl Utility for DnsLookup {
                 servers.push(("Cloudflare".into(), SocketAddr::new(IpAddr::V4(PUBLIC[0].1), 53)));
             }
         }
+        if kind == "MAIL" && !input.bool("compare") {
+            let selector = input.string("selector");
+            return Ok(mail_check(servers[0].1, &name, selector.trim(), TIMEOUT));
+        }
         if input.bool("compare") {
-            let qtype = if kind == "ALL" { 1 } else { type_code(&kind).ok_or_else(|| UtilityError::InvalidInput(format!("Type inconnu : {kind}")))? };
+            let qtype = if kind == "ALL" || kind == "MAIL" { 1 } else { type_code(&kind).ok_or_else(|| UtilityError::InvalidInput(format!("Type inconnu : {kind}")))? };
             for (label, ip) in PUBLIC {
                 servers.push((label.into(), SocketAddr::new(IpAddr::V4(ip), 53)));
             }
@@ -86,6 +91,120 @@ impl Utility for DnsLookup {
         }
         let kinds: Vec<u16> = if kind == "ALL" { vec![1, 28, 15, 2, 16, 6, 257] } else { vec![type_code(&kind).ok_or_else(|| UtilityError::InvalidInput(format!("Type inconnu : {kind}")))?] };
         Ok(lookup(servers[0].1, &servers[0].0, &name, &kinds, TIMEOUT))
+    }
+}
+
+/// Analyse du courrier d'un domaine : MX, SPF, DMARC et, si un sélecteur est donné, DKIM.
+pub fn mail_check(server: SocketAddr, domain: &str, selector: &str, timeout: Duration) -> Output {
+    let txt_of = |name: &str| -> Vec<String> {
+        exchange(server, name, 16, timeout).map(|(r, _)| r.records.into_iter().filter(|r| r.kind == 16).map(|r| r.value).collect()).unwrap_or_default()
+    };
+    let mx: Vec<String> = exchange(server, domain, 15, timeout)
+        .map(|(r, _)| r.records.into_iter().filter(|r| r.kind == 15).map(|r| r.value).collect())
+        .unwrap_or_default();
+    let domain_txt = txt_of(domain);
+    let dmarc_txt = txt_of(&format!("_dmarc.{domain}"));
+    let mut grid = Grid::new(&["Contrôle", "Verdict", "Détail"]);
+    let mut score = 0;
+    let mut total = 0;
+    let mut add = |grid: &mut Grid, name: &str, check: (u8, String)| {
+        total += 2;
+        score += u32::from(check.0);
+        let verdict = match check.0 {
+            2 => "Bon",
+            1 => "À améliorer",
+            _ => "Absent ou faible",
+        };
+        grid.push(vec![name.to_string(), verdict.into(), check.1]);
+    };
+    add(&mut grid, "MX (réception du courrier)", analyze_mx(&mx));
+    add(&mut grid, "SPF (expéditeurs autorisés)", analyze_spf(&domain_txt));
+    add(&mut grid, "DMARC (que faire des faux courriers)", analyze_dmarc(&dmarc_txt));
+    if !selector.is_empty() {
+        let dkim = txt_of(&format!("{selector}._domainkey.{domain}"));
+        add(&mut grid, &format!("DKIM (signature, sélecteur « {selector} »)"), analyze_dkim(&dkim));
+    }
+    let percent = score * 100 / total.max(1);
+    let verdict = match percent {
+        90..=100 => "solide",
+        60..=89 => "correct, quelques points à renforcer",
+        _ => "insuffisant : le domaine peut être usurpé facilement",
+    };
+    Output::table(vec![
+        ("Domaine".to_string(), domain.to_string()),
+        ("Serveur".into(), server.ip().to_string()),
+        ("Score courrier".into(), format!("{percent} % ({verdict})")),
+    ])
+    .with_grid(grid)
+    .with_text("SPF liste les serveurs autorisés à envoyer pour le domaine, DKIM signe les messages, DMARC dit au destinataire quoi faire des faux (none = observer, quarantine = spam, reject = refuser). Sans sélecteur, DKIM n'est pas testé : le sélecteur figure dans l'en-tête « DKIM-Signature » d'un message reçu (s=…).")
+}
+
+/// 2 = bon, 1 = à améliorer, 0 = absent ; avec le détail en français.
+pub fn analyze_mx(records: &[String]) -> (u8, String) {
+    if records.is_empty() {
+        return (0, "aucun serveur de messagerie : le domaine ne reçoit pas de courrier (ou utilise l'adresse A)".into());
+    }
+    if records.iter().any(|r| r.trim_end().ends_with(" .") || r.trim() == "0 .") {
+        return (1, "MX nul (« . ») : le domaine déclare ne jamais recevoir de courrier".into());
+    }
+    let n = records.len();
+    (if n >= 2 { 2 } else { 1 }, format!("{n} serveur(s) : {}{}", records.join(", "), if n < 2 { " — un seul : pas de secours si il tombe" } else { "" }))
+}
+
+pub fn analyze_spf(txts: &[String]) -> (u8, String) {
+    let spf: Vec<&String> = txts.iter().filter(|t| t.trim().to_lowercase().starts_with("v=spf1")).collect();
+    match spf.as_slice() {
+        [] => (0, "aucun enregistrement SPF : n'importe qui peut prétendre envoyer pour ce domaine".into()),
+        [one] => {
+            let text = one.trim().to_lowercase();
+            let lookups = text.split_whitespace().filter(|w| w.trim_start_matches(['+', '-', '~', '?']).starts_with("include:") || w.starts_with("a:") || *w == "a" || *w == "mx" || w.starts_with("mx:") || w.starts_with("exists:") || w.starts_with("redirect=") || w.starts_with("ptr")).count();
+            let ending = text.split_whitespace().rev().find(|w| w.ends_with("all") && w.len() <= 4);
+            let (score, note) = match ending {
+                Some("-all") => (2, "politique stricte (-all) : les autres expéditeurs sont refusés"),
+                Some("~all") => (1, "politique souple (~all) : les autres expéditeurs sont seulement suspects ; préférez -all quand tout est répertorié"),
+                Some("?all") => (0, "?all : aucune décision, SPF n'a pas d'effet"),
+                Some("+all") | Some("all") => (0, "+all : tout le monde est autorisé, SPF est inutile"),
+                _ => (1, "pas de règle finale « all » (ou redirection) : politique incomplète"),
+            };
+            if lookups > 10 {
+                return (1, format!("{note} — mais {lookups} recherches DNS (limite de 10 dépassée : SPF sera ignoré par certains serveurs)"));
+            }
+            (score, format!("{note} ({lookups} recherche(s) DNS sur 10 autorisées)"))
+        }
+        _ => (0, format!("{} enregistrements SPF : il ne doit y en avoir qu'un, sinon SPF est invalide", spf.len())),
+    }
+}
+
+pub fn analyze_dmarc(txts: &[String]) -> (u8, String) {
+    let Some(record) = txts.iter().find(|t| t.trim().to_lowercase().starts_with("v=dmarc1")) else {
+        return (0, "aucun enregistrement DMARC : les faux courriers ne sont soumis à aucune consigne".into());
+    };
+    let tag = |name: &str| {
+        record.split(';').filter_map(|p| p.split_once('=')).find(|(k, _)| k.trim().eq_ignore_ascii_case(name)).map(|(_, v)| v.trim().to_lowercase())
+    };
+    let policy = tag("p").unwrap_or_default();
+    let reports = if tag("rua").is_some() { "rapports agrégés activés" } else { "pas d'adresse de rapports (rua)" };
+    match policy.as_str() {
+        "reject" => (2, format!("p=reject : les faux courriers sont refusés ({reports})")),
+        "quarantine" => (2, format!("p=quarantine : les faux courriers vont en spam ({reports}) ; reject est l'étape suivante")),
+        "none" => (1, format!("p=none : simple surveillance, rien n'est bloqué ({reports})")),
+        _ => (1, "politique p= absente ou invalide".into()),
+    }
+}
+
+pub fn analyze_dkim(txts: &[String]) -> (u8, String) {
+    match txts.iter().find(|t| t.to_lowercase().contains("p=")) {
+        None => (0, "aucune clé trouvée pour ce sélecteur".into()),
+        Some(record) => {
+            let key = record.split(';').filter_map(|p| p.split_once('=')).find(|(k, _)| k.trim() == "p").map(|(_, v)| v.trim().to_string()).unwrap_or_default();
+            if key.is_empty() {
+                (0, "clé vide : le sélecteur a été révoqué".into())
+            } else if key.len() < 200 {
+                (1, "clé courte (probablement 1024 bits ou moins) : passez à 2048 bits".into())
+            } else {
+                (2, "clé publique présente (2048 bits ou plus)".into())
+            }
+        }
     }
 }
 
@@ -528,5 +647,51 @@ mod tests {
         data[5] = 1;
         data.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1]);
         assert!(parse_response(&data, 0).is_err());
+    }
+
+    #[test]
+    fn spf_dmarc_dkim_and_mx_are_judged() {
+        let s = |t: &str| vec![t.to_string()];
+        assert_eq!(analyze_spf(&s("v=spf1 include:_spf.google.com -all")).0, 2);
+        assert_eq!(analyze_spf(&s("v=spf1 mx ~all")).0, 1);
+        assert_eq!(analyze_spf(&s("v=spf1 +all")).0, 0);
+        assert_eq!(analyze_spf(&[]).0, 0);
+        assert_eq!(analyze_spf(&["v=spf1 -all".into(), "v=spf1 ~all".into()]).0, 0);
+        let many = format!("v=spf1 {} -all", (0..11).map(|i| format!("include:a{i}.fr")).collect::<Vec<_>>().join(" "));
+        assert!(analyze_spf(&s(&many)).1.contains("limite de 10"));
+        assert_eq!(analyze_dmarc(&s("v=DMARC1; p=reject; rua=mailto:a@b.fr")).0, 2);
+        assert_eq!(analyze_dmarc(&s("v=DMARC1; p=none")).0, 1);
+        assert_eq!(analyze_dmarc(&s("autre")).0, 0);
+        assert_eq!(analyze_dkim(&s("v=DKIM1; k=rsa; p=")).0, 0);
+        assert_eq!(analyze_dkim(&s(&format!("v=DKIM1; p={}", "A".repeat(300)))).0, 2);
+        assert_eq!(analyze_dkim(&s("v=DKIM1; p=MIGfMA0GCSq")).0, 1);
+        assert_eq!(analyze_mx(&[]).0, 0);
+        assert_eq!(analyze_mx(&["10 a.fr".into(), "20 b.fr".into()]).0, 2);
+        assert_eq!(analyze_mx(&["10 a.fr".into()]).0, 1);
+    }
+
+    #[test]
+    fn the_mail_check_reports_a_score_from_a_fake_server() {
+        let mut mx = 10u16.to_be_bytes().to_vec();
+        mx.extend_from_slice(&name_bytes("mail.exemple.fr"));
+        let txt = |s: &str| {
+            let mut v = vec![s.len() as u8];
+            v.extend_from_slice(s.as_bytes());
+            v
+        };
+        let server = fake(
+            vec![
+                (15, vec![rr(15, 300, &mx)]),
+                (16, vec![rr(16, 300, &txt("v=spf1 mx -all")), rr(16, 300, &txt("v=DMARC1; p=reject"))]),
+            ],
+            0,
+            false,
+        );
+        let out = mail_check(server, "exemple.fr", "", Duration::from_secs(2));
+        let grid = out.grid.unwrap();
+        assert_eq!(grid.rows.len(), 3);
+        assert_eq!(grid.rows[1][1], "Bon");
+        assert_eq!(grid.rows[2][1], "Bon");
+        assert!(out.table.iter().any(|e| e.label == "Score courrier" && e.value.starts_with("83")));
     }
 }

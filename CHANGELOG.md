@@ -2,6 +2,15 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-20 (v0.14.0)
+
+Sixième lot : trois outils Internet / Sécurité approfondis.
+
+- **Requêtes DNS détaillées** : nouveau type « Sécurité du courrier » (MX, SPF, DMARC, DKIM avec sélecteur) avec verdict par contrôle et score en pourcentage.
+- **En-têtes HTTP** : note de sécurité A à F, analyse de la CSP (jokers, data:, object-src), du CORS et de la chaîne de redirections (http → https, https → http).
+- **Certificat TLS** : surveillance de plusieurs serveurs à la fois (tableau trié par expiration, 40 au plus).
+- Tests hors ligne avec faux serveur DNS et jeux d'en-têtes. Non vérifié : sites réels (pas d'internet dans le bac à sable).
+
 ## 2026-12-20 (v0.13.0)
 
 Cinquième lot : quatre outils réseau approfondis.
