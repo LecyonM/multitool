@@ -10,7 +10,7 @@ use multitool_core::{
     format_size, Field, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo,
 };
 use sha1::Sha1;
-use sha2::{Digest, Sha256};
+use sha2::{Digest, Sha256, Sha512};
 
 pub struct FileHash;
 
@@ -28,8 +28,9 @@ impl Utility for FileHash {
         vec![
             Field::file("file", "Fichier à vérifier"),
             Field::text("expected", "Empreinte attendue")
-                .placeholder("Collez ici l'empreinte indiquée par le site (SHA-256, SHA-1 ou MD5)")
+                .placeholder("Collez ici l'empreinte indiquée par le site (SHA-512, SHA-256, SHA-1 ou MD5)")
                 .optional(),
+            Field::file("sums", "Ou fichier de sommes de contrôle (SHA256SUMS, *.sha256…)").optional(),
         ]
     }
 
@@ -52,12 +53,31 @@ impl Utility for FileHash {
         if !meta.is_file() {
             return Err(UtilityError::InvalidInput("Ce chemin est un dossier : choisissez un fichier.".into()));
         }
-        let expected = normalize_hash(&input.string("expected"))?;
+        let mut expected = normalize_hash(&input.string("expected"))?;
+        let mut from_sums = None;
+        let sums_path = input.string("sums");
+        if expected.is_none() && !sums_path.trim().is_empty() {
+            let text = std::fs::read_to_string(sums_path.trim().trim_matches('"'))
+                .map_err(|e| UtilityError::InvalidInput(format!("Fichier de sommes illisible : {e}")))?;
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            match find_in_sums(&text, &name) {
+                Some(hash) => {
+                    expected = Some(hash);
+                    from_sums = Some(name);
+                }
+                None => {
+                    return Err(UtilityError::InvalidInput(format!(
+                        "« {name} » ne figure pas dans le fichier de sommes (les noms doivent correspondre)."
+                    )))
+                }
+            }
+        }
         let hashes = compute(path, meta.len(), progress)?;
 
         let mut rows = vec![
             ("Fichier", path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())),
             ("Taille", format!("{} ({} octets)", format_size(meta.len()), meta.len())),
+            ("SHA-512", hashes.sha512.clone()),
             ("SHA-256", hashes.sha256.clone()),
             ("SHA-1", hashes.sha1.clone()),
             ("MD5", hashes.md5.clone()),
@@ -65,12 +85,14 @@ impl Utility for FileHash {
         let mut text = String::new();
         if let Some(expected) = expected {
             let (name, actual) = match expected.len() {
+                128 => ("SHA-512", &hashes.sha512),
                 64 => ("SHA-256", &hashes.sha256),
                 40 => ("SHA-1", &hashes.sha1),
                 _ => ("MD5", &hashes.md5),
             };
             if *actual == expected {
-                rows.push(("Verdict", format!("IDENTIQUE : l'empreinte {name} correspond, le fichier est intact.")));
+                let source = from_sums.as_ref().map_or(String::new(), |n| format!(" (ligne « {n} » du fichier de sommes)"));
+                rows.push(("Verdict", format!("IDENTIQUE : l'empreinte {name} correspond{source}, le fichier est intact.")));
             } else {
                 rows.push(("Verdict", format!("DIFFÉRENT : l'empreinte {name} ne correspond pas, le fichier est corrompu ou modifié.")));
                 text = "Ne l'utilisez pas : retéléchargez-le depuis le site officiel. Vérifiez aussi que vous avez bien copié l'empreinte entière.".into();
@@ -80,23 +102,45 @@ impl Utility for FileHash {
     }
 }
 
-/// Minuscules, sans espaces ; 32, 40 ou 64 caractères hexadécimaux. `None` si le champ est vide.
+/// Cherche l'empreinte du fichier `name` dans un fichier de sommes (`hash  nom`, `hash *nom` ou `SHA256 (nom) = hash`).
+pub fn find_in_sums(text: &str, name: &str) -> Option<String> {
+    let is_hash = |s: &str| matches!(s.len(), 32 | 40 | 64 | 128) && s.chars().all(|c| c.is_ascii_hexdigit());
+    for line in text.lines().map(str::trim) {
+        if let Some((left, right)) = line.split_once(" = ") {
+            // Format BSD : SHA256 (fichier) = empreinte
+            let file = left.split_once('(').and_then(|(_, r)| r.strip_suffix(')'));
+            if file == Some(name) && is_hash(right.trim()) {
+                return Some(right.trim().to_lowercase());
+            }
+        } else if let Some((hash, file)) = line.split_once(char::is_whitespace) {
+            let file = file.trim().trim_start_matches('*');
+            let file = file.rsplit(['/', '\\']).next().unwrap_or(file);
+            if file == name && is_hash(hash) {
+                return Some(hash.to_lowercase());
+            }
+        }
+    }
+    None
+}
+
+/// Minuscules, sans espaces ; 32, 40, 64 ou 128 caractères hexadécimaux. `None` si le champ est vide.
 fn normalize_hash(text: &str) -> Result<Option<String>, UtilityError> {
     let cleaned: String = text.chars().filter(|c| !c.is_whitespace() && *c != ':').collect::<String>().to_lowercase();
     if cleaned.is_empty() {
         return Ok(None);
     }
-    if matches!(cleaned.len(), 32 | 40 | 64) && cleaned.chars().all(|c| c.is_ascii_hexdigit()) {
+    if matches!(cleaned.len(), 32 | 40 | 64 | 128) && cleaned.chars().all(|c| c.is_ascii_hexdigit()) {
         Ok(Some(cleaned))
     } else {
         Err(UtilityError::InvalidInput(
-            "Empreinte invalide : elle doit faire 32 (MD5), 40 (SHA-1) ou 64 (SHA-256) caractères hexadécimaux.".into(),
+            "Empreinte invalide : elle doit faire 32 (MD5), 40 (SHA-1), 64 (SHA-256) ou 128 (SHA-512) caractères hexadécimaux.".into(),
         ))
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hashes {
+    pub sha512: String,
     pub sha256: String,
     pub sha1: String,
     pub md5: String,
@@ -106,7 +150,7 @@ pub struct Hashes {
 pub fn compute(path: &Path, size: u64, progress: &dyn Fn(ProgressUpdate)) -> Result<Hashes, UtilityError> {
     let mut file = File::open(path)
         .map_err(|e| UtilityError::Failed(format!("Impossible d'ouvrir le fichier : {e}")))?;
-    let (mut sha256, mut sha1, mut md5) = (Sha256::new(), Sha1::new(), Md5::new());
+    let (mut sha512, mut sha256, mut sha1, mut md5) = (Sha512::new(), Sha256::new(), Sha1::new(), Md5::new());
     let mut buffer = vec![0u8; 1024 * 1024];
     let (mut done, mut last) = (0u64, 0u64);
     loop {
@@ -116,6 +160,7 @@ pub fn compute(path: &Path, size: u64, progress: &dyn Fn(ProgressUpdate)) -> Res
         if read == 0 {
             break;
         }
+        sha512.update(&buffer[..read]);
         sha256.update(&buffer[..read]);
         sha1.update(&buffer[..read]);
         md5.update(&buffer[..read]);
@@ -129,6 +174,7 @@ pub fn compute(path: &Path, size: u64, progress: &dyn Fn(ProgressUpdate)) -> Res
         }
     }
     Ok(Hashes {
+        sha512: hex(&sha512.finalize()),
         sha256: hex(&sha256.finalize()),
         sha1: hex(&sha1.finalize()),
         md5: hex(&md5.finalize()),
@@ -156,6 +202,7 @@ mod tests {
         assert_eq!(h.sha256, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert_eq!(h.sha1, "a9993e364706816aba3e25717850c26c9cd0d89d");
         assert_eq!(h.md5, "900150983cd24fb0d6963f7d28e17f72");
+        assert!(h.sha512.starts_with("ddaf35a193617aba"));
         let empty = temp_file("empty", b"");
         assert_eq!(compute(&empty, 0, &|_| {}).unwrap().md5, "d41d8cd98f00b204e9800998ecf8427e");
     }
@@ -177,5 +224,30 @@ mod tests {
         assert!(FileHash.run(&Input::new().with("file", "")).is_err());
         assert!(FileHash.run(&Input::new().with("file", "/chemin/inexistant")).is_err());
         assert!(FileHash.run(&Input::new().with("file", std::env::temp_dir().to_string_lossy().as_ref())).is_err());
+    }
+
+    #[test]
+    fn checksum_files_are_read_in_all_common_formats() {
+        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        let text = format!("{abc}  ./dist/outil.zip\n{} *autre.iso\nSHA256 (bsd.bin) = {abc}\n", "0".repeat(64));
+        assert_eq!(find_in_sums(&text, "outil.zip").as_deref(), Some(abc));
+        assert_eq!(find_in_sums(&text, "bsd.bin").as_deref(), Some(abc));
+        assert_eq!(find_in_sums(&text, "autre.iso").map(|h| h.len()), Some(64));
+        assert_eq!(find_in_sums(&text, "absent.txt"), None);
+    }
+
+    #[test]
+    fn a_checksum_file_verifies_the_chosen_file() {
+        let dir = std::env::temp_dir().join(format!("mt-sums-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("abc.txt");
+        std::fs::write(&file, b"abc").unwrap();
+        let sums = dir.join("SHA256SUMS");
+        std::fs::write(&sums, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  abc.txt\n").unwrap();
+        let out = FileHash.run(&Input::new().with("file", file.to_string_lossy().as_ref()).with("sums", sums.to_string_lossy().as_ref())).unwrap();
+        assert!(out.table.last().unwrap().value.contains("fichier de sommes"));
+        std::fs::write(&sums, "00  autre.txt\n").unwrap();
+        assert!(FileHash.run(&Input::new().with("file", file.to_string_lossy().as_ref()).with("sums", sums.to_string_lossy().as_ref())).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

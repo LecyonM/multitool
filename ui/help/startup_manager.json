@@ -12,6 +12,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : liste des programmes lancés au démarrage."
  },
  "tips": [
+  "La colonne « Conseil » repère les programmes souvent inutiles au démarrage et les entrées dont le fichier a disparu.",
   "Désactiver un programme de démarrage ne le désinstalle pas.",
   "Un programme inconnu au démarrage peut être contrôlé avec « Vérificateur de fichiers »."
  ]

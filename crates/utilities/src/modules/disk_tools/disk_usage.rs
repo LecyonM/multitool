@@ -91,8 +91,30 @@ pub struct Item {
     pub size: u64,
 }
 
+/// Catégorie d'un fichier d'après son extension.
+pub fn kind_of(path: &Path) -> &'static str {
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    match ext.as_str() {
+        "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "m4v" => "Vidéos",
+        "jpg" | "jpeg" | "png" | "gif" | "bmp" | "tif" | "tiff" | "webp" | "heic" | "raw" | "cr2" | "nef" | "svg" | "psd" => "Images",
+        "mp3" | "flac" | "wav" | "aac" | "ogg" | "m4a" | "wma" => "Musique",
+        "zip" | "7z" | "rar" | "tar" | "gz" | "bz2" | "xz" | "iso" | "img" | "dmg" => "Archives et images disque",
+        "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "odt" | "ods" | "txt" | "md" | "csv" | "epub" => "Documents",
+        "exe" | "msi" | "dll" | "so" | "app" | "deb" | "rpm" | "appimage" | "apk" => "Programmes",
+        "rs" | "js" | "ts" | "py" | "java" | "c" | "cpp" | "h" | "go" | "rb" | "php" | "html" | "css" | "json" | "xml" | "log" => "Code et journaux",
+        _ => "Autres",
+    }
+}
+
+const OLD_BIG: u64 = 100 * 1024 * 1024;
+const ONE_YEAR: u64 = 365 * 86_400;
+
 #[derive(Debug)]
 pub struct Analysis {
+    /// Taille et nombre de fichiers par catégorie.
+    pub kinds: Vec<(&'static str, u64, u64)>,
+    /// Gros fichiers (plus de 100 Mo) non modifiés depuis plus d'un an : (chemin, taille, âge en jours).
+    pub old_big: Vec<(PathBuf, u64, u64)>,
     pub root: PathBuf,
     /// Contenu direct du dossier, du plus gros au plus petit (les fichiers sont regroupés).
     pub items: Vec<Item>,
@@ -104,11 +126,26 @@ pub struct Analysis {
 /// Compteurs et « plus gros fichiers » mis à jour pendant le parcours.
 #[derive(Default)]
 struct Collector {
+    kinds: std::collections::HashMap<&'static str, (u64, u64)>,
+    old_big: Vec<(PathBuf, u64, u64)>,
     stats: WalkStats,
     largest: Vec<(PathBuf, u64)>,
 }
 
 impl Collector {
+    /// Classe un fichier par catégorie et repère les gros fichiers anciens.
+    fn note_file(&mut self, path: &Path, len: u64, modified: Option<std::time::SystemTime>) {
+        let slot = self.kinds.entry(kind_of(path)).or_insert((0, 0));
+        slot.0 += len;
+        slot.1 += 1;
+        if len >= OLD_BIG {
+            let age = modified.and_then(|m| std::time::SystemTime::now().duration_since(m).ok()).map_or(0, |d| d.as_secs());
+            if age >= ONE_YEAR {
+                self.old_big.push((path.to_path_buf(), len, age / 86_400));
+            }
+        }
+    }
+
     fn note_large(&mut self, path: PathBuf, len: u64) {
         self.largest.push((path, len));
         if self.largest.len() > 400 {
@@ -121,6 +158,7 @@ impl Collector {
     fn scan_dir(&mut self, dir: &Path, progress: &dyn Fn(ProgressUpdate)) -> u64 {
         let mut size = 0u64;
         let mut seen: Vec<(PathBuf, u64)> = Vec::new();
+        let mut classified: Vec<(PathBuf, u64, Option<std::time::SystemTime>)> = Vec::new();
         let before = self.stats.files;
         let name = dir
             .file_name()
@@ -128,8 +166,9 @@ impl Collector {
         let part = walk_files(
             dir,
             &Limits::default(),
-            |path, len, _| {
+            |path, len, meta| {
                 size += len;
+                classified.push((path.to_path_buf(), len, meta.modified().ok()));
                 if len > 1_000_000 {
                     seen.push((path.to_path_buf(), len));
                 }
@@ -138,6 +177,9 @@ impl Collector {
         );
         for (path, len) in seen {
             self.note_large(path, len);
+        }
+        for (path, len, modified) in classified {
+            self.note_file(&path, len, modified);
         }
         self.stats.files += part.files;
         self.stats.folders += part.folders;
@@ -170,6 +212,7 @@ pub fn analyze(root: &Path, progress: &dyn Fn(ProgressUpdate)) -> Analysis {
                     loose_files += 1;
                     loose_size += meta.len();
                     collector.stats.files += 1;
+                    collector.note_file(&path, meta.len(), meta.modified().ok());
                     collector.note_large(path, meta.len());
                 }
             }
@@ -188,7 +231,12 @@ pub fn analyze(root: &Path, progress: &dyn Fn(ProgressUpdate)) -> Analysis {
     largest.sort_by_key(|item| std::cmp::Reverse(item.1));
     largest.truncate(LARGEST);
     let total = items.iter().map(|i| i.size).sum();
-    Analysis { root: root.to_path_buf(), items, total, stats: collector.stats, largest_files: largest }
+    let mut kinds: Vec<(&'static str, u64, u64)> = collector.kinds.into_iter().map(|(k, (size, count))| (k, size, count)).collect();
+    kinds.sort_by_key(|k| std::cmp::Reverse(k.1));
+    let mut old_big = collector.old_big;
+    old_big.sort_by_key(|f| std::cmp::Reverse(f.1));
+    old_big.truncate(LARGEST);
+    Analysis { kinds, old_big, root: root.to_path_buf(), items, total, stats: collector.stats, largest_files: largest }
 }
 
 fn report(analysis: &Analysis) -> Output {
@@ -238,6 +286,20 @@ fn report(analysis: &Analysis) -> Output {
         text.push_str("Les plus gros fichiers :\n");
         for (path, size) in &analysis.largest_files {
             text.push_str(&format!("  {:>9}  {}\n", format_size(*size), path.display()));
+        }
+    }
+    if analysis.total > 0 && !analysis.kinds.is_empty() {
+        text.push_str("Par type de fichier :\n");
+        for (kind, size, count) in &analysis.kinds {
+            let share = *size as f64 * 100.0 / analysis.total as f64;
+            text.push_str(&format!("  {:<28} {:>9}  {:>5} %  ({count} fichier(s))\n", kind, format_size(*size), format!("{share:.0}")));
+        }
+    }
+    if !analysis.old_big.is_empty() {
+        let total: u64 = analysis.old_big.iter().map(|f| f.1).sum();
+        text.push_str(&format!("Gros fichiers (plus de 100 Mo) non modifiés depuis plus d'un an, {} à récupérer peut-être :\n", format_size(total)));
+        for (path, size, days) in &analysis.old_big {
+            text.push_str(&format!("  {:>9}  {} j  {}\n", format_size(*size), days, path.display()));
         }
     }
     Output::table(rows).with_selection(selection).with_text(text.trim_end())
@@ -297,5 +359,42 @@ mod tests {
         assert!(DiskUsage.result_action("open", &["file:/x".into()], "", &Input::new(), &|_| {}).is_err());
         assert!(DiskUsage.run(&Input::new().with("folder", "/chemin/inexistant")).is_err());
         assert!(DiskUsage.run(&Input::new().with("folder", "")).is_err());
+    }
+
+    #[test]
+    fn files_are_classified_by_type() {
+        assert_eq!(kind_of(Path::new("a/film.MKV")), "Vidéos");
+        assert_eq!(kind_of(Path::new("photo.jpeg")), "Images");
+        assert_eq!(kind_of(Path::new("sauvegarde.zip")), "Archives et images disque");
+        assert_eq!(kind_of(Path::new("sans-extension")), "Autres");
+        let root = scratch("kinds");
+        put(&root.join("v/film.mp4"), &[0; 4000]);
+        put(&root.join("v/notes.txt"), &[0; 100]);
+        put(&root.join("img.png"), &[0; 500]);
+        let analysis = analyze(&root, &|_| {});
+        assert_eq!(analysis.kinds[0], ("Vidéos", 4000, 1));
+        assert!(analysis.kinds.iter().any(|k| k.0 == "Images" && k.1 == 500));
+        assert!(analysis.old_big.is_empty());
+        let out = report(&analysis);
+        assert!(out.text.contains("Par type de fichier"));
+        assert!(out.text.contains("Vidéos"));
+    }
+
+    #[test]
+    fn old_big_files_are_spotted() {
+        let root = scratch("oldbig");
+        let old = root.join("ancien.iso");
+        let recent = root.join("recent.iso");
+        for f in [&old, &recent] {
+            let file = std::fs::File::create(f).unwrap();
+            file.set_len(120 * 1024 * 1024).unwrap();
+        }
+        let two_years = std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 365 * 86_400);
+        std::fs::File::options().write(true).open(&old).unwrap().set_modified(two_years).unwrap();
+        let analysis = analyze(&root, &|_| {});
+        assert_eq!(analysis.old_big.len(), 1);
+        assert!(analysis.old_big[0].0.ends_with("ancien.iso"));
+        assert!(analysis.old_big[0].2 >= 730);
+        assert!(report(&analysis).text.contains("non modifiés depuis plus d'un an"));
     }
 }

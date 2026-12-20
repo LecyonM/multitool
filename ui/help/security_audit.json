@@ -15,6 +15,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : audit sans les contrôles réussis."
  },
  "tips": [
+  "Le score sur 100 et les trois premières corrections vous disent par où commencer ; relancez puis cliquez sur « Comparer » pour mesurer le progrès.",
   "Corrigez en priorité ce qui est critique, puis relancez l'audit pour vérifier.",
   "Sur Windows, certains contrôles sont plus complets avec les droits administrateur."
  ]

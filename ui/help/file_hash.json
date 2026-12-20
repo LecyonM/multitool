@@ -15,6 +15,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : vérifier un fichier téléchargé avec son empreinte SHA-256."
  },
  "tips": [
+  "Vous avez un fichier SHA256SUMS ? Indiquez-le dans « fichier de sommes » : l'empreinte du bon fichier est retrouvée automatiquement. SHA-512 est maintenant calculé aussi.",
   "Une empreinte différente signifie un téléchargement incomplet ou un fichier modifié : ne l'ouvrez pas.",
   "Les majuscules et les espaces n'ont pas d'importance dans l'empreinte collée."
  ]

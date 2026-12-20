@@ -217,6 +217,7 @@ Six outils ajoutés en 0.7.0, chacun dans un fichier de `crates/utilities/src/mo
 - **Whois / RDAP** (`whois_rdap`, famille Internet) : propriétaire, bureau d'enregistrement, dates (avec le temps restant avant l'expiration), statuts traduits, serveurs de noms et DNSSEC d'un
   domaine ; réseau, plage, pays et organisme d'une adresse IP ou d'un numéro d'AS (`AS15169`). Utilise **RDAP** (le successeur officiel de Whois, gratuit) via `rdap.org`, qui renvoie vers le registre
   compétent. Les registres masquent la plupart des données personnelles ; une extension sans service RDAP donne « aucun enregistrement ».
+  Le champ « Surveiller plusieurs domaines » (un par ligne, 30 au plus) affiche un **tableau d'échéances** trié (expiration, jours restants, bureau d'enregistrement, DNSSEC).
 - **Détecteur de serveurs DHCP** (`dhcp_check`, famille Réseau) : envoie un DHCPDISCOVER en diffusion et liste **tous** les serveurs qui répondent (adresse proposée, masque, passerelle, DNS, domaine, bail).
   Plusieurs serveurs différents = alerte ; la liste facultative des serveurs autorisés fait signaler les autres comme « NON AUTORISÉ ». **Aucun bail n'est pris** (pas de REQUEST). Il faut écouter le port UDP 68 :
   droits administrateur sous Linux et macOS ; le champ « adresse de cette machine » force l'interface testée.
@@ -240,8 +241,10 @@ de dossiers qui **ne suit jamais les liens symboliques ni les jonctions** (pas d
 - **Vérificateur d'intégrité de fichier** : champ « fichier » (saisie + « Parcourir… »), calcule SHA-256, SHA-1 et MD5 par blocs
   (barre de progression). Si vous collez l'empreinte publiée par le site, le verdict est « IDENTIQUE » ou « DIFFÉRENT » (l'algorithme est
   reconnu à la longueur ; espaces et majuscules ignorés).
+  Ajouts : empreinte **SHA-512** et vérification par **fichier de sommes** (`SHA256SUMS`, `*.sha256`, format BSD) : la ligne portant le nom du fichier choisi est retrouvée et comparée.
 - **Analyseur d'espace disque** : taille de chaque sous-dossier et des fichiers directs, du plus gros au plus petit, et les 10 plus gros
   fichiers. Boutons : « Ouvrir le dossier coché », « Dossier parent », « Actualiser ».
+  Ajouts : **répartition par type de fichier** (vidéos, images, archives, documents…) et liste des **gros fichiers (plus de 100 Mo) non modifiés depuis plus d'un an**.
 - **Nettoyeur de fichiers temporaires** : emplacements fixes par système, cochés ou non selon le risque. Windows : `%TEMP%`,
   `Windows\Temp`, **Éléments récents** (`%APPDATA%\Microsoft\Windows\Recent` : raccourcis des fichiers récents, jamais les fichiers d'origine), miniatures, cache internet, rapports d'erreurs (cochés) ; caches de Chrome, Edge et Firefox (non cochés, à
   fermer avant). Linux : `/tmp` et miniatures (cochés), `~/.cache` (non coché). macOS : journaux (coché), `~/Library/Caches` (non coché).
@@ -264,6 +267,8 @@ emplacements hors liste refusés, doublons (contenus voisins mais différents, c
 rien n'est envoyé sur internet. Chaque point faible est affiché avec sa gravité (Critique, Élevée, Moyenne, Faible), un constat et
 **la marche à suivre pour le corriger** ; l'outil ne corrige rien lui-même, pour qu'aucun réglage ne change sans que vous le décidiez.
 Résultat exportable en PDF. Case « Afficher aussi les contrôles réussis ».
+
+Le rapport donne un **score de sécurité sur 100** (critique −20, élevée −10, moyenne −4, faible −1) avec une note A à E, et les trois premières corrections à faire. Le bouton « Comparer » montre l'évolution entre deux audits.
 
 - **Windows, contrôles de base** (un script PowerShell en lecture seule, `windows.rs`) : protection en temps réel et définitions de Defender, pare-feu
   (domaine, privé, public), UAC, SMBv1, Bureau à distance et NLA, compte Invité, ouverture de session automatique, Secure Boot, âge de
@@ -346,6 +351,7 @@ EICAR sur le disque pour ne pas déclencher l'antivirus des machines de test). D
 - **Fiche de la machine** (`machine_info.rs`, bibliothèque `sysinfo`) : nom, système et version, noyau, architecture, durée depuis
   le démarrage, processeur (modèle, cœurs physiques et logiques, fréquence), mémoire et mémoire d'échange, tableau des disques (type,
   système de fichiers, total, libre, occupé) et températures quand le système les expose (rarement sous Windows). Exportable en PDF.
+  Ajouts : modèle, carte mère et BIOS/UEFI (Linux : `/sys/class/dmi/id` ; Windows : PowerShell `Win32_BIOS`), carte graphique (Windows), **batterie** (charge, santé = capacité actuelle / d'origine, cycles) et un bloc « À surveiller » (RAM ≥ 90 %, disque < 10 % libre, plus de 30 jours sans redémarrage, batterie sous 60 %).
 - **Gestionnaire de démarrage** (`startup_manager/`) : tableau à cocher des programmes lancés à l'ouverture de session, boutons
   « Désactiver au démarrage », « Réactiver au démarrage », « Actualiser ». **Rien n'est supprimé**, on change un interrupteur ;
   les changements valent à la prochaine ouverture de session. Non proposé sous macOS.
@@ -356,6 +362,7 @@ EICAR sur le disque pour ne pas déclencher l'antivirus des machines de test). D
     `...\Explorer\StartupApproved\<Run|Run32|StartupFolder>` (valeur binaire de 12 octets, premier octet 2 = actif, 3 = désactivé
     + date), comme le Gestionnaire des tâches ; la commande elle-même n'est pas touchée. Les entrées de HKLM demandent les droits
     administrateur : l'erreur est affichée sans bloquer les autres lignes.
+  Colonne **Conseil** : « Souvent inutile au démarrage » (Spotify, Teams, OneDrive, mises à jour…), « À conserver » (sécurité, pilotes) ou « Fichier introuvable » (entrée orpheline), d'après le nom et la commande.
 
 Tests : 2 tests de la fiche (dont un sur la vraie machine), 10 du gestionnaire (fichiers `.desktop`, entrée système surchargée sans être
 modifiée, indicateur GNOME, insertion avant une autre section, noms dangereux, échecs partiels). Dans l'application réelle

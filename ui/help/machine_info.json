@@ -12,6 +12,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : fiche de la machine actuelle."
  },
  "tips": [
+  "Le bloc « À surveiller » signale une mémoire saturée, un disque presque plein, une batterie usée ou l'absence de redémarrage depuis longtemps.",
   "Un disque presque plein se voit tout de suite ; poursuivez avec « Analyseur d'espace disque ».",
   "Les températures ne sont pas disponibles sur toutes les machines."
  ]

@@ -5,7 +5,7 @@
 use std::net::IpAddr;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use multitool_core::{Field, Input, Output, Utility, UtilityError, UtilityInfo};
+use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::{json, Value};
 
 pub fn register(registry: &mut multitool_core::Registry) {
@@ -29,11 +29,29 @@ impl Utility for WhoisRdap {
     fn fields(&self) -> Vec<Field> {
         vec![Field::text("query", "Domaine, adresse IP ou numéro d'AS")
             .default_value(json!("wikipedia.org"))
-            .placeholder("exemple.com, 8.8.8.8, 2001:4860::8888 ou AS15169")]
+            .placeholder("exemple.com, 8.8.8.8, 2001:4860::8888 ou AS15169"),
+        Field::textarea("more", "Surveiller plusieurs domaines (un par ligne, ajoutés au champ ci-dessus)")
+            .placeholder("exemple.fr\nmonsite.com")
+            .optional()]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let query = classify(&input.string("query")).map_err(UtilityError::InvalidInput)?;
+        let more = input.string("more");
+        if !more.trim().is_empty() {
+            let mut queries = vec![query];
+            for line in more.lines().map(str::trim).filter(|l| !l.is_empty()) {
+                queries.push(classify(line).map_err(|e| UtilityError::InvalidInput(format!("« {line} » : {e}")))?);
+            }
+            if queries.len() > 30 {
+                return Err(UtilityError::InvalidInput("30 domaines au plus à la fois.".into()));
+            }
+            let results: Vec<Result<Value, String>> = std::thread::scope(|s| {
+                let handles: Vec<_> = queries.iter().map(|q| s.spawn(move || fetch(BOOTSTRAP, q))).collect();
+                handles.into_iter().map(|h| h.join().unwrap_or(Err("erreur interne".into()))).collect()
+            });
+            return Ok(watch_table(&queries, &results, now_secs()));
+        }
         let json = fetch(BOOTSTRAP, &query).map_err(UtilityError::Failed)?;
         Ok(summarize(&query, &json, now_secs()))
     }
@@ -200,6 +218,63 @@ fn date_line(date: &str, now: i64, expiry: bool) -> String {
         }
         None => shown,
     }
+}
+
+/// Tableau de surveillance des échéances : les domaines qui expirent le plus tôt d'abord.
+pub fn watch_table(queries: &[Query], results: &[Result<Value, String>], now: i64) -> Output {
+    let label = |q: &Query| match q {
+        Query::Domain(d) => d.clone(),
+        Query::Ip(ip) => ip.to_string(),
+        Query::Asn(n) => format!("AS{n}"),
+    };
+    let mut lines: Vec<(i64, Vec<String>)> = Vec::new();
+    let (mut soon, mut failed) = (0, 0);
+    for (q, result) in queries.iter().zip(results) {
+        match result {
+            Err(e) => {
+                failed += 1;
+                lines.push((i64::MIN, vec![label(q), "—".into(), "—".into(), "—".into(), e.clone()]));
+            }
+            Ok(v) => {
+                let expiry = event_date(v, "expiration");
+                let left = expiry.as_deref().and_then(day_number).map(|n| n - now.div_euclid(86_400));
+                if left.is_some_and(|l| l <= 30) {
+                    soon += 1;
+                }
+                let registrar = entities_with_role(v, "registrar").first().and_then(|e| vcard_field(e, "fn").or_else(|| text(e, "handle")));
+                let signed = v.get("secureDNS").and_then(|s| s.get("delegationSigned")).and_then(Value::as_bool);
+                lines.push((
+                    left.unwrap_or(i64::MAX),
+                    vec![
+                        label(q),
+                        expiry.as_deref().map_or("—".into(), |d| d.get(..10).unwrap_or(d).to_string()),
+                        left.map_or("—".into(), |l| l.to_string()),
+                        registrar.unwrap_or_else(|| "—".into()),
+                        signed.map_or("—".into(), |s| if s { "DNSSEC activé".into() } else { "DNSSEC non activé".into() }),
+                    ],
+                ));
+            }
+        }
+    }
+    lines.sort_by_key(|(k, _)| *k);
+    let mut grid = Grid::new(&["Domaine", "Expire le", "Jours restants", "Bureau d'enregistrement", "Remarque"]);
+    for (_, cells) in lines {
+        grid.push(cells);
+    }
+    let text = if soon > 0 {
+        format!("{soon} domaine(s) expirent dans 30 jours ou moins (ou sont expirés) : renouvelez-les chez leur bureau d'enregistrement.")
+    } else if failed == 0 {
+        "Aucune échéance dans les 30 prochains jours.".into()
+    } else {
+        String::new()
+    };
+    Output::table(vec![
+        ("Éléments vérifiés".to_string(), queries.len().to_string()),
+        ("À renouveler (30 jours ou moins)".into(), soon.to_string()),
+        ("Sans réponse du registre".into(), failed.to_string()),
+    ])
+    .with_grid(grid)
+    .with_text(text)
 }
 
 pub fn summarize(q: &Query, v: &Value, now: i64) -> Output {
@@ -395,5 +470,24 @@ mod tests {
         assert!(fetch(&base, &q).unwrap_err().contains("Trop de requêtes"));
         let base = serve_once("200 OK", "pas du json");
         assert!(fetch(&base, &q).unwrap_err().contains("illisible"));
+    }
+
+    #[test]
+    fn the_watch_table_sorts_by_expiry() {
+        let domain = |d: &str| Query::Domain(d.into());
+        let rdap = |date: &str| json!({"events":[{"eventAction":"expiration","eventDate":date}],"secureDNS":{"delegationSigned":true}});
+        let now = day_number("2026-12-20T00:00:00Z").unwrap() * 86_400;
+        let out = watch_table(
+            &[domain("loin.fr"), domain("proche.fr"), domain("muet.fr")],
+            &[Ok(rdap("2027-12-20T00:00:00Z")), Ok(rdap("2026-12-30T00:00:00Z")), Err("registre injoignable".into())],
+            now,
+        );
+        let grid = out.grid.unwrap();
+        assert_eq!(grid.rows[0][0], "muet.fr");
+        assert_eq!(grid.rows[1][0], "proche.fr");
+        assert_eq!(grid.rows[1][2], "10");
+        assert_eq!(grid.rows[2][0], "loin.fr");
+        assert_eq!(out.table[1].value, "1");
+        assert!(out.text.contains("30 jours"));
     }
 }

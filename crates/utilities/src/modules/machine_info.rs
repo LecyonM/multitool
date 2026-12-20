@@ -1,6 +1,8 @@
 //! « Fiche de la machine » : système, processeur, mémoire, disques (place libre), températures.
 //! Lecture seule, sans droits administrateur ; le résultat s'exporte en PDF.
 
+use std::path::Path;
+
 use multitool_core::{format_size, Field, Grid, Input, Output, Registry, Utility, UtilityError, UtilityInfo};
 use sysinfo::{Components, DiskKind, Disks, System};
 
@@ -81,6 +83,7 @@ pub fn describe() -> Output {
         rows.push(("Mémoire d'échange".into(), format!("{} au total, {} utilisés", format_size(system.total_swap()), format_size(system.used_swap()))));
     }
 
+    rows.extend(hardware_rows());
     let mut disks_grid = Grid::new(&["Disque", "Emplacement", "Type", "Système de fichiers", "Total", "Libre", "Occupé"]);
     let disks = Disks::new_with_refreshed_list();
     let mut listed: Vec<_> = disks.list().iter().filter(|d| d.total_space() > 0).collect();
@@ -119,7 +122,140 @@ pub fn describe() -> Output {
             text.push_str(&format!("  {line}\n"));
         }
     }
+    let advice = advice(
+        (used * 100).checked_div(total).unwrap_or(0),
+        System::uptime(),
+        disks.list().iter().filter(|d| d.total_space() > 0 && !d.is_removable()).map(|d| (d.mount_point().display().to_string(), d.available_space() * 100 / d.total_space())).collect(),
+        rows.iter().find(|(k, _)| k == "Batterie (santé)").and_then(|(_, v)| v.split(' ').next().and_then(|n| n.trim_end_matches('%').parse().ok())),
+    );
+    if !advice.is_empty() {
+        text.push_str("\n\nÀ surveiller :\n");
+        for a in &advice {
+            text.push_str(&format!("  • {a}\n"));
+        }
+    }
     Output::table(rows).with_grid(disks_grid).with_text(text.trim_end())
+}
+
+/// Constats utiles à partir des mesures : mémoire, disques presque pleins, longue durée sans redémarrage, batterie usée.
+pub fn advice(ram_percent: u64, uptime: u64, disks_free_percent: Vec<(String, u64)>, battery_health: Option<u64>) -> Vec<String> {
+    let mut out = Vec::new();
+    if ram_percent >= 90 {
+        out.push(format!("Mémoire utilisée à {ram_percent} % : fermez des programmes ou envisagez plus de RAM."));
+    }
+    for (mount, free) in disks_free_percent {
+        if free < 10 {
+            out.push(format!("Disque {mount} presque plein ({free} % libre) : libérez de la place (voir « Espace disque » et « Nettoyeur de fichiers temporaires »)."));
+        }
+    }
+    if uptime > 30 * 86_400 {
+        out.push(format!("Pas de redémarrage depuis {} jours : les mises à jour du système sont peut-être en attente.", uptime / 86_400));
+    }
+    if let Some(health) = battery_health.filter(|h| *h < 60) {
+        out.push(format!("Batterie usée ({health} % de sa capacité d'origine) : pensez à la remplacer."));
+    }
+    out
+}
+
+/// Carte mère, BIOS et batterie, quand le système les expose.
+fn hardware_rows() -> Vec<(String, String)> {
+    #[cfg(target_os = "linux")]
+    {
+        let mut rows = linux_dmi_rows(Path::new("/sys/class/dmi/id"));
+        rows.extend(linux_battery_rows(Path::new("/sys/class/power_supply")));
+        rows
+    }
+    #[cfg(windows)]
+    {
+        windows_rows()
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    {
+        let _ = Path::new("");
+        Vec::new()
+    }
+}
+
+fn read_trimmed(path: &Path) -> Option<String> {
+    std::fs::read_to_string(path).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+/// Constructeur, modèle et BIOS d'après `/sys/class/dmi/id`.
+pub fn linux_dmi_rows(dir: &Path) -> Vec<(String, String)> {
+    let get = |name: &str| read_trimmed(&dir.join(name));
+    let mut rows = Vec::new();
+    let model = [get("sys_vendor"), get("product_name")].into_iter().flatten().collect::<Vec<_>>().join(" ");
+    if !model.is_empty() {
+        rows.push(("Modèle".to_string(), model));
+    }
+    if let Some(board) = get("board_name") {
+        rows.push(("Carte mère".to_string(), [get("board_vendor"), Some(board)].into_iter().flatten().collect::<Vec<_>>().join(" ")));
+    }
+    if let Some(version) = get("bios_version") {
+        rows.push(("BIOS / UEFI".to_string(), format!("{version}{}", get("bios_date").map_or(String::new(), |d| format!(" du {d}")))));
+    }
+    rows
+}
+
+/// État de la première batterie de `/sys/class/power_supply` : charge, état et santé (capacité actuelle / d'origine).
+pub fn linux_battery_rows(dir: &Path) -> Vec<(String, String)> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut names: Vec<_> = entries.flatten().map(|e| e.path()).filter(|p| read_trimmed(&p.join("type")).as_deref() == Some("Battery")).collect();
+    names.sort();
+    let Some(path) = names.first() else { return Vec::new() };
+    let number = |name: &str| read_trimmed(&path.join(name)).and_then(|s| s.parse::<f64>().ok());
+    let mut rows = Vec::new();
+    if let Some(level) = number("capacity") {
+        let status = match read_trimmed(&path.join("status")).as_deref() {
+            Some("Charging") => "en charge",
+            Some("Discharging") => "sur batterie",
+            Some("Full") => "pleine",
+            _ => "état inconnu",
+        };
+        rows.push(("Batterie".to_string(), format!("{level:.0} % ({status})")));
+    }
+    let full = number("energy_full").or_else(|| number("charge_full"));
+    let design = number("energy_full_design").or_else(|| number("charge_full_design"));
+    if let (Some(full), Some(design)) = (full, design) {
+        if design > 0.0 {
+            rows.push(("Batterie (santé)".to_string(), format!("{:.0} % de la capacité d'origine", (full / design * 100.0).min(100.0))));
+        }
+    }
+    if let Some(cycles) = number("cycle_count").filter(|c| *c > 0.0) {
+        rows.push(("Batterie (cycles)".to_string(), format!("{cycles:.0}")));
+    }
+    rows
+}
+
+#[cfg(windows)]
+fn windows_rows() -> Vec<(String, String)> {
+    let script = "$b=Get-CimInstance Win32_BIOS;$s=Get-CimInstance Win32_ComputerSystem;$g=(Get-CimInstance Win32_VideoController|Select-Object -ExpandProperty Name) -join ', ';$bat=Get-CimInstance Win32_Battery|Select-Object -First 1;\"$($s.Manufacturer)|$($s.Model)|$($b.SMBIOSBIOSVersion)|$g|$($bat.EstimatedChargeRemaining)\"";
+    let Some(text) = super::network_diagnostics::command_text("powershell", &["-NoProfile", "-Command", script]) else { return Vec::new() };
+    parse_windows_hardware(&text)
+}
+
+/// Lit la ligne `fabricant|modèle|bios|cartes graphiques|charge batterie` produite par PowerShell.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn parse_windows_hardware(text: &str) -> Vec<(String, String)> {
+    let parts: Vec<&str> = text.trim().split('|').map(str::trim).collect();
+    let mut rows = Vec::new();
+    if parts.len() < 5 {
+        return rows;
+    }
+    let model = format!("{} {}", parts[0], parts[1]).trim().to_string();
+    if !model.is_empty() {
+        rows.push(("Modèle".to_string(), model));
+    }
+    if !parts[2].is_empty() {
+        rows.push(("BIOS / UEFI".to_string(), parts[2].to_string()));
+    }
+    if !parts[3].is_empty() {
+        rows.push(("Carte graphique".to_string(), parts[3].to_string()));
+    }
+    if let Ok(level) = parts[4].parse::<u32>() {
+        rows.push(("Batterie".to_string(), format!("{level} %")));
+    }
+    rows
 }
 
 #[cfg(test)]
@@ -146,5 +282,41 @@ mod tests {
         assert_eq!(duration_text(2 * 86_400 + 3600), "2 j 1 h 00 min");
         assert_eq!(percent(1, 4), "25 %");
         assert_eq!(percent(0, 0), "—");
+    }
+
+    #[test]
+    fn linux_hardware_files_are_read() {
+        let dir = std::env::temp_dir().join(format!("multitool-hw-{}", std::process::id()));
+        let dmi = dir.join("dmi");
+        let bat = dir.join("power").join("BAT0");
+        std::fs::create_dir_all(&dmi).unwrap();
+        std::fs::create_dir_all(&bat).unwrap();
+        for (f, v) in [("sys_vendor", "LENOVO"), ("product_name", "ThinkPad X1"), ("bios_version", "N3J"), ("bios_date", "03/02/2024")] {
+            std::fs::write(dmi.join(f), format!("{v}\n")).unwrap();
+        }
+        for (f, v) in [("type", "Battery"), ("capacity", "80"), ("status", "Discharging"), ("energy_full", "40000"), ("energy_full_design", "50000"), ("cycle_count", "312")] {
+            std::fs::write(bat.join(f), format!("{v}\n")).unwrap();
+        }
+        let rows = linux_dmi_rows(&dmi);
+        assert_eq!(rows[0], ("Modèle".to_string(), "LENOVO ThinkPad X1".to_string()));
+        assert!(rows.iter().any(|(k, v)| k == "BIOS / UEFI" && v.contains("03/02/2024")));
+        let battery = linux_battery_rows(&dir.join("power"));
+        assert!(battery.iter().any(|(k, v)| k == "Batterie" && v == "80 % (sur batterie)"));
+        assert!(battery.iter().any(|(k, v)| k == "Batterie (santé)" && v.starts_with("80 %")));
+        assert!(linux_dmi_rows(&dir.join("absent")).is_empty());
+        assert!(linux_battery_rows(&dir.join("absent")).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn advice_and_windows_output_are_handled() {
+        assert!(advice(50, 3600, vec![("/".into(), 40)], Some(90)).is_empty());
+        let all = advice(95, 40 * 86_400, vec![("C:".into(), 5)], Some(45));
+        assert_eq!(all.len(), 4);
+        let rows = parse_windows_hardware("Dell Inc.|XPS 13|1.2.3|Intel UHD, NVIDIA RTX|87");
+        assert_eq!(rows[0].1, "Dell Inc. XPS 13");
+        assert!(rows.iter().any(|(k, v)| k == "Carte graphique" && v.contains("NVIDIA")));
+        assert!(rows.iter().any(|(k, v)| k == "Batterie" && v == "87 %"));
+        assert!(parse_windows_hardware("rien").is_empty());
     }
 }

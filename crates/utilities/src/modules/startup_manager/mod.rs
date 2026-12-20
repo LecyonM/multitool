@@ -120,6 +120,42 @@ impl Utility for StartupManager {
     }
 }
 
+/// Conseil sur une entrée de démarrage, d'après son nom et sa commande ; `""` quand on n'a rien de particulier à dire.
+pub fn advice(name: &str, command: &str) -> &'static str {
+    const KEEP: [&str; 12] = ["defender", "securityhealth", "antivirus", "realtek", "nvidia", "intel", "bluetooth", "ctfmon", "touchpad", "synaptics", "windows security", "audio"];
+    const OPTIONAL: [&str; 17] = [
+        "spotify", "teams", "onedrive", "discord", "steam", "epicgames", "skype", "dropbox", "zoom", "googleupdate", "adobe", "itunes", "java", "update", "updater", "cortana", "whatsapp",
+    ];
+    let hay = format!("{name} {command}").to_lowercase();
+    if let Some(path) = first_path(command) {
+        if !path.contains('%') && !path.contains('$') && !std::path::Path::new(&path).exists() {
+            return "Fichier introuvable : entrée orpheline, à désactiver";
+        }
+    }
+    if KEEP.iter().any(|k| hay.contains(k)) {
+        "À conserver : sécurité ou matériel"
+    } else if OPTIONAL.iter().any(|k| hay.contains(k)) {
+        "Souvent inutile au démarrage : peut être lancé à la demande"
+    } else {
+        ""
+    }
+}
+
+/// Chemin du programme au début d'une commande (entre guillemets, ou jusqu'à `.exe` / premier espace).
+pub fn first_path(command: &str) -> Option<String> {
+    let c = command.trim();
+    let path = if let Some(rest) = c.strip_prefix('"') {
+        rest.split('"').next()?.to_string()
+    } else if let Some(end) = c.to_lowercase().find(".exe") {
+        c[..end + 4].to_string()
+    } else {
+        c.split_whitespace().next()?.to_string()
+    };
+    // Seuls les chemins absolus sont vérifiables ; un nom seul (« firefox ») se trouve via le PATH.
+    let absolute = path.starts_with('/') || path.chars().nth(1) == Some(':');
+    absolute.then_some(path)
+}
+
 impl StartupManager {
     fn list_output(&self, report: Option<String>) -> Output {
         let mut entries = self.backend.entries();
@@ -127,14 +163,22 @@ impl StartupManager {
         let enabled = entries.iter().filter(|e| e.enabled).count();
         let mut selection = Selection::new(
             &format!("Démarrage ({enabled} actif(s) sur {})", entries.len()),
-            &["Nom", "État", "Commande", "Origine"],
+            &["Nom", "État", "Commande", "Origine", "Conseil"],
         );
         selection.empty_message = "Aucun programme ne se lance au démarrage.".into();
+        let (mut optional, mut orphan) = (0, 0);
         for e in &entries {
+            let tip = advice(&e.name, &e.command);
+            if e.enabled && tip.starts_with("Souvent inutile") {
+                optional += 1;
+            }
+            if e.enabled && tip.starts_with("Fichier introuvable") {
+                orphan += 1;
+            }
             let state = if e.enabled { "Actif" } else { "Désactivé" };
             selection.push(
                 e.id.clone(),
-                vec![e.name.clone(), state.into(), e.command.clone(), e.origin.clone()],
+                vec![e.name.clone(), state.into(), e.command.clone(), e.origin.clone(), tip.into()],
                 false,
             );
         }
@@ -143,9 +187,14 @@ impl StartupManager {
             ResultAction::new("enable", "Réactiver au démarrage").selecting(1, None),
             ResultAction::new("refresh", "Actualiser"),
         ];
-        let text = report.unwrap_or_else(|| {
+        let mut text = report.unwrap_or_else(|| {
             "Les changements s'appliquent à la prochaine ouverture de session.".into()
         });
+        if optional + orphan > 0 {
+            text.push_str(&format!(
+                "\n{optional} programme(s) actif(s) sont souvent inutiles au démarrage et {orphan} pointent vers un fichier introuvable : voir la colonne « Conseil » (désactiver ralentit moins le démarrage, rien n'est supprimé)."
+            ));
+        }
         Output::default().with_selection(selection).with_text(text)
     }
 }
@@ -203,6 +252,19 @@ mod tests {
         assert_eq!(sel.rows[0].cells[0], "alpha");
         assert!(sel.title.contains("3 actif(s) sur 3"));
         assert_eq!(sel.actions.len(), 3);
+    }
+
+    #[test]
+    fn advice_flags_optional_orphan_and_essential_entries() {
+        assert!(advice("Spotify", "\"C:\\Users\\x\\spotify.exe\" --minimized").starts_with("Fichier introuvable"));
+        assert_eq!(advice("Spotify", "spotify --minimized"), "Souvent inutile au démarrage : peut être lancé à la demande");
+        assert_eq!(advice("Realtek Audio", "RtkNGUI64.exe"), "À conserver : sécurité ou matériel");
+        assert_eq!(advice("Mon outil", "mon-outil"), "");
+        assert!(advice("Absent", "/chemin/qui/nexiste/pas --x").starts_with("Fichier introuvable"));
+        assert_eq!(advice("Shell", "/bin/sh -c x"), "");
+        assert_eq!(first_path("\"C:\\A B\\x.exe\" -a").as_deref(), Some("C:\\A B\\x.exe"));
+        assert_eq!(first_path("C:\\Prog\\y.exe /s").as_deref(), Some("C:\\Prog\\y.exe"));
+        assert_eq!(first_path("firefox"), None);
     }
 
     #[test]

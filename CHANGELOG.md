@@ -2,6 +2,18 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-20 (v0.15.0)
+
+Septième lot : outils Internet, Système, Fichiers et Sécurité approfondis.
+
+- **Whois / RDAP** : surveillance de plusieurs domaines (tableau d'échéances trié, 30 au plus).
+- **Fiche de la machine** : modèle, carte mère, BIOS/UEFI, carte graphique (Windows), batterie (charge, santé, cycles) et bloc « À surveiller » (RAM, disques, redémarrage, batterie). Lecture Linux testée sur de faux fichiers `/sys` ; version Windows (PowerShell) non vérifiée ici.
+- **Gestionnaire de démarrage** : colonne « Conseil » (inutile / à conserver / fichier introuvable).
+- **Vérificateur d'intégrité** : SHA-512 et vérification par fichier de sommes (formats GNU et BSD).
+- **Analyseur d'espace disque** : répartition par type de fichier et gros fichiers non modifiés depuis plus d'un an.
+- **Audit de sécurité** : score sur 100 avec note A à E et trois priorités.
+- 408 tests unitaires.
+
 ## 2026-12-20 (v0.14.0)
 
 Sixième lot : trois outils Internet / Sécurité approfondis.

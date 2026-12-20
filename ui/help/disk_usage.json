@@ -14,6 +14,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : analyser un dossier de projets."
  },
  "tips": [
+  "Sous le tableau, la répartition par type et les gros fichiers anciens montrent où récupérer de la place.",
   "Analysez le disque entier pour trouver les gros dossiers, puis descendez.",
   "Rien n'est supprimé par cet outil."
  ]

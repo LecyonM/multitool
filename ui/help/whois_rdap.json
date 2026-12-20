@@ -13,6 +13,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : informations publiques sur un domaine."
  },
  "tips": [
+  "Listez plusieurs domaines dans « Surveiller plusieurs domaines » pour voir d'un coup ceux qui expirent bientôt.",
   "Beaucoup de données personnelles sont masquées par les registres : c'est normal.",
   "Pour une adresse IP, vous obtenez le réseau et l'organisme qui la gère."
  ]

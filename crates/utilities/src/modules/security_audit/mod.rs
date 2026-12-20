@@ -116,6 +116,31 @@ pub fn audit(host: &dyn Host) -> Vec<Finding> {
     findings
 }
 
+/// Score sur 100 : chaque point critique retire 20, élevé 10, moyen 4, faible 1.
+pub fn score(findings: &[Finding]) -> u32 {
+    let penalty: u32 = findings
+        .iter()
+        .map(|f| match f.level {
+            Level::Critical => 20,
+            Level::High => 10,
+            Level::Medium => 4,
+            Level::Low => 1,
+            _ => 0,
+        })
+        .sum();
+    100u32.saturating_sub(penalty)
+}
+
+fn grade(score: u32) -> &'static str {
+    match score {
+        90..=100 => "A",
+        75..=89 => "B",
+        60..=74 => "C",
+        40..=59 => "D",
+        _ => "E",
+    }
+}
+
 fn report(host: &dyn Host, show_ok: bool) -> Output {
     let findings = audit(host);
     let count = |levels: &[Level]| findings.iter().filter(|f| levels.contains(&f.level)).count();
@@ -135,8 +160,10 @@ fn report(host: &dyn Host, show_ok: bool) -> Output {
     for f in findings.iter().filter(|f| show_ok || f.level != Level::Ok) {
         grid.push(vec![f.level.label().into(), f.title.clone(), f.detail.clone(), f.fix.clone()]);
     }
+    let points = score(&findings);
     let table = vec![
         ("Système", host.os().label().to_string()),
+        ("Score de sécurité", format!("{points} / 100 (note {})", grade(points))),
         ("Contrôles effectués", findings.len().to_string()),
         ("Points graves (critique, élevée)", serious.to_string()),
         ("Points moyens", medium.to_string()),
@@ -150,6 +177,19 @@ fn report(host: &dyn Host, show_ok: bool) -> Output {
     );
     if grid.rows.is_empty() {
         text.push_str("\n\nAucun point à corriger.");
+    } else {
+        let first: Vec<String> = findings
+            .iter()
+            .filter(|f| f.level < Level::Ok && !f.fix.is_empty())
+            .take(3)
+            .enumerate()
+            .map(|(i, f)| format!("{}. {} : {}", i + 1, f.title, f.fix))
+            .collect();
+        if !first.is_empty() {
+            text.push_str("\n\nÀ faire en premier :\n");
+            text.push_str(&first.join("\n"));
+            text.push_str("\n\nRelancez l'audit après correction : le bouton « Comparer » montre ce qui a changé depuis le dernier relevé.");
+        }
     }
     Output::table(table).with_grid(grid).with_text(text)
 }
@@ -219,5 +259,19 @@ mod tests {
     fn real_machine_audit_runs_and_is_read_only() {
         let out = report(&RealHost, true);
         assert!(!out.grid.unwrap().rows.is_empty() || out.table.len() == 7);
+    }
+
+    #[test]
+    fn the_score_drops_with_severity_and_comes_with_priorities() {
+        let f = |level| Finding::new(level, "t", "d", "corriger");
+        assert_eq!(score(&[f(Level::Ok), f(Level::Unknown)]), 100);
+        assert_eq!(score(&[f(Level::Critical), f(Level::High), f(Level::Medium), f(Level::Low)]), 65);
+        assert_eq!(score(&vec![f(Level::Critical); 10]), 0);
+        assert_eq!(grade(65), "C");
+        assert_eq!(grade(95), "A");
+        assert_eq!(grade(0), "E");
+        let out = report(&FakeHost::linux_bad(), false);
+        assert!(out.text.contains("À faire en premier"));
+        assert!(out.table.iter().any(|e| e.label == "Score de sécurité"));
     }
 }
