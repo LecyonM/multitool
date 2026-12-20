@@ -15,7 +15,7 @@ impl Utility for ConnectionInfo {
         UtilityInfo::new(
             "connection_info",
             "Informations sur ma connexion",
-            "Affiche vos cartes réseau, votre passerelle, vos serveurs DNS et votre adresse IP publique.",
+            "Affiche vos cartes réseau (Wi-Fi, filaire, VPN), votre passerelle, vos serveurs DNS, l'IPv6 et votre adresse IP publique avec son fournisseur d'accès.",
             "Réseau",
         ).order(10)
     }
@@ -23,13 +23,13 @@ impl Utility for ConnectionInfo {
     fn fields(&self) -> Vec<Field> {
         vec![Field::checkbox(
             "public_ip",
-            "Chercher mon adresse publique (contacte le service api.ipify.org)",
+            "Chercher mon adresse publique et mon fournisseur (contacte api.ipify.org et ipwho.is)",
         )
         .default_value(json!(true))]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
-        let mut grid = Grid::new(&["Carte", "Adresse IP", "Masque", "Type"]);
+        let mut grid = Grid::new(&["Carte", "Adresse IP", "Masque", "Type", "Nature"]);
         let mut interfaces = if_addrs::get_if_addrs().unwrap_or_default();
         interfaces.sort_by(|a, b| a.name.cmp(&b.name));
         for interface in &interfaces {
@@ -42,6 +42,7 @@ impl Utility for ConnectionInfo {
                 ip,
                 mask,
                 kind_of(&interface.addr).to_string(),
+                nature_of(&interface.name).to_string(),
             ]);
         }
 
@@ -56,9 +57,17 @@ impl Utility for ConnectionInfo {
             ("Nom de la machine", machine_name()),
             ("Passerelle (box ou routeur)", gateway),
             ("Serveurs DNS", dns_text),
+            ("IPv6", ipv6_summary(&interfaces)),
         ];
+        if let Some(vpn) = vpn_summary(&interfaces) {
+            rows.push(("VPN / tunnel", vpn));
+        }
         if input.bool("public_ip") {
-            rows.push(("Adresse publique", public_ip()));
+            let ip = public_ip();
+            rows.push(("Adresse publique", ip.clone()));
+            if ip.parse::<IpAddr>().is_ok() {
+                rows.extend(provider_rows(&ip));
+            }
         }
         Ok(Output::table(rows).with_grid(grid))
     }
@@ -74,6 +83,96 @@ fn kind_of(addr: &if_addrs::IfAddr) -> &'static str {
         IpAddr::V6(ip) if (ip.segments()[0] & 0xffc0) == 0xfe80 => "IPv6 locale au lien",
         IpAddr::V6(_) => "IPv6",
     }
+}
+
+/// Devine la nature d'une carte d'après son nom (Linux, Windows et macOS).
+fn nature_of(name: &str) -> &'static str {
+    let n = name.to_lowercase();
+    let starts = |prefixes: &[&str]| prefixes.iter().any(|p| n.starts_with(p));
+    if n == "lo" || n.starts_with("loopback") || n.contains("pseudo-interface") {
+        "Boucle locale"
+    } else if starts(&["tun", "tap", "wg", "ppp", "utun", "nordlynx", "tailscale", "zt", "proton"])
+        || n.contains("vpn")
+        || n.contains("wireguard")
+    {
+        "VPN / tunnel"
+    } else if starts(&["docker", "br-", "veth", "virbr", "vmnet", "vboxnet", "vethernet", "hyper-v"]) {
+        "Virtuelle"
+    } else if starts(&["wl", "wlan", "wi-fi", "wifi", "ath", "en1"]) || n.contains("wireless") {
+        "Wi-Fi"
+    } else if starts(&["eth", "en", "em", "ethernet", "local area"]) {
+        "Filaire (Ethernet)"
+    } else {
+        "Autre"
+    }
+}
+
+fn ipv6_summary(interfaces: &[if_addrs::Interface]) -> String {
+    let global = interfaces.iter().any(|i| match &i.addr {
+        if_addrs::IfAddr::V6(v6) => {
+            let s = v6.ip.segments();
+            !v6.ip.is_loopback() && (s[0] & 0xffc0) != 0xfe80 && (s[0] & 0xfe00) != 0xfc00
+        }
+        _ => false,
+    });
+    if global {
+        "disponible (adresse globale présente)".into()
+    } else if interfaces.iter().any(|i| matches!(i.addr, if_addrs::IfAddr::V6(_))) {
+        "locale uniquement (pas d'accès IPv6 vers internet)".into()
+    } else {
+        "absente".into()
+    }
+}
+
+fn vpn_summary(interfaces: &[if_addrs::Interface]) -> Option<String> {
+    let mut names: Vec<&str> = interfaces
+        .iter()
+        .filter(|i| nature_of(&i.name) == "VPN / tunnel")
+        .map(|i| i.name.as_str())
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    (!names.is_empty()).then(|| format!("probablement actif (carte {})", names.join(", ")))
+}
+
+/// Interroge ipwho.is pour le fournisseur d'accès, l'ASN et la localisation approximative.
+fn provider_rows(ip: &str) -> Vec<(&'static str, String)> {
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(6)))
+        .build();
+    let agent = ureq::Agent::new_with_config(config);
+    let body = agent
+        .get(&format!("https://ipwho.is/{ip}"))
+        .call()
+        .ok()
+        .and_then(|mut r| r.body_mut().read_to_string().ok());
+    match body.as_deref().and_then(parse_provider) {
+        Some(rows) => rows,
+        None => vec![("Fournisseur d'accès", "introuvable (service indisponible)".into())],
+    }
+}
+
+/// Lit la réponse JSON d'ipwho.is.
+pub fn parse_provider(text: &str) -> Option<Vec<(&'static str, String)>> {
+    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+    if v.get("success").and_then(|s| s.as_bool()) == Some(false) {
+        return None;
+    }
+    let conn = v.get("connection")?;
+    let get = |value: &serde_json::Value, key: &str| {
+        value.get(key).and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(str::to_string)
+    };
+    let mut rows = Vec::new();
+    let org = get(conn, "isp").or_else(|| get(conn, "org"))?;
+    rows.push(("Fournisseur d'accès", org));
+    if let Some(asn) = conn.get("asn").and_then(|a| a.as_u64()) {
+        rows.push(("Réseau (ASN)", format!("AS{asn}")));
+    }
+    let place: Vec<String> = ["city", "region", "country"].iter().filter_map(|k| get(&v, k)).collect();
+    if !place.is_empty() {
+        rows.push(("Localisation approximative", place.join(", ")));
+    }
+    Some(rows)
 }
 
 fn machine_name() -> String {
@@ -222,7 +321,30 @@ mod tests {
     fn the_report_lists_interfaces_without_internet() {
         let output = ConnectionInfo.run(&Input::new().with("public_ip", false)).unwrap();
         let labels: Vec<&str> = output.table.iter().map(|e| e.label.as_str()).collect();
-        assert_eq!(labels, ["Nom de la machine", "Passerelle (box ou routeur)", "Serveurs DNS"]);
+        assert_eq!(labels[..3], ["Nom de la machine", "Passerelle (box ou routeur)", "Serveurs DNS"]);
+        assert!(labels.contains(&"IPv6"));
         assert!(!output.grid.unwrap().rows.is_empty());
+    }
+
+    #[test]
+    fn natures_are_guessed_from_names() {
+        assert_eq!(nature_of("lo"), "Boucle locale");
+        assert_eq!(nature_of("wlp3s0"), "Wi-Fi");
+        assert_eq!(nature_of("enp0s31f6"), "Filaire (Ethernet)");
+        assert_eq!(nature_of("wg0"), "VPN / tunnel");
+        assert_eq!(nature_of("docker0"), "Virtuelle");
+        assert_eq!(nature_of("Wi-Fi"), "Wi-Fi");
+        assert_eq!(nature_of("NordLynx"), "VPN / tunnel");
+    }
+
+    #[test]
+    fn provider_answer_is_parsed() {
+        let json = r#"{"ip":"1.2.3.4","success":true,"city":"Paris","region":"Île-de-France","country":"France","connection":{"asn":12322,"org":"Free SAS","isp":"Free SAS"}}"#;
+        let rows = parse_provider(json).unwrap();
+        assert_eq!(rows[0], ("Fournisseur d'accès", "Free SAS".to_string()));
+        assert_eq!(rows[1].1, "AS12322");
+        assert_eq!(rows[2].1, "Paris, Île-de-France, France");
+        assert!(parse_provider(r#"{"success":false}"#).is_none());
+        assert!(parse_provider("pas du json").is_none());
     }
 }

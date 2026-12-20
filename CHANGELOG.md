@@ -2,6 +2,13 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-20 (v0.12.1)
+
+Deuxième lot : approfondissement de « Informations sur ma connexion ».
+
+- Nouvelle colonne **Nature** des cartes (Wi-Fi, filaire, VPN/tunnel, virtuelle, boucle locale), détection d'un **VPN** probable et état de l'**IPv6** (globale / locale / absente).
+- **Fournisseur d'accès, ASN et localisation approximative** de l'adresse publique (service `ipwho.is`, en plus de `api.ipify.org`), avec message clair si le service est injoignable. Lecture de la réponse testée hors ligne ; l'appel réseau lui-même n'a pas pu être vérifié depuis le bac à sable (pas d'accès internet).
+
 ## 2026-12-19 (v0.12.0)
 
 Premier lot de l'approfondissement des outils (demandé par l'utilisateur : « approfondir chaque outil au maximum »).

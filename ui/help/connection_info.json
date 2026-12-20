@@ -4,7 +4,7 @@
   "Cliquez sur « Exécuter » : la fiche s'affiche en quelques secondes.",
   "Notez l'adresse IP de la machine, la passerelle (votre box ou routeur) et les serveurs DNS.",
   "Réutilisez ces valeurs dans les autres outils : la passerelle dans « Traceroute » ou « Ping continu », le réseau (ex. 192.168.1.0/24) dans « Scanner de réseau », les DNS dans « Test DNS ».",
-  "Laissez la case de l'adresse publique cochée pour connaître l'adresse vue depuis internet (elle contacte le service api.ipify.org)."
+  "Laissez la case de l'adresse publique cochée pour connaître l'adresse vue depuis internet (elle contacte api.ipify.org, puis ipwho.is pour afficher votre fournisseur d'accès, son numéro de réseau ASN et la ville approximative). La colonne « Nature » indique si une carte est en Wi-Fi, filaire, VPN ou virtuelle."
  ],
  "example": {
   "title": "Exemple : fiche de la connexion sans interroger internet.",

@@ -98,7 +98,7 @@ Six utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans
 - **Informations sur ma connexion** : nom de la machine, passerelle (box ou routeur), serveurs DNS, adresse publique, et la liste des
   cartes réseau (adresse, masque, type : privée, publique, automatique, boucle locale). Passerelle lue dans `/proc/net/route`,
   `route print -4` (Windows) ou `route -n get default` (macOS) ; DNS dans `/etc/resolv.conf` ou par PowerShell
-  (`Get-DnsClientServerAddress`). L'adresse publique interroge `api.ipify.org` : la case est cochée par défaut, décochez-la pour ne
+  (`Get-DnsClientServerAddress`). Le tableau indique la nature de chaque carte (Wi-Fi, filaire, VPN/tunnel, virtuelle, devinée d'après son nom), l'état de l'IPv6 et la présence probable d'un VPN. L'adresse publique interroge `api.ipify.org`, puis `ipwho.is` donne le fournisseur d'accès, l'ASN et la localisation approximative (celle de l'abonnement, pas de votre domicile) : la case est cochée par défaut, décochez-la pour ne
   contacter aucun site.
 - **Diagnostic réseau en un clic** (`diagnosis.rs`, ajouté à la demande de l'utilisateur) : teste dans l'ordre six maillons et conclut par le
   premier qui défaille, avec « À faire ». 1) adresse IP de la machine (une adresse 169.254.x.x = DHCP muet) ; 2) passerelle : connexion TCP
