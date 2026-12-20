@@ -2,6 +2,13 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-20 (v0.12.2)
+
+Troisième lot : approfondissement de « Test DNS ».
+
+- Trois colonnes par serveur : **Noms inexistants** (détection du détournement de NXDOMAIN par une requête sur un nom aléatoire), **DNSSEC** (requête EDNS0 avec bit DO, lecture du drapeau AD) et **DNS chiffré (DoT)** (port 853). Explications ajoutées sous le tableau.
+- Tests hors ligne avec faux serveurs DNS locaux (détournement, requête DNSSEC, drapeau AD). Non vérifié ici : le comportement des vrais DNS publics (pas d'accès internet dans le bac à sable).
+
 ## 2026-12-20 (v0.12.1)
 
 Deuxième lot : approfondissement de « Informations sur ma connexion ».

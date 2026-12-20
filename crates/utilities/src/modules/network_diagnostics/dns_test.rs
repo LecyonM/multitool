@@ -1,7 +1,7 @@
 //! « Test DNS » : demande la même adresse à plusieurs serveurs DNS et compare réponses et temps.
 //! La requête DNS (UDP, enregistrement A) est écrite à la main : aucune dépendance, aucun droit spécial.
 
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -26,7 +26,7 @@ impl Utility for DnsTest {
         UtilityInfo::new(
             "dns_test",
             "Test DNS",
-            "Compare la réponse et la vitesse de plusieurs serveurs DNS pour un nom de site (utile pour vérifier un Pi-hole ou une box).",
+            "Compare la réponse, la vitesse et la fiabilité de plusieurs serveurs DNS (noms inexistants détournés, DNSSEC, DNS chiffré) : utile pour vérifier un Pi-hole ou une box.",
             "Réseau",
         ).order(20)
     }
@@ -66,20 +66,39 @@ impl Utility for DnsTest {
         }
         servers.dedup_by(|a, b| a.1 == b.1);
 
-        let results: Vec<Reply> = thread::scope(|scope| {
+        let results: Vec<(Reply, Extras)> = thread::scope(|scope| {
             let handles: Vec<_> = servers
                 .iter()
-                .map(|(_, address)| scope.spawn(|| query(*address, &name, TIMEOUT)))
+                .map(|(_, address)| {
+                    scope.spawn(|| {
+                        let reply = query(*address, &name, TIMEOUT);
+                        let extras = if matches!(reply, Reply::Timeout | Reply::Failed(_)) {
+                            Extras::default()
+                        } else {
+                            extras_for(*address)
+                        };
+                        (reply, extras)
+                    })
+                })
                 .collect();
             handles
                 .into_iter()
-                .map(|h| h.join().unwrap_or(Reply::Failed("erreur interne".into())))
+                .map(|h| h.join().unwrap_or((Reply::Failed("erreur interne".into()), Extras::default())))
                 .collect()
         });
 
-        let mut grid = Grid::new(&["Serveur", "Adresse", "État", "Temps", "Réponse"]);
-        let (mut answering, mut blocked) = (0, 0);
-        for ((label, address), reply) in servers.iter().zip(&results) {
+        let mut grid = Grid::new(&[
+            "Serveur",
+            "Adresse",
+            "État",
+            "Temps",
+            "Réponse",
+            "Noms inexistants",
+            "DNSSEC",
+            "DNS chiffré (DoT)",
+        ]);
+        let (mut answering, mut blocked, mut hijacking) = (0, 0, 0);
+        for ((label, address), (reply, extras)) in servers.iter().zip(&results) {
             let (state, time, answer) = describe(reply);
             if matches!(reply, Reply::Answer { .. }) {
                 answering += 1;
@@ -87,12 +106,28 @@ impl Utility for DnsTest {
             if state.starts_with("Bloqué") {
                 blocked += 1;
             }
-            grid.push(vec![label.clone(), address.ip().to_string(), state, time, answer]);
+            if extras.hijack.starts_with("Détourné") {
+                hijacking += 1;
+            }
+            grid.push(vec![
+                label.clone(),
+                address.ip().to_string(),
+                state,
+                time,
+                answer,
+                extras.hijack.clone(),
+                extras.dnssec.clone(),
+                extras.dot.clone(),
+            ]);
         }
         let mut text = String::new();
         if blocked > 0 {
             text.push_str("« Bloqué » : le serveur répond 0.0.0.0 ou « introuvable » alors que d'autres trouvent le site, ce qui est typique d'un Pi-hole ou d'un contrôle parental.\n");
         }
+        if hijacking > 0 {
+            text.push_str("« Détourné » : ce serveur renvoie une adresse pour un nom qui n'existe pas (souvent une page de publicité ou de recherche de votre fournisseur). Un DNS public fiable répond « introuvable ».\n");
+        }
+        text.push_str("DNSSEC « vérifié » : le serveur contrôle les signatures des noms de domaine (protection contre les fausses réponses). DoT : le serveur accepte aussi les requêtes chiffrées (port 853).\n");
         text.push_str("Les temps comprennent un aller-retour réseau : comparez-les entre eux plutôt qu'à une valeur absolue.");
         Ok(Output::table(vec![
             ("Nom testé", name),
@@ -102,6 +137,81 @@ impl Utility for DnsTest {
         .with_grid(grid)
         .with_text(text))
     }
+}
+
+/// Mesures complémentaires faites sur chaque serveur.
+#[derive(Default)]
+struct Extras {
+    hijack: String,
+    dnssec: String,
+    dot: String,
+}
+
+fn extras_for(server: SocketAddr) -> Extras {
+    let random = format!("mt-{:x}-introuvable.com", rand_seed());
+    let hijack = match query(server, &random, TIMEOUT) {
+        Reply::NotFound { .. } => "Correct (introuvable)".to_string(),
+        Reply::Answer { ips, .. } if ips.is_empty() || ips.iter().all(Ipv4Addr::is_unspecified) => {
+            "Correct (aucune adresse)".to_string()
+        }
+        Reply::Answer { ips, .. } => format!("Détourné vers {}", ips[0]),
+        _ => "—".to_string(),
+    };
+    let dnssec = match probe_dnssec(server, "cloudflare.com", TIMEOUT) {
+        Some(true) => "Vérifié",
+        Some(false) => "Non vérifié",
+        None => "—",
+    }
+    .to_string();
+    let mut dot_addr = server;
+    dot_addr.set_port(853);
+    let dot = if TcpStream::connect_timeout(&dot_addr, Duration::from_millis(1200)).is_ok() {
+        "Disponible"
+    } else {
+        "Non"
+    }
+    .to_string();
+    Extras { hijack, dnssec, dot }
+}
+
+fn rand_seed() -> u64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
+    nanos ^ (u64::from(std::process::id()) << 32)
+}
+
+/// Demande `name` avec l'option DNSSEC (bit DO) : `Some(true)` si le serveur a validé la réponse (drapeau AD).
+pub fn probe_dnssec(server: SocketAddr, name: &str, timeout: Duration) -> Option<bool> {
+    let id = (rand_seed() as u16) ^ 0x3c3c;
+    let packet = build_query_dnssec(id, name);
+    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.set_read_timeout(Some(timeout)).ok()?;
+    socket.send_to(&packet, server).ok()?;
+    let mut buffer = [0u8; 1500];
+    loop {
+        let (length, from) = socket.recv_from(&mut buffer).ok()?;
+        if from.ip() != server.ip() {
+            continue;
+        }
+        let data = &buffer[..length];
+        if parse_response(data, id).is_err() {
+            continue;
+        }
+        return Some(authenticated_data(data));
+    }
+}
+
+/// Drapeau AD (« authenticated data ») d'une réponse DNS.
+pub fn authenticated_data(data: &[u8]) -> bool {
+    data.len() > 3 && data[3] & 0x20 != 0
+}
+
+/// Requête A avec un enregistrement OPT (EDNS0) demandant les signatures DNSSEC.
+pub fn build_query_dnssec(id: u16, name: &str) -> Vec<u8> {
+    let mut packet = build_query(id, name);
+    packet[10..12].copy_from_slice(&[0, 1]); // un enregistrement additionnel
+    packet.extend_from_slice(&[0, 0, 41, 0x10, 0, 0, 0, 0x80, 0, 0, 0]); // OPT, 4096 octets, bit DO
+    packet
 }
 
 fn describe(reply: &Reply) -> (String, String, String) {
@@ -351,5 +461,31 @@ mod tests {
         }
         assert!(DnsTest.run(&Input::new().with("name", "a.fr").with("custom", "pas une adresse")).is_err());
         assert_eq!(parse_server("10.0.0.2:5353"), Some("10.0.0.2:5353".parse().unwrap()));
+    }
+
+    #[test]
+    fn the_dnssec_query_carries_an_opt_record_with_the_do_bit() {
+        let packet = build_query_dnssec(7, "a.fr");
+        assert_eq!(&packet[10..12], [0, 1]);
+        let opt = &packet[packet.len() - 11..];
+        assert_eq!(opt, [0, 0, 41, 0x10, 0, 0, 0, 0x80, 0, 0, 0]);
+    }
+
+    #[test]
+    fn the_authenticated_flag_is_read() {
+        let mut data = [0u8; 12];
+        assert!(!authenticated_data(&data));
+        data[3] = 0x20;
+        assert!(authenticated_data(&data));
+        assert!(!authenticated_data(&[1, 2]));
+    }
+
+    #[test]
+    fn a_server_answering_for_unknown_names_is_flagged_as_hijacking() {
+        let server = fake_server(Some(vec![Ipv4Addr::new(203, 0, 113, 9)]), 0);
+        let extras = extras_for(server);
+        assert_eq!(extras.hijack, "Détourné vers 203.0.113.9");
+        let honest = fake_server(Some(vec![]), 3);
+        assert_eq!(extras_for(honest).hijack, "Correct (introuvable)");
     }
 }

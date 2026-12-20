@@ -110,6 +110,9 @@ Six utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans
 - **Test DNS** : demande l'adresse d'un nom de site à votre serveur (champ facultatif, ex. votre Pi-hole), aux DNS de la machine
   et à Cloudflare, Google, Quad9, OpenDNS, et compare réponses et temps. Un serveur qui répond `0.0.0.0` ou « inconnu » alors que
   les autres trouvent le site est signalé « Bloqué ». La requête DNS (UDP, type A) est écrite à la main, sans dépendance.
+  Trois colonnes de contrôle par serveur : **Noms inexistants** (une requête sur un nom aléatoire doit répondre « introuvable » ; une adresse
+  renvoyée est signalée « Détourné », typique des pages de pub de certains fournisseurs), **DNSSEC** (requête avec le bit DO sur
+  `cloudflare.com` : « Vérifié » si le serveur valide les signatures, drapeau AD) et **DNS chiffré (DoT)** (le port TCP 853 est ouvert).
 - **Test de latence et de débit** : connexions TCP (port 443) vers Cloudflare, Google DNS, Google, Wikipédia et un serveur de votre
   choix ; min, moyenne, max, instabilité, pertes, verdict. Ce n'est pas un `ping` (qui demanderait des droits ou l'analyse d'une
   sortie traduite). Case facultative « débit descendant » : télécharge jusqu'à 25 Mo (15 s au plus) depuis Cloudflare ; le débit montant

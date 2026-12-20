@@ -18,6 +18,6 @@
  },
  "tips": [
   "Les adresses de vos DNS sont données par « Informations sur ma connexion ».",
-  "Un serveur qui ne répond pas ou donne une autre adresse que les autres mérite une vérification."
+  "Les colonnes « Noms inexistants », « DNSSEC » et « DNS chiffré (DoT) » repèrent un DNS qui détourne les adresses inexistantes, qui ne vérifie pas les signatures ou qui n'offre pas le chiffrement. Un serveur qui ne répond pas ou donne une autre adresse que les autres mérite une vérification."
  ]
 }
