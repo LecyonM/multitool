@@ -2,6 +2,16 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-20 (v0.13.0)
+
+Cinquième lot : quatre outils réseau approfondis.
+
+- **Fabricant d'une adresse MAC** : colonne « Origine probable » (Docker, QEMU/KVM, VirtualBox, VMware, Hyper-V, Wi-Fi privé) et « Autres écritures » (Windows, Cisco).
+- **Calculateur de sous-réseaux** : plan **VLSM** par besoins (du plus grand au plus petit, blocs alignés) et **comparaison** avec un autre réseau (identique, contenu, chevauchement, distinct), IPv4 et IPv6.
+- **Traceroute** : nom de chaque routeur (DNS inverse avec délai), zone (local / CGNAT / internet), écart de temps entre sauts et signalement du plus gros saut.
+- **Scanner de ports** : colonnes **Risque** et **Conseil**, versions de services lues dans les bannières (SSH, FTP, en-tête `Server` des ports web via `HEAD`) et profils de ports `courants`, `web`, `bases`, `admin`.
+- Tests unitaires pour chaque ajout (395 tests). Test e2e du scanner de ports adapté aux nouvelles colonnes.
+
 ## 2026-12-20 (v0.12.3)
 
 Quatrième lot : approfondissement de « Test de latence et de débit ».

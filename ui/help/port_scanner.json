@@ -2,7 +2,7 @@
  "intro": "Teste les ports TCP d'une machine (de quelques-uns aux 65 535) et liste ceux qui sont ouverts. Sert à vérifier ce qu'un serveur expose.",
  "steps": [
   "Saisissez l'adresse IP ou le nom de la machine.",
-  "Indiquez les ports : une plage (1-1024), une liste (22,80,443) ou « tous ».",
+  "Indiquez les ports : une plage (1-1024), une liste (22,80,443), « tous », ou un profil : courants, web, bases, admin.",
   "Ajustez le délai d'attente par port (600 ms par défaut) : plus court = plus rapide, mais risque de rater des ports lents.",
   "Hors de votre réseau local, cochez la confirmation d'autorisation, puis « Exécuter »."
  ],
@@ -17,6 +17,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : les 1 024 premiers ports d'une machine qui héberge un serveur web et un accès SSH."
  },
  "tips": [
+  "Les colonnes Risque et Conseil signalent les services à ne pas laisser joignables depuis internet (Telnet, RDP, bases de données…).",
   "N'analysez que des machines qui vous appartiennent ou pour lesquelles vous avez une autorisation écrite.",
   "Comparez avec « Ports en écoute » : il montre le programme qui utilise chaque port."
  ]

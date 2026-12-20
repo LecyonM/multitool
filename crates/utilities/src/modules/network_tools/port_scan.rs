@@ -18,7 +18,7 @@ use serde_json::json;
 
 use super::format_duration;
 use super::pool::run_parallel;
-use super::services::service_name;
+use super::services::{risk, service_name};
 use super::targets::{is_private, parse_ports, resolve};
 
 /// Reste sous la limite de 256 fichiers ouverts par défaut de macOS.
@@ -46,7 +46,7 @@ impl Utility for PortScanner {
         vec![
             Field::text("host", "Adresse IP ou nom de la machine")
                 .placeholder("192.168.1.10 ou 127.0.0.1"),
-            Field::text("ports", "Ports à tester (1-1024, 22,80,443 ou « tous »)")
+            Field::text("ports", "Ports à tester (1-1024, 22,80,443, « tous », ou un profil : courants, web, bases, admin)")
                 .default_value(json!("1-1024")),
             Field::number("timeout", "Délai d'attente par port (millisecondes)")
                 .range(50.0, 10_000.0)
@@ -147,15 +147,27 @@ impl Utility for PortScanner {
             };
             output = output.with_text(reason);
         } else {
-            let mut grid = Grid::new(&["Port", "Service", "Aperçu"]);
+            let mut grid = Grid::new(&["Port", "Service", "Aperçu", "Risque", "Conseil"]);
+            let mut risky = 0;
             for (port, banner) in &open {
+                let (level, advice) = risk(*port).unwrap_or(("—", ""));
+                if matches!(level, "Élevé" | "Moyen") {
+                    risky += 1;
+                }
                 grid.push(vec![
                     format!("{port}/tcp"),
                     service_name(*port).to_string(),
-                    banner.clone(),
+                    describe_banner(banner),
+                    level.to_string(),
+                    advice.to_string(),
                 ]);
             }
             output = output.with_grid(grid);
+            if risky > 0 {
+                output = output.with_text(format!(
+                    "{risky} port(s) ouvert(s) méritent attention (risque moyen ou élevé) : voir la colonne « Conseil ». Un service utile reste acceptable sur un réseau local fermé ; il ne doit pas être joignable depuis internet."
+                ));
+            }
             if no_answer > 0 {
                 output = output.with_text(
                     "Les ports « sans réponse » sont probablement filtrés par un pare-feu : ils ne sont pas forcément fermés.",
@@ -167,16 +179,69 @@ impl Utility for PortScanner {
     }
 }
 
+/// Traduit une bannière brute en « logiciel version » quand on la reconnaît.
+pub fn describe_banner(banner: &str) -> String {
+    if let Some(rest) = banner.strip_prefix("SSH-") {
+        // SSH-2.0-OpenSSH_8.9p1 Ubuntu-3 → OpenSSH 8.9p1 (protocole 2.0)
+        let mut parts = rest.splitn(2, '-');
+        let protocol = parts.next().unwrap_or("");
+        if let Some(software) = parts.next() {
+            let software = software.split_whitespace().next().unwrap_or(software).replace('_', " ");
+            return format!("{software} (SSH {protocol})");
+        }
+    }
+    if let Some(server) = banner.strip_prefix("Server: ") {
+        return server.to_string();
+    }
+    if banner.starts_with("220") && banner.to_lowercase().contains("ftp") {
+        return format!("Serveur FTP : {}", banner.trim_start_matches("220").trim_start_matches([' ', '-']));
+    }
+    banner.to_string()
+}
+
+/// Ports web : on y envoie une requête HEAD pour lire l'en-tête `Server`.
+const WEB_PORTS: [u16; 6] = [80, 3000, 5000, 8000, 8080, 8888];
+
+/// Cherche la ligne `Server:` dans la réponse à une requête HEAD.
+pub fn server_header(response: &str) -> Option<String> {
+    response
+        .lines()
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.eq_ignore_ascii_case("server").then(|| format!("Server: {}", value.trim()))
+        })
+        .map(|s| s.chars().filter(|c| !c.is_control()).take(60).collect())
+}
+
 fn check(address: SocketAddr, timeout: Duration) -> Verdict {
     match TcpStream::connect_timeout(&address, timeout) {
-        Ok(stream) => Verdict::Open(read_banner(stream)),
+        Ok(mut stream) => {
+            let mut banner = read_banner(&mut stream);
+            if banner.is_empty() && WEB_PORTS.contains(&address.port()) {
+                banner = web_banner(stream);
+            }
+            Verdict::Open(banner)
+        }
         Err(error) if error.kind() == ErrorKind::ConnectionRefused => Verdict::Closed,
         Err(_) => Verdict::NoAnswer,
     }
 }
 
+fn web_banner(mut stream: TcpStream) -> String {
+    use std::io::Write;
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(400)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(400)));
+    if stream.write_all(b"HEAD / HTTP/1.0\r\nUser-Agent: Multitool\r\n\r\n").is_err() {
+        return String::new();
+    }
+    let mut buffer = [0u8; 1024];
+    let read = stream.read(&mut buffer).unwrap_or(0);
+    let text = String::from_utf8_lossy(&buffer[..read]);
+    server_header(&text).unwrap_or_else(|| text.lines().next().unwrap_or("").chars().take(40).collect())
+}
+
 /// Première ligne annoncée spontanément par le service (SSH, FTP, SMTP…), le cas échéant.
-fn read_banner(mut stream: TcpStream) -> String {
+fn read_banner(stream: &mut TcpStream) -> String {
     let _ = stream.set_read_timeout(Some(Duration::from_millis(150)));
     let mut buffer = [0u8; 128];
     let Ok(read) = stream.read(&mut buffer) else {
@@ -243,7 +308,32 @@ mod tests {
         assert_eq!(value("Ports fermés"), "1");
         let grid = output.grid.unwrap();
         assert_eq!(grid.rows[0][0], format!("{open}/tcp"));
-        assert_eq!(grid.rows[0][2], "SSH-2.0-TestServer");
+        assert_eq!(grid.rows[0][2], "TestServer (SSH 2.0)");
+    }
+
+    #[test]
+    fn banners_are_translated_and_server_headers_read() {
+        assert_eq!(describe_banner("SSH-2.0-OpenSSH_8.9p1 Ubuntu-3"), "OpenSSH 8.9p1 (SSH 2.0)");
+        assert_eq!(describe_banner("Server: nginx/1.24"), "nginx/1.24");
+        assert!(describe_banner("220 ProFTPD ready").starts_with("Serveur FTP"));
+        assert_eq!(describe_banner("autre"), "autre");
+        assert_eq!(
+            server_header("HTTP/1.0 200 OK\r\nserver: Apache/2.4\r\nX: y\r\n").as_deref(),
+            Some("Server: Apache/2.4")
+        );
+        assert_eq!(server_header("HTTP/1.0 404\r\n"), None);
+    }
+
+    #[test]
+    fn profiles_and_risk_columns_work() {
+        assert!(parse_ports("web").unwrap().contains(&8080));
+        let mixed = parse_ports("web, 22").unwrap();
+        assert!(mixed.contains(&22) && mixed.contains(&443));
+        let open = spawn_server("SSH-2.0-OpenSSH_9.6\r\n");
+        let output = NetworkScannerless::run(&Input::new().with("host", "127.0.0.1").with("ports", open.to_string()));
+        let grid = output.grid.unwrap();
+        assert_eq!(grid.rows[0][2], "OpenSSH 9.6 (SSH 2.0)");
+        assert_eq!(grid.rows[0][3], "—");
     }
 
     #[test]

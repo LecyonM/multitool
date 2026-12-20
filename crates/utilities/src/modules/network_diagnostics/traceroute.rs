@@ -2,8 +2,12 @@
 //! (`tracert` sous Windows, `traceroute` ou `tracepath` ailleurs) : sans droits administrateur,
 //! c'est la seule méthode portable.
 
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use multitool_core::{Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
@@ -78,24 +82,106 @@ fn build_output(host: &str, hops: &[Hop]) -> Result<Output, UtilityError> {
             "Aucun saut lu : « {host} » est introuvable ou le réseau est coupé."
         )));
     }
-    let mut grid = Grid::new(&["Saut", "Adresse", "Temps"]);
+    let addresses: Vec<String> = hops.iter().filter_map(|h| h.address.clone()).collect();
+    let names = reverse_names(&addresses, Duration::from_secs(3));
+    let mut grid = Grid::new(&["Saut", "Adresse", "Temps", "Nom", "Zone", "Écart"]);
+    let mut previous: Option<f64> = None;
+    let mut biggest: Option<(usize, f64)> = None;
     for hop in hops {
+        let gap = match (previous, hop.time_ms) {
+            (Some(before), Some(now)) => Some(now - before),
+            _ => None,
+        };
+        if let Some(now) = hop.time_ms {
+            previous = Some(now);
+        }
+        if let Some(g) = gap.filter(|g| *g > biggest.map_or(0.0, |(_, b)| b)) {
+            biggest = Some((hop.number, g));
+        }
         grid.push(vec![
             hop.number.to_string(),
             hop.address.clone().unwrap_or_else(|| "pas de réponse".into()),
             hop.time_ms.map_or("—".into(), |t| format!("{t:.1} ms").replace('.', ",")),
+            hop.address.as_ref().and_then(|a| names.get(a).cloned()).unwrap_or_else(|| "—".into()),
+            hop.address.as_deref().map_or("—", zone).to_string(),
+            gap.map_or("—".into(), |g| format!("{g:+.1} ms").replace('.', ",")),
         ]);
     }
     let silent = hops.iter().filter(|h| h.address.is_none()).count();
     let last = hops.last().filter(|h| h.address.is_some());
-    Ok(Output::table(vec![
+    let mut rows = vec![
         ("Destination", host.to_string()),
         ("Sauts", hops.len().to_string()),
         ("Sauts sans réponse", silent.to_string()),
         ("Arrivée", if last.is_some() { "oui, dernier saut joint" } else { "non confirmée (pare-feu ou 30 sauts dépassés)" }.into()),
-    ])
+    ];
+    if let Some((number, gap)) = biggest.filter(|(_, g)| *g >= 5.0) {
+        rows.push(("Plus gros saut de temps", format!("au saut {number} (+{gap:.0} ms) : liaison longue ou saturée à cet endroit").replace('.', ",")));
+    }
+    Ok(Output::table(rows)
     .with_grid(grid)
     .with_text("Un saut « pas de réponse » est fréquent : beaucoup de routeurs ignorent ces tests sans que le chemin soit coupé. Le premier saut est votre box ou routeur."))
+}
+
+/// Où se situe une adresse du chemin : réseau local, opérateur (CGNAT) ou internet.
+pub fn zone(address: &str) -> &'static str {
+    match address.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => {
+            let o = ip.octets();
+            if ip.is_loopback() {
+                "Cette machine"
+            } else if ip.is_private() || ip.is_link_local() {
+                "Réseau local (box / entreprise)"
+            } else if o[0] == 100 && (64..128).contains(&o[1]) {
+                "Réseau de l'opérateur (CGNAT)"
+            } else {
+                "Internet"
+            }
+        }
+        Ok(std::net::IpAddr::V6(ip)) => {
+            let s = ip.segments();
+            if ip.is_loopback() {
+                "Cette machine"
+            } else if s[0] & 0xffc0 == 0xfe80 || s[0] & 0xfe00 == 0xfc00 {
+                "Réseau local (box / entreprise)"
+            } else {
+                "Internet"
+            }
+        }
+        Err(_) => "—",
+    }
+}
+
+/// Noms (DNS inverse) des adresses, résolus en parallèle ; ce qui n'arrive pas avant `max` est abandonné.
+pub fn reverse_names(addresses: &[String], max: Duration) -> HashMap<String, String> {
+    let (sender, receiver) = mpsc::channel();
+    let mut unique: Vec<&String> = addresses.iter().collect();
+    unique.sort();
+    unique.dedup();
+    for address in &unique {
+        let (sender, address) = (sender.clone(), (*address).clone());
+        thread::spawn(move || {
+            if let Ok(ip) = address.parse::<std::net::IpAddr>() {
+                if let Ok(name) = dns_lookup::lookup_addr(&ip) {
+                    if name != address {
+                        let _ = sender.send((address, name));
+                    }
+                }
+            }
+        });
+    }
+    drop(sender);
+    let deadline = Instant::now() + max;
+    let mut names = HashMap::new();
+    while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+        match receiver.recv_timeout(left) {
+            Ok((address, name)) => {
+                names.insert(address, name);
+            }
+            Err(_) => break,
+        }
+    }
+    names
 }
 
 fn clean_host(text: &str) -> Result<String, UtilityError> {
@@ -226,7 +312,23 @@ mod tests {
         let output = build_output("1.1.1.1", &hops).unwrap();
         assert_eq!(output.table[2].value, "1");
         assert!(output.table[3].value.starts_with("oui"));
-        assert_eq!(output.grid.unwrap().rows[1], ["2", "pas de réponse", "—"]);
+        let grid = output.grid.unwrap();
+        assert_eq!(grid.rows[1][..3], ["2", "pas de réponse", "—"]);
+        assert_eq!(grid.rows[0][4], "Réseau local (box / entreprise)");
+        assert_eq!(grid.rows[2][4], "Internet");
+        assert_eq!(grid.rows[2][5], "+11,2 ms");
+        assert!(output.table.iter().any(|e| e.label == "Plus gros saut de temps"));
         assert!(build_output("x.fr", &[]).is_err());
+    }
+
+    #[test]
+    fn zones_and_local_names_are_found() {
+        assert_eq!(zone("10.1.2.3"), "Réseau local (box / entreprise)");
+        assert_eq!(zone("100.72.0.1"), "Réseau de l'opérateur (CGNAT)");
+        assert_eq!(zone("8.8.8.8"), "Internet");
+        assert_eq!(zone("fe80::1"), "Réseau local (box / entreprise)");
+        assert_eq!(zone("pas une ip"), "—");
+        let names = reverse_names(&["127.0.0.1".to_string(), "pas une ip".to_string()], Duration::from_secs(2));
+        assert!(!names.contains_key("pas une ip"));
     }
 }

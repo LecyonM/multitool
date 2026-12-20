@@ -137,7 +137,7 @@ pub fn parse_ports(spec: &str) -> Result<Vec<u16>, UtilityError> {
         return Ok((1..=u16::MAX).collect());
     }
     let mut ports = BTreeSet::new();
-    let parts: Vec<&str> = spec
+    let mut parts: Vec<&str> = spec
         .split(|c: char| c == ',' || c == ';' || c.is_whitespace())
         .filter(|part| !part.is_empty())
         .collect();
@@ -145,6 +145,16 @@ pub fn parse_ports(spec: &str) -> Result<Vec<u16>, UtilityError> {
         return Err(invalid(
             "Indiquez les ports à tester, par exemple 1-1024, 22,80,443 ou « tous ».",
         ));
+    }
+    parts.retain(|part| match super::services::preset(part) {
+        Some(list) => {
+            ports.extend(list);
+            false
+        }
+        None => true,
+    });
+    if parts.is_empty() && !ports.is_empty() {
+        return Ok(ports.into_iter().collect());
     }
     for part in parts {
         let (first, last) = match part.split_once('-') {

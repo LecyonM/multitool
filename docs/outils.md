@@ -80,7 +80,9 @@ Ils n'envoient donc pas de paquets bruts comme `nmap -sS` ; ils détectent moins
   délai d'attente par port (600 ms par défaut).
 - Verdict par port : ouvert (connexion acceptée), fermé (refus immédiat), sans réponse (pare-feu ou machine éteinte).
   Résultat : récapitulatif (testés, ouverts, fermés, sans réponse, durée) et tableau Port, Service, Aperçu
-  (première ligne annoncée par le service, ex. `SSH-2.0-OpenSSH…`).
+  (première ligne annoncée par le service, traduite en « logiciel version » : `OpenSSH 8.9p1 (SSH 2.0)` ; sur les ports web 80/3000/5000/8000/8080/8888, une requête `HEAD` lit l'en-tête `Server`),
+  Risque (Élevé / Moyen / Faible pour Telnet, RDP, VNC, bases de données, SMB…) et Conseil.
+- Profils : à la place des numéros, `courants` (les ~45 services connus), `web`, `bases`, `admin`, combinables (`web, 22`).
 - Durée : un scan complet des 65 535 ports est instantané sur sa propre machine, mais peut durer plusieurs minutes sur une machine
   qui ne répond pas (délai × ports ÷ 128 connexions simultanées) ; la barre d'avancement montre où l'on en est.
   Il n'y a pas encore de bouton pour annuler un traitement en cours.
@@ -119,7 +121,8 @@ Six utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans
   latence vers 1.1.1.1 : l'écart avec la latence au repos donne la note de **bufferbloat** (A à D). Case « débit montant » : envoie 8 Mo à
   Cloudflare (`speed.cloudflare.com/__up`).
 - **Traceroute** : enveloppe de `tracert` (Windows), `traceroute` ou `tracepath` (Linux, macOS). Seuls les nombres et adresses sont lus,
-  donc la langue du système n'a pas d'importance. Le nom saisi ne peut jamais devenir une option de la commande.
+  donc la langue du système n'a pas d'importance. Le tableau ajoute le **nom** de chaque routeur (DNS inverse, 3 s au plus), sa **zone** (réseau local,
+  opérateur CGNAT, internet) et l'**écart** de temps avec le saut précédent ; le plus gros saut (≥ 5 ms) est signalé. Le nom saisi ne peut jamais devenir une option de la commande.
 - **Wake-on-LAN** : paquet magique (6 × `FF` puis 16 fois l'adresse MAC, envoyé 3 fois en UDP) vers l'adresse de diffusion et le port
   choisis (255.255.255.255 et 9 par défaut). Accepte `AA:BB:CC:DD:EE:FF`, `aa-bb-…`, `aabb.ccdd.eeff`. La machine doit avoir
   Wake-on-LAN activé (BIOS et carte réseau) ; l'outil ne peut pas savoir si elle a démarré.
@@ -183,9 +186,9 @@ Npcap, noms d'interfaces) et macOS (le code compile mais n'a jamais été lancé
 Six outils de la famille « Réseau », tous en lecture seule ; chacun est un fichier de `crates/utilities/src/modules/`.
 
 - **Calculateur de sous-réseaux** (`subnet_calc`) : `192.168.1.10/24`, `10.0.0.1 255.255.0.0` (masque ou masque inverse) ou `2001:db8::/32`. Donne réseau, masque, diffusion,
-  plage utilisable, nombre de machines, type d'adresse (privée, CGNAT, APIPA…) et sait **découper** en sous-réseaux (256 lignes affichées au plus). Calcul pur, hors connexion.
+  plage utilisable, nombre de machines, type d'adresse (privée, CGNAT, APIPA…) et sait **découper** en sous-réseaux (256 lignes affichées au plus), **répartir selon des besoins (VLSM)** (100, 50, 20 machines… servis du plus grand au plus petit, blocs alignés, IPv4) et **comparer** avec un autre réseau (identique, contenu, chevauchement, distinct ; IPv4 et IPv6). Calcul pur, hors connexion.
 - **Fabricant d'une adresse MAC** (`mac_vendor`) : retrouve le constructeur dans la base officielle de l'IEEE **embarquée** (crate `oui-data`, fonctionne hors connexion ; la base date de
-  la compilation) et repère les adresses aléatoires ou virtuelles. Accepte `aa:bb:cc…`, `aa-bb-cc…`, `aabb.ccdd.eeff` et un préfixe de 3 octets.
+  la compilation) et repère les adresses aléatoires ou virtuelles, avec leur **origine probable** (Docker, QEMU/KVM, VirtualBox, VMware, Hyper-V, Wi-Fi privé) et les trois écritures (Windows `AA-BB-…`, Cisco `aabb.ccdd.eeff`). Accepte `aa:bb:cc…`, `aa-bb-cc…`, `aabb.ccdd.eeff` et un préfixe de 3 octets.
 - **Requêtes DNS détaillées** (`dns_lookup`) : A, AAAA, MX, TXT, NS, CNAME, SOA, CAA et DNS inverse (saisir une IP), auprès du serveur de la machine ou d'un serveur choisi ; la case
   « Comparer » interroge en plus Cloudflare, Google, Quad9 et OpenDNS et dit si les réponses diffèrent (propagation). Repli TCP si la réponse UDP est tronquée. Pas de DNSSEC, DoH ni DoT.
 - **Ports en écoute** (`listening_ports`) : ports ouverts avec le programme et le PID, et s'ils sont joignables depuis le réseau ou seulement depuis la machine. Linux : `/proc` (les programmes

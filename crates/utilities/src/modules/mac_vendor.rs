@@ -37,6 +37,36 @@ pub(crate) fn normalize(token: &str) -> Option<Vec<u8>> {
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok()).collect()
 }
 
+/// Origine probable d'une adresse administrée localement (préfixes connus des conteneurs et machines virtuelles).
+pub(crate) fn origin(bytes: &[u8]) -> &'static str {
+    let local = bytes[0] & 2 != 0 && bytes[0] & 1 == 0;
+    match (bytes[0], bytes[1], bytes.get(2).copied()) {
+        _ if bytes[0] & 1 != 0 => "—",
+        (0x02, 0x42, _) => "Conteneur Docker",
+        (0x52, 0x54, Some(0x00)) => "Machine virtuelle QEMU / KVM",
+        (0x0a, 0x00, Some(0x27)) => "VirtualBox (réseau privé hôte)",
+        (0x00, 0x50, Some(0x56)) | (0x00, 0x0c, Some(0x29)) | (0x00, 0x05, Some(0x69)) => "Machine virtuelle VMware",
+        (0x00, 0x15, Some(0x5d)) => "Machine virtuelle Hyper-V",
+        _ if local => "Probablement le Wi-Fi privé d'un téléphone ou d'un ordinateur, ou une machine virtuelle",
+        _ => "Matériel réel",
+    }
+}
+
+/// Les trois écritures courantes : Linux/Unix, Windows, Cisco.
+pub(crate) fn other_formats(bytes: &[u8]) -> String {
+    if bytes.len() != 6 {
+        return "—".into();
+    }
+    let up: Vec<String> = bytes.iter().map(|b| format!("{b:02X}")).collect();
+    format!(
+        "{} · {}.{}.{}",
+        up.join("-"),
+        format!("{}{}", up[0], up[1]).to_lowercase(),
+        format!("{}{}", up[2], up[3]).to_lowercase(),
+        format!("{}{}", up[4], up[5]).to_lowercase()
+    )
+}
+
 fn text(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":")
 }
@@ -77,11 +107,11 @@ impl Utility for MacVendor {
         if tokens.len() > 500 {
             return Err(UtilityError::InvalidInput("500 adresses au plus à la fois.".into()));
         }
-        let mut grid = Grid::new(&["Adresse", "Fabricant", "Nature"]);
+        let mut grid = Grid::new(&["Adresse", "Fabricant", "Nature", "Origine probable", "Autres écritures"]);
         let (mut found, mut random) = (0, 0);
         for token in &tokens {
             match normalize(token) {
-                None => grid.push(vec![token.clone(), "—".into(), "Adresse MAC invalide (6 octets hexadécimaux attendus)".into()]),
+                None => grid.push(vec![token.clone(), "—".into(), "Adresse MAC invalide (6 octets hexadécimaux attendus)".into(), "—".into(), "—".into()]),
                 Some(bytes) => {
                     let vendor = vendor_of(&text(&bytes));
                     let local = bytes[0] & 2 != 0 && bytes[0] & 1 == 0;
@@ -95,6 +125,8 @@ impl Utility for MacVendor {
                         text(&bytes),
                         vendor.map(String::from).unwrap_or_else(|| if local { "— (adresse locale : pas de fabricant)".into() } else { "Inconnu dans la base".into() }),
                         address_kind(bytes[0]).into(),
+                        origin(&bytes).into(),
+                        other_formats(&bytes),
                     ]);
                 }
             }
@@ -147,5 +179,15 @@ mod tests {
         assert!(MacVendor.run(&Input::new().with("macs", "  \n ")).is_err());
         let too_many = (0..501).map(|_| "00:00:00:00:00:00").collect::<Vec<_>>().join("\n");
         assert!(MacVendor.run(&Input::new().with("macs", too_many)).is_err());
+    }
+
+    #[test]
+    fn origins_and_formats_are_given() {
+        assert_eq!(origin(&[0x02, 0x42, 0xac, 1, 2, 3]), "Conteneur Docker");
+        assert_eq!(origin(&[0x52, 0x54, 0x00, 1, 2, 3]), "Machine virtuelle QEMU / KVM");
+        assert_eq!(origin(&[0x3a, 0x11, 0x22, 1, 2, 3]).chars().next(), Some('P'));
+        assert_eq!(origin(&[0x50, 0xa6, 0xd8, 1, 2, 3]), "Matériel réel");
+        assert_eq!(origin(&[0xff; 6]), "—");
+        assert_eq!(other_formats(&[0x50, 0xa6, 0xd8, 0x12, 0x34, 0x56]), "50-A6-D8-12-34-56 · 50a6.d812.3456");
     }
 }

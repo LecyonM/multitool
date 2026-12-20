@@ -3,6 +3,7 @@
  "steps": [
   "Saisissez une adresse avec son masque, par exemple 192.168.1.10/24.",
   "Facultatif : indiquez la longueur de préfixe des sous-réseaux souhaités (ex. 26) pour découper le réseau.",
+  "Facultatif : saisissez des besoins (un nombre de machines par ligne : 100, 50, 20…) pour obtenir un plan VLSM, ou un autre réseau pour savoir s'il chevauche le premier.",
   "Cliquez sur « Exécuter »."
  ],
  "example": {

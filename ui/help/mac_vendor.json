@@ -14,6 +14,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : trois adresses d'appareils différents."
  },
  "tips": [
+  "« Origine probable » reconnaît les conteneurs Docker, les machines virtuelles et le Wi-Fi privé ; la dernière colonne donne l'adresse dans les écritures Windows et Cisco.",
   "Une adresse « aléatoire » est normale sur un téléphone récent : l'appareil protège sa vie privée.",
   "Les adresses de votre réseau se trouvent avec « Voisins réseau (table ARP) »."
  ]

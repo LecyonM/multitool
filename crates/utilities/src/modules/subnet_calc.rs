@@ -34,13 +34,56 @@ impl Utility for SubnetCalc {
                 .placeholder("ex. 26 pour des /26")
                 .range(1.0, 128.0)
                 .optional(),
+            Field::textarea("vlsm", "Ou découper selon des besoins (IPv4) : nombre de machines, un par ligne")
+                .placeholder("100\n50\n20\n2")
+                .optional(),
+            Field::text("other", "Comparer avec un autre réseau (inclusion, chevauchement)")
+                .placeholder("10.0.0.0/16 ou 192.168.1.128/25")
+                .optional(),
         ]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let net = parse_network(&input.string("network")).map_err(UtilityError::InvalidInput)?;
         let split = input.number("split").map(|n| n as u32);
-        describe(&net, split).map_err(UtilityError::InvalidInput)
+        let needs = input.string("vlsm");
+        let other = input.string("other");
+        let split = if needs.trim().is_empty() { split } else { None };
+        let mut out = describe(&net, split).map_err(UtilityError::InvalidInput)?;
+        if !needs.trim().is_empty() {
+            let Net::V4 { addr, prefix } = net else {
+                return Err(UtilityError::InvalidInput("Le découpage par besoins ne gère que l'IPv4.".into()));
+            };
+            let list = parse_needs(&needs).map_err(UtilityError::InvalidInput)?;
+            let plan = vlsm(addr & mask_v4(prefix), prefix, &list).map_err(UtilityError::InvalidInput)?;
+            let mut grid = Grid::new(&["Besoin", "Sous-réseau", "Première adresse", "Dernière adresse", "Diffusion", "Machines possibles"]);
+            let mut allocated = 0u64;
+            for a in &plan {
+                grid.push(vec![
+                    a.need.to_string(),
+                    format!("{}/{}", Ipv4Addr::from(a.start), a.prefix),
+                    Ipv4Addr::from(a.start + 1).to_string(),
+                    Ipv4Addr::from(a.start + a.size - 2).to_string(),
+                    Ipv4Addr::from(a.start + a.size - 1).to_string(),
+                    (a.size - 2).to_string(),
+                ]);
+                allocated += u64::from(a.size);
+            }
+            out.grid = Some(grid);
+            let total = 1u64 << (32 - prefix);
+            out.text.push_str(&format!(
+                "Plan VLSM : les besoins sont servis du plus grand au plus petit pour ne gaspiller aucune adresse. {allocated} adresses attribuées sur {total} ({} libres).",
+                total - allocated
+            ));
+        }
+        if !other.trim().is_empty() {
+            let second = parse_network(&other).map_err(UtilityError::InvalidInput)?;
+            if !out.text.is_empty() {
+                out.text.push_str("\n\n");
+            }
+            out.text.push_str(&compare(&net, &second));
+        }
+        Ok(out)
     }
 }
 
@@ -144,6 +187,87 @@ fn kind_v6(a: Ipv6Addr) -> &'static str {
     else if s[0] == 0x2001 && s[1] == 0x0db8 { "Documentation (2001:db8::/32)" }
     else if s[0] & 0xe000 == 0x2000 { "Unicast global (routable sur internet)" }
     else { "Autre / réservée" }
+}
+
+/// Plage d'adresses couverte (début, fin) sur 128 bits, pour comparer IPv4 et IPv6 de la même manière.
+fn range(net: &Net) -> (bool, u128, u128) {
+    match *net {
+        Net::V4 { addr, prefix } => {
+            let start = u128::from(addr & mask_v4(prefix));
+            (false, start, start + (1u128 << (32 - prefix)) - 1)
+        }
+        Net::V6 { addr, prefix } => {
+            let start = addr & mask_v6(prefix);
+            let size_minus_one = if prefix == 0 { u128::MAX } else { (1u128 << (128 - prefix)) - 1 };
+            (true, start, start + size_minus_one)
+        }
+    }
+}
+
+/// Dit si deux réseaux sont identiques, imbriqués, qui se chevauchent ou disjoints.
+pub fn compare(a: &Net, b: &Net) -> String {
+    let (v6a, a1, a2) = range(a);
+    let (v6b, b1, b2) = range(b);
+    if v6a != v6b {
+        return "Comparaison : un réseau IPv4 et un réseau IPv6 ne peuvent pas se chevaucher.".into();
+    }
+    if (a1, a2) == (b1, b2) {
+        "Comparaison : les deux réseaux sont identiques.".into()
+    } else if b1 >= a1 && b2 <= a2 {
+        "Comparaison : le second réseau est entièrement contenu dans le premier.".into()
+    } else if a1 >= b1 && a2 <= b2 {
+        "Comparaison : le premier réseau est entièrement contenu dans le second.".into()
+    } else if a1 <= b2 && b1 <= a2 {
+        "Comparaison : les réseaux se chevauchent partiellement (conflit d'adresses probable).".into()
+    } else {
+        "Comparaison : les réseaux sont distincts, sans adresse en commun.".into()
+    }
+}
+
+/// Un sous-réseau attribué par le calcul VLSM.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Allocation {
+    pub need: u32,
+    pub start: u32,
+    pub prefix: u32,
+    pub size: u32,
+}
+
+/// Lit une liste de besoins (nombres de machines) séparés par retours à la ligne, espaces ou virgules.
+pub fn parse_needs(text: &str) -> Result<Vec<u32>, String> {
+    let needs: Result<Vec<u32>, _> = text
+        .split(|c: char| c.is_whitespace() || c == ',' || c == ';')
+        .filter(|s| !s.is_empty())
+        .map(|s| s.parse::<u32>().ok().filter(|n| *n > 0).ok_or(format!("« {s} » n'est pas un nombre de machines valide.")))
+        .collect();
+    let needs = needs?;
+    if needs.len() > 256 {
+        return Err("256 besoins au plus.".into());
+    }
+    Ok(needs)
+}
+
+/// Attribue à chaque besoin le plus petit sous-réseau qui convient (+2 adresses réseau/diffusion), du plus grand au plus petit.
+pub fn vlsm(network: u32, prefix: u32, needs: &[u32]) -> Result<Vec<Allocation>, String> {
+    let mut sorted = needs.to_vec();
+    sorted.sort_unstable_by(|a, b| b.cmp(a));
+    let total = 1u64 << (32 - prefix);
+    let mut next = 0u64;
+    let mut plan = Vec::new();
+    for need in sorted {
+        let wanted = u64::from(need) + 2;
+        let size = wanted.next_power_of_two().max(4);
+        if size > total {
+            return Err(format!("Le besoin de {need} machines ne tient pas dans un /{prefix}."));
+        }
+        if next + size > total {
+            return Err(format!("Plus de place : il manque des adresses pour servir {need} machines dans ce /{prefix}."));
+        }
+        let new_prefix = 32 - size.trailing_zeros();
+        plan.push(Allocation { need, start: network + next as u32, prefix: new_prefix, size: size as u32 });
+        next += size;
+    }
+    Ok(plan)
 }
 
 pub fn describe(net: &Net, split: Option<u32>) -> Result<Output, String> {
@@ -318,5 +442,42 @@ mod tests {
             assert!(parse_network(bad).is_err(), "{bad}");
         }
         assert!(parse_network("192.168.1.1").unwrap_err().contains("masque"));
+    }
+
+    #[test]
+    fn vlsm_serves_needs_from_largest_and_aligns_blocks() {
+        let net = u32::from(Ipv4Addr::new(192, 168, 1, 0));
+        let plan = vlsm(net, 24, &[20, 100, 50, 2]).unwrap();
+        let shape: Vec<(u32, u32)> = plan.iter().map(|a| (a.need, a.prefix)).collect();
+        assert_eq!(shape, [(100, 25), (50, 26), (20, 27), (2, 30)]);
+        assert_eq!(Ipv4Addr::from(plan[1].start).to_string(), "192.168.1.128");
+        assert_eq!(Ipv4Addr::from(plan[3].start).to_string(), "192.168.1.224");
+        assert!(vlsm(net, 24, &[200, 100]).is_err());
+        assert!(vlsm(net, 30, &[100]).is_err());
+        assert_eq!(parse_needs("100, 50\n20").unwrap(), [100, 50, 20]);
+        assert!(parse_needs("12 abc").is_err());
+        assert!(parse_needs("0").is_err());
+    }
+
+    #[test]
+    fn networks_are_compared() {
+        let n = |s: &str| parse_network(s).unwrap();
+        assert!(compare(&n("10.0.0.0/8"), &n("10.1.0.0/16")).contains("contenu dans le premier"));
+        assert!(compare(&n("10.1.0.0/16"), &n("10.0.0.0/8")).contains("contenu dans le second"));
+        assert!(compare(&n("10.0.0.0/24"), &n("10.0.0.5/24")).contains("identiques"));
+        assert!(compare(&n("10.0.0.0/24"), &n("192.168.0.0/24")).contains("distincts"));
+        assert!(compare(&n("2001:db8::/32"), &n("2001:db8:1::/48")).contains("contenu"));
+        assert!(compare(&n("10.0.0.0/24"), &n("2001:db8::/32")).contains("IPv6"));
+    }
+
+    #[test]
+    fn the_tool_builds_a_vlsm_plan_and_a_comparison() {
+        let out = SubnetCalc
+            .run(&Input::new().with("network", "192.168.1.0/24").with("vlsm", "100\n50").with("other", "192.168.1.128/25"))
+            .unwrap();
+        let grid = out.grid.unwrap();
+        assert_eq!(grid.rows[0][1], "192.168.1.0/25");
+        assert!(out.text.contains("chevauchent") || out.text.contains("contenu"));
+        assert!(SubnetCalc.run(&Input::new().with("network", "2001:db8::/32").with("vlsm", "10")).is_err());
     }
 }
