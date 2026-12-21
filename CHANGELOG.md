@@ -2,6 +2,12 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-21 (v0.16.1)
+
+- Les **32 captures de l'aide « ? »** sont refaites avec la version actuelle (boutons Export CSV/JSON et Comparer, nouvelles colonnes : Risque, Conseil, Nature, Profil…).
+- Ping continu : « État » et « Pannes » placées avant « Historique », qui reste la dernière colonne (le tableau ne bouge pas quand l'historique grandit).
+- Tests e2e adaptés (colonnes du ping et du scanner de ports, deux boutons « Parcourir » dans le vérificateur d'intégrité, course corrigée dans le test traceroute).
+
 ## 2026-12-20 (v0.16.0)
 
 Huitième lot : fin de l'approfondissement des outils.
