@@ -15,6 +15,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : tous les ports en écoute de cette machine."
  },
  "tips": [
+  "La colonne « Risque » signale les services sensibles joignables depuis le réseau ; « Chemin du programme » montre où se trouve l'exécutable (Linux).",
   "Un port accessible depuis le réseau que vous ne reconnaissez pas mérite une vérification.",
   "Complétez avec l'« Audit de sécurité »."
  ]

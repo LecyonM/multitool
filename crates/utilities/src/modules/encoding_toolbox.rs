@@ -13,7 +13,7 @@ pub fn register(registry: &mut multitool_core::Registry) {
 
 pub struct EncodingToolbox;
 
-const ACTIONS: [(&str, &str); 10] = [
+const ACTIONS: [(&str, &str); 12] = [
     ("hash", "Empreintes du texte (SHA-256, SHA-512, SHA-1, MD5)"),
     ("b64_encode", "Base64 : encoder"),
     ("b64_decode", "Base64 : décoder"),
@@ -21,7 +21,9 @@ const ACTIONS: [(&str, &str); 10] = [
     ("hex_decode", "Hexadécimal : décoder"),
     ("url_encode", "URL : encoder (%xx)"),
     ("url_decode", "URL : décoder"),
-    ("jwt", "Jeton JWT : lire le contenu (sans vérifier la signature)"),
+    ("jwt", "Jeton JWT : lire le contenu (signature HS256 vérifiée si un secret est donné)"),
+    ("uuid", "Générer des identifiants UUID v4 (nombre dans « Texte »)"),
+    ("crc", "Sommes de contrôle CRC-32 et Adler-32 du texte"),
     ("ssh", "Clé SSH publique : empreintes SHA-256 et MD5"),
     ("time", "Date Unix ↔ date lisible"),
 ];
@@ -40,6 +42,7 @@ impl Utility for EncodingToolbox {
         vec![
             Field::select("action", "Opération", &ACTIONS),
             Field::textarea("text", "Texte à traiter"),
+            Field::text("secret", "Secret HMAC (pour vérifier un jeton JWT HS256)").optional(),
         ]
     }
 
@@ -47,7 +50,7 @@ impl Utility for EncodingToolbox {
         let text = input.string("text");
         let action = input.string("action");
         let bad = UtilityError::InvalidInput;
-        if text.trim().is_empty() && action != "time" {
+        if text.trim().is_empty() && !matches!(action.as_str(), "time" | "uuid") {
             return Err(bad("Saisissez le texte à traiter.".into()));
         }
         match action.as_str() {
@@ -61,7 +64,13 @@ impl Utility for EncodingToolbox {
             "hex_decode" => Ok(show_bytes(&unhex(&text).map_err(bad)?)),
             "url_encode" => Ok(Output::text(url_encode(&text))),
             "url_decode" => Ok(Output::text(url_decode(&text).map_err(bad)?)),
-            "jwt" => jwt(&text).map_err(bad),
+            "jwt" => jwt(&text, input.string("secret").as_str()).map_err(bad),
+            "uuid" => uuids(text.trim().parse::<usize>().unwrap_or(5)).map_err(bad),
+            "crc" => Ok(Output::table(vec![
+                ("CRC-32".to_string(), format!("{:08x}", crc32(text.as_bytes()))),
+                ("Adler-32".to_string(), format!("{:08x}", adler32(text.as_bytes()))),
+                ("Taille".to_string(), format!("{} octets", text.len())),
+            ])),
             "ssh" => ssh_fingerprint(&text).map_err(bad),
             "time" => time_tool(&text).map_err(bad),
             other => Err(bad(format!("Opération inconnue : {other}"))),
@@ -99,6 +108,7 @@ pub fn hashes(data: &[u8]) -> Output {
         ("SHA-512", hex(&Sha512::digest(data))),
         ("SHA-1", hex(&Sha1::digest(data))),
         ("MD5", hex(&Md5::digest(data))),
+        ("CRC-32", format!("{:08x}", crc32(data))),
         ("Taille", format!("{} octets", data.len())),
     ])
 }
@@ -249,7 +259,63 @@ fn time_tool(text: &str) -> Result<Output, String> {
 
 // ---------- JWT ----------
 
-fn jwt(text: &str) -> Result<Output, String> {
+/// CRC-32 (IEEE 802.3, celui de ZIP, PNG et Ethernet).
+pub fn crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for byte in data {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+        }
+    }
+    !crc
+}
+
+pub fn adler32(data: &[u8]) -> u32 {
+    let (mut a, mut b) = (1u32, 0u32);
+    for byte in data {
+        a = (a + u32::from(*byte)) % 65_521;
+        b = (b + a) % 65_521;
+    }
+    (b << 16) | a
+}
+
+/// HMAC-SHA256 (RFC 2104).
+pub fn hmac_sha256(key: &[u8], message: &[u8]) -> Vec<u8> {
+    let mut block = [0u8; 64];
+    if key.len() > 64 {
+        block[..32].copy_from_slice(&Sha256::digest(key));
+    } else {
+        block[..key.len()].copy_from_slice(key);
+    }
+    let pad = |byte: u8| block.iter().map(|b| b ^ byte).collect::<Vec<u8>>();
+    let mut inner = Sha256::new();
+    inner.update(pad(0x36));
+    inner.update(message);
+    let mut outer = Sha256::new();
+    outer.update(pad(0x5c));
+    outer.update(inner.finalize());
+    outer.finalize().to_vec()
+}
+
+/// Génère `count` (1 à 50) identifiants UUID version 4.
+pub fn uuids(count: usize) -> Result<Output, String> {
+    if !(1..=50).contains(&count) {
+        return Err("Indiquez un nombre d'identifiants entre 1 et 50 dans le champ « Texte » (vide = 5).".into());
+    }
+    let mut lines = Vec::new();
+    for _ in 0..count {
+        let mut bytes = [0u8; 16];
+        getrandom::fill(&mut bytes).map_err(|e| format!("Pas de source aléatoire : {e}"))?;
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        let h = hex(&bytes);
+        lines.push(format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..]));
+    }
+    Ok(Output::text(lines.join("\n")))
+}
+
+fn jwt(text: &str, secret: &str) -> Result<Output, String> {
     let token = text.trim().trim_start_matches("Bearer ").trim();
     let parts: Vec<&str> = token.split('.').collect();
     if parts.len() != 3 {
@@ -277,6 +343,20 @@ fn jwt(text: &str) -> Result<Output, String> {
             rows.push((label.into(), t));
         }
     }
+    if !secret.is_empty() {
+        let alg = header["alg"].as_str().unwrap_or("");
+        let verdict = if alg == "HS256" {
+            let expected = b64_encode(&hmac_sha256(secret.as_bytes(), format!("{}.{}", parts[0], parts[1]).as_bytes()), true);
+            if expected == parts[2] {
+                "VALIDE : la signature correspond à ce secret".to_string()
+            } else {
+                "INVALIDE : la signature ne correspond pas à ce secret (jeton modifié ou mauvais secret)".to_string()
+            }
+        } else {
+            format!("non vérifiable ici : seul HS256 est géré (algorithme {alg})")
+        };
+        rows.push(("Signature".to_string(), verdict));
+    }
     let mut warnings = Vec::new();
     if header["alg"].as_str().is_some_and(|a| a.eq_ignore_ascii_case("none")) || parts[2].is_empty() {
         warnings.push("Ce jeton n'est pas signé (alg « none » ou signature vide) : n'importe qui peut en fabriquer un.");
@@ -286,7 +366,9 @@ fn jwt(text: &str) -> Result<Output, String> {
         serde_json::to_string_pretty(&header).unwrap_or_default(),
         serde_json::to_string_pretty(&payload).unwrap_or_default()
     );
-    text.push_str("\n\nLa signature n'est pas vérifiée ici (il faudrait la clé) : ne faites pas confiance à ce contenu sans la contrôler côté serveur.");
+    if secret.is_empty() {
+        text.push_str("\n\nLa signature n'est pas vérifiée (aucun secret donné) : ne faites pas confiance à ce contenu sans la contrôler côté serveur.");
+    }
     for w in warnings {
         text.push_str(&format!("\n\nATTENTION : {w}"));
     }
@@ -388,6 +470,7 @@ mod tests {
         let header = b64_encode(br#"{"alg":"HS256","typ":"JWT"}"#, true);
         let payload = b64_encode(br#"{"sub":"eliot","iss":"multitool","exp":1000000000}"#, true);
         let out = run("jwt", &format!("Bearer {header}.{payload}.c2ln")).unwrap();
+        assert!(out.text.contains("aucun secret"));
         assert_eq!(value(&out, "Algorithme"), "HS256");
         assert_eq!(value(&out, "Sujet"), "eliot");
         assert!(value(&out, "Expire le").contains("EXPIRÉ"));
@@ -413,5 +496,28 @@ mod tests {
     fn empty_text_and_unknown_action_are_refused() {
         assert!(run("hash", "  ").is_err());
         assert!(run("nope", "x").is_err());
+    }
+
+    #[test]
+    fn checksums_hmac_uuid_and_jwt_signature() {
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+        assert_eq!(adler32(b"Wikipedia"), 0x11E6_0398);
+        // Vecteur de test RFC 4231 n°2
+        assert_eq!(hex(&hmac_sha256(b"Jefe", b"what do ya want for nothing?")), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+        let ids = uuids(3).unwrap().text;
+        let lines: Vec<&str> = ids.lines().collect();
+        assert_eq!(lines.len(), 3);
+        assert!(lines.iter().all(|l| l.len() == 36 && l.as_bytes()[14] == b'4' && "89ab".contains(l.as_bytes()[19] as char)));
+        assert_ne!(lines[0], lines[1]);
+        assert!(uuids(0).is_err() && uuids(51).is_err());
+        let header = b64_encode(br#"{"alg":"HS256","typ":"JWT"}"#, true);
+        let payload = b64_encode(br#"{"sub":"eliot"}"#, true);
+        let signature = b64_encode(&hmac_sha256(b"secret", format!("{header}.{payload}").as_bytes()), true);
+        let token = format!("{header}.{payload}.{signature}");
+        let good = jwt(&token, "secret").unwrap();
+        assert!(value(&good, "Signature").starts_with("VALIDE"));
+        assert!(value(&jwt(&token, "autre").unwrap(), "Signature").starts_with("INVALIDE"));
+        assert!(run("crc", "123456789").unwrap().table[0].value == "cbf43926");
+        assert!(run("uuid", "").is_ok());
     }
 }

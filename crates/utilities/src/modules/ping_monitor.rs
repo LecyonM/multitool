@@ -173,6 +173,9 @@ pub struct Entry {
     jitter_sum: f64,
     jitter_n: u64,
     prev: Option<f64>,
+    /// Pertes consécutives en cours et nombre de pannes (3 pertes d'affilée ou plus) déjà vues.
+    lost_in_a_row: u64,
+    outages: u64,
     history: VecDeque<Option<f64>>,
 }
 
@@ -184,6 +187,14 @@ impl Entry {
     pub fn record(&mut self, sample: Option<f64>) {
         self.sent += 1;
         self.last = sample;
+        if sample.is_none() {
+            self.lost_in_a_row += 1;
+            if self.lost_in_a_row == OUTAGE_AFTER {
+                self.outages += 1;
+            }
+        } else {
+            self.lost_in_a_row = 0;
+        }
         if let Some(v) = sample {
             self.received += 1;
             self.sum += v;
@@ -199,6 +210,19 @@ impl Entry {
             self.history.pop_front();
         }
         self.history.push_back(sample);
+    }
+
+    /// « En ligne », « Instable » (pertes ≥ 5 % ou gigue forte) ou « Hors ligne » (3 pertes d'affilée ou plus en ce moment).
+    pub fn state(&self) -> &'static str {
+        if self.sent == 0 {
+            "…"
+        } else if self.lost_in_a_row >= OUTAGE_AFTER {
+            "Hors ligne"
+        } else if self.sent >= 5 && (self.loss() >= 5.0 || self.jitter().zip(self.mean()).is_some_and(|(j, m)| j > m.max(20.0))) {
+            "Instable"
+        } else {
+            "En ligne"
+        }
     }
 
     pub fn loss(&self) -> f64 {
@@ -240,6 +264,8 @@ impl Entry {
             ms((self.received > 0).then_some(self.min)),
             ms((self.received > 0).then_some(self.max)),
             ms(self.jitter()),
+            self.state().to_string(),
+            self.outages.to_string(),
             self.sparkline(),
         ]
     }
@@ -374,7 +400,10 @@ fn csv_field(s: &str) -> String {
     if s.contains([',', '"', '\n', ';']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() }
 }
 
-const COLUMNS: [&str; 11] = ["Cible", "Adresse", "Envoyés", "Reçus", "Perte", "Dernier (ms)", "Moyenne (ms)", "Min (ms)", "Max (ms)", "Gigue (ms)", "Historique"];
+/// Nombre de pertes d'affilée à partir duquel on parle de panne.
+const OUTAGE_AFTER: u64 = 3;
+
+const COLUMNS: [&str; 13] = ["Cible", "Adresse", "Envoyés", "Reçus", "Perte", "Dernier (ms)", "Moyenne (ms)", "Min (ms)", "Max (ms)", "Gigue (ms)", "État", "Pannes", "Historique"];
 
 impl LiveSession for Monitor {
     fn features(&self) -> LiveFeatures {
@@ -398,10 +427,14 @@ impl LiveSession for Monitor {
         let entries = self.snapshot();
         let rows: Vec<Vec<String>> = entries.iter().enumerate().map(|(i, e)| e.row(i)).collect();
         let lossy = entries.iter().filter(|e| e.sent >= 3 && e.loss() >= 5.0).count();
+        let offline = entries.iter().filter(|e| e.state() == "Hors ligne").count();
         let mut status = self.status.lock().unwrap().clone();
         if status.is_empty() {
             let total: u64 = entries.iter().map(|e| e.sent).sum();
             status = format!("{} cible(s), {total} mesure(s)", entries.len());
+            if offline > 0 {
+                status.push_str(&format!(" · {offline} hors ligne"));
+            }
             if lossy > 0 {
                 status.push_str(&format!(" · {lossy} avec perte de paquets"));
             }
@@ -511,7 +544,7 @@ mod tests {
         let row = e.row(0);
         assert_eq!(row[5], "100 %");
         assert_eq!(&row[6..11], &["—", "—", "—", "—", "—"]);
-        assert_eq!(row[11], "✕✕");
+        assert_eq!(row[13], "✕✕");
     }
 
     #[test]
@@ -615,5 +648,30 @@ mod tests {
         let monitor = Monitor::start(Method::Tcp, vec!["127.0.0.1:9".into()], 443, Duration::from_millis(200)).unwrap();
         let poll = monitor.poll(0, "").unwrap();
         assert_eq!(monitor.columns().len(), poll.rows[0].len(), "titres et cellules alignés");
+    }
+
+    #[test]
+    fn outages_and_state_follow_consecutive_losses() {
+        let mut e = Entry::new("x", "y");
+        assert_eq!(e.state(), "…");
+        for _ in 0..6 {
+            e.record(Some(10.0));
+        }
+        assert_eq!(e.state(), "En ligne");
+        e.record(None);
+        e.record(None);
+        assert_eq!(e.outages, 0);
+        e.record(None);
+        assert_eq!((e.outages, e.state()), (1, "Hors ligne"));
+        e.record(None);
+        assert_eq!(e.outages, 1, "une panne qui dure ne compte qu'une fois");
+        e.record(Some(10.0));
+        assert_ne!(e.state(), "Hors ligne");
+        for _ in 0..3 {
+            e.record(None);
+        }
+        assert_eq!(e.outages, 2);
+        let row = e.row(0);
+        assert_eq!(row[row.len() - 2], "2", "Pannes juste avant l'historique, qui reste la dernière colonne");
     }
 }

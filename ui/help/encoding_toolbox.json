@@ -15,6 +15,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : encoder un texte en Base64."
  },
  "tips": [
+  "Nouveau : UUID v4, CRC-32, et vérification de signature JWT (HS256) en saisissant le secret.",
   "La lecture d'un jeton JWT n'en vérifie pas la signature : elle montre seulement son contenu.",
   "Rien ne sort de la machine : vous pouvez coller des données sensibles."
  ]

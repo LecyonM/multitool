@@ -18,6 +18,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : surveiller la machine locale en TCP."
  },
  "tips": [
+  "Les colonnes « État » et « Pannes » comptent les coupures : 3 pertes d'affilée ou plus = une panne.",
   "Pour un dépannage, mettez d'abord votre passerelle, puis un site internet : la perte apparaît au premier saut qui la subit.",
   "Le mode ICMP peut demander des droits administrateur selon le système."
  ]

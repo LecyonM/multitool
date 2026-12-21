@@ -2,6 +2,17 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-20 (v0.16.0)
+
+Huitième lot : fin de l'approfondissement des outils.
+
+- **Ports en écoute** : colonnes Risque (conseil pour les services sensibles exposés) et Chemin du programme (Linux).
+- **Voisins réseau (ARP)** : la passerelle est repérée, colonne « Origine probable » (Docker, VM, Wi-Fi privé).
+- **Ping continu** : colonnes État (en ligne / instable / hors ligne) et Pannes (3 pertes d'affilée ou plus).
+- **Boîte à outils d'encodage** : UUID v4, CRC-32 et Adler-32, vérification de signature JWT HS256 (HMAC-SHA256 testé avec le vecteur RFC 4231). Nouvelle dépendance : `getrandom`.
+- **Traducteur** : estimation locale de la langue du texte (écritures + mots courants) affichée en mode « détection automatique ».
+- Non retouchés car déjà complets : détecteur de doublons (empreinte partielle puis complète), capture de paquets (filtres, synthèse, export pcap/csv), récepteur syslog (filtres, synthèse, export). Pistes qui exigent internet ou des droits que le bac à sable n'offre pas (réputation de hachages, DNS DoH, vérification de versions de TLS distantes…) : non faites.
+
 ## 2026-12-20 (v0.15.0)
 
 Septième lot : outils Internet, Système, Fichiers et Sécurité approfondis.

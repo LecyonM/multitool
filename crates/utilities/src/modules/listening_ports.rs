@@ -63,7 +63,8 @@ pub fn report(mut sockets: Vec<Socket>, established: bool, filter: &str) -> Outp
     let exposed = |s: &Socket| s.local.is_unspecified() || (!s.local.is_loopback() && s.state == "En écoute");
     sockets.sort_by(|a, b| exposed(b).cmp(&exposed(a)).then(a.port.cmp(&b.port)).then(a.proto.cmp(b.proto)));
     sockets.dedup();
-    let mut grid = Grid::new(&["Protocole", "Adresse locale", "Port", "Service", "État", "Joignable depuis", "PID", "Programme"]);
+    let mut grid = Grid::new(&["Protocole", "Adresse locale", "Port", "Service", "État", "Joignable depuis", "PID", "Programme", "Risque", "Chemin du programme"]);
+    let mut risky = 0;
     let (mut open_network, mut local_only, mut unknown_owner) = (0, 0, 0);
     for s in &sockets {
         let reach = if s.local.is_loopback() {
@@ -89,7 +90,12 @@ pub fn report(mut sockets: Vec<Socket>, established: bool, filter: &str) -> Outp
             reach.into(),
             s.pid.map(|p| p.to_string()).unwrap_or_else(|| "—".into()),
             if s.process.is_empty() { "— (non lisible)".into() } else { s.process.clone() },
+            exposure_risk(s),
+            s.pid.and_then(program_path).unwrap_or_else(|| "—".into()),
         ]);
+        if exposure_risk(s).starts_with("Élevé") {
+            risky += 1;
+        }
     }
     let mut out = Output::table(vec![
         ("Ports affichés", sockets.len().to_string()),
@@ -101,6 +107,9 @@ pub fn report(mut sockets: Vec<Socket>, established: bool, filter: &str) -> Outp
     if open_network > 0 {
         notes.push("Les ports « joignables depuis le réseau » sont ceux à surveiller : fermez ce qui ne sert pas (service à arrêter ou règle de pare-feu).");
     }
+    if risky > 0 {
+        notes.push("« Élevé » : un service sensible (Telnet, bureau à distance, VNC, base de données…) écoute sur le réseau : limitez-le à cette machine ou protégez-le par un pare-feu.");
+    }
     if unknown_owner > 0 {
         notes.push("Programme non lisible pour certains ports : relancez Multitool en administrateur (ou avec sudo) pour voir ceux des autres comptes.");
     }
@@ -111,6 +120,30 @@ pub fn report(mut sockets: Vec<Socket>, established: bool, filter: &str) -> Outp
         out = out.with_text(notes.join("\n"));
     }
     out
+}
+
+/// Risque d'un port en écoute : seuls les ports joignables depuis le réseau comptent.
+pub fn exposure_risk(s: &Socket) -> String {
+    if s.local.is_loopback() || s.state != "En écoute" && !(s.proto == "UDP" && s.remote.is_empty()) {
+        return "—".into();
+    }
+    match super::network_tools::services::risk(s.port) {
+        Some((level, advice)) => format!("{level} : {advice}"),
+        None => "—".into(),
+    }
+}
+
+/// Chemin complet de l'exécutable d'un processus (Linux : `/proc/<pid>/exe`), s'il est lisible.
+fn program_path(pid: u32) -> Option<String> {
+    #[cfg(target_os = "linux")]
+    {
+        std::fs::read_link(format!("/proc/{pid}/exe")).ok().map(|p| p.display().to_string().trim_end_matches(" (deleted)").to_string())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = pid;
+        None
+    }
 }
 
 // ---------- Linux : /proc ----------
@@ -405,5 +438,16 @@ mod tests {
         assert_eq!(g.rows[0][1], "127.0.0.1");
         assert_eq!(g.rows[0][6], std::process::id().to_string());
         drop(listener);
+    }
+
+    #[test]
+    fn only_exposed_sensitive_ports_are_flagged() {
+        let sock = |local: &str, port: u16| Socket { proto: "TCP", local: local.parse().unwrap(), port, remote: String::new(), state: "En écoute".into(), pid: None, process: String::new() };
+        assert!(exposure_risk(&sock("0.0.0.0", 3389)).starts_with("Élevé"));
+        assert!(exposure_risk(&sock("127.0.0.1", 3389)).starts_with('—'));
+        assert_eq!(exposure_risk(&sock("0.0.0.0", 54321)), "—");
+        let out = report(vec![sock("0.0.0.0", 23)], false, "");
+        assert!(out.text.contains("service sensible"));
+        assert_eq!(out.grid.unwrap().columns.len(), 10);
     }
 }

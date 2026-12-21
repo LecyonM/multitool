@@ -7,7 +7,8 @@ use std::net::Ipv4Addr;
 
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 
-use super::mac_vendor::{address_kind, normalize, vendor_of};
+use super::mac_vendor::{address_kind, normalize, origin, vendor_of};
+use super::network_diagnostics::connection_info::default_gateway;
 use super::network_tools::arp::read_arp_table;
 
 pub fn register(registry: &mut multitool_core::Registry) {
@@ -45,7 +46,8 @@ pub fn analyze(entries: Vec<(Ipv4Addr, String)>, flag_random: bool) -> Output {
     for (ip, mac) in &sorted {
         by_mac.entry(mac.to_lowercase()).or_default().push(*ip);
     }
-    let mut grid = Grid::new(&["Adresse IP", "Adresse MAC", "Fabricant", "Remarque"]);
+    let mut grid = Grid::new(&["Adresse IP", "Adresse MAC", "Fabricant", "Remarque", "Origine probable"]);
+    let gateway = default_gateway();
     let (mut duplicates, mut random) = (0, 0);
     for (ip, mac) in &sorted {
         let bytes = normalize(mac);
@@ -55,6 +57,9 @@ pub fn analyze(entries: Vec<(Ipv4Addr, String)>, flag_random: bool) -> Output {
             duplicates += 1;
             let others: Vec<String> = by_mac[&mac.to_lowercase()].iter().filter(|o| *o != ip).map(ToString::to_string).collect();
             notes.push(format!("Même MAC que {}", others.join(", ")));
+        }
+        if Some(*ip) == gateway {
+            notes.insert(0, "Passerelle (votre box ou routeur)".into());
         }
         if let Some(b) = &bytes {
             if flag_random && b[0] & 2 != 0 && b[0] & 1 == 0 {
@@ -70,6 +75,7 @@ pub fn analyze(entries: Vec<(Ipv4Addr, String)>, flag_random: bool) -> Output {
             mac.to_lowercase(),
             vendor_of(mac).map(String::from).unwrap_or_else(|| "— (inconnu)".into()),
             if notes.is_empty() { "—".into() } else { notes.join(" ; ") },
+            bytes.as_deref().map_or("—", origin).into(),
         ]);
     }
     let mut out = Output::table(vec![

@@ -17,6 +17,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : du français vers l'anglais."
  },
  "tips": [
+  "Avec la détection automatique, la langue estimée du texte s'affiche dans le récapitulatif (calcul local, sans internet).",
   "Le texte est envoyé à un service de traduction en ligne : évitez les informations confidentielles.",
   "Le résultat peut être exporté en PDF."
  ]

@@ -14,6 +14,7 @@
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : table des voisins de cette machine."
  },
  "tips": [
+  "Votre box est repérée « Passerelle » ; la colonne « Origine probable » reconnaît Docker, machines virtuelles et Wi-Fi privé.",
   "Lancez d'abord « Scanner de réseau » pour remplir la table.",
   "« Fabricant d'une adresse MAC » permet d'identifier une adresse précise."
  ]

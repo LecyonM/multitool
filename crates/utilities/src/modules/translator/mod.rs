@@ -8,6 +8,7 @@
 //! - `chunks.rs`    : le découpage du texte, sans perte ;
 //! - `api.rs`       : les appels au service et la lecture des réponses.
 
+mod detect;
 mod api;
 mod chunks;
 mod languages;
@@ -138,17 +139,25 @@ impl Utility for Translator {
         }
         progress(ProgressUpdate::new(1.0, "Traduction terminée"));
 
+        let guess = if from == AUTO { detect::detect(&text) } else { None };
         let origin = if from == AUTO {
             "langue détectée automatiquement".to_string()
         } else {
             name_of(&from).to_string()
         };
-        Ok(Output::table(vec![
+        let mut rows = vec![
             ("Traduction".to_string(), format!("{origin} → {}", name_of(&to))),
             ("Caractères traduits".to_string(), length.to_string()),
             ("Parties envoyées".to_string(), parts.to_string()),
-        ])
-        .with_text(translated))
+        ];
+        if let Some((code, confidence)) = guess {
+            let mut line = format!("{} (confiance estimée {confidence} %)", name_of(code));
+            if code == to {
+                line.push_str(" : le texte semble déjà être dans la langue demandée");
+            }
+            rows.push(("Langue du texte (estimation locale)".to_string(), line));
+        }
+        Ok(Output::table(rows).with_text(translated))
     }
 }
 

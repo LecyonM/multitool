@@ -193,10 +193,13 @@ Six outils de la famille « Réseau », tous en lecture seule ; chacun est un fi
   « Comparer » interroge en plus Cloudflare, Google, Quad9 et OpenDNS et dit si les réponses diffèrent (propagation). Repli TCP si la réponse UDP est tronquée. Le type **« Sécurité du courrier »** analyse MX, SPF (politique `-all`/`~all`, limite de 10 recherches), DMARC (`p=`, rapports) et DKIM (si un sélecteur est saisi) et donne un score en pourcentage. DNSSEC et DoT sont contrôlés par « Test DNS » ; pas de DoH.
 - **Ports en écoute** (`listening_ports`) : ports ouverts avec le programme et le PID, et s'ils sont joignables depuis le réseau ou seulement depuis la machine. Linux : `/proc` (les programmes
   des autres comptes demandent root) ; Windows : `netstat -ano` + `tasklist` ; macOS : `lsof`.
+  Colonnes **Risque** (Telnet, RDP, VNC, bases de données… quand ils écoutent sur le réseau, avec conseil) et **Chemin du programme** (Linux : `/proc/<pid>/exe`).
 - **Voisins réseau (ARP)** (`arp_neighbors`) : table ARP du système avec fabricant, adresses aléatoires et **adresses MAC en double** (signe possible d'usurpation ARP). La table ne contient
   que les machines contactées récemment ; la remplir avec le scanner de réseau. IPv4 seulement.
+  Ajouts : la **passerelle** (votre box) est repérée et une colonne « Origine probable » reconnaît Docker, machines virtuelles et Wi-Fi privé.
 - **Boîte à outils d'encodage** (`encoding_toolbox`) : empreintes SHA-256 / SHA-512 / SHA-1 / MD5, Base64, hexadécimal, encodage d'URL, lecture d'un **jeton JWT** (signature non vérifiée, alerte si
   non signé), **empreinte d'une clé SSH publique** (SHA-256 et MD5) et conversion de dates Unix (UTC). Tout est calculé sur la machine.
+  Ajouts : **UUID v4** (1 à 50, aléatoire système via `getrandom`), **CRC-32 / Adler-32**, CRC-32 dans les empreintes, et **vérification de signature JWT HS256** quand un secret est saisi (HMAC-SHA256 écrit à la main, testé avec le vecteur RFC 4231).
 
 **Vérifié** : tests unitaires (valeurs de référence connues pour les empreintes et le Base64 ; empreinte SSH recalculée indépendamment avec Python ; faux serveurs DNS locaux pour tous les types
 d'enregistrements, la troncature et la comparaison ; un vrai port ouvert retrouvé avec son PID). **Non vérifié** : les lectures propres à Windows (`netstat`) et macOS (`lsof`) n'ont été testées que
@@ -224,6 +227,7 @@ Six outils ajoutés en 0.7.0, chacun dans un fichier de `crates/utilities/src/mo
 - **Ping continu et route (MTR)** (`ping_monitor`, famille Réseau, en direct) : mesure en continu la perte, la latence (dernière, moyenne, min, max), la gigue et un historique en barres de 1 à 12 cibles. Le tableau reste immobile pendant les mesures (largeur de l'historique réservée, colonnes qui ne se rétrécissent jamais).
   Trois méthodes : connexion TCP (sans droits), ping système (la commande `ping` de la machine) et **route** : découverte des sauts avec `tracert` / `traceroute` puis ping de chaque saut, pour voir où la
   liaison se dégrade (un saut qui ne répond pas à l'ICMP mais dont les suivants répondent est normal). Export `.csv`.
+  Colonnes **État** (En ligne / Instable / Hors ligne) et **Pannes** (nombre de séries d'au moins 3 pertes consécutives) ; la ligne d'état annonce les cibles hors ligne.
 - **Récepteur syslog** (`syslog_receiver`, famille Réseau, en direct) : écoute UDP **et** TCP (messages séparés par un saut de ligne ou précédés de leur longueur), comprend RFC 3164 et RFC 5424, et affiche
   gravité, facilité, hôte, programme et message ; le détail explique le message en français. Filtre : texte libre, `gravite:erreur` (erreur et plus grave), `hote:`, `programme:`, `source:`. Synthèse par
   gravité et par source, export `.csv` et `.log`. Le port 514 demande les droits administrateur sous Linux et macOS (prendre 5514 sinon). Mémoire limitée à 50 000 messages. Heures affichées en UTC.
@@ -421,6 +425,8 @@ l'application réelle sous Linux sur ce faux système, pour tester l'interface d
 Dossier `crates/utilities/src/modules/translator/`. Traduit un texte entre **65 langues**, des plus parlées au monde
 (anglais, chinois mandarin, hindi, espagnol, français, arabe, bengali, portugais, russe, ourdou, indonésien, allemand, japonais…)
 à des langues moins répandues (liste dans `languages.rs`, classée par nombre de locuteurs).
+
+Lorsque la langue d'origine est « détection automatique », une **estimation locale** de la langue (écriture dominante puis mots courants : fr, en, es, de, it, pt, nl, russe, arabe, hindi, thaï, japonais, coréen, chinois, grec) s'affiche avec un indice de confiance, et signale un texte déjà dans la langue demandée.
 
 - Champs : texte, langue d'origine (« Détecter la langue » par défaut), langue de destination (français par défaut),
   adresse e-mail facultative.
