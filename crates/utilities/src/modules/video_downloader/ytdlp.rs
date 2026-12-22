@@ -3,10 +3,9 @@
 //! yt-dlp n'est pas embarqué : il est cherché (dans l'ordre) via la variable
 //! `MULTITOOL_YTDLP`, à côté de l'exécutable de Multitool, puis dans le PATH.
 
-use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -40,19 +39,6 @@ impl Quality {
     }
 }
 
-/// Programme externe lancé sans ouvrir de fenêtre de console sous Windows.
-fn command(program: &OsStr) -> Command {
-    // `mut` ne sert que sous Windows (voir ci-dessous).
-    #[cfg_attr(not(windows), allow(unused_mut))]
-    let mut command = Command::new(program);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    command
-}
-
 fn binary_name(base: &str) -> String {
     if cfg!(windows) {
         format!("{base}.exe")
@@ -66,7 +52,7 @@ fn exe_dir() -> Option<PathBuf> {
 }
 
 fn runs(program: &Path, arg: &str) -> bool {
-    command(program.as_os_str())
+    multitool_core::hidden_command(program.as_os_str())
         .arg(arg)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -318,7 +304,7 @@ pub fn download(
     let ffmpeg_dir = ffmpeg.as_ref().and_then(|location| location.as_deref());
     let args = build_args(url, dir, &selector, ffmpeg_dir);
 
-    let mut child = command(ytdlp.as_os_str())
+    let mut child = multitool_core::hidden_command(ytdlp.as_os_str())
         .args(&args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

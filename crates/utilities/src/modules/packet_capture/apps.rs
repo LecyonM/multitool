@@ -337,7 +337,7 @@ fn dhcp(d: &mut Dissected, p: &[u8]) -> bool {
     d.layers.push(layer);
     d.proto = "DHCP".into();
     d.facts.protos.push("dhcp");
-    let who = host.clone().map(|h| format!("{h} ({client_mac})")).unwrap_or(client_mac.clone());
+    let who = host.clone().map(|h| format!("{h} ({client_mac})")).unwrap_or(client_mac);
     d.info = format!("DHCP {kind_name} - transaction 0x{xid:08x}");
     d.explain = match kind {
         1 => format!("{who} vient de se connecter et cherche un serveur DHCP pour obtenir une adresse IP."),

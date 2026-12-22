@@ -322,11 +322,7 @@ fn read_sockets() -> Result<Vec<Socket>, String> {
     #[cfg(not(target_os = "linux"))]
     {
         let run = |program: &str, args: &[&str]| -> Option<String> {
-            use super::network_tools::arp::hide_console_window;
-            let mut c = std::process::Command::new(program);
-            c.args(args);
-            hide_console_window(&mut c);
-            c.output().ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            multitool_core::hidden_command(program).args(args).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         };
         if cfg!(windows) {
             let text = run("netstat", &["-ano"]).ok_or("La commande netstat est introuvable.")?;

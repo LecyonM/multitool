@@ -230,7 +230,7 @@ pub fn linux_battery_rows(dir: &Path) -> Vec<(String, String)> {
 #[cfg(windows)]
 fn windows_rows() -> Vec<(String, String)> {
     let script = "$b=Get-CimInstance Win32_BIOS;$s=Get-CimInstance Win32_ComputerSystem;$g=(Get-CimInstance Win32_VideoController|Select-Object -ExpandProperty Name) -join ', ';$bat=Get-CimInstance Win32_Battery|Select-Object -First 1;\"$($s.Manufacturer)|$($s.Model)|$($b.SMBIOSBIOSVersion)|$g|$($bat.EstimatedChargeRemaining)\"";
-    let Some(text) = super::network_diagnostics::command_text("powershell", &["-NoProfile", "-Command", script]) else { return Vec::new() };
+    let Some(text) = multitool_core::command_text("powershell", &["-NoProfile", "-Command", script]) else { return Vec::new() };
     parse_windows_hardware(&text)
 }
 

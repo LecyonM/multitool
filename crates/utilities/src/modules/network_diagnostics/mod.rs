@@ -15,7 +15,6 @@ mod latency;
 pub(crate) mod traceroute;
 mod wake_on_lan;
 
-use std::process::Command;
 
 use multitool_core::Registry;
 
@@ -26,19 +25,4 @@ pub fn register(registry: &mut Registry) {
     registry.register(Box::new(latency::LatencyTest));
     registry.register(Box::new(traceroute::Traceroute));
     registry.register(Box::new(wake_on_lan::WakeOnLan));
-}
-
-/// Lance une commande système sans fenêtre noire sous Windows et renvoie sa sortie texte
-/// (sortie standard, sinon rien). Les accents des consoles Windows peuvent être abîmés : on n'en
-/// extrait que des chiffres et des adresses.
-pub(crate) fn command_text(program: &str, args: &[&str]) -> Option<String> {
-    let mut command = Command::new(program);
-    command.args(args);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    let output = command.output().ok()?;
-    Some(String::from_utf8_lossy(&output.stdout).into_owned())
 }

@@ -3,7 +3,6 @@
 #[cfg(test)]
 use std::collections::HashMap;
 use std::fs;
-use std::process::Command;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -80,13 +79,8 @@ impl Host for RealHost {
         let (program, args) = (program.to_string(), args.iter().map(|a| a.to_string()).collect::<Vec<_>>());
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
-            let mut command = Command::new(program);
+            let mut command = multitool_core::hidden_command(program);
             command.args(args);
-            #[cfg(windows)]
-            {
-                use std::os::windows::process::CommandExt;
-                command.creation_flags(0x0800_0000);
-            }
             let _ = sender.send(command.output().ok());
         });
         let output = receiver.recv_timeout(Duration::from_secs(40)).ok()??;

@@ -15,6 +15,7 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
+use crate::util::hex;
 use md5::Md5;
 use multitool_core::{format_size, Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
 use sha1::Sha1;
@@ -177,10 +178,6 @@ pub struct Hashes {
     pub md5: String,
 }
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
 fn hash_file(path: &Path, size: u64, progress: &dyn Fn(ProgressUpdate)) -> Result<Hashes, UtilityError> {
     let mut file = File::open(path).map_err(|e| UtilityError::Failed(format!("Impossible d'ouvrir le fichier : {e}")))?;
     let (mut s256, mut s1, mut m5) = (Sha256::new(), Sha1::new(), Md5::new());
@@ -259,7 +256,7 @@ fn authenticode(path: &Path) -> Option<String> {
     let script = "$s = Get-AuthenticodeSignature -LiteralPath $env:MT_SCAN_PATH; \
                   $sub = ''; $iss = ''; if ($s.SignerCertificate) { $sub = $s.SignerCertificate.Subject; $iss = $s.SignerCertificate.Issuer }; \
                   \"$($s.Status)|$sub|$iss\"";
-    let output = std::process::Command::new("powershell")
+    let output = multitool_core::hidden_command("powershell")
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
         .env("MT_SCAN_PATH", path)
         .output()

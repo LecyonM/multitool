@@ -3,7 +3,6 @@
 
 use std::collections::HashMap;
 use std::net::Ipv4Addr;
-use std::process::Command;
 
 /// Lit la table ARP : `/proc/net/arp` sous Linux, sinon la commande `arp -a`
 /// (Windows, macOS). Renvoie une table vide si rien n'est lisible.
@@ -11,24 +10,10 @@ pub fn read_arp_table() -> HashMap<Ipv4Addr, String> {
     if let Ok(text) = std::fs::read_to_string("/proc/net/arp") {
         return parse_arp(&text);
     }
-    let mut command = Command::new("arp");
-    command.arg("-a");
-    hide_console_window(&mut command);
-    match command.output() {
+    match multitool_core::hidden_command("arp").arg("-a").output() {
         Ok(output) => parse_arp(&String::from_utf8_lossy(&output.stdout)),
         Err(_) => HashMap::new(),
     }
-}
-
-/// Empêche l'apparition d'une fenêtre noire quand on lance une commande sous Windows.
-pub fn hide_console_window(command: &mut Command) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    #[cfg(not(windows))]
-    let _ = command;
 }
 
 /// Comprend les trois formats courants :

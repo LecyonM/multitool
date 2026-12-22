@@ -6,6 +6,7 @@
 
 use multitool_core::Registry;
 
+mod util;
 mod status;
 pub use status::{DiskStatus, MachineStatus, StatusMonitor};
 

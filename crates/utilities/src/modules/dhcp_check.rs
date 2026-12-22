@@ -322,7 +322,7 @@ mod tests {
         let mut truncated = good[..245].to_vec();
         truncated.extend_from_slice(&[54, 200]); // longueur d'option qui dépasse le paquet
         assert!(parse_reply(&truncated, 7, MAC).is_none());
-        let mut nak = good.clone();
+        let mut nak = good;
         nak[242] = 6; // DHCPNAK
         assert!(parse_reply(&nak, 7, MAC).is_none());
     }

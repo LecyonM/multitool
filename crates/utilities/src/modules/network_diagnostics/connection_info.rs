@@ -6,7 +6,7 @@ use std::time::Duration;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
-use super::command_text;
+use multitool_core::command_text;
 
 pub struct ConnectionInfo;
 

@@ -8,7 +8,6 @@
 use std::collections::HashMap;
 use std::io::ErrorKind;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -18,7 +17,7 @@ use multitool_core::{
 };
 use serde_json::json;
 
-use super::arp::{hide_console_window, read_arp_table};
+use super::arp::read_arp_table;
 use super::pool::run_parallel;
 use super::targets::{is_private, parse_targets};
 use super::format_duration;
@@ -241,7 +240,7 @@ fn ping(ip: Ipv4Addr) -> bool {
     if PING_MISSING.load(Ordering::Relaxed) {
         return false;
     }
-    let mut command = Command::new("ping");
+    let mut command = multitool_core::hidden_command("ping");
     if cfg!(windows) {
         command.args(["-n", "1", "-w", "800"]);
     } else if cfg!(target_os = "macos") {
@@ -250,7 +249,6 @@ fn ping(ip: Ipv4Addr) -> bool {
         command.args(["-c", "1", "-W", "1"]);
     }
     command.arg(ip.to_string());
-    hide_console_window(&mut command);
     match command.output() {
         // Windows répond parfois « hôte injoignable » avec un code de succès : on exige un TTL.
         Ok(output) if cfg!(windows) => {

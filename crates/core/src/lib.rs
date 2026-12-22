@@ -6,11 +6,13 @@
 
 mod elevation;
 mod live;
+mod process;
 mod registry;
 mod utility;
 
 pub use elevation::is_elevated;
 pub use live::{LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSection, LiveSession};
+pub use process::{command_text, hidden_command};
 pub use registry::{Registry, UtilityDescriptor};
 pub use utility::{
     default_downloads_dir, format_size, ActionOutcome, Entry, Field, FieldAction, FieldKind, Grid,

@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -47,13 +47,8 @@ impl Utility for Traceroute {
                 "Aucune commande de traceroute trouvée sur cette machine (`traceroute` ou `tracepath` à installer).".into(),
             )
         })?;
-        let mut command = Command::new(program);
+        let mut command = multitool_core::hidden_command(program);
         command.args(&args).stdout(Stdio::piped()).stderr(Stdio::null());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-        }
         let mut child = command
             .spawn()
             .map_err(|e| UtilityError::Failed(format!("Impossible de lancer {program} : {e}")))?;

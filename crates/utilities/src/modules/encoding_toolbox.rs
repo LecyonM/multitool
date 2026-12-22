@@ -1,6 +1,7 @@
 //! « Boîte à outils d'encodage » : empreintes d'un texte, Base64, hexadécimal, encodage d'URL, lecture d'un jeton JWT,
 //! empreinte d'une clé SSH publique, conversion d'une date Unix. Tout se calcule sur la machine, rien n'est envoyé.
 
+use crate::util::hex;
 use md5::Md5;
 use multitool_core::{Field, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::Value;
@@ -87,10 +88,6 @@ fn show_bytes(bytes: &[u8]) -> Output {
             ("Hexadécimal", hex(bytes)),
         ]),
     }
-}
-
-pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 pub fn unhex(text: &str) -> Result<Vec<u8>, String> {

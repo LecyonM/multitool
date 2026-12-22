@@ -306,7 +306,7 @@ mod tests {
         put(&root.join("copie/a2.bin"), &a);
         put(&root.join("copie/a3.bin"), &a);
         // Même début (64 Ko) et même taille, fin différente : pas un doublon.
-        let mut almost = a.clone();
+        let mut almost = a;
         *almost.last_mut().unwrap() ^= 0xff;
         put(&root.join("presque.bin"), &almost);
         put(&root.join("autre.bin"), &big(9, 200_000));

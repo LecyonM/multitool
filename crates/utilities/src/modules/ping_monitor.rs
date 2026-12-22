@@ -7,7 +7,7 @@
 use std::collections::VecDeque;
 use std::fs;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -143,13 +143,8 @@ fn ping_command(host: &str) -> (String, Vec<String>) {
 
 fn icmp_probe(host: &str) -> Option<f64> {
     let (program, args) = ping_command(host);
-    let mut command = Command::new(program);
+    let mut command = multitool_core::hidden_command(program);
     command.args(&args).stdout(Stdio::piped()).stderr(Stdio::null()).stdin(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
     let output = command.output().ok()?;
     parse_ping_output(&String::from_utf8_lossy(&output.stdout))
 }
@@ -365,18 +360,13 @@ impl Monitor {
 }
 
 fn icmp_probe_available() -> Option<()> {
-    Command::new("ping").arg(if cfg!(windows) { "/?" } else { "-V" }).stdout(Stdio::null()).stderr(Stdio::null()).status().ok().map(|_| ())
+    multitool_core::hidden_command("ping").arg(if cfg!(windows) { "/?" } else { "-V" }).stdout(Stdio::null()).stderr(Stdio::null()).status().ok().map(|_| ())
 }
 
 fn discover_route(program: &str, args: &[String], running: &AtomicBool) -> Vec<(usize, Option<String>)> {
     use std::io::{BufRead, BufReader};
-    let mut command = Command::new(program);
+    let mut command = multitool_core::hidden_command(program);
     command.args(args).stdout(Stdio::piped()).stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000);
-    }
     let Ok(mut child) = command.spawn() else { return Vec::new() };
     let mut hops: Vec<(usize, Option<String>)> = Vec::new();
     if let Some(stdout) = child.stdout.take() {

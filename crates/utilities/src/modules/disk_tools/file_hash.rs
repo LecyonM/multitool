@@ -5,6 +5,7 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
+use crate::util::hex;
 use md5::Md5;
 use multitool_core::{
     format_size, Field, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo,
@@ -179,10 +180,6 @@ pub fn compute(path: &Path, size: u64, progress: &dyn Fn(ProgressUpdate)) -> Res
         sha1: hex(&sha1.finalize()),
         md5: hex(&md5.finalize()),
     })
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 #[cfg(test)]
