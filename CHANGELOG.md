@@ -2,6 +2,11 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-22 (v0.17.1)
+
+- **Carte zoomable** dans la géolocalisation d'IP : boutons + / −, molette, double-clic, glisser-déplacer, clavier, « Zoom sur l'épingle » et « Monde entier ». Fond de carte plus précis (Natural Earth 50 m) avec les frontières des pays ; l'épingle garde sa taille à l'écran ; quadrillage qui s'affine avec le zoom. Limite : pas de noms ni de rues (utiliser le lien OpenStreetMap).
+- Tests e2e du zoom (boutons, centrage, taille de l'épingle, glisser, clavier, molette, bornes) et capture d'aide refaite.
+
 ## 2026-12-22 (v0.17.0)
 
 - **Nouvel outil : Géolocalisation d'une adresse IP** (famille Internet, demandé par l'utilisateur) : pays et drapeau, région, ville approximative, coordonnées avec lien OpenStreetMap, fuseau horaire et heure locale, fournisseur, organisation, ASN. Accepte une IP, un nom de site ou rien (= votre adresse publique). Refuse les adresses non publiques avec une explication. Service `ipwho.is`.
