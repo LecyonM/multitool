@@ -1,0 +1,20 @@
+{
+ "intro": "Indique où se trouve (à peu près) une adresse IP publique : pays, région, ville, fuseau horaire, fournisseur d'accès et réseau. Laissez vide pour connaître la vôtre.",
+ "steps": [
+  "Saisissez une adresse IP publique ou un nom de site, ou laissez le champ vide pour votre propre adresse.",
+  "Cliquez sur « Exécuter » : une carte du monde avec une épingle indique l'endroit, suivie du détail et d'un lien vers OpenStreetMap."
+ ],
+ "example": {
+  "title": "Exemple : localiser le DNS public de Google.",
+  "values": {
+   "ip": "8.8.8.8"
+  },
+  "caption": "Une carte du monde avec une épingle rouge sur la position, puis le détail : pays, ville, coordonnées, fuseau horaire et fournisseur. (Capture réalisée avec un service de démonstration local.)",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : localiser le DNS public de Google."
+ },
+ "tips": [
+  "La position est celle du fournisseur d'accès, pas celle d'une personne : précision de l'ordre de la ville.",
+  "Avec un VPN ou un réseau mobile, le résultat peut être très éloigné de la réalité.",
+  "Les adresses privées (192.168.x.x, 10.x.x.x…) n'ont pas de position et sont refusées."
+ ]
+}

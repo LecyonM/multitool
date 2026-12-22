@@ -23,6 +23,7 @@
     { tool: 'ping_monitor', field: 'targets', label: 'Ping continu' },
     { tool: 'traceroute', field: 'host', label: 'Traceroute' },
     { tool: 'whois_rdap', field: 'query', label: 'Whois / RDAP' },
+    { tool: 'ip_geolocation', field: 'ip', label: 'Géolocalisation IP' },
     { tool: 'tls_cert', field: 'host', label: 'Certificat TLS' },
     { tool: 'http_headers', field: 'url', label: 'En-têtes HTTP', format: (v) => `https://${v}/` },
     { tool: 'dns_lookup', field: 'name', label: 'Requêtes DNS' },

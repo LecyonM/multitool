@@ -2347,3 +2347,66 @@ textarea {
 .link-menu-item:focus-visible {
   background: var(--accent-wash);
 }
+
+/* Carte du monde (outil de géolocalisation) */
+.geomap {
+  margin: 0 0 16px;
+}
+
+.geomap-caption {
+  margin: 0 0 6px;
+  color: var(--muted, inherit);
+  font-size: 0.9em;
+}
+
+.geomap-svg {
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  border: 1px solid var(--line, currentColor);
+  border-radius: 8px;
+  background: var(--accent-wash);
+}
+
+.geomap-sea {
+  fill: var(--accent-wash);
+}
+
+.geomap-grid {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.25;
+  stroke-width: 0.25;
+}
+
+.geomap-land {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 0.35;
+  stroke-linejoin: round;
+}
+
+.geomap-halo {
+  fill: #e53935;
+  fill-opacity: 0.22;
+  stroke: #e53935;
+  stroke-opacity: 0.55;
+  stroke-width: 0.4;
+}
+
+.geomap-shadow {
+  fill: #000;
+  fill-opacity: 0.35;
+}
+
+.geomap-pin-body {
+  fill: #e53935;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.geomap-pin-dot {
+  fill: #fff;
+}

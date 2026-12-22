@@ -714,6 +714,16 @@
     const parts = [];
     const nodes = [];
 
+    const position = output.table && window.MultitoolGeoMap
+      ? window.MultitoolGeoMap.parseCoordinates((output.table.find((entry) => entry.label === 'Coordonnées') || {}).value)
+      : null;
+    if (position) {
+      const place = (output.table.find((entry) => entry.label === 'Ville (approximative)') || {}).value || '';
+      const caption = `Carte du monde : position approximative${place ? ` près de ${place}` : ''}`;
+      const figure = h('figure', { class: 'geomap' }, h('figcaption', { class: 'geomap-caption', text: 'Position approximative de la connexion' }));
+      figure.append(window.MultitoolGeoMap.build(position, caption));
+      nodes.push(figure);
+    }
     if (output.table && output.table.length) {
       nodes.push(
         h(

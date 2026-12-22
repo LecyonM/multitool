@@ -119,6 +119,7 @@ multitool/
 | `http_headers` | En-têtes HTTP et sécurité | Internet | Redirections pas à pas (ureq), audit des en-têtes de sécurité et des cookies |
 | `tls_cert` | Certificat TLS d'un serveur | Sécurité | rustls (vérificateur qui enregistre le verdict sans refuser) + x509-parser |
 | `whois_rdap` | Whois / RDAP | Internet | RDAP via `rdap.org`, réponses JSON résumées en français |
+| `ip_geolocation` | Géolocalisation d'une adresse IP | Internet | `ipwho.is` (HTTPS, JSON), refuse les adresses non publiques, nom de site résolu en local |
 | `dhcp_check` | Détecteur de serveurs DHCP | Réseau | DISCOVER en diffusion (port 68), jamais de REQUEST |
 | `ping_monitor` | Ping continu et route (MTR) | Réseau | En direct, tableau remplacé en bloc ; TCP, `ping` ou traceroute + ping |
 | `syslog_receiver` | Récepteur syslog | Réseau | En direct, UDP + TCP, RFC 3164 / 5424 |

@@ -2,6 +2,13 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-22 (v0.17.0)
+
+- **Nouvel outil : Géolocalisation d'une adresse IP** (famille Internet, demandé par l'utilisateur) : pays et drapeau, région, ville approximative, coordonnées avec lien OpenStreetMap, fuseau horaire et heure locale, fournisseur, organisation, ASN. Accepte une IP, un nom de site ou rien (= votre adresse publique). Refuse les adresses non publiques avec une explication. Service `ipwho.is`.
+- Le résultat s'ouvre sur une **carte du monde à plat avec une épingle rouge** sur l'endroit localisé (carte intégrée en SVG, aucune image ni service de cartes à charger ; variable `MULTITOOL_GEO_URL` pour remplacer l'adresse du service, utilisée par les tests et la capture d'aide). S'affiche dans tout outil dont le tableau contient une ligne « Coordonnées ».
+- Les adresses IP des autres outils proposent « Géolocalisation IP » dans le menu « Envoyer vers… ».
+- Aide « ? » avec capture, README (33 outils) et documentation mises à jour. Limite : l'appel réel à `ipwho.is` n'a pu être testé depuis le bac à sable (analyse de la réponse et requêtes testées avec un faux serveur local).
+
 ## 2026-12-21 (v0.16.1)
 
 - Les **32 captures de l'aide « ? »** sont refaites avec la version actuelle (boutons Export CSV/JSON et Comparer, nouvelles colonnes : Risque, Conseil, Nature, Profil…).
