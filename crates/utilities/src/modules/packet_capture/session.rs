@@ -12,16 +12,25 @@ use super::filter::Filter;
 use super::pcap::{Capture, Next};
 use super::store::Store;
 
+/// Une capture en cours (ou terminée) sur une interface. Les champs sont partagés (`Arc`) avec le fil de lecture.
 pub struct CaptureSession {
+    /// Paquets conservés en mémoire, alimentés par le fil de lecture.
     store: Arc<Store>,
+    /// `true` tant que le fil de lecture doit continuer ; repassé à `false` à l'arrêt ou en cas d'erreur.
     running: Arc<AtomicBool>,
+    /// Paquets abandonnés par le noyau (tampon plein), relevés environ chaque seconde.
     drops: Arc<AtomicU64>,
+    /// Message d'une interruption inattendue de la capture, repris dans la ligne d'état.
     error: Arc<Mutex<Option<String>>>,
+    /// Nom lisible de l'interface, pour la ligne d'état.
     interface: String,
+    /// Fil de lecture, repris par `stop` pour l'attendre.
     worker: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl CaptureSession {
+    /// Ouvre l'interface (mode espion, filtre BPF) et lance le fil de lecture. Renvoie l'erreur de libpcap
+    /// si l'ouverture échoue (droits, interface absente, filtre BPF invalide) ; aucun fil n'est alors créé.
     pub fn start(interface: &str, promiscuous: bool, bpf: &str) -> Result<Arc<Self>, String> {
         let mut capture = Capture::open(interface, promiscuous, bpf)?;
         let store = Arc::new(Store::new(capture.link_type));
@@ -38,6 +47,7 @@ impl CaptureSession {
             worker: Mutex::new(None),
         });
         let (running, drops, error) = (Arc::clone(&session.running), Arc::clone(&session.drops), Arc::clone(&session.error));
+        // Fil de lecture : sonde la capture en continu ; `Timeout` = rien reçu, on dort 5 ms pour ne pas tourner à vide.
         let handle = std::thread::spawn(move || {
             let mut last_stats = Instant::now();
             while running.load(Ordering::Relaxed) {
@@ -66,6 +76,8 @@ impl CaptureSession {
         Ok(session)
     }
 
+    /// Ligne d'état : état de la capture, compteurs, pertes du noyau, paquets écartés par la limite de
+    /// mémoire et éventuelle erreur.
     fn status(&self) -> String {
         let (total, bytes, kept) = self.store.counters();
         let state = if self.running.load(Ordering::Relaxed) { "Capture en cours" } else { "Capture arrêtée" };
@@ -85,6 +97,7 @@ impl CaptureSession {
 }
 
 impl LiveSession for CaptureSession {
+    /// Filtre d'affichage, exports pcap/CSV et bouton de synthèse.
     fn features(&self) -> LiveFeatures {
         LiveFeatures {
             filter_hint: Some("ex. dns, tcp.port == 443, ip.addr == 192.168.1.0/24, contient \"google\"".into()),
@@ -139,6 +152,7 @@ impl LiveSession for CaptureSession {
 }
 
 impl Drop for CaptureSession {
+    /// Demande l'arrêt du fil de lecture sans l'attendre (un `join` dans `drop` pourrait bloquer l'interface).
     fn drop(&mut self) {
         self.running.store(false, Ordering::Relaxed);
     }

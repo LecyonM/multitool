@@ -8,6 +8,7 @@ use std::sync::Mutex;
 
 use super::{RegistryApi, System};
 
+/// Compare deux chemins de registre sans tenir compte de la casse (comme le fait Windows).
 fn same(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b)
 }
@@ -15,17 +16,20 @@ fn same(a: &str, b: &str) -> bool {
 /// Registre factice : chemin de clé → valeurs. Les sous-clés se déduisent des chemins.
 #[derive(Default)]
 pub struct FakeRegistry {
+    /// Chemin complet de la clé → (nom de valeur → donnée). Le `Mutex` permet d'utiliser `&self` via `RegistryApi`.
     keys: Mutex<BTreeMap<String, BTreeMap<String, String>>>,
     /// Si présent, l'état est relu et réécrit dans ce fichier à chaque opération.
     file: Option<PathBuf>,
 }
 
 impl FakeRegistry {
+    /// Registre vide, uniquement en mémoire : disparaît avec l'objet.
     #[allow(dead_code)] // utilisé par les tests ; le faux système d'essai garde son registre dans un fichier
     pub fn in_memory() -> Self {
         Self::default()
     }
 
+    /// Registre vide dont chaque opération relit puis réécrit `file` (JSON), pour partager l'état avec un autre processus.
     #[allow(dead_code)]
     pub fn persisted(file: PathBuf) -> Self {
         Self {
@@ -34,6 +38,8 @@ impl FakeRegistry {
         }
     }
 
+    /// Verrouille l'état en le rafraîchissant d'abord depuis le fichier s'il existe ; un fichier absent ou
+    /// illisible laisse silencieusement l'état mémoire tel quel.
     fn load(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, BTreeMap<String, String>>> {
         let mut keys = self.keys.lock().unwrap();
         if let Some(file) = &self.file {
@@ -46,6 +52,7 @@ impl FakeRegistry {
         keys
     }
 
+    /// Écrit l'état dans le fichier (s'il y en a un) ; les erreurs d'écriture sont ignorées : c'est un décor de test.
     fn save(&self, keys: &BTreeMap<String, BTreeMap<String, String>>) {
         if let Some(file) = &self.file {
             let _ = fs::write(file, serde_json::to_string_pretty(keys).unwrap_or_default());
@@ -127,6 +134,7 @@ impl RegistryApi for FakeRegistry {
 
 /// Faux système : tout vit dans `base` (`ProgramFiles`, `AppData`, `ProgramData`, `StartMenu`, `backups`).
 pub struct FakeSystem {
+    /// Répertoire racine qui contient tous les faux dossiers système.
     pub base: PathBuf,
     registry: FakeRegistry,
 }
@@ -154,6 +162,7 @@ impl FakeSystem {
         Self { base, registry }
     }
 
+    /// Accès direct au registre factice pour le préparer ou le vérifier dans les tests.
     #[allow(dead_code)]
     pub fn fake_registry(&self) -> &FakeRegistry {
         &self.registry

@@ -4,11 +4,15 @@
 use super::host::{Host, Os};
 use super::{Finding, Level};
 
+/// Fragments de noms de domaine d'éditeurs de sécurité et de sites de mises à jour. Une entrée du fichier
+/// hosts qui les vise (blocage ou redirection) est typique d'un logiciel malveillant qui veut se protéger.
 const SECURITY_DOMAINS: &[&str] = &["microsoft", "windowsupdate", "windows.com", "avast", "avg.com", "kaspersky", "eset", "malwarebytes", "symantec", "norton", "mcafee", "bitdefender", "sophos", "trendmicro", "defender", "avira", "virustotal", "clamav", "ubuntu.com", "debian.org", "archlinux", "fedoraproject"];
 
 /// Adresses de DNS publics bien connus.
 const KNOWN_DNS: &[&str] = &["8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9", "149.112.112.112", "208.67.222.222", "208.67.220.220", "94.140.14.14", "94.140.15.15", "2606:4700:4700::1111", "2001:4860:4860::8888"];
 
+/// Indique si `ip` est une adresse locale (privée, boucle locale, lien local, CGNAT `100.64/10`, ULA IPv6).
+/// Heuristique textuelle : une chaîne qui n'est pas une adresse valide renvoie `false`.
 pub fn is_private(ip: &str) -> bool {
     let ip = ip.trim();
     if ip.contains(':') {
@@ -22,6 +26,8 @@ pub fn is_private(ip: &str) -> bool {
     o[0] == 10 || o[0] == 127 || (o[0] == 192 && o[1] == 168) || (o[0] == 172 && (16..=31).contains(&o[1])) || (o[0] == 169 && o[1] == 254) || (o[0] == 100 && (64..=127).contains(&o[1]))
 }
 
+/// Évalue la liste des serveurs DNS : tout serveur ni privé (routeur) ni dans `KNOWN_DNS` est jugé
+/// inhabituel (niveau moyen). Liste vide : résultat « inconnu » plutôt que « sain ».
 pub fn dns_finding(servers: &[String]) -> Finding {
     let title = "Serveurs DNS";
     if servers.is_empty() {
@@ -40,6 +46,9 @@ pub fn dns_finding(servers: &[String]) -> Finding {
     }
 }
 
+/// Analyse le contenu du fichier hosts (`None` si illisible). Gravité décroissante : sites de sécurité
+/// détournés (haut), redirections vers une IP précise (moyen), sinon sain. Les domaines simplement
+/// bloqués vers `0.0.0.0`/`127.0.0.1` (bloqueurs de pub) ne sont pas suspects.
 pub fn hosts_finding(text: Option<String>) -> Finding {
     let title = "Fichier hosts";
     let Some(text) = text else { return Finding::unknown(title, "Fichier hosts illisible.") };
@@ -120,10 +129,13 @@ pub fn parse_ss(text: &str) -> Vec<(u16, String)> {
         .collect()
 }
 
+/// Extrait les adresses des lignes `nameserver` d'un `/etc/resolv.conf`.
 pub fn parse_resolv(text: &str) -> Vec<String> {
     text.lines().filter_map(|l| l.trim().strip_prefix("nameserver ")).map(|s| s.trim().to_string()).collect()
 }
 
+/// Lance les contrôles réseau propres au système de `host` ; chaque système ne passe que les vérifications
+/// qu'il sait faire (rien pour `Os::Other`).
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let mut out = Vec::new();
     match host.os() {

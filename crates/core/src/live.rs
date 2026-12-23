@@ -31,10 +31,12 @@ pub struct LiveExport {
     pub format: String,
     /// Texte du bouton et de la boîte « Enregistrer sous ».
     pub label: String,
+    /// Extension du fichier proposée par défaut, sans point (ex. `pcap`, `csv`).
     pub extension: String,
 }
 
 impl LiveExport {
+    /// Construit un format d'export à partir de textes statiques (identifiant, libellé, extension).
     pub fn new(format: &str, label: &str, extension: &str) -> Self {
         LiveExport {
             format: format.into(),
@@ -49,6 +51,7 @@ impl LiveExport {
 pub struct LiveFeatures {
     /// Texte d'aide du champ de filtre ; `None` = pas de champ de filtre.
     pub filter_hint: Option<String>,
+    /// Formats d'export proposés ; liste vide = pas de bouton d'export.
     pub exports: Vec<LiveExport>,
     /// Bouton « Synthèse ».
     pub summary: bool,
@@ -79,20 +82,27 @@ impl Default for LiveFeatures {
 /// Détail d'une ligne : explication en clair, couches décodées, contenu brut.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct LiveDetail {
+    /// Titre court de la ligne ouverte (ex. résumé du paquet).
     pub title: String,
     /// Phrase en français qui dit ce que fait ce paquet.
     pub explain: String,
+    /// Couches ou groupes de champs décodés, affichés dans l'ordre.
     pub sections: Vec<LiveSection>,
     /// Vue hexadécimale prête à afficher (une ligne de texte par 16 octets).
     pub hex: String,
 }
 
+/// Un bloc du détail d'une ligne (ex. une couche de protocole) : un titre et des paires nom/valeur.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct LiveSection {
+    /// Nom du bloc (ex. « IPv4 »).
     pub title: String,
+    /// Paires `(champ, valeur)` déjà mises en forme pour l'affichage.
     pub rows: Vec<(String, String)>,
 }
 
+/// Contrat d'une session en direct, pilotée par l'interface. `Send + Sync` : la production des lignes
+/// tourne dans un autre fil pendant que l'interface appelle ces méthodes ; elles ne doivent donc pas bloquer.
 pub trait LiveSession: Send + Sync {
     /// Boutons et champs à afficher (par défaut : un simple tableau avec « Arrêter » et « Vider »).
     fn features(&self) -> LiveFeatures {
@@ -103,6 +113,7 @@ pub trait LiveSession: Send + Sync {
     /// Lignes nouvelles depuis `cursor` qui passent le filtre d'affichage (au plus quelques milliers).
     /// Un filtre invalide renvoie un message d'erreur lisible.
     fn poll(&self, cursor: u64, filter: &str) -> Result<LivePoll, String>;
+    /// Détail de la ligne dont l'identifiant (première cellule) est `id` ; `None` si elle n'est plus conservée.
     fn detail(&self, id: u64) -> Option<LiveDetail>;
     /// Tableau de synthèse (statistiques, conversations, noms vus…), réutilise l'afficheur de résultats.
     fn summary(&self, filter: &str) -> Output;
