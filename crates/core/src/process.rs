@@ -45,7 +45,10 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_output_of_a_command_is_returned_as_text() {
-        assert_eq!(command_text("echo", &["bonjour"]).as_deref(), Some("bonjour\n"));
+        assert_eq!(
+            command_text("echo", &["bonjour"]).as_deref(),
+            Some("bonjour\n")
+        );
         assert!(hidden_command("true").status().unwrap().success());
     }
 }

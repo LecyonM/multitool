@@ -164,7 +164,7 @@ fn find_external_relations(zip: &mut zip::ZipArchive<std::io::Cursor<&[u8]>>, fa
 /// Transforme les observations en constats lisibles, du plus grave au plus anodin.
 fn report(facts: &Facts, file_ext: &str) -> Vec<Finding> {
     let mut out = Vec::new();
-    let ratio = if facts.packed > 0 { facts.declared / facts.packed } else { 0 };
+    let ratio = facts.declared.checked_div(facts.packed).unwrap_or(0);
     if facts.declared > 4 * 1024 * 1024 * 1024 || (ratio > 200 && facts.declared > 100 * 1024 * 1024) {
         out.push(Finding::new(Level::High, "Archive-bombe probable", format!("Taille déclarée après extraction : {} Mo pour {} Ko compressés (rapport {}×). L'extraire peut saturer le disque.", facts.declared / 1024 / 1024, facts.packed / 1024, ratio), "Ne l'extrayez pas."));
     }

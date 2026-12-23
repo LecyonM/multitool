@@ -1,3 +1,8 @@
+//! Le registre : la liste de tous les utilitaires disponibles.
+//!
+//! Le crate `multitool-utilities` remplit le registre au démarrage (un `register` par module). L'interface
+//! lui demande ensuite la liste triée (catégorie puis ordre), puis lance un outil par son identifiant.
+
 use serde::{Deserialize, Serialize};
 
 use crate::utility::{

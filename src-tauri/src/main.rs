@@ -1,3 +1,9 @@
+//! Application Multitool : le pont entre l'interface web (`ui/`) et le moteur Rust.
+//!
+//! Chaque fonction `#[tauri::command]` ci-dessous est appelée depuis le JavaScript (`invoke`). Elles ne contiennent
+//! aucune logique d'outil : elles délèguent au registre (`multitool_core::Registry`), gèrent les sessions « live »
+//! (ping continu, capture…), l'export CSV/JSON/PDF, l'élévation de droits (`elevate`) et la mise à jour (`update`).
+
 // Empêche l'ouverture d'une console supplémentaire sous Windows en version finale.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 

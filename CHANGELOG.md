@@ -2,6 +2,12 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-23 (v0.17.2)
+
+- **Revue du code** : lancement de commandes système regroupé dans le noyau (`hidden_command`, `command_text` : 14 copies supprimées ; la vérification de signature Authenticode ne fait plus clignoter de console sous Windows), fonction `hex` partagée, clones inutiles retirés, analyse des archives ZIP découpée en fonctions courtes (`scan_entries`, `report`…), en-têtes de documentation ajoutés aux trois fichiers qui en manquaient.
+- Nouveau document `docs/idees.md` : pistes d'amélioration outil par outil, fonctions transversales, nouveaux outils envisageables (à valider), qualité.
+- Limite : la passe de commentaires sur les ~700 fonctions non documentées reste à faire.
+
 ## 2026-12-22 (v0.17.1)
 
 - **Carte zoomable** dans la géolocalisation d'IP : boutons + / −, molette, double-clic, glisser-déplacer, clavier, « Zoom sur l'épingle » et « Monde entier ». Fond de carte plus précis (Natural Earth 50 m) avec les frontières des pays ; l'épingle garde sa taille à l'écran ; quadrillage qui s'affine avec le zoom. Limite : pas de noms ni de rues (utiliser le lien OpenStreetMap).

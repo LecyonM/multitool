@@ -1,3 +1,13 @@
+//! Le contrat des utilitaires et les types échangés avec l'interface.
+//!
+//! - [`Utility`] : le trait que chaque outil implémente (`info`, `fields`, `run`, et en option la progression,
+//!   les actions sur les résultats et les sessions « live »).
+//! - [`UtilityInfo`], [`Field`] : de quoi construire automatiquement le formulaire d'un outil.
+//! - [`Input`] : les valeurs saisies ; [`Output`] : le résultat (texte, tableau clé/valeur, grille, sélection).
+//! - [`UtilityError`] : les erreurs, toujours rédigées en français pour être affichées telles quelles.
+//!
+//! Tous ces types sont sérialisables (serde) : ce sont eux qui circulent entre le moteur Rust et le JavaScript.
+
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;

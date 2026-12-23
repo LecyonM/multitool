@@ -54,10 +54,12 @@ multitool/
 ├── Cargo.toml                  Espace de travail Rust (4 crates)
 ├── package.json                Outil de compilation Tauri (npm run dev / build)
 ├── crates/
-│   ├── core/                   Contrat des utilitaires et registre (sans interface)
+│   ├── core/                   Contrat des utilitaires et registre (sans interface) ; `process.rs` : `hidden_command` / `command_text`,
+│   │                           à utiliser pour lancer toute commande système (pas de console qui clignote sous Windows)
 │   ├── export/                 Export d'un résultat en PDF (police DejaVu intégrée, voir plus bas)
 │   └── utilities/
 │       ├── build.rs            Découverte automatique des modules
+│       ├── src/util.rs         Petites fonctions partagées entre modules (`hex`)
 │       └── src/modules/        ← un fichier (ou un dossier) par utilitaire
 │           ├── video_downloader/   Exemple d'utilitaire en plusieurs fichiers
 │           ├── disk_tools/         Empreintes, espace disque, fichiers temporaires, doublons (parcours sûr commun)
