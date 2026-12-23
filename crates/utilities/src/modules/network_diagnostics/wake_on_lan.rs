@@ -5,9 +5,11 @@ use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use multitool_core::{Field, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
+/// Utilitaire « Wake-on-LAN » : sans état, toute la configuration vient des champs du formulaire.
 pub struct WakeOnLan;
 
 impl Utility for WakeOnLan {
+    /// Métadonnées affichées dans la liste des outils (identifiant, titre, catégorie « Réseau », ordre 130).
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "wake_on_lan",
@@ -17,6 +19,7 @@ impl Utility for WakeOnLan {
         ).order(130)
     }
 
+    /// Formulaire : adresse MAC (obligatoire), adresse de diffusion (facultative, 255.255.255.255 par défaut) et port UDP (9 par défaut).
     fn fields(&self) -> Vec<Field> {
         vec![
             Field::text("mac", "Adresse MAC de l'ordinateur à allumer")
@@ -31,6 +34,8 @@ impl Utility for WakeOnLan {
         ]
     }
 
+    /// Valide la saisie (MAC, IPv4, port 1–65535) puis envoie le paquet magique en diffusion UDP.
+    /// Erreur `InvalidInput` si la saisie est incorrecte, `Failed` si l'envoi échoue ; rien ne confirme que la machine a démarré.
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let mac = parse_mac(&input.string("mac")).ok_or_else(|| {
             UtilityError::InvalidInput(
@@ -73,9 +78,11 @@ pub fn parse_mac(text: &str) -> Option<[u8; 6]> {
     for (i, byte) in mac.iter_mut().enumerate() {
         *byte = u8::from_str_radix(&digits[i * 2..i * 2 + 2], 16).ok()?;
     }
+    // Les adresses toute à zéro ou toute à un ne désignent aucune machine réelle : rejetées.
     (mac != [0; 6] && mac != [0xff; 6]).then_some(mac)
 }
 
+/// Met une adresse MAC au format canonique `AA:BB:CC:DD:EE:FF` (majuscules, séparateur `:`).
 pub fn format_mac(mac: &[u8; 6]) -> String {
     mac.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":")
 }
@@ -89,6 +96,8 @@ pub fn magic_packet(mac: &[u8; 6]) -> Vec<u8> {
     packet
 }
 
+/// Envoie le paquet magique 3 fois (l'UDP n'est pas fiable) depuis un port éphémère, option broadcast activée.
+/// Renvoie un message français si la liaison ou l'envoi échoue.
 fn send_magic_packet(mac: &[u8; 6], target: SocketAddr) -> Result<(), String> {
     let socket = UdpSocket::bind("0.0.0.0:0").map_err(|e| format!("Envoi impossible : {e}"))?;
     socket.set_broadcast(true).map_err(|e| format!("Envoi impossible : {e}"))?;

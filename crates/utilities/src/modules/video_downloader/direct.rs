@@ -12,11 +12,15 @@ use super::{files, format};
 
 /// Fichier enregistré avec succès.
 pub struct Saved {
+    /// Chemin définitif du fichier créé.
     pub path: PathBuf,
+    /// Taille du fichier en octets.
     pub bytes: u64,
 }
 
+/// Résultat d'une tentative de téléchargement direct.
 pub enum Outcome {
+    /// Le fichier a été entièrement reçu et enregistré.
     Saved(Saved),
     /// Le lien ne mène pas à un fichier (page web, liste de lecture, erreur HTTP) :
     /// seul un extracteur comme yt-dlp peut peut-être en tirer une vidéo.
@@ -27,6 +31,10 @@ pub enum Outcome {
 /// Délai minimal entre deux mises à jour envoyées à l'interface.
 const REPORT_EVERY: Duration = Duration::from_millis(120);
 
+/// Tente de télécharger `url` comme un fichier ordinaire dans `dir`, en relayant la progression.
+/// Le contenu est écrit dans un fichier `.part` renommé seulement une fois complet, et supprimé en cas
+/// d'échec. Renvoie `NotAFile` si le lien semble être une page web ou une erreur HTTP récupérable par
+/// yt-dlp (≥ 400 sauf 404/410), et `Err` pour une erreur réseau, un lien introuvable ou un fichier tronqué.
 pub fn download(
     url: &str,
     dir: &Path,
@@ -60,6 +68,7 @@ pub fn download(
         )));
     }
 
+    // Le type MIME sert deux fois : repérer une page web (avant tout téléchargement), puis deviner l'extension.
     let mime = response
         .body()
         .mime_type()
@@ -80,6 +89,7 @@ pub fn download(
     // Adresse finale : un lien court qui redirige vers « …/video.mp4 » doit donner ce nom.
     let final_url = response.get_uri().to_string();
     let name = choose_name(disposition, files::name_from_url(&final_url), &mime);
+    // Jamais d'écrasement : un fichier du même nom reçoit un suffixe « (1) », « (2) »…
     let target = files::unique_path(dir, &name);
     let part = files::part_path(&target);
 
@@ -124,6 +134,9 @@ fn choose_name(disposition: Option<String>, from_url: Option<String>, mime: &str
     name
 }
 
+/// Copie `reader` dans le fichier `part` par blocs de 64 Kio en signalant la progression (au plus
+/// toutes les 120 ms). Renvoie le nombre d'octets écrits ; échoue si le flux s'arrête avant `total`
+/// octets annoncés par le serveur (téléchargement incomplet).
 fn copy_with_progress(
     mut reader: impl Read,
     part: &Path,
@@ -175,6 +188,7 @@ fn copy_with_progress(
 
 /// Barre et message pour `done` octets reçus (sur `total` si connu).
 fn update(done: u64, total: Option<u64>, elapsed: Duration) -> ProgressUpdate {
+    // Sous 0,2 s la vitesse mesurée est trop instable pour être affichée.
     let seconds = elapsed.as_secs_f64();
     let speed = if seconds > 0.2 {
         Some(done as f64 / seconds)
@@ -204,6 +218,8 @@ fn update(done: u64, total: Option<u64>, elapsed: Duration) -> ProgressUpdate {
     }
 }
 
+/// Traduit une erreur de la bibliothèque HTTP en message français, selon la cause
+/// (hôte introuvable, serveur injoignable, délai dépassé, connexion coupée, redirections…).
 fn network_error(err: ureq::Error) -> UtilityError {
     use std::io::ErrorKind;
 

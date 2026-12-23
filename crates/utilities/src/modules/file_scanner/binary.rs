@@ -5,6 +5,8 @@ use goblin::pe::PE;
 
 use super::model::{entropy, Finding, Level};
 
+/// Noms de sections (en minuscules) laissés par les compresseurs/protecteurs connus, associés au nom de l'outil.
+/// Un nom présent dans la table est un indice, pas une preuve : un éditeur légitime peut aussi compresser son programme.
 const PACKER_SECTIONS: &[(&str, &str)] = &[
     ("upx0", "UPX"), ("upx1", "UPX"), ("upx2", "UPX"), (".aspack", "ASPack"), (".adata", "ASPack"),
     (".themida", "Themida"), (".vmp0", "VMProtect"), (".vmp1", "VMProtect"), (".petite", "Petite"),
@@ -12,6 +14,8 @@ const PACKER_SECTIONS: &[(&str, &str)] = &[
     (".enigma1", "Enigma"), (".yp", "Y0da"), (".boom", "The Boomerang"),
 ];
 
+/// Famille de fonctions Windows importées dont la combinaison révèle un comportement (injection, enregistreur de frappe…).
+/// Un constat est émis quand au moins `min` des `names` figurent dans la table d'imports.
 struct Group {
     names: &'static [&'static str],
     min: usize,
@@ -20,6 +24,7 @@ struct Group {
     detail: &'static str,
 }
 
+/// Catalogue des comportements recherchés dans les imports d'un PE. Les seuils `min` sont choisis pour éviter les faux positifs : une fonction isolée comme `CreateProcessW` est banale.
 const GROUPS: &[Group] = &[
     Group { names: &["VirtualAllocEx", "WriteProcessMemory", "CreateRemoteThread", "NtCreateThreadEx", "QueueUserAPC", "SetThreadContext", "NtUnmapViewOfSection", "RtlCreateUserThread"], min: 2, level: Level::High, title: "Injection de code dans d'autres processus", detail: "Le programme sait écrire du code dans la mémoire d'un autre programme et l'y exécuter." },
     Group { names: &["URLDownloadToFileA", "URLDownloadToFileW", "InternetOpenUrlA", "InternetOpenUrlW", "InternetReadFile", "WinHttpOpen", "WinHttpReadData", "HttpSendRequestA", "HttpSendRequestW"], min: 1, level: Level::Low, title: "Accès à Internet", detail: "Le programme communique sur le réseau (normal pour beaucoup de logiciels)." },
@@ -31,6 +36,8 @@ const GROUPS: &[Group] = &[
     Group { names: &["WinExec", "ShellExecuteA", "ShellExecuteW", "CreateProcessA", "CreateProcessW"], min: 1, level: Level::Info, title: "Lancement d'autres programmes", detail: "Le programme peut lancer d'autres programmes." },
 ];
 
+/// Analyse statique d'un exécutable Windows (jamais lancé) : sections, packers, entropie, point d'entrée, signature, imports.
+/// Renvoie les constats ; si l'en-tête est illisible, un unique constat de gravité élevée et rien d'autre.
 pub fn analyze_pe(bytes: &[u8]) -> Vec<Finding> {
     let mut out = Vec::new();
     let pe = match PE::parse(bytes) {
@@ -40,6 +47,7 @@ pub fn analyze_pe(bytes: &[u8]) -> Vec<Finding> {
             return out;
         }
     };
+    // (Nom trompeur : il s'agit du genre — DLL ou programme —, pas de l'adresse de base.)
     let image_base_kind = if pe.is_lib { "bibliothèque (DLL)" } else { "programme" };
     out.push(Finding::info("Type de programme", format!("{image_base_kind} Windows {}, {} section(s).", if pe.is_64 { "64 bits" } else { "32 bits" }, pe.sections.len())));
 
@@ -61,15 +69,18 @@ pub fn analyze_pe(bytes: &[u8]) -> Vec<Finding> {
         raw_end = raw_end.max(start.saturating_add(size));
         if size > 0 && start < bytes.len() {
             let data = &bytes[start..bytes.len().min(start + size)];
+            // Au-dessus de 7,2 bits/octet, les données sont chiffrées ou compressées ; on ignore les sections de moins de 2 Kio, trop petites pour une entropie fiable.
             if data.len() > 2048 && entropy(data) > 7.2 {
                 high_entropy.push(name.clone());
             }
         }
+        // Bits de `Characteristics` d'une section PE : IMAGE_SCN_MEM_EXECUTE (0x2000_0000) et IMAGE_SCN_MEM_WRITE (0x8000_0000).
         const EXEC: u32 = 0x2000_0000;
         const WRITE: u32 = 0x8000_0000;
         if s.characteristics & EXEC != 0 && s.characteristics & WRITE != 0 {
             rwx.push(name.clone());
         }
+        // Section sans octets sur disque mais très grande en mémoire (> 64 Kio) : réservée pour y décompresser du code au lancement.
         if s.size_of_raw_data == 0 && s.virtual_size > 0x10000 {
             empty_raw.push(name);
         }
@@ -86,6 +97,7 @@ pub fn analyze_pe(bytes: &[u8]) -> Vec<Finding> {
     if !empty_raw.is_empty() {
         out.push(Finding::new(Level::Medium, "Section vide sur le disque mais grande en mémoire", format!("{} : le code sera décompressé dans cet espace au lancement.", empty_raw.join(", ")), "Typique des programmes compressés."));
     }
+    // « Overlay » : octets après la dernière section. Signalé s'il dépasse 4 Kio et 30 % du fichier (installateurs, mais aussi charges cachées).
     let overlay = bytes.len().saturating_sub(raw_end);
     if raw_end > 0 && overlay > 4096 && overlay * 100 / bytes.len().max(1) > 30 {
         out.push(Finding::new(Level::Low, "Données ajoutées après la fin du programme", format!("{} Ko ({} % du fichier) à la suite du programme : fréquent pour les installateurs, mais aussi pour cacher une charge utile.", overlay / 1024, overlay * 100 / bytes.len()), "Vérifiez la signature et l'éditeur."));
@@ -102,6 +114,7 @@ pub fn analyze_pe(bytes: &[u8]) -> Vec<Finding> {
     }
     if pe.header.coff_header.time_date_stamp == 0 {
         out.push(Finding::info("Date de compilation effacée", "La date de fabrication est à zéro : certains compilateurs le font, mais c'est aussi un moyen de masquer l'origine."));
+    // 4 102 444 800 = 1er janvier 2100 en secondes Unix : au-delà, l'horodatage est forcément falsifié.
     } else if pe.header.coff_header.time_date_stamp > 4_102_444_800 {
         out.push(Finding::new(Level::Low, "Date de compilation impossible", "La date de fabrication est dans un futur lointain : valeur falsifiée.", "Vérifiez l'éditeur."));
     }
@@ -115,6 +128,7 @@ pub fn analyze_pe(bytes: &[u8]) -> Vec<Finding> {
     if imports.len() < 8 && !pe.is_lib {
         out.push(Finding::new(Level::Medium, "Presque aucune fonction importée", format!("Seulement {} fonction(s) déclarée(s) : le programme charge le reste dynamiquement pour ne pas être lu facilement.", imports.len()), "Typique des programmes compressés."));
     }
+    // Un programme qui n'importe presque que `LoadLibrary`/`GetProcAddress` résout ses fonctions à l'exécution pour masquer ce qu'il fait.
     let dyn_loaders = ["LoadLibraryA", "LoadLibraryW", "GetProcAddress", "LoadLibraryExA", "LoadLibraryExW"];
     let dyn_count = imports.iter().filter(|n| dyn_loaders.contains(&n.as_str())).count();
     if dyn_count >= 2 && imports.len() < 25 {
@@ -129,6 +143,8 @@ pub fn analyze_pe(bytes: &[u8]) -> Vec<Finding> {
     out
 }
 
+/// Analyse statique d'un exécutable Linux : table de sections, segments inscriptibles+exécutables, appels sensibles, marque UPX, entropie.
+/// Ne plante pas sur un fichier tronqué ou truqué : l'erreur d'analyse devient un constat.
 pub fn analyze_elf(bytes: &[u8]) -> Vec<Finding> {
     let mut out = Vec::new();
     match goblin::elf::Elf::parse(bytes) {
@@ -137,6 +153,7 @@ pub fn analyze_elf(bytes: &[u8]) -> Vec<Finding> {
             if elf.section_headers.is_empty() {
                 out.push(Finding::new(Level::Medium, "Aucune table de sections", "Le programme a été dépouillé de sa table de sections, ce que font les compresseurs (UPX) et certains logiciels malveillants.", "Vérifiez la provenance."));
             }
+            // `p_flags` : bit 1 = exécutable, 2 = inscriptible, 4 = lisible ; 7 = les trois à la fois, sur un segment chargé en mémoire.
             let rwx = elf.program_headers.iter().any(|p| p.p_type == goblin::elf::program_header::PT_LOAD && p.p_flags & 7 == 7);
             if rwx {
                 out.push(Finding::new(Level::Medium, "Segment modifiable et exécutable", "Une zone mémoire est à la fois inscriptible et exécutable : auto-modification ou code injecté.", "Vérifiez la provenance."));
@@ -153,6 +170,7 @@ pub fn analyze_elf(bytes: &[u8]) -> Vec<Finding> {
         }
         Err(e) => out.push(Finding::new(Level::High, "Programme Linux illisible", format!("L'en-tête annonce un exécutable Linux mais sa structure est incorrecte ({e})."), "Ne l'exécutez pas.")),
     }
+    // Marque laissée par UPX dans les binaires qu'il compresse.
     if bytes.windows(4).take(4096).any(|w| w == b"UPX!") || bytes.windows(4).any(|w| w == b"UPX!") {
         out.push(Finding::new(Level::Medium, "Programme compressé avec UPX", "La marque UPX est présente : le vrai code est compressé.", "Redoublez de prudence si l'éditeur n'est pas connu."));
     }

@@ -22,17 +22,21 @@ use leftovers::{Confidence, Kind};
 use program::Program;
 use system::System;
 
+/// Enregistre l'utilitaire seulement si une implémentation du système existe (Windows) ; sinon il n'apparaît pas.
 pub fn register(registry: &mut Registry) {
     if let Some(system) = system::current() {
         registry.register(Box::new(ProgramUninstaller { system }));
     }
 }
 
+/// Utilitaire de désinstallation ; `system` est le vrai Windows en production et un faux système dans les tests.
 pub struct ProgramUninstaller {
     system: Box<dyn System>,
 }
 
+/// Valeur du champ « mode » : choisir un programme dans la liste des programmes installés.
 const MODE_INSTALLED: &str = "installed";
+/// Valeur du champ « mode » : chercher les restes d'un programme déjà désinstallé, à partir de son seul nom.
 const MODE_GHOST: &str = "ghost";
 
 impl Utility for ProgramUninstaller {
@@ -124,6 +128,8 @@ impl Utility for ProgramUninstaller {
     }
 }
 
+/// Relit le programme sérialisé en JSON dans le contexte d'une sélection (voir `leftovers_output`).
+/// Échoue si le contexte est vide ou corrompu, par exemple après un rechargement de l'interface.
 fn parse_context(context: &str) -> Result<Program, UtilityError> {
     serde_json::from_str(context).map_err(|_| {
         UtilityError::Failed("Le contexte de la sélection est perdu : relancez la recherche.".into())
@@ -131,6 +137,8 @@ fn parse_context(context: &str) -> Result<Program, UtilityError> {
 }
 
 impl ProgramUninstaller {
+    /// Retrouve le programme dont la clé de registre est cochée ; exige exactement une ligne cochée et relit
+    /// la liste, donc échoue si le programme a disparu entre-temps.
     fn program_by_key(&self, keys: &[String]) -> Result<Program, UtilityError> {
         let [key] = keys else {
             return Err(UtilityError::InvalidInput("Cochez un seul programme.".into()));
@@ -143,6 +151,8 @@ impl ProgramUninstaller {
             })
     }
 
+    /// Tableau des programmes installés, filtré par `filter` (comparaison sur noms normalisés, vide = tout).
+    /// Rien n'est coché au départ : une désinstallation doit rester un geste volontaire.
     fn programs_output(&self, filter: &str) -> Output {
         let filter = program::normalize(filter);
         let programs: Vec<Program> = program::installed(self.system.registry())
@@ -171,6 +181,9 @@ impl ProgramUninstaller {
         Output::default().with_selection(selection)
     }
 
+    /// Cherche les restes de `program` et les présente dans un tableau cochable ; seuls ceux à correspondance
+    /// élevée sont cochés d'office. Le programme est mis en JSON dans le contexte pour les actions suivantes.
+    /// `uninstall_report` (compte rendu du désinstalleur) est ajouté au récapitulatif quand on vient de désinstaller.
     fn leftovers_output(&self, program: &Program, uninstall_report: Option<String>) -> Output {
         let found = leftovers::scan(self.system.as_ref(), program);
         let mut selection = Selection::new(
@@ -218,6 +231,8 @@ impl ProgramUninstaller {
         output.with_selection(selection).with_text(text)
     }
 
+    /// Supprime les restes cochés (`keys`) avec les garde-fous de `leftovers::delete` et résume ce qui a été
+    /// supprimé, refusé (avec la raison), l'espace libéré et l'emplacement de la sauvegarde du registre.
     fn delete_output(&self, program: &Program, keys: &[String]) -> Output {
         let report = leftovers::delete(self.system.as_ref(), program, keys);
         let freed: u64 = report.deleted.iter().map(|(_, size)| size).sum();

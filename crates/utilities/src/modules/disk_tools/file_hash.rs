@@ -13,9 +13,11 @@ use multitool_core::{
 use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha512};
 
+/// Utilitaire de vérification d'intégrité : calcule les empreintes d'un fichier et les compare à celle attendue.
 pub struct FileHash;
 
 impl Utility for FileHash {
+    /// Fiche descriptive de l'utilitaire (identifiant `file_hash`, catégorie « Fichiers »).
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "file_hash",
@@ -25,6 +27,7 @@ impl Utility for FileHash {
         ).order(40)
     }
 
+    /// Champs du formulaire : fichier à vérifier, empreinte attendue ou fichier de sommes (tous deux facultatifs).
     fn fields(&self) -> Vec<Field> {
         vec![
             Field::file("file", "Fichier à vérifier"),
@@ -35,10 +38,14 @@ impl Utility for FileHash {
         ]
     }
 
+    /// Exécution sans suivi de progression.
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         self.run_with_progress(input, &|_| {})
     }
 
+    /// Calcule les empreintes du fichier et, si une empreinte attendue est fournie (champ ou fichier de sommes),
+    /// ajoute un verdict IDENTIQUE/DIFFÉRENT. L'empreinte saisie a priorité sur le fichier de sommes.
+    /// Erreur `InvalidInput` si le fichier est absent, est un dossier, ou si l'empreinte est invalide.
     fn run_with_progress(
         &self,
         input: &Input,
@@ -85,6 +92,7 @@ impl Utility for FileHash {
         ];
         let mut text = String::new();
         if let Some(expected) = expected {
+            // L'algorithme à comparer se déduit de la longueur de l'empreinte attendue (en hexadécimal).
             let (name, actual) = match expected.len() {
                 128 => ("SHA-512", &hashes.sha512),
                 64 => ("SHA-256", &hashes.sha256),
@@ -105,6 +113,7 @@ impl Utility for FileHash {
 
 /// Cherche l'empreinte du fichier `name` dans un fichier de sommes (`hash  nom`, `hash *nom` ou `SHA256 (nom) = hash`).
 pub fn find_in_sums(text: &str, name: &str) -> Option<String> {
+    // Longueurs hexadécimales de MD5 (32), SHA-1 (40), SHA-256 (64) et SHA-512 (128).
     let is_hash = |s: &str| matches!(s.len(), 32 | 40 | 64 | 128) && s.chars().all(|c| c.is_ascii_hexdigit());
     for line in text.lines().map(str::trim) {
         if let Some((left, right)) = line.split_once(" = ") {
@@ -114,6 +123,7 @@ pub fn find_in_sums(text: &str, name: &str) -> Option<String> {
                 return Some(right.trim().to_lowercase());
             }
         } else if let Some((hash, file)) = line.split_once(char::is_whitespace) {
+            // `*` devant le nom = mode binaire de `sha256sum` ; on ne garde que le nom de base (le fichier de sommes peut contenir des chemins).
             let file = file.trim().trim_start_matches('*');
             let file = file.rsplit(['/', '\\']).next().unwrap_or(file);
             if file == name && is_hash(hash) {
@@ -139,6 +149,7 @@ fn normalize_hash(text: &str) -> Result<Option<String>, UtilityError> {
     }
 }
 
+/// Empreintes hexadécimales (minuscules) d'un même fichier.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hashes {
     pub sha512: String,
@@ -166,6 +177,7 @@ pub fn compute(path: &Path, size: u64, progress: &dyn Fn(ProgressUpdate)) -> Res
         sha1.update(&buffer[..read]);
         md5.update(&buffer[..read]);
         done += read as u64;
+        // Progression signalée seulement tous les 8 Mio lus, pour ne pas inonder l'interface.
         if size > 0 && done - last > 8 * 1024 * 1024 {
             last = done;
             progress(ProgressUpdate::new(

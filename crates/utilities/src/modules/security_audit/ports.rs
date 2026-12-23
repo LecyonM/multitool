@@ -24,6 +24,8 @@ const RISKY: [(u16, &str, Level, &str); 14] = [
     (22, "SSH", Level::Low, "Normal si voulu ; sinon arrêtez le service. Sinon, interdisez le mot de passe (clés seulement)."),
 ];
 
+/// Ports TCP en écoute sur toutes les interfaces, ou `None` si la liste est illisible (fichiers `/proc` ou commande `netstat`
+/// indisponibles). Tout système qui n'est ni Linux ni Windows est traité comme macOS.
 pub fn exposed(host: &dyn Host) -> Option<BTreeSet<u16>> {
     match host.os() {
         Os::Linux => {
@@ -49,6 +51,7 @@ fn parse_proc(text: &str) -> BTreeSet<u16> {
         .filter_map(|line| {
             let f: Vec<&str> = line.split_whitespace().collect();
             let (address, port) = f.get(1)?.split_once(':')?;
+            // Adresse locale entièrement nulle (IPv4 ou IPv6) = toutes les interfaces ; le port est en hexadécimal.
             (f.get(3) == Some(&"0A") && address.chars().all(|c| c == '0'))
                 .then(|| u16::from_str_radix(port, 16).ok())?
         })
@@ -83,6 +86,7 @@ fn parse_mac(text: &str) -> BTreeSet<u16> {
         .collect()
 }
 
+/// Un constat par port risqué exposé, puis un constat de synthèse sur les autres ports ; « Non vérifié » si la liste est illisible.
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let title = "Ports ouverts au réseau";
     let Some(open) = exposed(host) else {

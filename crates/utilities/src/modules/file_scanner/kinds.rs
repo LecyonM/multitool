@@ -2,14 +2,17 @@
 
 use super::model::{Class, Detected, Finding, Format, Level};
 
+/// Raccourci de construction d'un `Detected`.
 fn d(format: Format, class: Class, label: &'static str) -> Detected {
     Detected { format, class, label }
 }
 
+/// Vrai si plus de 2 % des octets de l'échantillon sont nuls (`* 50 > len`) : signe d'un binaire, ou d'un texte UTF-16 ; un échantillon vide renvoie faux.
 fn has_nul_ratio(sample: &[u8]) -> bool {
     !sample.is_empty() && sample.iter().filter(|&&b| b == 0).count() * 50 > sample.len()
 }
 
+/// Part (0 à 1) d'octets imprimables : tabulation, sauts de ligne, ASCII visible et octets ≥ 128 (UTF-8 accentué). Échantillon vide : 1,0.
 fn printable_ratio(sample: &[u8]) -> f64 {
     if sample.is_empty() {
         return 1.0;
@@ -34,6 +37,7 @@ pub fn detect(bytes: &[u8], ext: &str) -> Detected {
     if b.starts_with(b"\x7fELF") {
         return d(Format::Elf, Class::Executable, "Exécutable Linux (ELF)");
     }
+    // Mach-O 32/64 bits (little-endian) ou binaire universel (0xCAFEBABE, aussi la signature des `.class` Java, d'où l'exclusion).
     if b.starts_with(&[0xCF, 0xFA, 0xED, 0xFE]) || b.starts_with(&[0xCE, 0xFA, 0xED, 0xFE]) || b.starts_with(&[0xCA, 0xFE, 0xBA, 0xBE]) && ext != "class" {
         return d(Format::MachO, Class::Executable, "Exécutable macOS (Mach-O)");
     }
@@ -43,12 +47,14 @@ pub fn detect(bytes: &[u8], ext: &str) -> Detected {
     if b.starts_with(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) {
         return d(Format::Ole, Class::Document, "Document OLE (Office ancien, MSI…)");
     }
+    // Les lecteurs PDF tolèrent du bruit avant l'en-tête : on le cherche dans le premier Kio.
     if b.starts_with(b"%PDF-") || b.get(..1024.min(b.len())).is_some_and(|h| h.windows(5).any(|w| w == b"%PDF-")) {
         return d(Format::Pdf, Class::Document, "Document PDF");
     }
     if b.starts_with(b"{\\rtf") {
         return d(Format::Rtf, Class::Document, "Document RTF");
     }
+    // En-tête fixe d'un .lnk : taille 0x4C puis CLSID {00021401-0000-0000-C000-000000000046}.
     if b.starts_with(&[0x4C, 0, 0, 0, 0x01, 0x14, 0x02, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46]) {
         return d(Format::Lnk, Class::Shortcut, "Raccourci Windows (.lnk)");
     }
@@ -61,6 +67,7 @@ pub fn detect(bytes: &[u8], ext: &str) -> Detected {
     if b.starts_with(&[0x1F, 0x8B]) {
         return d(Format::Gzip, Class::Archive, "Archive GZIP");
     }
+    // Descripteur de volume ISO 9660 : « CD001 » à l'offset 0x8001.
     if b.get(0x8001..0x8006) == Some(b"CD001") {
         return d(Format::Iso, Class::DiskImage, "Image disque ISO");
     }
@@ -76,10 +83,11 @@ pub fn detect(bytes: &[u8], ext: &str) -> Detected {
     if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") {
         return d(Format::Gif, Class::Image, "Image GIF");
     }
+    // Conteneurs audio/vidéo courants : RIFF (WAV/AVI), ID3 (MP3), `ftyp` (MP4/MOV), Ogg, EBML (MKV/WebM). Le format précis n'importe pas ici.
     if b.starts_with(b"RIFF") || b.starts_with(b"ID3") || b.get(4..8) == Some(b"ftyp") || b.starts_with(b"OggS") || b.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
         return d(Format::Unknown, Class::Media, "Fichier audio ou vidéo");
     }
-    // Texte : on regarde le début.
+    // Texte : on regarde le début. Critères : BOM UTF-16/UTF-8, ou majoritairement imprimable sans octets nuls, ou UTF-16 sans BOM (un octet sur deux nul).
     let head = &b[..b.len().min(4096)];
     let text_like = head.starts_with(&[0xFF, 0xFE]) || head.starts_with(&[0xFE, 0xFF]) || head.starts_with(&[0xEF, 0xBB, 0xBF]) || (!has_nul_ratio(head) && printable_ratio(head) > 0.93) || (has_nul_ratio(head) && head.len() > 2 && head.iter().skip(1).step_by(2).filter(|&&x| x == 0).count() * 2 > head.len() / 2);
     if text_like {
@@ -113,15 +121,19 @@ const HARMLESS: &[&str] = &[
     "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "jpg", "jpeg", "png", "gif", "bmp", "mp3", "mp4", "avi", "mkv", "csv", "odt", "ods", "heic", "webp", "wav", "mov", "log", "md", "json", "xml",
 ];
 
+/// Extension en minuscules, sans point, du dernier composant du chemin (séparateurs `/` et `\` acceptés) ; vide s'il n'y en a pas.
+/// Les espaces et points finaux sont ignorés, comme le fait Windows (`rapport.exe ` donne `exe`).
 pub fn extension(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or(name).trim_end_matches([' ', '.']);
     base.rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default()
 }
 
+/// Dernier composant d'un chemin, `/` ou `\`.
 fn base_name(name: &str) -> &str {
     name.rsplit(['/', '\\']).next().unwrap_or(name)
 }
 
+/// Vrai si l'extension (minuscules, sans point) figure dans la liste des types qui s'exécutent.
 pub fn is_runnable_ext(ext: &str) -> bool {
     RUNNABLE.contains(&ext)
 }

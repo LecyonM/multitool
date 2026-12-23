@@ -25,12 +25,18 @@ use super::local_networks;
 
 /// Ports essayés sur chaque machine qui ne répond pas au ping.
 const PROBE_PORTS: [u16; 8] = [80, 443, 22, 445, 139, 135, 3389, 8080];
+/// Délai d'attente d'une connexion TCP de sondage : assez court pour qu'un /24 se scanne en quelques
+/// secondes, assez long pour un réseau local ou un Wi-Fi chargé.
 const PROBE_TIMEOUT: Duration = Duration::from_millis(300);
+/// Nombre de sondages menés en parallèle (threads) pendant la phase de détection.
 const WORKERS: usize = 128;
 
+/// Utilitaire « Scanner de réseau » : détecte les machines actives d'une plage d'adresses IPv4
+/// sans droits administrateur (ping, connexions TCP, table ARP).
 pub struct NetworkScanner;
 
 impl Utility for NetworkScanner {
+    /// Fiche de l'outil dans le catalogue (catégorie « Réseau », rang 70).
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "network_scanner",
@@ -40,6 +46,8 @@ impl Utility for NetworkScanner {
         ).order(70)
     }
 
+    /// Formulaire : cible (réseau /24 local pré-rempli, bouton d'ajout des réseaux détectés),
+    /// recherche des noms (cochée) et case d'autorisation pour les adresses non privées.
     fn fields(&self) -> Vec<Field> {
         vec![
             Field::text("target", "Réseau ou adresses à scanner")
@@ -55,10 +63,14 @@ impl Utility for NetworkScanner {
         ]
     }
 
+    /// Exécution sans suivi de progression : délègue à [`Utility::run_with_progress`] avec un rappel vide.
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         self.run_with_progress(input, &|_| {})
     }
 
+    /// Action du bouton « Ajouter mes réseaux » : fusionne les réseaux IPv4 détectés dans le champ `target`
+    /// sans effacer la saisie. Un réseau qui ferait dépasser la limite de machines scannables est refusé
+    /// et signalé dans le message. Renvoie une erreur si aucune interface IPv4 n'est active ou si l'action est inconnue.
     fn field_action(&self, action: &str, input: &Input) -> Result<ActionOutcome, UtilityError> {
         if action != "add_local_networks" {
             return Err(UtilityError::NotFound(format!("action « {action} »")));
@@ -111,6 +123,9 @@ impl Utility for NetworkScanner {
         Ok(ActionOutcome { value, message })
     }
 
+    /// Scan complet : valide les cibles (et l'autorisation pour les adresses publiques), sonde chaque
+    /// adresse en parallèle, complète avec la table ARP, puis résout les noms si demandé.
+    /// La progression occupe 0–90 % pour la détection et 90–100 % pour les noms.
     fn run_with_progress(
         &self,
         input: &Input,
@@ -193,6 +208,7 @@ impl Utility for NetworkScanner {
             ("Durée".to_string(), format_duration(started.elapsed().as_secs_f64())),
         ]);
         let tcp_only = found.iter().filter(|(_, via)| via.starts_with("TCP")).count();
+        // Seules les détections « TCP » (hors ping et ARP) sont suspectes : un équipement qui répond pour tout le monde n'a pas d'entrée ARP propre.
         let suspicious = looks_like_a_catch_all(total, tcp_only);
         output = if found.is_empty() {
             output.with_text("Aucune machine n'a répondu. Vérifiez l'adresse du réseau et votre connexion ; une machine protégée par un pare-feu strict peut rester invisible.")
@@ -233,6 +249,8 @@ fn looks_like_a_catch_all(total: usize, tcp_only: usize) -> bool {
     total >= 16 && tcp_only * 10 >= total * 9
 }
 
+/// Mémorise que la commande `ping` n'existe pas sur cette machine, pour ne pas retenter
+/// un lancement voué à l'échec pour chacune des adresses.
 static PING_MISSING: AtomicBool = AtomicBool::new(false);
 
 /// Utilise la commande `ping` du système (pas besoin de droits spéciaux).
@@ -242,10 +260,13 @@ fn ping(ip: Ipv4Addr) -> bool {
     }
     let mut command = multitool_core::hidden_command("ping");
     if cfg!(windows) {
+        // Windows : -w est en millisecondes.
         command.args(["-n", "1", "-w", "800"]);
     } else if cfg!(target_os = "macos") {
+        // macOS : -W est en millisecondes (contrairement à Linux).
         command.args(["-c", "1", "-W", "800"]);
     } else {
+        // Linux : -W est en secondes.
         command.args(["-c", "1", "-W", "1"]);
     }
     command.arg(ip.to_string());
@@ -264,6 +285,8 @@ fn ping(ip: Ipv4Addr) -> bool {
     }
 }
 
+/// Nom de machine d'une adresse par résolution inverse (DNS, mDNS/NetBIOS selon le système) ;
+/// `None` si elle échoue ou ne renvoie que l'adresse elle-même.
 fn reverse_name(ip: Ipv4Addr) -> Option<String> {
     let name = dns_lookup::lookup_addr(&IpAddr::V4(ip)).ok()?;
     (name != ip.to_string() && !name.is_empty()).then_some(name)
@@ -272,6 +295,8 @@ fn reverse_name(ip: Ipv4Addr) -> Option<String> {
 /// Réseau /24 de cette machine (sans envoyer de paquet), ou un exemple courant.
 fn guess_local_network() -> String {
     let local = UdpSocket::bind("0.0.0.0:0").ok().and_then(|socket| {
+        // « Connecter » une socket UDP n'envoie rien : cela fait seulement choisir l'interface de sortie
+        // par le système (192.0.2.1 est une adresse de documentation, jamais routée).
         socket.connect("192.0.2.1:9").ok()?;
         socket.local_addr().ok()
     });

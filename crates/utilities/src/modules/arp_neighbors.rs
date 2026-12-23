@@ -11,10 +11,12 @@ use super::mac_vendor::{address_kind, normalize, origin, vendor_of};
 use super::network_diagnostics::connection_info::default_gateway;
 use super::network_tools::arp::read_arp_table;
 
+/// Enregistre l'utilitaire « Voisins réseau » dans le registre.
 pub fn register(registry: &mut multitool_core::Registry) {
     registry.register(Box::new(ArpNeighbors));
 }
 
+/// Utilitaire sans état : chaque exécution relit la table ARP du système.
 pub struct ArpNeighbors;
 
 impl Utility for ArpNeighbors {
@@ -37,11 +39,17 @@ impl Utility for ArpNeighbors {
     }
 }
 
+/// Transforme la table ARP brute (couples IP / MAC) en résultat : tableau trié par adresse IP, avec fabricant, remarques
+/// (passerelle, MAC partagée, adresse aléatoire, multicast) et origine probable, plus un récapitulatif chiffré.
+/// `flag_random` active le repérage des adresses administrées localement ; une table vide donne un texte d'aide.
+/// Fonction pure (hors recherche de la passerelle), donc testable sans réseau.
 pub fn analyze(entries: Vec<(Ipv4Addr, String)>, flag_random: bool) -> Output {
+    // BTreeMap : tri numérique des adresses IP et, en cas de doublon d'IP, la dernière entrée l'emporte.
     let sorted: BTreeMap<Ipv4Addr, String> = entries.into_iter().collect();
     if sorted.is_empty() {
         return Output::text("La table ARP est vide : aucune machine voisine n'a été contactée récemment. Lancez le « Scanner de réseau » sur votre réseau, puis relancez cet outil.");
     }
+    // Regroupement par MAC (en minuscules) pour détecter une même MAC derrière plusieurs IP.
     let mut by_mac: BTreeMap<String, Vec<Ipv4Addr>> = BTreeMap::new();
     for (ip, mac) in &sorted {
         by_mac.entry(mac.to_lowercase()).or_default().push(*ip);
@@ -62,6 +70,8 @@ pub fn analyze(entries: Vec<(Ipv4Addr, String)>, flag_random: bool) -> Output {
             notes.insert(0, "Passerelle (votre box ou routeur)".into());
         }
         if let Some(b) = &bytes {
+            // Premier octet de la MAC : bit 1 (0x02) = adresse administrée localement (aléatoire ou virtuelle),
+            // bit 0 (0x01) = adresse de groupe (multicast / broadcast), à ne pas confondre avec une MAC aléatoire.
             if flag_random && b[0] & 2 != 0 && b[0] & 1 == 0 {
                 random += 1;
                 notes.push("Adresse aléatoire ou virtuelle".into());

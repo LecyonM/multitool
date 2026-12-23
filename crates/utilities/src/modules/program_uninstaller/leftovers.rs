@@ -11,6 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use super::program::{core_name, normalize, Program};
 use super::system::{System, SOFTWARE_ROOTS, UNINSTALL_ROOTS};
 
+/// Nature d'un reste trouvé : détermine le mode de suppression (dossier, fichier ou clé de registre).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Folder,
@@ -28,6 +29,7 @@ impl Kind {
     }
 }
 
+/// Degré de certitude qu'un élément appartient bien au programme ; pilote la case cochée ou non par défaut.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Confidence {
     /// Nom identique, dossier d'installation ou entrée de désinstallation : coché d'office.
@@ -36,11 +38,13 @@ pub enum Confidence {
     Medium,
 }
 
+/// Un reste détecté par [`scan`], tel que proposé puis, au besoin, supprimé par [`delete`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Leftover {
     pub kind: Kind,
     /// Chemin de fichier ou de clé de registre.
     pub location: String,
+    /// Taille en octets (toujours 0 pour une clé de registre).
     pub size: u64,
     pub confidence: Confidence,
 }
@@ -64,6 +68,7 @@ const GENERIC: &[&str] = &[
     "lenovo", "asus", "msi", "samsung", "sony", "valve", "epic", "unity", "python", "node", "nodejs",
 ];
 
+/// Formes normalisées du nom du programme (complet, « cœur » sans version ni architecture, éditeur) servant à reconnaître ses restes.
 struct Matcher {
     full: String,
     core: String,
@@ -71,6 +76,7 @@ struct Matcher {
 }
 
 impl Matcher {
+    /// Prépare les trois formes normalisées à partir de la fiche du programme.
     fn new(program: &Program) -> Self {
         Self {
             full: normalize(&program.name),
@@ -84,6 +90,8 @@ impl Matcher {
         self.core.chars().count() >= 3
     }
 
+    /// Compare un nom de dossier, fichier ou clé au programme : `High` si identique, `Medium` si voisin, `None` sinon
+    /// (nom trop court, générique ou égal à l'éditeur).
     fn matches(&self, candidate: &str) -> Option<Confidence> {
         let stem = Path::new(candidate)
             .file_stem()
@@ -101,6 +109,8 @@ impl Matcher {
         if GENERIC.contains(&c.as_str()) || (!self.publisher.is_empty() && c == self.publisher) {
             return None;
         }
+        // Correspondance floue : le nom cœur doit faire ≥ 4 octets ; dans le sens inverse (candidat contenu dans le nom cœur)
+        // le candidat doit en faire ≥ 5, pour éviter qu'un mot court ne soit pris pour un fragment du programme.
         if self.core.len() >= 4 && (c.contains(&self.core) || (c.len() >= 5 && self.core.contains(&c))) {
             return Some(Confidence::Medium);
         }
@@ -121,6 +131,7 @@ fn size_of(path: &Path) -> u64 {
             if let Ok(entries) = fs::read_dir(&current) {
                 for entry in entries.flatten() {
                     visited += 1;
+                    // Plafond de 200 000 entrées pour ne pas bloquer l'interface sur un arbre gigantesque : la taille est alors partielle.
                     if visited > 200_000 {
                         return total;
                     }
@@ -134,6 +145,7 @@ fn size_of(path: &Path) -> u64 {
     total
 }
 
+/// Vrai si `path` est strictement sous `parent` (comparaison par composants ; `parent` lui-même est exclu).
 fn is_inside(path: &Path, parent: &Path) -> bool {
     path != parent && path.starts_with(parent)
 }
@@ -188,6 +200,7 @@ pub fn scan(system: &dyn System, program: &Program) -> Vec<Leftover> {
     dedupe(found)
 }
 
+/// Construit un [`Leftover`] fichier ou dossier (d'après les métadonnées, sans suivre les liens) avec sa taille.
 fn file_leftover(path: &Path, confidence: Confidence) -> Leftover {
     let is_dir = fs::symlink_metadata(path).map(|m| m.is_dir()).unwrap_or(false);
     Leftover {
@@ -198,6 +211,7 @@ fn file_leftover(path: &Path, confidence: Confidence) -> Leftover {
     }
 }
 
+/// Construit un [`Leftover`] de registre ; la taille n'est pas mesurable, elle vaut 0.
 fn registry_leftover(path: &str, confidence: Confidence) -> Leftover {
     Leftover {
         kind: Kind::RegistryKey,
@@ -258,6 +272,7 @@ pub fn path_is_deletable(path: &Path, program: &Program, roots: &[PathBuf]) -> b
     if !program.install_location.is_empty() && path == install {
         return safe_install_dir(path, roots);
     }
+    // Hors dossier d'installation : seulement un enfant direct d'une racine fouillée, jamais plus profond ni la racine elle-même.
     roots.iter().any(|root| is_inside(path, root) && path.parent() == Some(root.as_path()))
 }
 
@@ -278,16 +293,20 @@ pub fn registry_key_is_deletable(path: &str) -> bool {
     if !under_software {
         return false;
     }
+    // Premier composant après `HKxx\SOFTWARE` (en ignorant `WOW6432Node`) : il désigne l'éditeur ou le produit visé.
     let first_after_software = lower
         .split('\\')
         .skip(2)
         .find(|part| *part != "wow6432node")
         .unwrap_or("");
+    // Refus des zones système (Microsoft, Classes, Policies…), sauf une entrée individuelle sous `…\Uninstall\`.
     !matches!(first_after_software, "" | "microsoft" | "classes" | "policies" | "clients" | "registeredapplications")
         || lower.contains("\\uninstall\\")
 }
 
+/// Bilan d'une suppression : ce qui a été effacé, ce qui a été refusé ou a échoué, et où est la sauvegarde.
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// Éléments supprimés, avec la taille libérée (octets).
 pub struct DeleteReport {
     pub deleted: Vec<(Leftover, u64)>,
     /// Éléments non traités avec la raison.
@@ -371,6 +390,8 @@ pub fn delete(system: &dyn System, program: &Program, keys: &[String]) -> Delete
     report
 }
 
+/// Supprime un dossier récursivement ; un lien symbolique ou une jonction est retiré sans toucher à sa cible.
+/// Renvoie un message d'erreur lisible en cas d'échec.
 fn remove_dir(path: &Path) -> Result<(), String> {
     // Un lien symbolique ou une jonction est supprimé lui-même, sans suivre sa cible.
     let meta = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
@@ -387,6 +408,7 @@ fn remove_dir(path: &Path) -> Result<(), String> {
     })
 }
 
+/// Rend un texte utilisable comme nom de fichier : tout caractère hors lettres, chiffres, espace et tiret devient `_` ; 80 caractères au plus.
 fn sanitize(text: &str) -> String {
     let cleaned: String = text
         .chars()
@@ -395,6 +417,7 @@ fn sanitize(text: &str) -> String {
     cleaned.chars().take(80).collect::<String>().trim().to_string()
 }
 
+/// Horodatage UTC « AAAA-MM-JJ HHhMMmSS » pour nommer le dossier de sauvegarde (sans `:`, interdit dans les noms Windows).
 fn timestamp() -> String {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

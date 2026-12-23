@@ -15,10 +15,14 @@ use winreg::{RegKey, RegValue};
 
 use super::{Backend, Entry};
 
+/// Implémentation Windows de `Backend` : lit et écrit l'état de démarrage via le registre et les dossiers Démarrage.
 pub struct WindowsStartup;
 
+/// Clé `Run` (64 bits), commune à HKCU et HKLM.
 const RUN: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+/// Clé `Run` des programmes 32 bits sur un Windows 64 bits (redirection `WOW6432Node`).
 const RUN32: &str = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run";
+/// Racine des clés `StartupApproved`, où Windows mémorise l'état actif/désactivé de chaque entrée.
 const APPROVED: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
 
 /// Une source d'entrées de démarrage.
@@ -34,6 +38,7 @@ struct Source {
     label: &'static str,
 }
 
+/// Les cinq emplacements d'où Windows lance des programmes au démarrage.
 const SOURCES: [Source; 5] = [
     Source { tag: "hkcu|run", local_machine: false, run_key: RUN, approved: "Run", label: "Registre (utilisateur)" },
     Source { tag: "hklm|run", local_machine: true, run_key: RUN, approved: "Run", label: "Registre (tous les utilisateurs)" },
@@ -42,10 +47,12 @@ const SOURCES: [Source; 5] = [
     Source { tag: "hklm|folder", local_machine: true, run_key: "", approved: "StartupFolder", label: "Dossier Démarrage (tous)" },
 ];
 
+/// Ruche du registre : `HKEY_LOCAL_MACHINE` (tous les utilisateurs) ou `HKEY_CURRENT_USER`.
 fn hive(local_machine: bool) -> RegKey {
     RegKey::predef(if local_machine { HKEY_LOCAL_MACHINE } else { HKEY_CURRENT_USER })
 }
 
+/// Dossier Démarrage (`ProgramData` ou `APPDATA`) ; `None` si la variable d'environnement est absente.
 fn folder(local_machine: bool) -> Option<PathBuf> {
     let base = env::var_os(if local_machine { "ProgramData" } else { "APPDATA" })?;
     Some(PathBuf::from(base).join(r"Microsoft\Windows\Start Menu\Programs\Startup"))
@@ -61,6 +68,7 @@ fn is_enabled(source: Source, name: &str) -> bool {
     }
 }
 
+/// Date actuelle au format FILETIME de Windows, inscrite dans `StartupApproved` lors d'une désactivation.
 fn filetime_now() -> u64 {
     // 100 ns depuis 1601 : 11 644 473 600 s d'écart avec 1970.
     let since_1970 = std::time::SystemTime::now()
@@ -69,6 +77,8 @@ fn filetime_now() -> u64 {
     since_1970 + 11_644_473_600 * 10_000_000
 }
 
+/// Écrit la valeur binaire `StartupApproved` de 12 octets : premier octet 2 (actif) ou 3 (désactivé, suivi de la date).
+/// Crée la clé au besoin ; l'écriture en HKLM exige les droits administrateur (erreur traduite par `describe`).
 fn write_state(source: Source, name: &str, enabled: bool) -> Result<(), String> {
     let (key, _) = hive(source.local_machine)
         .create_subkey_with_flags(format!(r"{APPROVED}\{}", source.approved), KEY_SET_VALUE | KEY_READ)
@@ -84,6 +94,7 @@ fn write_state(source: Source, name: &str, enabled: bool) -> Result<(), String> 
         .map_err(describe)
 }
 
+/// Convertit une erreur d'E/S en message français ; `PermissionDenied` devient une invitation à relancer en administrateur.
 fn describe(error: std::io::Error) -> String {
     if error.kind() == std::io::ErrorKind::PermissionDenied {
         "droits administrateur requis (relancez Multitool en tant qu'administrateur)".into()
@@ -93,6 +104,8 @@ fn describe(error: std::io::Error) -> String {
 }
 
 impl Backend for WindowsStartup {
+    /// Énumère les entrées des cinq sources ; une clé ou un dossier illisible est ignoré, `desktop.ini` aussi.
+    /// L'identifiant produit (`ruche|type|nom`) est relu par `set_enabled`.
     fn entries(&self) -> Vec<Entry> {
         let mut entries = Vec::new();
         for source in SOURCES.iter() {
@@ -130,6 +143,8 @@ impl Backend for WindowsStartup {
         entries
     }
 
+    /// Active ou désactive une entrée d'après son identifiant `ruche|type|nom` (le nom peut contenir `|`, d'où `splitn(3)`).
+    /// Erreur si l'identifiant ou l'origine est inconnu, ou si les droits manquent.
     fn set_enabled(&self, id: &str, enabled: bool) -> Result<(), String> {
         let mut parts = id.splitn(3, '|');
         let tag = format!("{}|{}", parts.next().unwrap_or(""), parts.next().unwrap_or(""));

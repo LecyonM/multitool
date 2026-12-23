@@ -14,8 +14,10 @@ use winreg::RegKey;
 
 use super::{RegistryApi, System};
 
+/// Drapeau Windows `CREATE_NO_WINDOW` : évite qu'une console noire clignote quand on lance `reg.exe` ou `cmd`.
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+/// Implémentation de [`System`] sur le vrai Windows (registre, variables d'environnement, `cmd`).
 pub struct WindowsSystem;
 
 /// `HKLM\SOFTWARE\X` → (ruche, `SOFTWARE\X`).
@@ -29,9 +31,11 @@ fn split_hive(path: &str) -> Option<(RegKey, &str)> {
     Some((RegKey::predef(root), rest))
 }
 
+/// Accès au registre Windows via `winreg`. Toutes les lectures sont faites en vue 64 bits.
 struct WindowsRegistry;
 
 impl RegistryApi for WindowsRegistry {
+    /// Noms des sous-clés de `path` ; liste vide si la clé n'existe pas, est illisible ou si la ruche n'est pas gérée.
     fn subkeys(&self, path: &str) -> Vec<String> {
         let Some((root, sub)) = split_hive(path) else {
             return Vec::new();
@@ -42,6 +46,8 @@ impl RegistryApi for WindowsRegistry {
         }
     }
 
+    /// Valeurs de la clé sous forme de texte : les chaînes telles quelles, les entiers 32 bits convertis ;
+    /// les autres types (binaire, multi-chaîne…) sont ignorés. Vide si la clé est inaccessible.
     fn values(&self, path: &str) -> BTreeMap<String, String> {
         let mut result = BTreeMap::new();
         let Some((root, sub)) = split_hive(path) else {
@@ -65,11 +71,14 @@ impl RegistryApi for WindowsRegistry {
         result
     }
 
+    /// Vrai si la clé peut être ouverte en lecture.
     fn exists(&self, path: &str) -> bool {
         split_hive(path)
             .is_some_and(|(root, sub)| root.open_subkey_with_flags(sub, KEY_READ | KEY_WOW64_64KEY).is_ok())
     }
 
+    /// Supprime la clé et tout son contenu. Refuse une clé directement sous la ruche (pas de `\`) par sécurité ;
+    /// les erreurs sont traduites en français par [`describe`].
     fn delete_tree(&self, path: &str) -> Result<(), String> {
         let (root, sub) = split_hive(path).ok_or("chemin de registre non pris en charge")?;
         let (parent, leaf) = sub.rsplit_once('\\').ok_or("clé trop proche de la racine")?;
@@ -79,6 +88,8 @@ impl RegistryApi for WindowsRegistry {
         parent_key.delete_subkey_all(leaf).map_err(describe)
     }
 
+    /// Sauvegarde la clé dans un fichier `.reg` via `reg export` (écrase le fichier existant grâce à `/y`).
+    /// En cas d'échec, renvoie le message d'erreur de `reg.exe`.
     fn export(&self, path: &str, file: &Path) -> Result<(), String> {
         let output = Command::new("reg")
             .arg("export")
@@ -96,6 +107,7 @@ impl RegistryApi for WindowsRegistry {
     }
 }
 
+/// Message français pour une erreur d'entrée/sortie du registre ; l'accès refusé suggère l'élévation en administrateur.
 fn describe(error: std::io::Error) -> String {
     if error.kind() == ErrorKind::PermissionDenied {
         "accès refusé (relancez Multitool en tant qu'administrateur pour supprimer cette clé)".into()
@@ -105,10 +117,13 @@ fn describe(error: std::io::Error) -> String {
 }
 
 impl System for WindowsSystem {
+    /// Le registre réel de Windows.
     fn registry(&self) -> &dyn RegistryApi {
         &WindowsRegistry
     }
 
+    /// Dossiers où chercher les restes d'un programme : dossiers de programmes et de données, `Temp`, menus Démarrer
+    /// et bureaux. Seuls les dossiers existants sont gardés, sans doublon, dans l'ordre d'ajout.
     fn file_roots(&self) -> Vec<PathBuf> {
         let var = |name: &str| env::var_os(name).map(PathBuf::from);
         let mut roots: Vec<PathBuf> = Vec::new();
@@ -137,6 +152,8 @@ impl System for WindowsSystem {
         roots
     }
 
+    /// Dossier des sauvegardes `.reg` : `%LOCALAPPDATA%\Multitool\Sauvegardes du registre`, ou le dossier temporaire
+    /// si `LOCALAPPDATA` n'est pas défini.
     fn backup_dir(&self) -> PathBuf {
         env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
@@ -145,6 +162,8 @@ impl System for WindowsSystem {
             .join("Sauvegardes du registre")
     }
 
+    /// Lance la commande de désinstallation et attend sa fin. Un code de sortie non nul n'est pas une erreur
+    /// (l'utilisateur peut avoir annulé) : il est décrit dans le `Ok`. `Err` seulement si `cmd` ne démarre pas.
     fn run_uninstaller(&self, command: &str) -> Result<String, String> {
         // Un paquet MSI s'enregistre avec « /I » (modifier) : « /X » est la vraie désinstallation.
         let command = if command.to_ascii_lowercase().contains("msiexec") {

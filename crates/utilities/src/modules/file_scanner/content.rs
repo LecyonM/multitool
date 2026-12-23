@@ -7,6 +7,8 @@ use super::model::{snippet, Class, Finding, Format, Level};
 /// Texte lisible d'un fichier (UTF-8, UTF-16 avec ou sans marque d'ordre, sinon latin-1), 8 Mo au plus.
 pub fn text_view(bytes: &[u8]) -> Option<String> {
     let b = &bytes[..bytes.len().min(8 * 1024 * 1024)];
+    // UTF-16 LE sans marque d'ordre : plus d'un tiers des octets de rang impair sont nuls (texte latin) et le premier ne l'est pas
+    // (sinon ce serait du UTF-16 BE).
     if b.starts_with(&[0xFF, 0xFE]) || (b.len() > 8 && b.iter().skip(1).step_by(2).filter(|&&x| x == 0).count() * 3 > b.len() / 2 && b[0] != 0) {
         let units: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
         return Some(String::from_utf16_lossy(&units).trim_start_matches('\u{feff}').to_string());
@@ -16,16 +18,19 @@ pub fn text_view(bytes: &[u8]) -> Option<String> {
         return Some(String::from_utf16_lossy(&units).trim_start_matches('\u{feff}').to_string());
     }
     let head = &b[..b.len().min(4096)];
+    // Plus de 2 % d'octets nuls dans les 4 premiers Kio : fichier binaire, pas du texte.
     if head.iter().filter(|&&x| x == 0).count() * 50 > head.len().max(1) {
         return None;
     }
     Some(String::from_utf8_lossy(b).trim_start_matches('\u{feff}').to_string())
 }
 
+/// Nombre d'occurrences (non chevauchantes) de `needle` dans `hay`.
 fn count(hay: &str, needle: &str) -> usize {
     hay.matches(needle).count()
 }
 
+/// Position de la première occurrence parmi plusieurs motifs (la plus proche du début) ; `None` si aucun n'est présent.
 fn any(hay: &str, needles: &[&str]) -> Option<usize> {
     needles.iter().filter_map(|n| hay.find(n)).min()
 }
@@ -43,6 +48,8 @@ fn around(hay: &str, pos: usize) -> String {
     snippet(&hay[start..end])
 }
 
+/// Règle de détection : un seul des `needles` (comparés au texte en minuscules) suffit à produire un constat de gravité `level`
+/// avec son explication (`detail`) et son conseil (`advice`).
 struct Rule {
     needles: &'static [&'static str],
     level: Level,
@@ -51,8 +58,11 @@ struct Rule {
     advice: &'static str,
 }
 
+/// Conseil par défaut pour un script suspect.
 const ADVICE_SCRIPT: &str = "Ne l'exécutez pas. Ouvrez-le dans un éditeur de texte pour le lire, ou analysez-le dans une machine virtuelle.";
 
+/// Motifs de scripts malveillants (PowerShell, batch, VBS/JS, shell, Python). Comparés au texte passé en minuscules :
+/// les motifs doivent donc être écrits en minuscules.
 const SCRIPT_RULES: &[Rule] = &[
     Rule { needles: &["-encodedcommand", " -enc ", " -ec ", "-e jab", "-enc jab"], level: Level::High, title: "PowerShell : commande encodée", detail: "La commande est cachée en Base64 pour échapper à la lecture et aux antivirus ; les scripts honnêtes n'en ont presque jamais besoin.", advice: ADVICE_SCRIPT },
     Rule { needles: &["frombase64string("], level: Level::Medium, title: "Décodage Base64 dans le script", detail: "Le script décode des données cachées avant de les utiliser : fréquent dans les chargeurs de logiciels malveillants.", advice: ADVICE_SCRIPT },
@@ -79,6 +89,7 @@ const SCRIPT_RULES: &[Rule] = &[
     Rule { needles: &["eval(function(p,a,c,k,e", "eval(unescape(", "document.write(unescape(", "eval(atob(", "new function(atob(", "string.fromcharcode(", "wscript.echo(unescape"], level: Level::Medium, title: "JavaScript obfusqué", detail: "Code volontairement illisible (empaqueté, encodé en %xx ou construit caractère par caractère).", advice: "Ne l'ouvrez pas dans un navigateur ni avec Windows Script Host." },
 ];
 
+/// Motifs de web shells (PHP, ASP, JSP) ; même convention de minuscules que `SCRIPT_RULES`.
 const WEBSHELL_RULES: &[Rule] = &[
     Rule { needles: &["eval($_post", "eval($_get", "eval($_request", "eval($_cookie", "eval(stripslashes($_", "eval(base64_decode($_", "assert($_post", "assert($_get", "assert($_request", "eval(gzinflate(base64_decode", "eval(str_rot13(", "eval(gzuncompress(base64_decode"], level: Level::Critical, title: "Web shell PHP (exécution de code reçu)", detail: "Le fichier exécute du code envoyé par une requête web : il donne à son auteur le contrôle du serveur.", advice: "Ne le déposez sur aucun serveur. S'il est déjà en ligne, retirez-le et analysez le serveur." },
     Rule { needles: &["system($_", "shell_exec($_", "passthru($_", "exec($_", "popen($_", "proc_open($_", "`$_get", "`$_post"], level: Level::Critical, title: "Web shell PHP (commande système)", detail: "Le fichier lance une commande système choisie par le visiteur.", advice: "Ne le déposez sur aucun serveur." },
@@ -90,10 +101,12 @@ const WEBSHELL_RULES: &[Rule] = &[
 /// Injections SQL et instructions SQL dangereuses.
 struct SqlPattern {
     needles: &'static [&'static str],
+    /// Vrai : constat de gravité Élevée ; faux : Moyenne.
     dangerous: bool,
     label: &'static str,
 }
 
+/// Familles de motifs d'injection SQL, recherchés dans le texte en minuscules.
 const SQL_PATTERNS: &[SqlPattern] = &[
     SqlPattern { needles: &["' or '1'='1", "' or 1=1", "\" or \"\"=\"", "' or 'a'='a", "') or ('1'='1", "or 1=1--", "or 1=1 --", "' or ''='", "admin'--", "admin' --", "' or true--"], dangerous: false, label: "contournement d'authentification (' OR 1=1)" },
     SqlPattern { needles: &["union select", "union all select", "union%20select", "union/**/select"], dangerous: false, label: "UNION SELECT (lecture d'autres tables)" },
@@ -105,6 +118,7 @@ const SQL_PATTERNS: &[SqlPattern] = &[
     SqlPattern { needles: &["extractvalue(", "updatexml(", "convert(int,", "cast(@@version", "@@version", "version()--", "group_concat("], dangerous: false, label: "extraction d'informations par message d'erreur" },
 ];
 
+/// Instructions sensibles d'un script SQL : (motifs, gravité, description reprise dans le message).
 const SQL_DUMP_RULES: &[(&[&str], Level, &str)] = &[
     (&["drop database", "drop schema"], Level::Medium, "supprime une base entière"),
     (&["drop table"], Level::Low, "supprime des tables"),
@@ -113,6 +127,8 @@ const SQL_DUMP_RULES: &[(&[&str], Level, &str)] = &[
     (&["load_extension", "create extension", "install plugin", "install component"], Level::Medium, "charge du code externe dans la base"),
 ];
 
+/// Constats SQL à partir du texte en minuscules : un par famille d'injection trouvée, un constat de synthèse dès 3 familles,
+/// et, pour un script SQL (extension `sql`, `create table` ou `insert into`), les instructions de `SQL_DUMP_RULES`.
 fn sql_findings(lower: &str, ext: &str) -> Vec<Finding> {
     let mut out = Vec::new();
     let mut hits: Vec<(&SqlPattern, usize, String)> = Vec::new();
@@ -159,6 +175,8 @@ fn csv_findings(text: &str, ext: &str) -> Vec<Finding> {
         for cell in line.split([',', ';', '\t']) {
             let c = cell.trim().trim_matches('"');
             let low = c.to_lowercase();
+            // Une formule commence par `=`, `+`, `-` ou `@` ; les simples nombres négatifs ou signés sont écartés ensuite, car seuls
+            // les motifs DDE ou réseau ci-dessous sont retenus.
             if !(c.starts_with('=') || c.starts_with('+') || c.starts_with('-') || c.starts_with('@')) {
                 continue;
             }
@@ -187,6 +205,8 @@ fn csv_findings(text: &str, ext: &str) -> Vec<Finding> {
     out
 }
 
+/// Constats pour une page HTML/SVG/XML/HTA (texte en minuscules) : JavaScript actif, accès aux cookies ou au réseau,
+/// iframe invisible, entité externe XXE, application HTA.
 fn html_findings(lower: &str, ext: &str) -> Vec<Finding> {
     let mut out = Vec::new();
     if lower.contains("<script") || lower.contains("javascript:") || lower.contains("onerror=") || lower.contains("onload=") {
@@ -210,12 +230,15 @@ fn html_findings(lower: &str, ext: &str) -> Vec<Finding> {
     out
 }
 
+/// Détecte l'obfuscation : bloc contigu de ≥ 400 caractères Base64/hexadécimaux, ligne de plus de 5000 caractères,
+/// ou texte reconstruit à partir de codes (`Chr`, `\x`, `fromCharCode`).
 fn obfuscation_findings(text: &str, lower: &str) -> Vec<Finding> {
     let mut out = Vec::new();
     let longest = text.lines().map(|l| l.len()).max().unwrap_or(0);
     let mut blob = 0usize;
     let mut run = 0usize;
     for c in text.bytes() {
+        // Alphabet Base64 (avec `+`, `/` et `=`) : une longue suite sans espace évoque une charge utile encodée.
         if c.is_ascii_alphanumeric() || c == b'+' || c == b'/' || c == b'=' {
             run += 1;
             blob = blob.max(run);
@@ -252,6 +275,7 @@ pub fn analyze_text(bytes: &[u8], ext: &str, class: Class, format: Format) -> Ve
         }
         // Les motifs de script sur du texte simple sont très fréquents dans la documentation : on est plus prudent.
         let level = if !scripty && class == Class::Text && rule.level < Level::Medium { Level::Low } else { rule.level };
+        // Mémorise si le script télécharge et exécute, pour le constat de synthèse « Télécharge puis exécute » plus bas.
         if rule.title.starts_with("Téléchargement") || rule.title.starts_with("Téléchargement et") {
             download = true;
         }
@@ -275,6 +299,7 @@ pub fn analyze_text(bytes: &[u8], ext: &str, class: Class, format: Format) -> Ve
     out
 }
 
+/// Nombre d'occurrences d'une séquence d'octets (fenêtre glissante : les chevauchements sont comptés).
 fn contains(bytes: &[u8], needle: &[u8]) -> usize {
     if needle.is_empty() || bytes.len() < needle.len() {
         return 0;
@@ -282,15 +307,19 @@ fn contains(bytes: &[u8], needle: &[u8]) -> usize {
     bytes.windows(needle.len()).filter(|w| *w == needle).count()
 }
 
+/// Encode en UTF-16 petit-boutien, forme sous laquelle les documents Office stockent souvent leurs chaînes.
 fn wide(s: &str) -> Vec<u8> {
     s.encode_utf16().flat_map(|c| c.to_le_bytes()).collect()
 }
 
+/// Vrai si le texte figure dans les octets, en ASCII/UTF-8 ou en UTF-16 petit-boutien.
 fn seen(bytes: &[u8], s: &str) -> bool {
     contains(bytes, s.as_bytes()) > 0 || contains(bytes, &wide(s)) > 0
 }
 
+/// Noms de procédures VBA exécutées automatiquement à l'ouverture ou à la fermeture du document.
 const MACRO_AUTO: &[&str] = &["AutoOpen", "Auto_Open", "AutoExec", "AutoClose", "Document_Open", "Workbook_Open", "Document_Close", "Workbook_BeforeClose"];
+/// Fonctions et objets VBA qui permettent de lancer des programmes, télécharger ou manipuler la mémoire.
 const MACRO_DANGER: &[&str] = &["Shell", "CreateObject", "WScript.Shell", "powershell", "cmd.exe", "URLDownloadToFile", "XMLHTTP", "ADODB.Stream", "Environ", "GetObject", "Win32_Process", "MSXML2", "SendKeys", "CallByName", "VirtualAlloc", "RtlMoveMemory"];
 
 /// Macros VBA : présence, exécution automatique à l'ouverture, appels dangereux. Fonctionne sur le contenu brut d'un
@@ -315,6 +344,8 @@ pub fn macro_findings(bytes: &[u8], what: &str) -> Vec<Finding> {
     out
 }
 
+/// Analyse un document Office ancien (OLE) ou un MSI : macros, Éditeur d'équations, objet « Package » exécutable, appels système.
+/// `ext` est l'extension en minuscules.
 pub fn analyze_ole(bytes: &[u8], ext: &str) -> Vec<Finding> {
     let mut out = macro_findings(bytes, "Document Office");
     if seen(bytes, "Equation.3") || seen(bytes, "Microsoft Equation") || seen(bytes, "EQNEDT32") {
@@ -332,6 +363,7 @@ pub fn analyze_ole(bytes: &[u8], ext: &str) -> Vec<Finding> {
     out
 }
 
+/// Analyse un RTF (16 Mio lus au plus) : objets OLE embarqués (`\objdata`) et chargement d'objet distant.
 pub fn analyze_rtf(bytes: &[u8]) -> Vec<Finding> {
     let lower = String::from_utf8_lossy(&bytes[..bytes.len().min(16 * 1024 * 1024)]).to_lowercase();
     let mut out = Vec::new();
@@ -351,6 +383,8 @@ pub fn analyze_rtf(bytes: &[u8]) -> Vec<Finding> {
     out
 }
 
+/// Analyse un PDF (32 Mio lus au plus) en comptant ses marqueurs d'actions (`/Launch`, `/JavaScript`, `/OpenAction`, fichiers joints…)
+/// sans l'interpréter : le contenu des flux compressés reste invisible.
 pub fn analyze_pdf(bytes: &[u8]) -> Vec<Finding> {
     let b = &bytes[..bytes.len().min(32 * 1024 * 1024)];
     let n = |k: &str| contains(b, k.as_bytes());
@@ -360,6 +394,7 @@ pub fn analyze_pdf(bytes: &[u8]) -> Vec<Finding> {
     let launch = n("/Launch");
     let embedded = n("/EmbeddedFile");
     let rich = n("/RichMedia") + n("/XFA");
+    // `/J#61vaScript` : une lettre d'un nom PDF écrite en hexadécimal (`/X#`) sert à masquer les mots-clés aux analyseurs.
     let obfuscated_names = b.windows(3).filter(|w| w[0] == b'/' && w[2] == b'#').count();
     if launch > 0 {
         out.push(Finding::new(Level::Critical, "PDF : action « Lancer un programme »", format!("{launch} action(s) /Launch : le PDF peut demander d'exécuter un programme ou une commande."), "N'ouvrez pas ce PDF. Utilisez un lecteur qui bloque ces actions, ou supprimez-le."));
@@ -390,6 +425,7 @@ pub fn analyze_pdf(bytes: &[u8]) -> Vec<Finding> {
 pub fn analyze_lnk(bytes: &[u8]) -> Vec<Finding> {
     let mut hay: Vec<u8> = bytes.to_vec();
     hay.extend_from_slice(&[0, 0]);
+    // Les chaînes d'un .lnk sont en ASCII ou en UTF-16 : on teste l'ASCII et les deux alignements UTF-16 (décalage de 0 ou 1 octet).
     let lower_ascii = String::from_utf8_lossy(&bytes.iter().map(|b| b.to_ascii_lowercase()).collect::<Vec<u8>>()).into_owned();
     let units: Vec<u16> = bytes.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
     let lower_wide = String::from_utf16_lossy(&units).to_lowercase();

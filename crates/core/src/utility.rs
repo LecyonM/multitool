@@ -22,7 +22,9 @@ use crate::LiveSession;
 pub struct UtilityInfo {
     /// Identifiant unique et stable (ex. `video_downloader`).
     pub id: String,
+    /// Nom affiché dans la barre latérale et en titre de l'outil.
     pub name: String,
+    /// Phrase courte qui explique à quoi sert l'outil.
     pub description: String,
     /// Sert à regrouper les utilitaires dans la barre latérale.
     pub category: String,
@@ -36,6 +38,7 @@ pub struct UtilityInfo {
     pub order: u16,
 }
 
+/// Valeur de `order` quand l'utilitaire n'en précise pas (et pour les anciennes données sérialisées sans ce champ).
 fn default_order() -> u16 {
     500
 }
@@ -53,6 +56,7 @@ impl UtilityInfo {
         self
     }
 
+    /// Crée les informations d'un utilitaire « classique » (non live, `order` par défaut).
     pub fn new(id: &str, name: &str, description: &str, category: &str) -> Self {
         Self {
             id: id.into(),
@@ -65,9 +69,12 @@ impl UtilityInfo {
     }
 }
 
+/// Une entrée d'une liste déroulante.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SelectOption {
+    /// Valeur transmise à l'utilitaire quand l'entrée est choisie.
     pub value: String,
+    /// Texte montré à l'utilisateur.
     pub label: String,
 }
 
@@ -75,15 +82,23 @@ pub struct SelectOption {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FieldKind {
+    /// Texte sur une seule ligne.
     Text,
+    /// Texte sur plusieurs lignes.
     TextArea,
+    /// Nombre ; `min` et `max` bornent la saisie côté interface (`None` : pas de borne).
     Number {
+        /// Valeur minimale acceptée.
         min: Option<f64>,
+        /// Valeur maximale acceptée.
         max: Option<f64>,
     },
+    /// Liste déroulante à choix unique.
     Select {
+        /// Choix proposés, dans l'ordre d'affichage.
         options: Vec<SelectOption>,
     },
+    /// Case à cocher (renvoie un booléen).
     Checkbox,
     /// Chemin d'un dossier : l'interface ajoute un bouton « Parcourir ».
     Folder,
@@ -94,11 +109,17 @@ pub enum FieldKind {
 /// Description d'un champ de saisie d'un utilitaire.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Field {
+    /// Clé sous laquelle la valeur saisie arrive dans [`Input`].
     pub id: String,
+    /// Libellé affiché au-dessus du champ.
     pub label: String,
+    /// Type de composant à générer.
     pub kind: FieldKind,
+    /// Exemple grisé affiché quand le champ est vide.
     pub placeholder: Option<String>,
+    /// Valeur initiale (type JSON adapté au champ : texte, nombre ou booléen).
     pub default: Option<Value>,
+    /// Si vrai, l'interface refuse de lancer l'outil tant que le champ est vide.
     pub required: bool,
     /// Bouton affiché à côté du champ (ex. « Ajouter mes réseaux »).
     #[serde(default)]
@@ -109,7 +130,9 @@ pub struct Field {
 /// (voir [`Utility::field_action`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FieldAction {
+    /// Identifiant transmis à [`Utility::field_action`].
     pub id: String,
+    /// Texte du bouton.
     pub label: String,
 }
 
@@ -123,6 +146,7 @@ pub struct ActionOutcome {
 }
 
 impl Field {
+    /// Constructeur commun : champ obligatoire, sans valeur par défaut ni bouton.
     fn new(id: &str, label: &str, kind: FieldKind) -> Self {
         Self {
             id: id.into(),
@@ -135,14 +159,17 @@ impl Field {
         }
     }
 
+    /// Champ de texte sur une ligne (obligatoire).
     pub fn text(id: &str, label: &str) -> Self {
         Self::new(id, label, FieldKind::Text)
     }
 
+    /// Champ de texte multiligne (obligatoire).
     pub fn textarea(id: &str, label: &str) -> Self {
         Self::new(id, label, FieldKind::TextArea)
     }
 
+    /// Champ numérique sans borne (obligatoire) ; voir [`Field::range`] pour en fixer.
     pub fn number(id: &str, label: &str) -> Self {
         Self::new(
             id,
@@ -166,6 +193,7 @@ impl Field {
         Self::new(id, label, FieldKind::Select { options })
     }
 
+    /// Case à cocher ; toujours facultative, puisque « décochée » est une réponse valable.
     pub fn checkbox(id: &str, label: &str) -> Self {
         let mut field = Self::new(id, label, FieldKind::Checkbox);
         field.required = false;
@@ -184,11 +212,13 @@ impl Field {
         Self::new(id, label, FieldKind::File)
     }
 
+    /// Définit l'exemple grisé affiché dans le champ vide.
     pub fn placeholder(mut self, placeholder: &str) -> Self {
         self.placeholder = Some(placeholder.into());
         self
     }
 
+    /// Définit la valeur initiale du champ (remplace celle de [`Field::folder`] le cas échéant).
     pub fn default_value(mut self, value: Value) -> Self {
         self.default = Some(value);
         self
@@ -203,6 +233,7 @@ impl Field {
         self
     }
 
+    /// Rend le champ facultatif : il peut rester vide.
     pub fn optional(mut self) -> Self {
         self.required = false;
         self
@@ -238,6 +269,7 @@ pub fn default_downloads_dir() -> Option<String> {
 pub struct Input(pub HashMap<String, Value>);
 
 impl Input {
+    /// Saisie vide.
     pub fn new() -> Self {
         Self::default()
     }
@@ -266,6 +298,7 @@ impl Input {
         }
     }
 
+    /// Valeur booléenne (case à cocher) ; `false` si la clé est absente ou n'est pas un booléen.
     pub fn bool(&self, key: &str) -> bool {
         self.0.get(key).and_then(Value::as_bool).unwrap_or(false)
     }
@@ -274,18 +307,23 @@ impl Input {
 /// Ligne « libellé : valeur » d'un résultat tabulaire.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
+    /// Intitulé de la ligne.
     pub label: String,
+    /// Valeur associée, déjà mise en forme pour l'affichage.
     pub value: String,
 }
 
 /// Tableau à colonnes (en-têtes et lignes), pour les résultats longs comme une liste de machines.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Grid {
+    /// En-têtes de colonnes.
     pub columns: Vec<String>,
+    /// Lignes de cellules ; chacune a autant de cellules que de colonnes (garanti par [`Grid::push`]).
     pub rows: Vec<Vec<String>>,
 }
 
 impl Grid {
+    /// Tableau vide avec ces en-têtes.
     pub fn new(columns: &[&str]) -> Self {
         Self {
             columns: columns.iter().map(|c| (*c).to_string()).collect(),
@@ -306,7 +344,9 @@ impl Grid {
 /// un tableau à colonnes, ou plusieurs de ces éléments.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Output {
+    /// Texte libre (vide si l'outil n'en renvoie pas).
     pub text: String,
+    /// Récapitulatif « libellé : valeur » (vide si inutile).
     pub table: Vec<Entry>,
     /// Absent des anciens utilitaires : la valeur par défaut garde la compatibilité.
     #[serde(default)]
@@ -321,7 +361,9 @@ pub struct Output {
 pub struct SelectableRow {
     /// Identifiant renvoyé à l'utilitaire quand la ligne est cochée (jamais affiché).
     pub key: String,
+    /// Cellules affichées, une par colonne de la [`Selection`].
     pub cells: Vec<String>,
+    /// Case cochée au départ ?
     pub checked: bool,
     /// Avertissement affiché dans la boîte de confirmation quand cette ligne est cochée (vide : aucun).
     #[serde(default)]
@@ -331,7 +373,9 @@ pub struct SelectableRow {
 /// Bouton sous un tableau sélectionnable ; son clic appelle [`Utility::result_action`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResultAction {
+    /// Identifiant transmis à [`Utility::result_action`].
     pub id: String,
+    /// Texte du bouton.
     pub label: String,
     /// Action destructrice : bouton mis en évidence en rouge.
     pub danger: bool,
@@ -344,6 +388,7 @@ pub struct ResultAction {
 }
 
 impl ResultAction {
+    /// Bouton ordinaire : sans confirmation, actif même sans ligne cochée (`min` = 0), sans plafond.
     pub fn new(id: &str, label: &str) -> Self {
         Self {
             id: id.into(),
@@ -355,16 +400,19 @@ impl ResultAction {
         }
     }
 
+    /// Marque l'action comme destructrice (bouton rouge).
     pub fn danger(mut self) -> Self {
         self.danger = true;
         self
     }
 
+    /// Demande une confirmation avant d'agir ; `{n}` dans `question` est remplacé par le nombre de lignes cochées.
     pub fn confirm(mut self, question: &str) -> Self {
         self.confirm = Some(question.into());
         self
     }
 
+    /// Fixe le nombre de lignes à cocher pour activer le bouton (`max` à `None` : sans limite).
     pub fn selecting(mut self, min: usize, max: Option<usize>) -> Self {
         self.min = min;
         self.max = max;
@@ -375,9 +423,13 @@ impl ResultAction {
 /// Tableau à cases à cocher et boutons d'action (ex. liste de programmes à désinstaller).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Selection {
+    /// Titre affiché au-dessus du tableau.
     pub title: String,
+    /// En-têtes de colonnes.
     pub columns: Vec<String>,
+    /// Lignes cochables.
     pub rows: Vec<SelectableRow>,
+    /// Boutons affichés sous le tableau.
     pub actions: Vec<ResultAction>,
     /// Texte opaque renvoyé tel quel à l'utilitaire avec chaque action (ex. le programme concerné).
     pub context: String,
@@ -386,6 +438,7 @@ pub struct Selection {
 }
 
 impl Selection {
+    /// Sélection vide (sans ligne, ni action, ni contexte) avec un message « Aucun élément. » par défaut.
     pub fn new(title: &str, columns: &[&str]) -> Self {
         Self {
             title: title.into(),
@@ -397,6 +450,7 @@ impl Selection {
         }
     }
 
+    /// Ajoute une ligne ; comme pour [`Grid::push`], les cellules sont complétées ou tronquées au nombre de colonnes.
     pub fn push(&mut self, key: impl Into<String>, mut cells: Vec<String>, checked: bool) {
         cells.resize(self.columns.len(), String::new());
         self.rows.push(SelectableRow {
@@ -423,6 +477,7 @@ impl Selection {
 }
 
 impl Output {
+    /// Résultat composé uniquement de texte.
     pub fn text(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
@@ -430,6 +485,7 @@ impl Output {
         }
     }
 
+    /// Résultat composé uniquement d'un récapitulatif, à partir de couples `(libellé, valeur)`.
     pub fn table<L, V>(rows: Vec<(L, V)>) -> Self
     where
         L: Into<String>,
@@ -477,6 +533,7 @@ impl Output {
     }
 }
 
+/// Erreur d'un utilitaire. Le texte (`Display`) est destiné à l'utilisateur : pas de jargon technique brut.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UtilityError {
     /// La saisie est incorrecte : le message est affiché tel quel à l'utilisateur.
@@ -488,6 +545,7 @@ pub enum UtilityError {
 }
 
 impl fmt::Display for UtilityError {
+    /// Affiche le message tel quel ; pour `NotFound`, construit une phrase à partir de l'identifiant.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput(msg) | Self::Failed(msg) => write!(f, "{msg}"),
@@ -528,9 +586,11 @@ impl ProgressUpdate {
 
 /// Contrat à respecter pour ajouter un utilitaire à Multitool.
 pub trait Utility: Send + Sync {
+    /// Identité de l'outil (id, nom, catégorie…). Appelée souvent : doit être bon marché et renvoyer toujours la même chose.
     fn info(&self) -> UtilityInfo;
     /// Champs de saisie : l'interface se construit automatiquement à partir d'eux.
     fn fields(&self) -> Vec<Field>;
+    /// Exécute l'outil avec la saisie du formulaire ; `InvalidInput` pour une saisie à corriger, `Failed` pour un échec à l'exécution.
     fn run(&self, input: &Input) -> Result<Output, UtilityError>;
 
     /// Variante de [`run`](Utility::run) qui signale son avancement.
@@ -558,14 +618,16 @@ pub trait Utility: Send + Sync {
         Err(UtilityError::NotFound(format!("action « {action} »")))
     }
 
-    /// Réagit au clic sur le bouton d'un champ ; `input` contient les valeurs actuelles du formulaire.
     /// Ouvre une session en direct (utilitaires dont `info().live` est vrai).
+    /// Par défaut : erreur, l'outil n'a pas de mode live.
     fn start_live(&self, _input: &Input) -> Result<Arc<dyn LiveSession>, UtilityError> {
         Err(UtilityError::Failed(
             "Cet utilitaire n'a pas de mode en direct.".into(),
         ))
     }
 
+    /// Réagit au clic sur le bouton d'un champ ; `input` contient les valeurs actuelles du formulaire.
+    /// Renvoie la nouvelle valeur du champ et un message. Par défaut : erreur `NotFound`.
     fn field_action(&self, action: &str, _input: &Input) -> Result<ActionOutcome, UtilityError> {
         Err(UtilityError::NotFound(format!("action « {action} »")))
     }

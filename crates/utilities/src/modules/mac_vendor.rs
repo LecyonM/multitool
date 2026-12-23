@@ -3,14 +3,17 @@
 
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 
+/// Enregistre l'utilitaire dans le registre ; appelée par la découverte des modules.
 pub fn register(registry: &mut multitool_core::Registry) {
     registry.register(Box::new(MacVendor));
 }
 
+/// Utilitaire « Fabricant d'une adresse MAC » : sans état, toute la saisie vient du formulaire.
 pub struct MacVendor;
 
 /// Constructeur d'une adresse MAC (6 octets hexadécimaux, ou au moins les 3 premiers).
 pub(crate) fn vendor_of(mac: &str) -> Option<&'static str> {
+    // Les séparateurs sont écartés d'office : seuls les chiffres hexadécimaux comptent, 6 au minimum (préfixe OUI).
     let hex: String = mac.chars().filter(char::is_ascii_hexdigit).collect::<String>().to_uppercase();
     if hex.len() < 6 {
         return None;
@@ -21,6 +24,7 @@ pub(crate) fn vendor_of(mac: &str) -> Option<&'static str> {
 /// Nature de l'adresse d'après les deux bits de poids faible du premier octet.
 pub(crate) fn address_kind(first_octet: u8) -> &'static str {
     match (first_octet & 1 != 0, first_octet & 2 != 0) {
+        // Bit 0 du premier octet = groupe (multicast) ; bit 1 = administrée localement (U/L). Le bit « groupe » l'emporte.
         (true, _) => "Groupe (diffusion / multicast), pas une machine",
         (false, true) => "Administrée localement (adresse aléatoire ou virtuelle : téléphone en Wi-Fi privé, machine virtuelle, conteneur…)",
         (false, false) => "Unique, attribuée par le constructeur",
@@ -67,11 +71,13 @@ pub(crate) fn other_formats(bytes: &[u8]) -> String {
     )
 }
 
+/// Écrit des octets en `aa:bb:cc:dd:ee:ff` (minuscules, séparés par `:`), forme d'affichage unique des adresses dans le tableau.
 fn text(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":")
 }
 
 impl Utility for MacVendor {
+    /// Métadonnées de l'outil dans la liste (identifiant, titre, catégorie « Réseau », ordre 90).
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "mac_vendor",
@@ -81,11 +87,14 @@ impl Utility for MacVendor {
         ).order(90)
     }
 
+    /// Un seul champ : zone de texte multiligne contenant les adresses à examiner.
     fn fields(&self) -> Vec<Field> {
         vec![Field::textarea("macs", "Adresses MAC (une par ligne ou séparées par des espaces)")
             .placeholder("50:a6:d8:12:34:56\n00-1A-2B-3C-4D-5E\n001a.2b3c.4d5e")]
     }
 
+    /// Analyse chaque adresse saisie (une par ligne, ou plusieurs séparées par espace, virgule, point-virgule ou tabulation) et remplit le tableau.
+    /// Erreur si la saisie est vide ou dépasse 500 adresses ; une adresse invalide produit une ligne signalée, sans faire échouer l'ensemble.
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let raw = input.string("macs");
         let mut tokens: Vec<String> = Vec::new();

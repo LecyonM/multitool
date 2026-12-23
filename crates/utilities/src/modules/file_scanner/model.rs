@@ -1,5 +1,7 @@
 //! Types communs de l'analyse d'un fichier.
 
+/// Gravité d'un constat, de la plus sévère à la plus bénigne.
+/// L'ordre des variantes compte : le `Ord` dérivé place `Critical` avant `Info`, ce qui sert au tri.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
     Critical,
@@ -10,6 +12,7 @@ pub enum Level {
 }
 
 impl Level {
+    /// Libellé français affiché dans l'interface pour ce niveau.
     pub fn label(self) -> &'static str {
         match self {
             Level::Critical => "Critique",
@@ -32,6 +35,7 @@ impl Level {
     }
 }
 
+/// Un constat d'analyse : ce qui a été observé (`title`, `detail`) et la marche à suivre (`advice`, vide pour une simple information).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
     pub level: Level,
@@ -41,10 +45,12 @@ pub struct Finding {
 }
 
 impl Finding {
+    /// Construit un constat complet ; `detail` accepte tout ce qui se convertit en `String`.
     pub fn new(level: Level, title: &str, detail: impl Into<String>, advice: &str) -> Self {
         Finding { level, title: title.into(), detail: detail.into(), advice: advice.into() }
     }
 
+    /// Raccourci pour un constat purement informatif : niveau `Info`, sans conseil.
     pub fn info(title: &str, detail: impl Into<String>) -> Self {
         Finding::new(Level::Info, title, detail, "")
     }
@@ -66,6 +72,7 @@ pub enum Class {
     Unknown,
 }
 
+/// Format précis reconnu (signature de fichier), plus fin que `Class` : plusieurs formats peuvent partager une famille.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     Pe,
@@ -90,6 +97,7 @@ pub enum Format {
     Unknown,
 }
 
+/// Résultat de la détection de type : format, famille et libellé lisible à montrer à l'utilisateur.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Detected {
     pub format: Format,

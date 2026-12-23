@@ -11,6 +11,7 @@ pub trait RegistryApi: Send + Sync {
     fn subkeys(&self, path: &str) -> Vec<String>;
     /// Valeurs texte ou numériques de la clé, converties en texte.
     fn values(&self, path: &str) -> BTreeMap<String, String>;
+    /// Vrai si la clé existe.
     fn exists(&self, path: &str) -> bool;
     /// Supprime la clé et tout ce qu'elle contient.
     fn delete_tree(&self, path: &str) -> Result<(), String>;
@@ -18,7 +19,10 @@ pub trait RegistryApi: Send + Sync {
     fn export(&self, path: &str, file: &Path) -> Result<(), String>;
 }
 
+/// Accès à la machine : registre, dossiers à fouiller, sauvegardes et lancement du désinstalleur.
+/// Implémentée par le vrai Windows ou par un faux système pour les tests.
 pub trait System: Send + Sync {
+    /// Le registre de ce système.
     fn registry(&self) -> &dyn RegistryApi;
     /// Dossiers dont on examine les éléments directs (Program Files, AppData, menu Démarrer…).
     fn file_roots(&self) -> Vec<PathBuf>;

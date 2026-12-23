@@ -14,6 +14,8 @@ use multitool_core::{ProgressUpdate, UtilityError};
 use super::direct::Saved;
 use super::format;
 
+/// Intervalle minimal entre deux notifications de progression : yt-dlp émet une ligne par
+/// fraction de seconde, inutile (et coûteux pour l'interface) de toutes les relayer.
 const REPORT_EVERY: Duration = Duration::from_millis(120);
 
 /// Préfixes des lignes que nous demandons à yt-dlp d'écrire (voir `build_args`).
@@ -21,6 +23,8 @@ const PROGRESS_TAG: &str = "MTPROG";
 const POST_TAG: &str = "MTPOST";
 const FILE_TAG: &str = "MTFILE";
 
+/// Message affiché quand yt-dlp n'est trouvé nulle part (voir [`find`]) ; il indique comment l'installer
+/// selon le système.
 pub const NOT_INSTALLED: &str = "yt-dlp est introuvable. Installez-le (Windows : « winget install yt-dlp » ; macOS : « brew install yt-dlp » ; Linux : « pip install yt-dlp »), ou placez yt-dlp à côté de l'application, puis relancez.";
 
 /// Qualité maximale demandée (en hauteur d'image) ; `best` = pas de limite.
@@ -31,6 +35,8 @@ pub enum Quality {
 }
 
 impl Quality {
+    /// Interprète la qualité saisie dans l'interface : un entier strictement positif devient
+    /// `Max(hauteur)`, tout le reste (« best », vide, 0, texte invalide) retombe sur `Best`.
     pub fn parse(value: &str) -> Self {
         match value.trim().parse::<u32>() {
             Ok(height) if height > 0 => Self::Max(height),
@@ -39,6 +45,7 @@ impl Quality {
     }
 }
 
+/// Nom du fichier exécutable pour `base` : ajoute `.exe` sous Windows uniquement.
 fn binary_name(base: &str) -> String {
     if cfg!(windows) {
         format!("{base}.exe")
@@ -47,10 +54,14 @@ fn binary_name(base: &str) -> String {
     }
 }
 
+/// Dossier contenant l'exécutable de Multitool (où l'on peut déposer yt-dlp/ffmpeg) ;
+/// `None` si le système ne sait pas le dire.
 fn exe_dir() -> Option<PathBuf> {
     std::env::current_exe().ok()?.parent().map(Path::to_path_buf)
 }
 
+/// Vrai si `program arg` se lance et se termine avec succès. Sert à tester la présence d'un
+/// outil (`--version`) sans polluer la sortie : tout est redirigé vers le néant, fenêtre masquée.
 fn runs(program: &Path, arg: &str) -> bool {
     multitool_core::hidden_command(program.as_os_str())
         .arg(arg)
@@ -100,6 +111,9 @@ fn format_selector(quality: Quality, has_ffmpeg: bool) -> String {
     }
 }
 
+/// Construit la ligne de commande de yt-dlp : sortie nommée `titre [id].ext` dans `dir`, une seule
+/// vidéo (pas de liste de lecture) et modèles de progression lisibles par [`parse_line`].
+/// `ffmpeg_dir` n'est passé que si ffmpeg a été trouvé à côté de l'application.
 fn build_args(
     url: &str,
     dir: &Path,
@@ -110,15 +124,18 @@ fn build_args(
     let mut push = |value: &str| args.push(value.into());
 
     push("--no-playlist");
+    // Le fichier garde la date du téléchargement, pas celle de mise en ligne du site.
     push("--no-mtime");
     push("--no-colors");
     push("--newline");
     push("--progress");
     push("--socket-timeout");
+    // Délai réseau de 30 s : évite qu'une connexion muette bloque le téléchargement indéfiniment.
     push("30");
     push("-f");
     push(selector);
     push("-o");
+    // « .150B » tronque le titre à 150 octets pour rester sous la limite de nom de fichier (255).
     push("%(title).150B [%(id)s].%(ext)s");
     push("--progress-template");
     push(&format!(
@@ -151,8 +168,11 @@ enum Track {
     Both,
 }
 
+/// Ligne utile émise par yt-dlp, après analyse par [`parse_line`].
 #[derive(Debug, PartialEq)]
 enum Line {
+    /// Avancement d'un flux : octets reçus, taille totale (réelle ou estimée) si connue,
+    /// vitesse en octets/s, secondes restantes et nature du flux.
     Progress {
         downloaded: u64,
         total: Option<u64>,
@@ -160,10 +180,14 @@ enum Line {
         eta: Option<u64>,
         track: Track,
     },
+    /// Début d'une étape de post-traitement (assemblage, extraction audio…), avec le nom du processeur.
     PostProcess(String),
+    /// Chemin final du fichier, une fois déplacé à sa destination.
     File(String),
 }
 
+/// Lit un nombre dans un champ de yt-dlp ; « NA », « None » et le vide (valeur inconnue)
+/// donnent `None`, de même qu'un texte non numérique.
 fn number<T: std::str::FromStr>(text: &str) -> Option<T> {
     match text.trim() {
         "" | "NA" | "None" => None,
@@ -176,6 +200,9 @@ fn whole(text: &str) -> Option<u64> {
     number::<u64>(text).or_else(|| number::<f64>(text).map(|value| value.max(0.0) as u64))
 }
 
+/// Analyse une ligne de la sortie standard de yt-dlp. Ne reconnaît que nos trois balises
+/// (`MTPROG`, `MTPOST`, `MTFILE`) ; toute autre ligne, ou une ligne de progression
+/// incomplète ou sans octets reçus, donne `None`.
 fn parse_line(line: &str) -> Option<Line> {
     let line = line.trim();
     let mut parts = line.split('|');
@@ -185,6 +212,7 @@ fn parse_line(line: &str) -> Option<Line> {
             if fields.len() < 7 {
                 return None;
             }
+            // Codec « none » = ce flux ne contient pas cette piste : on en déduit s'il s'agit de l'image, du son ou des deux.
             let video = !matches!(fields[5].trim(), "none" | "NA" | "");
             let audio = !matches!(fields[6].trim(), "none" | "NA" | "");
             let track = match (video, audio) {
@@ -216,6 +244,8 @@ fn parse_line(line: &str) -> Option<Line> {
     }
 }
 
+/// Transforme une ligne d'avancement en message lisible (« Vidéo : 1,0 Mo sur 4,0 Mo, … »).
+/// La fraction n'est connue que si le total l'est ; sinon la progression est indéterminée.
 fn progress_for(
     downloaded: u64,
     total: Option<u64>,
@@ -249,6 +279,8 @@ fn progress_for(
     }
 }
 
+/// Message d'attente affiché pendant un post-traitement ; les processeurs inconnus
+/// reçoivent un texte générique.
 fn postprocess_message(processor: &str) -> &'static str {
     match processor {
         "Merger" => "Assemblage de la vidéo et de l'audio…",
@@ -290,6 +322,9 @@ fn explain_error(stderr: &str, code: Option<i32>) -> String {
     }
 }
 
+/// Télécharge `url` dans `dir` avec le yt-dlp situé à `ytdlp`, en relayant la progression via `progress`.
+/// Bloque jusqu'à la fin du processus. Renvoie le fichier final, ou une erreur en français
+/// (échec de lancement, code de sortie non nul expliqué par [`explain_error`], fichier absent).
 pub fn download(
     ytdlp: &Path,
     url: &str,
@@ -322,6 +357,7 @@ pub fn download(
 
     let stdout = child.stdout.take().expect("stdout redirigé");
     let mut final_path: Option<String> = None;
+    // Antidaté pour que la toute première ligne de progression soit relayée immédiatement.
     let mut last_report = Instant::now() - REPORT_EVERY;
 
     for line in BufReader::new(stdout).lines().map_while(Result::ok) {

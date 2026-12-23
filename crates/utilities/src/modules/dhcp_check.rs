@@ -11,15 +11,20 @@ use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityI
 use serde_json::json;
 use socket2::{Domain, Protocol, Socket, Type};
 
+/// Enregistre l'utilitaire dans le catalogue.
 pub fn register(registry: &mut multitool_core::Registry) {
     registry.register(Box::new(DhcpCheck));
 }
 
+/// Utilitaire « Détecteur de serveurs DHCP » : sonde le réseau local et signale les serveurs
+/// non autorisés ou en double.
 pub struct DhcpCheck;
 
+/// « Magic cookie » DHCP (0x63825363) : marque le début des options dans un paquet BOOTP.
 const MAGIC: [u8; 4] = [99, 130, 83, 99];
 
 impl Utility for DhcpCheck {
+    /// Fiche de l'outil dans le catalogue (catégorie « Réseau », rang 60).
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "dhcp_check",
@@ -29,6 +34,8 @@ impl Utility for DhcpCheck {
         ).order(60)
     }
 
+    /// Formulaire : durée d'écoute (2 à 30 s), liste facultative des serveurs autorisés et
+    /// adresse IPv4 locale facultative pour choisir l'interface à tester.
     fn fields(&self) -> Vec<Field> {
         vec![
             Field::number("wait", "Durée d'écoute (secondes)").default_value(json!(5)).range(2.0, 30.0),
@@ -37,6 +44,9 @@ impl Utility for DhcpCheck {
         ]
     }
 
+    /// Envoie un DISCOVER en diffusion (port 68 → 67) et présente les offres reçues. La durée est
+    /// ramenée à 2–30 s ; une adresse locale ou une liste d'autorisés invalide donne `InvalidInput`,
+    /// une erreur réseau ou de droits donne `Failed`.
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let wait = Duration::from_secs(input.number("wait").unwrap_or(5.0).clamp(2.0, 30.0) as u64);
         let known = parse_known(&input.string("known")).map_err(UtilityError::InvalidInput)?;
@@ -51,6 +61,8 @@ impl Utility for DhcpCheck {
     }
 }
 
+/// Lit la liste des serveurs autorisés (séparés par virgule, point-virgule ou espace).
+/// Texte vide : liste vide. Une entrée qui n'est pas une IPv4 renvoie un message d'erreur la citant.
 pub fn parse_known(text: &str) -> Result<Vec<Ipv4Addr>, String> {
     text.split([',', ';', ' '])
         .map(str::trim)
@@ -60,21 +72,33 @@ pub fn parse_known(text: &str) -> Result<Vec<Ipv4Addr>, String> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// Offre (OFFER) ou accusé (ACK) DHCP décodé, avec les options utiles à l'affichage.
 pub struct Offer {
     /// Adresse d'où est venue la réponse.
     pub source: Option<Ipv4Addr>,
     /// Identifiant du serveur (option 54), sinon l'adresse source.
     pub server: Option<Ipv4Addr>,
+    /// Adresse proposée au client (champ `yiaddr`).
     pub offered: Ipv4Addr,
+    /// Masque de sous-réseau (option 1).
     pub mask: Option<Ipv4Addr>,
+    /// Passerelles (option 3).
     pub routers: Vec<Ipv4Addr>,
+    /// Serveurs DNS (option 6).
     pub dns: Vec<Ipv4Addr>,
+    /// Nom de domaine (option 15).
     pub domain: Option<String>,
+    /// Durée du bail en secondes (option 51).
     pub lease: Option<u32>,
+    /// Type de message (option 53) : 2 = OFFER, 5 = ACK.
     pub message_type: u8,
 }
 
+/// Génère un identifiant de transaction et une adresse MAC factice pour cette sonde, à partir de
+/// l'heure et du PID (pas de hasard cryptographique : seule l'unicité entre deux sondes compte).
+/// Le 1er octet 0x02 marque une adresse « administrée localement », jamais celle d'une vraie carte.
 fn xid_and_mac() -> (u32, [u8; 6]) {
+    // Troncature volontaire des nanosecondes en u64 : on ne garde que les bits de poids faible, les plus variables.
     let t = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(1) as u64;
     let mix = t ^ (u64::from(std::process::id()) << 32) ^ 0x9E37_79B9_7F4A_7C15;
     let x = mix.wrapping_mul(0x2545_F491_4F6C_DD1D);
@@ -82,10 +106,13 @@ fn xid_and_mac() -> (u32, [u8; 6]) {
     ((x >> 16) as u32, mac)
 }
 
+/// Construit le paquet DHCPDISCOVER (BOOTP de 300 octets) pour `xid` et `mac` : entête fixe de
+/// 240 octets, puis options 53 (type), 61 (identifiant client) et 55 (paramètres demandés).
 pub fn build_discover(xid: u32, mac: [u8; 6]) -> Vec<u8> {
     let mut p = vec![0u8; 240];
     p[0] = 1; // BOOTREQUEST
     p[1] = 1; // Ethernet
+    // Longueur de l'adresse matérielle : 6 octets.
     p[2] = 6;
     p[4..8].copy_from_slice(&xid.to_be_bytes());
     p[10] = 0x80; // drapeau « répondre en diffusion » : le serveur n'a pas besoin de nous connaître
@@ -94,18 +121,22 @@ pub fn build_discover(xid: u32, mac: [u8; 6]) -> Vec<u8> {
     p.extend_from_slice(&[53, 1, 1]); // DHCPDISCOVER
     p.extend_from_slice(&[61, 7, 1]);
     p.extend_from_slice(&mac);
+    // Options réclamées : masque, passerelle, DNS, domaine, diffusion, NTP, bail, identifiant du serveur.
     p.extend_from_slice(&[55, 8, 1, 3, 6, 15, 28, 42, 51, 54]); // paramètres demandés
     p.push(255);
+    // Certains serveurs ignorent les trames BOOTP de moins de 300 octets.
     while p.len() < 300 {
         p.push(0);
     }
     p
 }
 
+/// Lit une IPv4 dans les 4 premiers octets de `b` ; `None` s'il y en a moins de 4.
 fn ip4(b: &[u8]) -> Option<Ipv4Addr> {
     (b.len() >= 4).then(|| Ipv4Addr::new(b[0], b[1], b[2], b[3]))
 }
 
+/// Lit une suite d'IPv4 (4 octets chacune) ; les octets restants incomplets sont ignorés.
 fn ip_list(b: &[u8]) -> Vec<Ipv4Addr> {
     b.chunks_exact(4).map(|c| Ipv4Addr::new(c[0], c[1], c[2], c[3])).collect()
 }
@@ -187,10 +218,12 @@ pub fn probe(local: SocketAddr, dest: SocketAddr, wait: Duration) -> Result<Vec<
     Ok(found)
 }
 
+/// Adresses séparées par des virgules, ou « — » si la liste est vide.
 fn list(ips: &[Ipv4Addr]) -> String {
     if ips.is_empty() { "—".into() } else { ips.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ") }
 }
 
+/// Durée de bail lisible : jours entiers, sinon heures et minutes, sinon minutes.
 fn lease_text(secs: u32) -> String {
     match secs {
         s if s >= 86_400 && s % 86_400 == 0 => format!("{} jour(s)", s / 86_400),
@@ -199,6 +232,9 @@ fn lease_text(secs: u32) -> String {
     }
 }
 
+/// Met en forme les offres reçues : résumé, verdict (alerte si un serveur n'est pas dans `known`,
+/// attention s'il y a plusieurs serveurs, sinon information) et tableau détaillé.
+/// `known` vide : aucun contrôle d'autorisation, les serveurs sont « non vérifiés ».
 pub fn render(offers: &[Offer], known: &[Ipv4Addr]) -> Output {
     let identity = |o: &Offer| o.server.or(o.source);
     let servers: Vec<Option<Ipv4Addr>> = {

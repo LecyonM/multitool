@@ -17,9 +17,12 @@ use multitool_core::{
     Field, Input, Output, ProgressUpdate, Registry, Utility, UtilityError, UtilityInfo,
 };
 
+/// Utilitaire « Téléchargeur de vidéo » : choisit entre téléchargement direct et yt-dlp
+/// selon la nature du lien.
 struct VideoDownloader;
 
 impl Utility for VideoDownloader {
+    /// Fiche de l'outil dans le catalogue (catégorie « Internet », rang 30).
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "video_downloader",
@@ -29,6 +32,8 @@ impl Utility for VideoDownloader {
         ).order(30)
     }
 
+    /// Formulaire : lien, dossier de destination et qualité maximale. La qualité ne concerne que
+    /// les pages de sites vidéo (yt-dlp) ; un fichier direct est téléchargé tel quel.
     fn fields(&self) -> Vec<Field> {
         vec![
             Field::text("url", "Lien de la vidéo").placeholder("https://…"),
@@ -46,10 +51,12 @@ impl Utility for VideoDownloader {
         ]
     }
 
+    /// Exécution sans suivi de progression : délègue à [`Utility::run_with_progress`] avec un rappel vide.
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         self.run_with_progress(input, &|_| {})
     }
 
+    /// Exécution avec progression ; cherche yt-dlp dans le système via [`ytdlp::find`] si nécessaire.
     fn run_with_progress(
         &self,
         input: &Input,
@@ -70,6 +77,7 @@ fn execute(
     let dir = prepare_folder(&input.string("folder"))?;
     let quality = ytdlp::Quality::parse(&input.string("quality"));
 
+    // Le téléchargement direct est toujours essayé en premier : il ne demande aucun programme externe.
     let saved = match direct::download(&url, &dir, progress)? {
         direct::Outcome::Saved(saved) => saved,
         direct::Outcome::NotAFile(reason) => match find_ytdlp() {
@@ -101,6 +109,8 @@ fn execute(
     ]))
 }
 
+/// Vérifie sommairement le lien saisi (non vide, http/https, sans espace, avec un hôte) et le renvoie
+/// sans espaces de bord. Le schéma est insensible à la casse ; l'adresse elle-même n'est pas résolue ici.
 fn validate_url(raw: &str) -> Result<String, UtilityError> {
     let url = raw.trim();
     if url.is_empty() {
@@ -128,6 +138,8 @@ fn validate_url(raw: &str) -> Result<String, UtilityError> {
     Ok(url.to_string())
 }
 
+/// Valide le dossier de destination et le crée (avec ses parents) s'il n'existe pas.
+/// Refuse un chemin vide ou qui désigne déjà un fichier.
 fn prepare_folder(raw: &str) -> Result<PathBuf, UtilityError> {
     let raw = raw.trim();
     if raw.is_empty() {
@@ -147,6 +159,7 @@ fn prepare_folder(raw: &str) -> Result<PathBuf, UtilityError> {
     Ok(dir.to_path_buf())
 }
 
+/// Enregistre l'utilitaire dans le catalogue.
 pub fn register(registry: &mut Registry) {
     registry.register(Box::new(VideoDownloader));
 }

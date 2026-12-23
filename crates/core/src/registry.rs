@@ -12,8 +12,10 @@ use crate::utility::{
 /// Ce que l'interface reçoit pour chaque utilitaire : ses infos et ses champs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UtilityDescriptor {
+    /// Identité de l'outil ; `flatten` : ses champs sont à la racine du JSON envoyé à l'interface.
     #[serde(flatten)]
     pub info: UtilityInfo,
+    /// Champs du formulaire, dans l'ordre d'affichage.
     pub fields: Vec<Field>,
 }
 
@@ -28,6 +30,7 @@ pub const CATEGORY_ORDER: [&str; 6] = [
     "Texte",
 ];
 
+/// Rang d'une catégorie dans [`CATEGORY_ORDER`] ; une catégorie inconnue passe après toutes les autres.
 fn category_rank(category: &str) -> usize {
     CATEGORY_ORDER
         .iter()
@@ -42,6 +45,7 @@ pub struct Registry {
 }
 
 impl Registry {
+    /// Registre vide.
     pub fn new() -> Self {
         Self::default()
     }
@@ -61,6 +65,7 @@ impl Registry {
         self
     }
 
+    /// Cherche un utilitaire par identifiant (parcours linéaire, suffisant pour quelques dizaines d'outils).
     pub fn get(&self, id: &str) -> Option<&dyn Utility> {
         self.utilities
             .iter()
@@ -68,10 +73,12 @@ impl Registry {
             .map(|utility| utility.as_ref())
     }
 
+    /// Nombre d'utilitaires enregistrés.
     pub fn len(&self) -> usize {
         self.utilities.len()
     }
 
+    /// Vrai si aucun utilitaire n'est enregistré (complément de `len`, requis par clippy).
     pub fn is_empty(&self) -> bool {
         self.utilities.is_empty()
     }
@@ -111,6 +118,7 @@ impl Registry {
             .start_live(input)
     }
 
+    /// Exécute l'utilitaire `id` ; `NotFound` si l'identifiant est inconnu.
     pub fn run(&self, id: &str, input: &Input) -> Result<Output, UtilityError> {
         self.get(id)
             .ok_or_else(|| UtilityError::NotFound(id.into()))?

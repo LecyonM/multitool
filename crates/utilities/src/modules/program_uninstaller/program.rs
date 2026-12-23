@@ -4,15 +4,23 @@ use serde::{Deserialize, Serialize};
 
 use super::system::{RegistryApi, UNINSTALL_ROOTS};
 
+/// Un programme tel que le décrit sa clé « Uninstall » du registre Windows. Sérialisable : il sert de contexte
+/// (JSON) entre la liste des restes et les actions suivantes. `Default` représente un programme « fantôme ».
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Program {
     /// Clé de la liste des programmes (`HKLM\…\Uninstall\Nom`) ; vide pour un programme déjà désinstallé.
     pub key: String,
+    /// Nom affiché (`DisplayName`).
     pub name: String,
+    /// Éditeur (`Publisher`), éventuellement vide.
     pub publisher: String,
+    /// Version affichée (`DisplayVersion`), éventuellement vide.
     pub version: String,
+    /// Dossier d'installation (`InstallLocation`), sans guillemets ; vide si non renseigné.
     pub install_location: String,
+    /// Commande de désinstallation interactive (`UninstallString`).
     pub uninstall_command: String,
+    /// Taille estimée en Ko (`EstimatedSize`) ; 0 si absente ou illisible.
     pub size_kb: u64,
 }
 
@@ -24,6 +32,7 @@ pub fn installed(registry: &dyn RegistryApi) -> Vec<Program> {
         for name in registry.subkeys(root) {
             let key = format!("{root}\\{name}");
             let values = registry.values(&key);
+            // Lecture insensible à la casse : les noms de valeurs du registre ne sont pas normalisés par les éditeurs.
             let get = |field: &str| {
                 values
                     .iter()
@@ -45,6 +54,7 @@ pub fn installed(registry: &dyn RegistryApi) -> Vec<Program> {
             {
                 continue;
             }
+            // Un même programme est souvent déclaré dans plusieurs ruches (64 bits, 32 bits, utilisateur) : on garde la première.
             let duplicate = programs
                 .iter()
                 .any(|p| p.name == display && p.version == get("DisplayVersion"));
@@ -66,6 +76,7 @@ pub fn installed(registry: &dyn RegistryApi) -> Vec<Program> {
     programs
 }
 
+/// Reconnaît un correctif Windows par son nom : « … (KB5012345) » ou « KB5012345 … ».
 fn is_kb(name: &str) -> bool {
     let upper = name.to_uppercase();
     upper.contains("(KB") || upper.starts_with("KB") && upper[2..].chars().take(4).all(|c| c.is_ascii_digit())
@@ -115,6 +126,8 @@ pub fn core_name(name: &str) -> String {
     }
 }
 
+/// Vrai pour un mot qui n'appartient pas au nom d'un programme : architecture (`x64`, `32-bit`), mot « version »,
+/// tiret isolé, ou numéro de version (`23.01`, `v1_2`).
 fn is_version_or_arch(token: &str) -> bool {
     let lower = token.to_lowercase();
     if matches!(

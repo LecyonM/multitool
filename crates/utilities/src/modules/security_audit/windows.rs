@@ -6,6 +6,8 @@ use std::collections::HashMap;
 use super::host::Host;
 use super::{Finding, Level};
 
+/// Script PowerShell en lecture seule : écrit des lignes `clé=valeur`. La fonction `P` avale les erreurs et n'écrit rien
+/// si la valeur est absente, ce qui donne « Non vérifié » côté Rust plutôt qu'une fausse conformité.
 const SCRIPT: &str = r#"
 $ErrorActionPreference = 'SilentlyContinue'
 function P($k, $b) { try { $v = & $b; if ($null -ne $v -and "$v" -ne '') { "$k=$v" } } catch {} }
@@ -23,6 +25,7 @@ P 'hotfix.days' { [int]((Get-Date) - (Get-HotFix | Sort-Object InstalledOn -Desc
 P 'bitlocker' { (Get-BitLockerVolume -MountPoint $env:SystemDrive).ProtectionStatus }
 "#;
 
+/// Lance le script PowerShell et évalue ses réponses. Si PowerShell ne répond pas du tout, renvoie un unique constat « Non vérifié ».
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let Some(output) = host.run("powershell", &["-NoProfile", "-NonInteractive", "-Command", SCRIPT]) else {
         return vec![Finding::unknown(
@@ -38,6 +41,7 @@ pub fn checks(host: &dyn Host) -> Vec<Finding> {
     evaluate(&values)
 }
 
+/// Lit un booléen texte (`true`/`1`/`on` ou `false`/`0`/`off`, sans tenir compte de la casse) ; `None` si absent ou inconnu.
 fn flag(values: &HashMap<String, String>, key: &str) -> Option<bool> {
     match values.get(key)?.to_ascii_lowercase().as_str() {
         "true" | "1" | "on" => Some(true),
@@ -46,10 +50,13 @@ fn flag(values: &HashMap<String, String>, key: &str) -> Option<bool> {
     }
 }
 
+/// Lit un entier ; `None` si la clé est absente ou n'est pas un nombre.
 fn number(values: &HashMap<String, String>, key: &str) -> Option<i64> {
     values.get(key)?.parse().ok()
 }
 
+/// Ajoute un constat selon l'état lu : `problem` est la valeur (vrai/faux) qui constitue un problème, auquel cas on émet
+/// `bad` avec la gravité `level` et le correctif `fix` ; sinon `good`. État inconnu (`None`) : « Non vérifié ».
 #[allow(clippy::too_many_arguments)]
 fn check(out: &mut Vec<Finding>, title: &str, state: Option<bool>, problem: bool, level: Level, bad: &str, good: &str, fix: &str) {
     out.push(match state {
@@ -59,6 +66,7 @@ fn check(out: &mut Vec<Finding>, title: &str, state: Option<bool>, problem: bool
     });
 }
 
+/// Transforme les valeurs lues en constats. Pure (aucun accès au système), donc testable sur n'importe quel OS.
 fn evaluate(v: &HashMap<String, String>) -> Vec<Finding> {
     let mut out = Vec::new();
     check(
@@ -124,6 +132,7 @@ fn evaluate(v: &HashMap<String, String>) -> Vec<Finding> {
         "Bureau à distance désactivé.",
         "Paramètres > Système > Bureau à distance > désactivez-le si vous ne vous en servez pas. Sinon, mot de passe fort et pare-feu limité au réseau local.",
     );
+    // La NLA n'a de sens que si le Bureau à distance est activé.
     if flag(v, "rdp.deny") == Some(false) {
         check(
             &mut out,
