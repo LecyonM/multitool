@@ -10,7 +10,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A2 | Wi-Fi dans « Informations de connexion » : canal, bande, signal, canaux voisins | fait via l'Analyseur Wi-Fi (v0.19.0) |
 | A3 | DNS : DoH, test DNSSEC avec domaine invalide, comparaison avec le DNS de la box | à faire |
 | A4 | Latence : débit multi-flux, gigue par paquet, verdict visioconférence | à faire |
-| A5 | Traceroute : carte du trajet, pays et opérateur par saut, mode MTR | à faire |
+| A5 | Traceroute : carte du trajet, pays et opérateur par saut, mode MTR | partiel : le mode MTR existe déjà (Ping continu et route) ; reste la carte et les pays/opérateurs |
 | A6 | Ports : versions de services vs versions vulnérables, export Nmap XML, comparaison avec le scan précédent | à faire |
 | A7 | DNS/TLS/en-têtes : historique, versions TLS acceptées, suites de chiffrement, HSTS preload | à faire |
 | A8 | Géolocalisation : plusieurs sources, détection VPN/proxy/Tor, réputation, mode par lot | à faire |
@@ -27,7 +27,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | B2 | Surveillance en arrière-plan avec icône et notifications | à faire |
 | B3 | Profils / favoris de paramètres | à faire |
 | B4 | Tableau de bord personnalisable | à faire |
-| B5 | Palette de commandes (Ctrl+K) | à faire |
+| B5 | Palette de commandes (Ctrl+K) | partiel : Ctrl+K cherche déjà les outils ; reste les actions (thème, export, zoom…) |
 | B6 | Ligne de commande (`multitool run … --json`) | à faire |
 | B7 | Historique durable chiffré (optionnel) | à faire |
 | B8 | Mode portable | à faire |
