@@ -1,0 +1,21 @@
+{
+ "intro": "Compare l'horloge de cette machine à celle de serveurs de temps (NTP) et dit de combien elle avance ou retarde. Une horloge fausse fait échouer les certificats HTTPS, la double authentification (codes à 6 chiffres) et brouille les journaux.",
+ "steps": [
+  "Facultatif : saisissez le serveur de temps de votre entreprise ou de votre box.",
+  "Cliquez sur « Exécuter » : quatre grands serveurs publics (pool.ntp.org, Cloudflare, Google, Microsoft) sont interrogés en parallèle.",
+  "Lisez la ligne « Verdict » : elle juge l'écart médian de votre horloge."
+ ],
+ "example": {
+  "title": "Exemple : interroger un serveur de temps local (127.0.0.1:12300) en plus des serveurs publics.",
+  "values": {
+   "custom": "127.0.0.1:12300"
+  },
+  "caption": "Exemple illustratif : le serveur local simule une horloge qui retarde de 350 ms.",
+  "alt": "Capture de l'outil après l'exemple : un serveur de temps local qui montre un écart d'horloge de 350 millisecondes."
+ },
+ "tips": [
+  "Un écart de quelques millisecondes est normal ; au-delà d'une seconde, resynchronisez l'horloge (Windows : Paramètres > Heure et langue > Synchroniser maintenant).",
+  "Si aucun serveur ne répond, le port UDP 123 est sans doute bloqué par un pare-feu : testez le serveur de temps de votre réseau.",
+  "Le délai réseau est retiré du calcul : un serveur lointain donne le même écart qu'un serveur proche."
+ ]
+}
