@@ -21,7 +21,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A13 | Disque : treemap, images similaires, nettoyage planifié | à faire |
 | A14 | Scanner de fichiers : réputation du hash, règles YARA, dossier entier | à faire |
 | A15 | Désinstalleur/Démarrage : impact au boot, point de restauration, programmes rarement utilisés | à faire |
-| A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | partiel : mots de passe, force/entropie et JWT RS/PS/ES/EdDSA faits (v0.39.0), QR code fait (v0.40.0, outil « Générateur de QR codes ») ; reste les fuseaux horaires |
+| A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | fait : mots de passe, force/entropie et JWT RS/PS/ES/EdDSA faits (v0.39.0), QR code fait (v0.40.0, outil « Générateur de QR codes »), fuseaux horaires faits (v0.41.0) |
 | A17 | Traducteur/Vidéos : traduction par lot, mémoire de traduction, file d'attente avec reprise | à faire |
 | B1 | Rapport complet de diagnostic en un clic (PDF) | fait (v0.18.0) |
 | B2 | Surveillance en arrière-plan avec icône et notifications | à faire |
@@ -37,7 +37,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C2 | Analyseur Wi-Fi | fait (v0.19.0) |
 | C3 | Bande passante par application | à faire |
 | C4 | Test de port ouvert depuis Internet | à faire |
-| C5 | Suivi d'expiration de domaines | à faire |
+| C5 | Suivi d'expiration de domaines | fait (v0.15.0) : champ « Surveiller plusieurs domaines » de Whois / RDAP, tableau d'échéances trié |
 | C6 | Testeur d'e-mail (SMTP, SPF/DKIM/DMARC) | à faire |
 | C7 | Client SNMP + découverte mDNS/UPnP | à faire |
 | C8 | Test NTP (dérive de l'horloge) | fait (v0.25.0) |

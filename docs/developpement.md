@@ -133,7 +133,7 @@ multitool/
 | `hosts_editor` | Éditeur du fichier hosts | Réseau | Sélection + actions `add`/`disable`/`enable`/`delete`, copies de sécurité, empreinte anti-modification concurrente ; chemin forçable par `MULTITOOL_HOSTS_FILE` |
 | `listening_ports` | Ports en écoute | Réseau | `/proc`, `netstat -ano`, `lsof` |
 | `arp_neighbors` | Voisins réseau (ARP) | Réseau | Table ARP + fabricant + doublons |
-| `encoding_toolbox` | Boîte à outils d'encodage | Réseau | Empreintes, Base64, JWT (signature HS/RS/PS/ES/EdDSA), clé SSH, dates Unix, mots de passe et force d'un mot de passe |
+| `encoding_toolbox` | Boîte à outils d'encodage | Réseau | Empreintes, Base64, JWT (signature HS/RS/PS/ES/EdDSA), clé SSH, dates Unix, fuseaux horaires (`jiff`, base IANA intégrée), mots de passe et force d'un mot de passe |
 | `http_headers` | En-têtes HTTP et sécurité | Internet | Redirections pas à pas (ureq), audit des en-têtes de sécurité et des cookies |
 | `tls_cert` | Certificat TLS d'un serveur | Sécurité | rustls (vérificateur qui enregistre le verdict sans refuser) + x509-parser |
 | `whois_rdap` | Whois / RDAP | Internet | RDAP via `rdap.org`, réponses JSON résumées en français |

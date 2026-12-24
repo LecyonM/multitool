@@ -2,6 +2,11 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.41.0)
+
+- **A16 terminé : fuseaux horaires** dans la boîte à outils d'encodage. Conversion d'une date et d'une heure entre fuseaux (noms de villes, identifiants IANA, décalages fixes), heure d'été gérée et expliquée, changement de jour signalé, heures inexistantes ou doubles lors des changements d'heure signalées. Base IANA intégrée par la bibliothèque `jiff`. Dates de changement d'heure recoupées avec Python.
+- Documentation : C5 (suivi d'expiration de domaines) était déjà fait en v0.15.0 (mode « Surveiller plusieurs domaines » de Whois / RDAP) ; la feuille de route le dit désormais.
+
 ## 2026-12-25 (v0.40.0)
 
 - **A16 / C17 : générateur de QR codes** (nouvel outil, famille Texte, 46 outils). Texte ou adresse web, Wi-Fi (mot de passe masqué, jamais enregistré ni affiché), e-mail, téléphone, position GPS ; quatre niveaux de correction d'erreurs ; code dessiné noir sur blanc dans tous les thèmes ; bouton « Enregistrer l'image (SVG) » ; dessin en demi-blocs dans `multitool-cli` et `--format svg`. Chaque code est relu par un décodeur indépendant dans les tests (`rqrr`) ; vérifié aussi dans l'application réelle (affichage, bouton, fichier SVG). Pas essayé avec un vrai téléphone.

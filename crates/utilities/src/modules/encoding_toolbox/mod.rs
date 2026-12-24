@@ -1,9 +1,10 @@
 //! « Boîte à outils d'encodage » : empreintes d'un texte, Base64, hexadécimal, encodage d'URL, lecture d'un jeton JWT,
-//! empreinte d'une clé SSH publique, conversion d'une date Unix, mots de passe aléatoires et force d'un mot de passe. Tout se calcule
+//! empreinte d'une clé SSH publique, conversion d'une date Unix, fuseaux horaires, mots de passe aléatoires et force d'un mot de passe. Tout se calcule
 //! sur la machine, rien n'est envoyé.
 
 mod jwt_keys;
 mod password;
+mod timezones;
 #[cfg(test)]
 mod test_vectors;
 
@@ -20,7 +21,7 @@ pub fn register(registry: &mut multitool_core::Registry) {
 
 pub struct EncodingToolbox;
 
-const ACTIONS: [(&str, &str); 14] = [
+const ACTIONS: [(&str, &str); 15] = [
     ("hash", "Empreintes du texte (SHA-256, SHA-512, SHA-1, MD5)"),
     ("b64_encode", "Base64 : encoder"),
     ("b64_decode", "Base64 : décoder"),
@@ -35,6 +36,7 @@ const ACTIONS: [(&str, &str); 14] = [
     ("time", "Date Unix ↔ date lisible"),
     ("password", "Mots de passe aléatoires (« Texte » : longueur et nombre, ex. « 20 5 » ; ajoutez « simple » ou « lisible »)"),
     ("strength", "Force d'un mot de passe (à saisir dans le champ masqué)"),
+    ("timezone", "Fuseaux horaires (« 2026-12-25 14:30 Paris → Tokyo New York » ; vide = maintenant)"),
 ];
 
 impl Utility for EncodingToolbox {
@@ -42,7 +44,7 @@ impl Utility for EncodingToolbox {
         UtilityInfo::new(
             "encoding_toolbox",
             "Boîte à outils d'encodage",
-            "Empreintes, Base64, hexadécimal, encodage d'URL, jetons JWT (lecture et signature), empreinte d'une clé SSH, dates Unix, mots de passe aléatoires et force d'un mot de passe. Calculé sur cette machine.",
+            "Empreintes, Base64, hexadécimal, encodage d'URL, jetons JWT (lecture et signature), empreinte d'une clé SSH, dates Unix, fuseaux horaires, mots de passe aléatoires et force d'un mot de passe. Calculé sur cette machine.",
             "Réseau",
         ).order(170)
     }
@@ -60,7 +62,7 @@ impl Utility for EncodingToolbox {
         let text = input.string("text");
         let action = input.string("action");
         let bad = UtilityError::InvalidInput;
-        if text.trim().is_empty() && !matches!(action.as_str(), "time" | "uuid" | "password" | "strength") {
+        if text.trim().is_empty() && !matches!(action.as_str(), "time" | "uuid" | "password" | "strength" | "timezone") {
             return Err(bad("Saisissez le texte à traiter.".into()));
         }
         match action.as_str() {
@@ -83,6 +85,7 @@ impl Utility for EncodingToolbox {
             ])),
             "ssh" => ssh_fingerprint(&text).map_err(bad),
             "time" => time_tool(&text).map_err(bad),
+            "timezone" => timezones::parse(&text, jiff::Timestamp::now()).map(|request| timezones::output(&request)).map_err(bad),
             "password" => password::parse_request(&text).and_then(|request| password::generation_output(&request)).map_err(bad),
             "strength" => {
                 let candidate = input.string("password");

@@ -1,5 +1,5 @@
 {
- "intro": "Boîte à outils de poche : empreintes de texte, Base64, hexadécimal, encodage d'URL, lecture et vérification d'un jeton JWT, empreinte d'une clé SSH, dates Unix, mots de passe aléatoires et estimation de la force d'un mot de passe. Tout est calculé sur cette machine.",
+ "intro": "Boîte à outils de poche : empreintes de texte, Base64, hexadécimal, encodage d'URL, lecture et vérification d'un jeton JWT, empreinte d'une clé SSH, dates Unix, conversion entre fuseaux horaires, mots de passe aléatoires et estimation de la force d'un mot de passe. Tout est calculé sur cette machine.",
  "steps": [
   "Choisissez l'opération dans la liste.",
   "Collez le texte à traiter (ou, pour la force d'un mot de passe, saisissez-le dans le champ masqué).",
@@ -17,6 +17,7 @@
  "tips": [
   "Mots de passe : dans « Texte », écrivez la longueur puis le nombre (« 20 5 »). Ajoutez « simple » pour exclure les symboles ou « lisible » pour exclure 0 O 1 l I.",
   "Force d'un mot de passe : saisissez-le dans le champ masqué (il n'est jamais enregistré). L'estimation tient compte des suites, répétitions, touches voisines du clavier, années et mots courants ; elle est prudente mais approximative.",
+  "Fuseaux horaires : écrivez « 2026-12-25 14:30 Paris → Tokyo New York » (date, heure, fuseau d'origine, puis les fuseaux voulus). Les noms de villes courants, les identifiants comme Europe/Paris et les décalages comme UTC+2 sont acceptés ; l'heure d'été est gérée. Vide = maintenant.",
   "JWT : avec un secret, HS256 est vérifié ; avec une clé publique PEM (ou un certificat), RS256/384/512, PS256/384/512, ES256, ES384 et EdDSA le sont aussi. Une clé privée est refusée.",
   "La lecture d'un jeton JWT sans clé n'en vérifie pas la signature : elle montre seulement son contenu.",
   "Rien ne sort de la machine : vous pouvez coller des données sensibles."
