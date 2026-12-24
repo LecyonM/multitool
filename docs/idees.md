@@ -18,7 +18,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A10 | Syslog : règles d'alerte, export tournant ; Ping : alertes, SLA mensuel, graphique | fait : syslog (v0.52.0) : règles d'alerte, fichiers qui tournent, adresses IP citées ; ping continu (v0.53.0) : alertes et notification système, courbe de latence, SLA mensuel |
 | A11 | ARP/DHCP : appareil inconnu, doublon d'IP, deux serveurs DHCP | fait (v0.36.0) : appareil inconnu, passerelle à MAC partagée ; deux serveurs DHCP déjà couverts ; doublon d'IP non faisable sans sondage ARP actif |
 | A12 | Machine/Audit : S.M.A.R.T., mises à jour en attente, audit en PDF, comparaison avec le précédent | fait (v0.50.0) : S.M.A.R.T. et mises à jour en attente dans la fiche de la machine (deux cases) ; l'audit s'exporte déjà en PDF et se compare au relevé précédent grâce aux boutons communs |
-| A13 | Disque : treemap, images similaires, nettoyage planifié | à faire |
+| A13 | Disque : treemap, images similaires, nettoyage planifié | partiel (v0.59.0) : treemap fait (carte cliquable dans l'Analyseur d'espace disque) ; restent les images similaires et le nettoyage planifié |
 | A14 | Scanner de fichiers : réputation du hash, règles YARA, dossier entier | partiel (v0.56.0) : dossier entier, règles YARA simplifiées et liste d'empreintes connues (version locale de la réputation) faits ; reste l'interrogation d'un service de réputation (externe) |
 | A15 | Désinstalleur/Démarrage : impact au boot, point de restauration, programmes rarement utilisés | à faire |
 | A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | fait : mots de passe, force/entropie et JWT RS/PS/ES/EdDSA faits (v0.39.0), QR code fait (v0.40.0, outil « Générateur de QR codes »), fuseaux horaires faits (v0.41.0) |
@@ -75,7 +75,7 @@ est soumis à validation avant d'être écrit (consigne du projet). Les idées m
 | Ping continu | ✅ (v0.53.0) Seuils d'alerte et notification ; export de la disponibilité mensuelle (SLA) ; graphique de latence. |
 | Voisins ARP / Détecteur DHCP | ⚙ Détection d'intrus (appareil inconnu apparu) par comparaison à une liste de confiance ; alerte sur doublon d'adresse IP ou deux serveurs DHCP. |
 | Fiche de la machine / Audit | ✅ (v0.50.0) ⚙ Santé des disques (S.M.A.R.T.) ; mises à jour de sécurité en attente ; export du rapport d'audit en PDF daté pour archivage ; comparaison avec l'audit précédent. |
-| Espace disque / Doublons / Nettoyage | ⚙ Treemap (carte des gros dossiers) ; doublons à proximité (images similaires) ; planification d'un nettoyage ; mode « simulation » systématique avec gain estimé. |
+| Espace disque / Doublons / Nettoyage | ✅ Treemap (carte des gros dossiers, v0.59.0) ; ⚙ doublons à proximité (images similaires) ; planification d'un nettoyage ; mode « simulation » systématique avec gain estimé. |
 | Scanner de fichiers | Réputation du hachage (VirusTotal, MalwareBazaar) en option avec clé d'API ; règles YARA importables ; analyse de dossier entier avec rapport. |
 | Désinstalleur / Démarrage | ⚙ Impact au démarrage estimé (temps de boot) ; restauration d'une désinstallation (point de retour) ; programmes rarement utilisés. |
 | Boîte à outils d'encodage | ⚙ Générateur de mots de passe et de phrases secrètes avec calcul d'entropie ; JWT RS256/ES256 (vérification) ; décodage de QR code ; convertisseur d'horodatages et de fuseaux. |

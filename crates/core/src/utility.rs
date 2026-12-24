@@ -365,6 +365,9 @@ pub struct Output {
     /// Image faite de carrés noirs et blancs, comme un code QR (voir [`Matrix`]).
     #[serde(default)]
     pub matrix: Option<Matrix>,
+    /// Carte de rectangles proportionnels à des tailles, comme celle de l'espace disque (voir [`Treemap`]).
+    #[serde(default)]
+    pub treemap: Option<Treemap>,
     /// Texte que le bouton « Copier » place dans le presse-papiers à la place de tout le résultat
     /// (le contenu converti, sans le récapitulatif qui l'accompagne).
     #[serde(default)]
@@ -386,6 +389,38 @@ pub struct Download {
     pub kind: String,
     /// Contenu du fichier.
     pub content: String,
+}
+
+/// Carte en rectangles (« treemap ») : chaque élément occupe une surface proportionnelle à sa taille, les éléments
+/// qui en contiennent d'autres (dossiers) les montrent à l'intérieur. L'interface la dessine ; le tableau du résultat
+/// reste la version lisible par tous (lecteurs d'écran, export, ligne de commande).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Treemap {
+    /// Légende lue par les lecteurs d'écran (« Carte de l'espace occupé dans … »).
+    pub caption: String,
+    /// Noms des catégories (types de fichiers) : une couleur chacune, dans l'ordre ; [`TreemapNode::group`] y renvoie.
+    pub groups: Vec<String>,
+    /// Identifiant de l'action de la sélection lancée quand on clique un rectangle qui a une clé (voir [`Selection`]).
+    pub action: String,
+    /// Éléments du premier niveau, du plus grand au plus petit.
+    pub nodes: Vec<TreemapNode>,
+}
+
+/// Un rectangle d'une [`Treemap`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TreemapNode {
+    /// Nom affiché dans le rectangle.
+    pub label: String,
+    /// Taille en octets : la surface lui est proportionnelle (la somme des enfants ne doit pas la dépasser).
+    pub size: u64,
+    /// Catégorie : position dans [`Treemap::groups`] (une valeur hors liste donne la couleur neutre).
+    pub group: usize,
+    /// Texte de l'infobulle et du libellé d'accessibilité (« 4,2 Go · 35 % · Vidéos »).
+    pub detail: String,
+    /// Clé transmise à l'action quand on clique le rectangle ; vide : rectangle non cliquable.
+    pub key: String,
+    /// Contenu du rectangle (vide pour un fichier ou un élément trop petit pour être détaillé).
+    pub children: Vec<TreemapNode>,
 }
 
 /// Image en modules noirs et blancs (code QR) : l'interface la dessine, l'export SVG et la ligne de commande la reproduisent.
@@ -608,6 +643,12 @@ impl Output {
     /// Ajoute une image en modules noirs et blancs (code QR).
     pub fn with_matrix(mut self, matrix: Matrix) -> Self {
         self.matrix = Some(matrix);
+        self
+    }
+
+    /// Ajoute une carte en rectangles proportionnels (espace disque).
+    pub fn with_treemap(mut self, treemap: Treemap) -> Self {
+        self.treemap = Some(treemap);
         self
     }
 

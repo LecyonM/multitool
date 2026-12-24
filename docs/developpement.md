@@ -86,6 +86,7 @@ multitool/
 │   ├── help/                   Aide « ? » : <id>.json + img/<id>.png pour chaque outil
 │   ├── js/dashboard.js         Tableau de bord d'accueil (tuiles, alertes) ; les relevés viennent de la commande `machine_status`
 │   ├── js/profiles.js          Favoris et profils de réglages par outil (stockage local ; jamais de champ secret)
+│   ├── js/treemap.js           Carte en rectangles (`MultitoolTreemap.build`) : disposition « squarified » et dessin, utilisée pour `output.treemap`
 │   ├── js/palette.js           Palette de commandes (Ctrl+Maj+P) : outils et actions ; configurée par `app.js` (`MultitoolPalette.configure`)
 │   ├── index.html
 │   ├── css/style.css           Structure et thèmes de base (clair / sombre / contraste élevé)
@@ -260,6 +261,7 @@ Exemple : `temp_cleaner` (dossier `Windows\Temp`).
 - `output.with_download("Exporter en XML Nmap", "xml", "Fichier XML au format Nmap", contenu)` : fichier que l'utilisateur peut enregistrer tel quel. L'interface ajoute un bouton portant ce libellé à côté des exports PDF, CSV et JSON ; il ouvre « Enregistrer sous » avec l'extension donnée (voir « Scanner de ports »).
 - `Output::table(vec![("libellé", "valeur"), …])` : lignes libellé / valeur.
 - `Grid::new(&["Colonne A", "Colonne B"])` puis `grid.push(vec![…])` et `output.with_grid(grid)` : tableau à colonnes (liste de machines, de ports…). Les lignes restent toujours rectangulaires. Se combine avec `Output::table(…)` et `.with_text(…)`.
+- `output.with_treemap(Treemap { caption, groups, action, nodes })` : carte en rectangles (voir « Analyseur d'espace disque »). `nodes` est un arbre de `TreemapNode { label, size, group, detail, key, children }` ; `size` (octets) donne la surface, `group` est l'indice dans `groups` (légende et couleur), `detail` est le texte complet de l'infobulle et du libellé pour lecteur d'écran (calculé côté Rust), `key` non vide rend le rectangle cliquable : le clic lance l'action `action` de `output.selection` sur cette clé, comme une ligne cochée du tableau.
 - En cas de problème de saisie : `Err(UtilityError::InvalidInput("message clair"))`. Le message est affiché tel quel.
 
 Les utilitaires s'exécutent hors du thread de l'interface : un calcul long ne fige pas la fenêtre.

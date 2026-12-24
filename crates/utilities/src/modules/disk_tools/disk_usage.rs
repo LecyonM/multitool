@@ -3,9 +3,11 @@
 
 use std::path::{Path, PathBuf};
 
+use std::collections::HashMap;
+
 use multitool_core::{
-    format_size, Field, Input, Output, ProgressUpdate, ResultAction, Selection, Utility,
-    UtilityError, UtilityInfo,
+    format_size, Field, Input, Output, ProgressUpdate, ResultAction, Selection, Treemap,
+    TreemapNode, Utility, UtilityError, UtilityInfo,
 };
 
 use super::walk::{home_dir, is_link, walk_files, Limits, WalkStats};
@@ -13,6 +15,9 @@ use super::walk::{home_dir, is_link, walk_files, Limits, WalkStats};
 pub struct DiskUsage;
 
 const LARGEST: usize = 10;
+/// Rectangles du premier niveau de la carte (le reste est regroupé) et rectangles par dossier.
+const MAP_TOP: usize = 30;
+const MAP_CHILDREN: usize = 10;
 
 impl Utility for DiskUsage {
     fn info(&self) -> UtilityInfo {
@@ -121,6 +126,31 @@ pub struct Analysis {
     pub total: u64,
     pub stats: WalkStats,
     pub largest_files: Vec<(PathBuf, u64)>,
+    /// Carte en rectangles du contenu (absente si le dossier est vide).
+    pub treemap: Option<Treemap>,
+}
+
+/// Un élément du premier niveau d'un sous-dossier, avec la répartition de sa taille par type de fichier.
+#[derive(Debug, Default)]
+struct Child {
+    name: String,
+    size: u64,
+    is_dir: bool,
+    kinds: HashMap<&'static str, u64>,
+}
+
+impl Child {
+    /// Type qui occupe le plus de place (à égalité, l'ordre alphabétique, pour un résultat stable).
+    fn dominant(&self) -> &'static str {
+        dominant_kind(&self.kinds)
+    }
+}
+
+fn dominant_kind(kinds: &HashMap<&'static str, u64>) -> &'static str {
+    kinds
+        .iter()
+        .max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0)))
+        .map_or("Autres", |(kind, _)| kind)
 }
 
 /// Compteurs et « plus gros fichiers » mis à jour pendant le parcours.
@@ -155,9 +185,10 @@ impl Collector {
         }
     }
 
-    /// Taille totale du dossier `dir`.
-    fn scan_dir(&mut self, dir: &Path, progress: &dyn Fn(ProgressUpdate)) -> u64 {
+    /// Taille totale du dossier `dir` et son contenu direct (pour la carte).
+    fn scan_dir(&mut self, dir: &Path, progress: &dyn Fn(ProgressUpdate)) -> (u64, Vec<Child>) {
         let mut size = 0u64;
+        let mut children: HashMap<std::ffi::OsString, Child> = HashMap::new();
         let mut seen: Vec<(PathBuf, u64)> = Vec::new();
         let mut classified: Vec<(PathBuf, u64, Option<std::time::SystemTime>)> = Vec::new();
         let before = self.stats.files;
@@ -169,6 +200,18 @@ impl Collector {
             &Limits::default(),
             |path, len, meta| {
                 size += len;
+                if let Some(relative) = path.strip_prefix(dir).ok().filter(|r| r.components().next().is_some()) {
+                    let mut parts = relative.components();
+                    let first = parts.next().map(|c| c.as_os_str().to_os_string()).unwrap_or_default();
+                    let is_dir = parts.next().is_some();
+                    let child = children.entry(first.clone()).or_insert_with(|| Child {
+                        name: first.to_string_lossy().into_owned(),
+                        is_dir,
+                        ..Child::default()
+                    });
+                    child.size += len;
+                    *child.kinds.entry(kind_of(path)).or_insert(0) += len;
+                }
                 classified.push((path.to_path_buf(), len, meta.modified().ok()));
                 if len > 1_000_000 {
                     seen.push((path.to_path_buf(), len));
@@ -186,7 +229,9 @@ impl Collector {
         self.stats.folders += part.folders;
         self.stats.unreadable += part.unreadable;
         self.stats.truncated |= part.truncated;
-        size
+        let mut children: Vec<Child> = children.into_values().collect();
+        children.sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.name.cmp(&b.name)));
+        (size, children)
     }
 }
 
@@ -194,6 +239,8 @@ impl Collector {
 pub fn analyze(root: &Path, progress: &dyn Fn(ProgressUpdate)) -> Analysis {
     let mut collector = Collector::default();
     let mut items: Vec<Item> = Vec::new();
+    let mut contents: HashMap<PathBuf, Vec<Child>> = HashMap::new();
+    let mut loose: Vec<(PathBuf, u64)> = Vec::new();
     let (mut loose_files, mut loose_size) = (0u64, 0u64);
 
     match std::fs::read_dir(root) {
@@ -208,11 +255,13 @@ pub fn analyze(root: &Path, progress: &dyn Fn(ProgressUpdate)) -> Analysis {
                     continue;
                 }
                 if meta.is_dir() {
-                    let size = collector.scan_dir(&path, progress);
+                    let (size, children) = collector.scan_dir(&path, progress);
+                    contents.insert(path.clone(), children);
                     items.push(Item { path, is_dir: true, size });
                 } else if meta.is_file() {
                     loose_files += 1;
                     loose_size += meta.len();
+                    loose.push((path.clone(), meta.len()));
                     collector.stats.files += 1;
                     collector.note_file(&path, meta.len(), meta.modified().ok());
                     collector.note_large(path, meta.len());
@@ -238,7 +287,102 @@ pub fn analyze(root: &Path, progress: &dyn Fn(ProgressUpdate)) -> Analysis {
     let mut old_big = collector.old_big;
     old_big.sort_by_key(|f| std::cmp::Reverse(f.1));
     old_big.truncate(LARGEST);
-    Analysis { kinds, old_big, root: root.to_path_buf(), items, total, stats: collector.stats, largest_files: largest }
+    let treemap = build_treemap(root, total, &items, &contents, &loose, &kinds);
+    Analysis { kinds, old_big, root: root.to_path_buf(), items, total, stats: collector.stats, largest_files: largest, treemap }
+}
+
+/// « 4,2 Go · 35,0 % · Vidéos » : taille, part du total et type, pour l'infobulle d'un rectangle.
+fn map_detail(size: u64, total: u64, kind: &str) -> String {
+    let share = if total == 0 { 0.0 } else { size as f64 * 100.0 / total as f64 };
+    format!("{} · {} % · {kind}", format_size(size), format!("{share:.1}").replace('.', ","))
+}
+
+/// Carte du contenu : un rectangle par élément du dossier (sous-dossier ou fichier), qui montre à l'intérieur
+/// le contenu direct de chaque sous-dossier (les 10 plus gros, le reste regroupé) ; la couleur est le type de
+/// fichier dominant. Au-delà de 30 éléments, les plus petits sont regroupés en un seul rectangle.
+fn build_treemap(
+    root: &Path,
+    total: u64,
+    items: &[Item],
+    contents: &HashMap<PathBuf, Vec<Child>>,
+    loose: &[(PathBuf, u64)],
+    kinds: &[(&'static str, u64, u64)],
+) -> Option<Treemap> {
+    let mut groups: Vec<String> = kinds.iter().map(|k| k.0.to_string()).collect();
+    if !groups.iter().any(|g| g == "Autres") {
+        groups.push("Autres".into()); // couleur des éléments regroupés
+    }
+    let group_of = |kind: &str| groups.iter().position(|g| g == kind).unwrap_or(groups.len());
+    let name_of = |path: &Path| path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
+
+    // Sous-dossiers (les lignes « fichiers directement ici » du tableau n'en font pas partie) et fichiers du dossier.
+    let mut entries: Vec<(&Path, u64, bool)> = items.iter().filter(|i| i.is_dir).map(|i| (i.path.as_path(), i.size, true)).collect();
+    entries.extend(loose.iter().map(|(path, size)| (path.as_path(), *size, false)));
+    entries.retain(|e| e.1 > 0);
+    entries.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+
+    let mut nodes: Vec<TreemapNode> = Vec::new();
+    for &(path, size, is_dir) in entries.iter().take(MAP_TOP) {
+        let name = name_of(path);
+        let list = contents.get(path).filter(|_| is_dir);
+        let mut by_kind: HashMap<&'static str, u64> = HashMap::new();
+        let mut children: Vec<TreemapNode> = Vec::new();
+        if let Some(list) = list {
+            for child in list {
+                for (kind, bytes) in &child.kinds {
+                    *by_kind.entry(kind).or_insert(0) += bytes;
+                }
+            }
+            children = list
+                .iter()
+                .take(MAP_CHILDREN)
+                .map(|child| TreemapNode {
+                    label: child.name.clone(),
+                    size: child.size,
+                    group: group_of(child.dominant()),
+                    detail: format!("{} : {}", child.name, map_detail(child.size, total, child.dominant())),
+                    key: if child.is_dir { format!("dir:{}", path.join(&child.name).display()) } else { String::new() },
+                    children: Vec::new(),
+                })
+                .collect();
+            if list.len() > MAP_CHILDREN {
+                let more = &list[MAP_CHILDREN..];
+                let mut merged: HashMap<&'static str, u64> = HashMap::new();
+                for child in more {
+                    for (kind, bytes) in &child.kinds {
+                        *merged.entry(kind).or_insert(0) += bytes;
+                    }
+                }
+                let kind = dominant_kind(&merged);
+                let label = format!("Autres ({} éléments)", more.len());
+                let size = more.iter().map(|c| c.size).sum();
+                children.push(TreemapNode { detail: format!("{label} : {}", map_detail(size, total, kind)), label, size, group: group_of(kind), ..TreemapNode::default() });
+            }
+        } else {
+            by_kind.insert(kind_of(path), size);
+        }
+        let kind = dominant_kind(&by_kind);
+        nodes.push(TreemapNode {
+            detail: format!("{name} : {}", map_detail(size, total, kind)),
+            label: name,
+            size,
+            group: group_of(kind),
+            key: if is_dir { format!("dir:{}", path.display()) } else { String::new() },
+            children,
+        });
+    }
+    let hidden = &entries[entries.len().min(MAP_TOP)..];
+    if !hidden.is_empty() {
+        let size = hidden.iter().map(|e| e.1).sum();
+        let label = format!("Autres éléments ({})", hidden.len());
+        nodes.push(TreemapNode { detail: format!("{label} : {}", map_detail(size, total, "Autres")), label, size, group: group_of("Autres"), ..TreemapNode::default() });
+    }
+    (!nodes.is_empty()).then(|| Treemap {
+        caption: format!("Carte de l'espace occupé dans {}", root.display()),
+        groups,
+        action: "open".into(),
+        nodes,
+    })
 }
 
 /// Présente le contenu du dossier trié par taille (part du total, type), avec les plus gros fichiers.
@@ -305,7 +449,12 @@ fn report(analysis: &Analysis) -> Output {
             text.push_str(&format!("  {:>9}  {} j  {}\n", format_size(*size), days, path.display()));
         }
     }
-    Output::table(rows).with_selection(selection).with_text(text.trim_end())
+    let output = Output::table(rows);
+    let output = match &analysis.treemap {
+        Some(map) => output.with_treemap(map.clone()),
+        None => output,
+    };
+    output.with_selection(selection).with_text(text.trim_end())
 }
 
 #[cfg(test)]
@@ -329,6 +478,97 @@ mod tests {
         assert_eq!(analysis.stats.files, 5);
         assert!(names.iter().any(|n| n.contains("2 fichiers")));
         assert!(analysis.largest_files.iter().all(|f| f.1 > 1_000_000) || analysis.largest_files.len() <= 10);
+    }
+
+    fn walk_nodes<'a>(nodes: &'a [TreemapNode], out: &mut Vec<&'a TreemapNode>) {
+        for node in nodes {
+            out.push(node);
+            walk_nodes(&node.children, out);
+        }
+    }
+
+    #[test]
+    fn the_map_shows_each_folder_with_its_content_inside() {
+        let root = scratch("map");
+        put(&root.join("grand/a.mp4"), &[0; 5000]);
+        put(&root.join("grand/sous/b.png"), &[0; 2000]);
+        put(&root.join("grand/sous/c.png"), &[0; 1000]);
+        put(&root.join("petit/c.txt"), &[0; 100]);
+        put(&root.join("vrac.txt"), &[0; 50]);
+        let analysis = analyze(&root, &|_| {});
+        let map = analysis.treemap.as_ref().unwrap();
+        assert_eq!(map.groups, ["Vidéos", "Images", "Documents", "Autres"]);
+        assert_eq!(map.action, "open");
+        assert!(map.caption.contains(&root.display().to_string()));
+        let labels: Vec<&str> = map.nodes.iter().map(|n| n.label.as_str()).collect();
+        assert_eq!(labels, ["grand", "petit", "vrac.txt"]);
+        let grand = &map.nodes[0];
+        assert_eq!((grand.size, grand.group), (8000, 0), "type dominant : les vidéos");
+        assert_eq!(grand.key, format!("dir:{}", root.join("grand").display()));
+        let inner: Vec<(&str, u64, usize, bool)> = grand.children.iter().map(|c| (c.label.as_str(), c.size, c.group, c.key.is_empty())).collect();
+        assert_eq!(inner, [("a.mp4", 5000, 0, true), ("sous", 3000, 1, false)]);
+        assert_eq!(grand.children[1].key, format!("dir:{}", root.join("grand").join("sous").display()));
+        assert_eq!(grand.detail, "grand : 7,8 Ko · 98,2 % · Vidéos");
+        let loose = &map.nodes[2];
+        assert!(loose.key.is_empty() && loose.children.is_empty());
+        assert_eq!((loose.size, map.groups[loose.group].as_str()), (50, "Documents"));
+        assert_eq!(loose.detail, "vrac.txt : 50 o · 0,6 % · Documents");
+        // Les enfants ne dépassent jamais leur parent, et chaque rectangle a une infobulle.
+        let mut all = Vec::new();
+        walk_nodes(&map.nodes, &mut all);
+        for node in &all {
+            assert!(node.children.iter().map(|c| c.size).sum::<u64>() <= node.size, "{}", node.label);
+            assert!(!node.detail.is_empty() && node.size > 0);
+        }
+        let output = report(&analysis);
+        assert!(output.treemap.is_some() && output.selection.is_some());
+    }
+
+    #[test]
+    fn the_map_groups_the_small_items_and_is_absent_for_an_empty_folder() {
+        let root = scratch("map-caps");
+        for n in 0..14 {
+            put(&root.join(format!("gros/f{n:02}.bin")), &vec![0; 1000 - n * 10]);
+        }
+        for n in 0..33 {
+            put(&root.join(format!("d{n:02}/x.bin")), &[0; 10]);
+        }
+        let map = analyze(&root, &|_| {}).treemap.unwrap();
+        assert_eq!(map.nodes.len(), MAP_TOP + 1);
+        let last = map.nodes.last().unwrap();
+        assert_eq!(last.label, "Autres éléments (4)");
+        assert!(last.key.is_empty() && last.children.is_empty() && last.size == 40);
+        let gros = &map.nodes[0];
+        assert_eq!(gros.label, "gros");
+        assert_eq!(gros.children.len(), MAP_CHILDREN + 1);
+        assert_eq!(gros.children.last().unwrap().label, "Autres (4 éléments)");
+        // les rectangles sont triés du plus grand au plus petit
+        assert!(map.nodes[..MAP_TOP].windows(2).all(|p| p[0].size >= p[1].size));
+
+        let empty = scratch("map-empty");
+        let analysis = analyze(&empty, &|_| {});
+        assert!(analysis.treemap.is_none());
+        assert!(report(&analysis).treemap.is_none());
+        // un dossier qui ne contient que des fichiers vides n'a pas de carte non plus
+        let zero = scratch("map-zero");
+        put(&zero.join("vide.txt"), &[]);
+        assert!(analyze(&zero, &|_| {}).treemap.is_none());
+    }
+
+    #[test]
+    fn clicking_a_rectangle_runs_the_open_action_on_its_key() {
+        let root = scratch("map-click");
+        put(&root.join("a/b/c.bin"), &[0; 500]);
+        let output = DiskUsage.run(&Input::new().with("folder", root.to_string_lossy().as_ref())).unwrap();
+        let map = output.treemap.unwrap();
+        let selection = output.selection.unwrap();
+        assert!(selection.actions.iter().any(|a| a.id == map.action));
+        // le rectangle de second niveau (a/b) ouvre directement ce sous-dossier
+        let inner_key = map.nodes[0].children[0].key.clone();
+        assert!(inner_key.ends_with("b"), "{inner_key}");
+        let into = DiskUsage.result_action(&map.action, &[inner_key], &selection.context, &Input::new(), &|_| {}).unwrap();
+        assert!(into.table[0].value.ends_with("b"));
+        assert_eq!(into.selection.unwrap().rows.len(), 1);
     }
 
     #[test]

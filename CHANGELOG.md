@@ -2,6 +2,16 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.59.0)
+
+- **A13 (1/3) : carte des gros dossiers (treemap)**, dans « Analyseur d'espace disque » ; le tableau et les boutons existants restent en dessous.
+  - **Carte en rectangles** : un rectangle par élément du dossier analysé (sous-dossier ou fichier), de **surface proportionnelle à sa taille** (disposition « squarified », rectangles aussi proches du carré que possible). Chaque sous-dossier montre son **contenu direct à l'intérieur** (les 10 plus gros éléments, le reste regroupé en « Autres (n éléments) ») ; au-delà de 30 éléments, les plus petits sont regroupés en « Autres éléments (n) ». Un dossier vide, ou qui ne contient que des fichiers vides, n'a pas de carte.
+  - **Couleur = type de fichier dominant** (vidéos, images, musique, archives et images disque, documents, programmes, code et journaux, autres), fixe d'une analyse à l'autre ; la légende, le nom, la taille, la part et le type écrits dans le rectangle et dans son infobulle disent la même chose : la couleur n'est jamais seule à porter l'information. Texte et fonds vérifiés à plus de 4,5:1 dans tous les thèmes ; le contraste élevé double les contours et épaissit le liseré de couleur.
+  - **Clic sur un dossier** (rectangle ou bande de son nom) : la même action que « Ouvrir le dossier coché » descend dedans ; fonctionne aussi pour les dossiers montrés à l'intérieur d'un autre. Les rectangles sont des boutons accessibles au clavier (Tab, Entrée) avec un libellé complet pour les lecteurs d'écran ; les fichiers ne sont pas cliquables. Les rectangles trop petits pour un texte restent présents (infobulle) sans étiquette.
+  - Côté code : nouveau type `Treemap`/`TreemapNode` dans `multitool-core` (`Output::with_treemap`, absent des anciens résultats), calculé par l'analyseur (les nombres et les libellés viennent de Rust, l'interface ne fait que dessiner) ; dessin dans `ui/js/treemap.js` (aucune dépendance). Les exports CSV/JSON/PDF et la ligne de commande ne changent pas (la carte est un complément visuel du tableau).
+- Tests : 3 nouveaux côté Rust (carte d'un dossier avec contenu à l'intérieur, couleurs et clés, regroupement au-delà de 30 éléments et de 10 enfants, dossier vide ou de fichiers vides sans carte, clic sur un rectangle de second niveau) et un essai de la disposition sous node (surface totale exacte, proportions, aucun recouvrement ni débordement, tailles très inégales). Essai dans la vraie fenêtre : carte affichée, surfaces dans l'ordre des tailles, légende, descente par un dossier puis par un sous-dossier, contrastes dans les trois thèmes, fenêtre étroite, aucune carte pour un dossier vide. Capture d'aide refaite.
+- **Non vérifié** : l'affichage dans WebView2 (Windows) et WKWebView (macOS) ; seul WebKitGTK (Linux) a pu être essayé. Les couleurs utilisent `color-mix()` avec un fond de secours uni pour les moteurs plus anciens.
+
 ## 2026-12-25 (v0.58.0)
 
 - **A17 (2/2) : file d'attente et reprise des téléchargements**, dans « Téléchargeur de vidéo » (nouveaux fichiers `partial.rs` et `queue.rs` ; `direct.rs` réécrit autour de la reprise).

@@ -921,6 +921,7 @@
       nodes.push(figure);
     }
     if (output.matrix && output.matrix.rows.length) nodes.push(matrixFigure(output.matrix));
+    if (output.treemap && output.treemap.nodes.length && window.MultitoolTreemap) nodes.push(treemapFigure(output));
     if (output.table && output.table.length) {
       nodes.push(
         h(
@@ -1109,6 +1110,15 @@
     path.setAttribute('d', d);
     svg.append(background, path);
     return h('figure', { class: 'qr-figure' }, svg);
+  }
+
+  /** Carte en rectangles : un clic sur un dossier lance l'action du résultat (ex. « Ouvrir ») sur sa clé. */
+  function treemapFigure(output) {
+    const { treemap, selection } = output;
+    const action = selection && selection.actions.find((entry) => entry.id === treemap.action);
+    const utility = current();
+    const onOpen = action ? (key) => onResultAction(utility, selection, action, [key]) : null;
+    return window.MultitoolTreemap.build(treemap, onOpen);
   }
 
   /** Légende lue par les lecteurs d'écran (invisible) : « 12 lignes, 5 colonnes ». */

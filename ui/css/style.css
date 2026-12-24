@@ -2779,3 +2779,161 @@ textarea {
     width: 8cm;
   }
 }
+
+/* ---------- Carte en rectangles (Analyseur d'espace disque) ---------- */
+/* Affichée dans le panneau de résultat : fond --read-bg, texte --read-ink, comme le reste du résultat. */
+.treemap {
+  --l: 58%; /* clarté des liserés de couleur */
+  margin: 0 0 1rem;
+}
+
+:root[data-contrast="more"][data-theme="light"] .treemap {
+  --l: 34%;
+}
+
+.treemap-caption {
+  margin-bottom: 0.5rem;
+  color: var(--read-soft);
+  font-size: 0.9em;
+}
+
+.treemap-surface {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1000 / 560;
+  min-height: 260px;
+  background: var(--read-bg);
+  border: var(--bw) solid var(--read-line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.treemap-tile {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.1em;
+  margin: 0;
+  padding: 0.25em 0.4em 0.25em 0.55em;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  line-height: 1.2;
+  color: var(--read-ink);
+  background: var(--read-bg);
+  background: color-mix(in srgb, hsl(var(--h) var(--s) 50%) 30%, var(--read-bg));
+  border: var(--bw) solid var(--read-bg);
+  border-left: calc(var(--bw) + 3px) solid hsl(var(--h) var(--s) var(--l));
+  border-radius: 3px;
+}
+
+:root[data-contrast="more"] .treemap-tile {
+  border-color: var(--read-ink);
+  border-left-width: 8px;
+  border-left-color: hsl(var(--h) var(--s) var(--l));
+}
+
+/* Rectangle trop petit pour un texte : ni marge ni liseré (ils dépasseraient du rectangle), un simple filet de séparation. */
+.treemap-tile.is-bare,
+:root[data-contrast="more"] .treemap-tile.is-bare {
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, hsl(var(--h) var(--s) var(--l)) 55%, var(--read-bg));
+  box-shadow: inset 0 0 0 1px var(--read-bg);
+}
+
+/* Dossier qui montre son contenu : cadre plus discret, son nom est la bande du haut. */
+.treemap-tile.is-parent {
+  padding: 0;
+  background: color-mix(in srgb, hsl(var(--h) var(--s) 50%) 14%, var(--read-bg));
+}
+
+.treemap-head {
+  box-sizing: border-box;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  width: 100%;
+  margin: 0;
+  padding: 0.2em 0.4em 0.2em 0.5em;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  white-space: nowrap;
+}
+
+.treemap-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.treemap-size {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--read-soft);
+  font-size: 0.82em;
+}
+
+.treemap-head .treemap-name {
+  flex: 0 1 auto;
+}
+
+/* Le nom du dossier passe avant sa taille : c'est la taille qui est raccourcie en premier. */
+.treemap-head .treemap-size {
+  flex: 1 1 0;
+}
+
+button.treemap-tile,
+button.treemap-head {
+  cursor: pointer;
+}
+
+button.treemap-tile:hover,
+.treemap-tile.is-parent:hover > button.treemap-head {
+  background: color-mix(in srgb, hsl(var(--h) var(--s) 50%) 52%, var(--read-bg));
+}
+
+.treemap-tile.is-openable:hover {
+  border-color: var(--read-ink);
+}
+
+.treemap-tile:focus-visible,
+.treemap-head:focus-visible {
+  z-index: 3;
+  outline: 3px solid var(--read-ink);
+  outline-offset: -3px;
+}
+
+.treemap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--read-ink);
+  font-size: 0.88em;
+}
+
+.treemap-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.treemap-swatch {
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 2px;
+  background: hsl(var(--h) var(--s) var(--l));
+  border: var(--bw) solid var(--read-ink);
+}
