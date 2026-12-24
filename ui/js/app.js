@@ -44,6 +44,11 @@
     settingsToggle: $('#settings-toggle'),
     settingsMenu: $('#settings-menu'),
     announce: $('#announce'),
+    favorite: $('#favorite-button'),
+    profileBar: $('#profile-bar'),
+    profileSelect: $('#profile-select'),
+    profileSave: $('#profile-save'),
+    profileDelete: $('#profile-delete'),
   };
 
   const COPY_LABEL = 'Copier le résultat';
@@ -178,6 +183,28 @@
     const selected = state.utilities.find((u) => u.id === state.selectedId);
     const firstOpen = selected ? selected.category : [...groups.keys()][0];
     const isOpen = (category) => Boolean(query) || (remembered ? remembered.has(category) : category === firstOpen);
+
+    // Favoris : un groupe fixe en tête, hors recherche (les outils y figurent aussi dans leur famille).
+    const favoriteIds = window.MultitoolProfiles.favorites();
+    const favoriteTools = query ? [] : favoriteIds.map((id) => state.utilities.find((u) => u.id === id)).filter(Boolean);
+    if (favoriteTools.length) {
+      const list = h('ul', { class: 'nav-list', role: 'list', 'aria-labelledby': 'nav-favorites-title' });
+      for (const utility of favoriteTools) {
+        list.append(
+          h('li', {}, h('button', {
+            type: 'button',
+            class: 'nav-item',
+            title: utility.description,
+            'aria-current': utility.id === state.selectedId ? 'true' : null,
+            onclick: () => selectUtility(utility.id),
+            text: utility.name,
+          })),
+        );
+      }
+      els.nav.append(
+        h('section', { class: 'nav-group nav-favorites' }, h('h2', { class: 'nav-group-title', id: 'nav-favorites-title', text: 'Favorites', lang: 'en' }), list),
+      );
+    }
 
     let index = 0;
     for (const [category, items] of groups) {
@@ -552,14 +579,137 @@
 
   function restoreValues(utility) {
     const saved = sessionOf(utility.id).values;
-    if (!saved) return;
+    if (saved) applyValues(utility, saved);
+  }
+
+  /** Remplit le formulaire avec des valeurs enregistrées ; les champs absents ou invalides restent inchangés. */
+  function applyValues(utility, saved) {
     for (const field of utility.fields) {
       const control = els.form.elements[field.id];
-      if (!control || !(field.id in saved)) continue;
+      if (!control || !(field.id in saved) || field.kind.type === 'secret') continue;
       const value = saved[field.id];
       if (field.kind.type === 'checkbox') control.checked = Boolean(value);
+      else if (control.tagName === 'SELECT' && ![...control.options].some((o) => o.value === String(value))) continue;
       else control.value = value === null || value === undefined ? '' : value;
     }
+  }
+
+  /* ---------- Favoris et profils ---------- */
+
+  /** Étoile de l'en-tête : reflète l'état favori de l'outil affiché. */
+  function syncFavorite(utility) {
+    const on = window.MultitoolProfiles.isFavorite(utility.id);
+    els.favorite.setAttribute('aria-pressed', String(on));
+    const label = on ? 'Retirer cet outil des favoris' : 'Ajouter cet outil aux favoris';
+    els.favorite.setAttribute('aria-label', label);
+    els.favorite.title = label;
+  }
+
+  function onFavorite() {
+    const utility = current();
+    if (!utility) return;
+    const on = window.MultitoolProfiles.toggleFavorite(utility.id);
+    syncFavorite(utility);
+    renderNav();
+    announce(on ? `${utility.name} ajouté aux favoris.` : `${utility.name} retiré des favoris.`);
+  }
+
+  /** Liste déroulante des profils de l'outil affiché ; masquée pour un outil sans champ à régler. */
+  function renderProfileBar(utility, selected = '') {
+    const settable = utility.fields.some((field) => field.kind.type !== 'secret');
+    els.profileBar.hidden = !settable;
+    if (!settable) return;
+    const profiles = window.MultitoolProfiles.list(utility.id);
+    els.profileSelect.replaceChildren(
+      h('option', { value: '', text: profiles.length ? 'Réglages actuels' : 'Aucun profil enregistré' }),
+      ...profiles.map((p) => h('option', { value: p.name, text: p.name })),
+    );
+    els.profileSelect.value = profiles.some((p) => p.name === selected) ? selected : '';
+    els.profileDelete.hidden = !els.profileSelect.value;
+  }
+
+  function onProfileChange() {
+    const utility = current();
+    if (!utility) return;
+    const profile = window.MultitoolProfiles.list(utility.id).find((p) => p.name === els.profileSelect.value);
+    els.profileDelete.hidden = !profile;
+    if (!profile) return;
+    applyValues(utility, profile.values);
+    saveValues();
+    announce(`Profil « ${profile.name} » appliqué.`);
+  }
+
+  async function onProfileSave() {
+    const utility = current();
+    if (!utility) return;
+    const api = window.MultitoolProfiles;
+    const name = await promptDialog({
+      title: 'Enregistrer ces réglages',
+      label: 'Nom du profil',
+      value: els.profileSelect.value,
+      maxLength: api.MAX_NAME,
+      hint: (typed) => (api.exists(utility.id, typed) ? 'Un profil de ce nom existe : il sera remplacé.' : ''),
+    });
+    if (name === null) return;
+    const saved = api.save(utility.id, name, utility.fields, readValues(utility));
+    if (!saved) {
+      showBanner(`Profil non enregistré : donnez-lui un nom (${api.MAX_NAME} caractères au plus) et gardez moins de ${api.MAX_PROFILES} profils par outil.`);
+      return;
+    }
+    renderProfileBar(utility, saved);
+    announce(`Profil « ${saved} » enregistré.`);
+  }
+
+  async function onProfileDelete() {
+    const utility = current();
+    const name = els.profileSelect.value;
+    if (!utility || !name) return;
+    if (!(await confirmDialog(`Supprimer le profil « ${name} » ? Les réglages actuels du formulaire ne changent pas.`, true))) return;
+    window.MultitoolProfiles.remove(utility.id, name);
+    renderProfileBar(utility);
+    announce(`Profil « ${name} » supprimé.`);
+  }
+
+  /** Boîte de saisie d'un nom (accessible, aux couleurs du thème) : renvoie le texte, ou null si annulée. */
+  function promptDialog({ title, label, value = '', maxLength = 40, hint = () => '' }) {
+    return new Promise((resolve) => {
+      const dialog = h('dialog', { class: 'confirm-dialog', 'aria-labelledby': 'prompt-title' });
+      const input = h('input', { type: 'text', id: 'prompt-input', class: 'prompt-input', maxlength: String(maxLength), value, autocomplete: 'off' });
+      const note = h('p', { class: 'prompt-hint', 'aria-live': 'polite' });
+      const finish = (answer) => {
+        dialog.close();
+        dialog.remove();
+        resolve(answer);
+      };
+      const refresh = () => {
+        note.textContent = hint(input.value);
+      };
+      input.addEventListener('input', refresh);
+      const form = h(
+        'form',
+        { onsubmit: (event) => { event.preventDefault(); finish(input.value.trim() ? input.value : null); } },
+        h('h3', { id: 'prompt-title', text: title }),
+        h('label', { for: 'prompt-input', text: label, class: 'sr-only' }),
+        input,
+        note,
+        h(
+          'div',
+          { class: 'confirm-buttons' },
+          h('button', { type: 'button', class: 'btn', id: 'prompt-no', text: 'Annuler', onclick: () => finish(null) }),
+          h('button', { type: 'submit', class: 'btn btn-primary', id: 'prompt-yes', text: 'Enregistrer' }),
+        ),
+      );
+      dialog.append(form);
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        finish(null);
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+      refresh();
+      input.focus();
+      input.select();
+    });
   }
 
   /** Affiche ce que l'utilitaire sélectionné a en mémoire : avancement, erreur, ou dernier résultat. */
@@ -650,6 +800,8 @@
     els.description.textContent = utility.description;
     els.fields.replaceChildren(...utility.fields.map((field) => buildField(utility, field)));
     restoreValues(utility);
+    renderProfileBar(utility);
+    syncFavorite(utility);
     renderSession(utility);
     syncRunButton();
 
@@ -1549,6 +1701,10 @@
       }
     });
     els.form.addEventListener('submit', onSubmit);
+    els.favorite.addEventListener('click', onFavorite);
+    els.profileSelect.addEventListener('change', onProfileChange);
+    els.profileSave.addEventListener('click', onProfileSave);
+    els.profileDelete.addEventListener('click', onProfileDelete);
     els.copy.addEventListener('click', onCopy);
     els.pdf.addEventListener('click', onExportPdf);
     els.compare.addEventListener('click', onCompare);

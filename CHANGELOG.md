@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.37.0)
+
+- **B3 : favoris et profils de réglages.** Étoile à côté du titre de chaque outil (groupe « Favorites » en tête de la liste), et profils nommés par outil : « Enregistrer… », menu « Profil », « Supprimer » avec confirmation ; jamais de champ confidentiel enregistré ; boîte de saisie accessible. Deux actions dans la palette de commandes. Nouveau fichier `ui/js/profiles.js`. Vérifié dans l'application réelle (ajout/retrait de favori, enregistrement, remplacement signalé, application, suppression, outil sans champ).
+
 ## 2026-12-25 (v0.36.0)
 
 - **A11 : « Voisins réseau (ARP) » repère les appareils inconnus.** Nouveau champ « Appareils connus » (adresse MAC + nom) : colonne « Appareil » (nom ou INCONNU), compteurs d'inconnus et d'appareils absents ; alerte renforcée quand la passerelle partage son adresse MAC (usurpation ARP possible). 2 + 1 tests ; aide « ? » refaite avec capture ; variable d'essai `MULTITOOL_ARP_FILE`.

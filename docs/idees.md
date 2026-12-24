@@ -25,7 +25,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A17 | Traducteur/Vidéos : traduction par lot, mémoire de traduction, file d'attente avec reprise | à faire |
 | B1 | Rapport complet de diagnostic en un clic (PDF) | fait (v0.18.0) |
 | B2 | Surveillance en arrière-plan avec icône et notifications | à faire |
-| B3 | Profils / favoris de paramètres | à faire |
+| B3 | Profils / favoris de paramètres | fait (v0.37.0) : étoile + groupe « Favorites », profils nommés par outil |
 | B4 | Tableau de bord personnalisable | à faire |
 | B5 | Palette de commandes (Ctrl+K) | fait (v0.32.0) : Ctrl+Maj+P, outils et actions ; Ctrl+K cherche toujours les outils |
 | B6 | Ligne de commande (`multitool run … --json`) | fait (v0.31.0) : exécutable `multitool-cli` |

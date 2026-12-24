@@ -61,6 +61,12 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
   (scanner de ports, ping, traceroute, Whois, certificat TLS, en-têtes HTTP, requêtes DNS ; fabricant MAC et Wake-on-LAN pour une MAC). L'outil s'ouvre avec le champ rempli ;
   **rien n'est lancé tout seul**.
 
+## Favoris et profils de réglages
+
+- **Favoris** : l'étoile à côté du titre d'un outil l'ajoute aux favoris ; ils sont regroupés dans « Favorites » en tête de la liste (hors recherche), l'outil restant aussi dans sa famille. Cliquer de nouveau sur l'étoile le retire. La palette de commandes (`Ctrl+Maj+P`) propose « Ajouter aux favoris » / « Retirer des favoris ».
+- **Profils** : au-dessus du formulaire, « Enregistrer… » garde les valeurs actuelles sous un nom (40 caractères, 30 profils par outil au plus ; un nom déjà pris est remplacé, la boîte le dit). Le menu « Profil » les réapplique d'un clic ; « Supprimer » demande confirmation. Les champs confidentiels (mot de passe…) ne sont **jamais** enregistrés. Un outil sans réglage n'a pas de barre de profils.
+- Tout est gardé dans le stockage local de l'application (rien n'est envoyé) ; effacer les données du site les supprime.
+
 ## Ligne de commande (`multitool-cli`)
 
 Pour les scripts et les tâches planifiées, tous les outils (sauf les outils « en direct » comme la capture de paquets ou le ping continu, qui restent dans l'application) se lancent sans interface avec le petit exécutable `multitool-cli`, joint à chaque version à côté des installateurs

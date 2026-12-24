@@ -120,12 +120,23 @@
                 <circle cx="12" cy="17.2" r="1.15" fill="currentColor"/>
               </svg>
             </button>
+            <button type="button" id="favorite-button" class="help-button favorite-button" aria-pressed="false" aria-label="Ajouter cet outil aux favoris" title="Ajouter cet outil aux favoris">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+                <path class="favorite-star" d="M12 3.3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              </svg>
+            </button>
           </div>
           <p id="utility-description" class="panel-description"></p>
         </header>
 
         <div class="workspace">
           <form id="utility-form" class="form" autocomplete="off" novalidate>
+            <div id="profile-bar" class="profile-bar" hidden>
+              <label for="profile-select" class="profile-label">Profil</label>
+              <select id="profile-select" class="profile-select"></select>
+              <button type="button" id="profile-save" class="btn btn-ghost" title="Enregistrer ces réglages dans un profil" aria-label="Enregistrer ces réglages dans un profil">Enregistrer…</button>
+              <button type="button" id="profile-delete" class="btn btn-ghost btn-danger" title="Supprimer ce profil" aria-label="Supprimer ce profil" hidden>Supprimer</button>
+            </div>
             <div id="utility-fields"></div>
             <button type="submit" id="run-button" class="btn btn-primary">Exécuter</button>
           </form>
@@ -168,6 +179,7 @@
 
   <script src="js/live.js" defer></script>
   <script src="js/history.js" defer></script>
+  <script src="js/profiles.js" defer></script>
   <script src="js/links.js" defer></script>
   <script src="js/geomap-data.js" defer></script>
   <script src="js/geomap.js" defer></script>

@@ -41,10 +41,15 @@
       ['export-json', 'Exporter le résultat en JSON', ''],
       ['compare-result', 'Comparer avec le relevé précédent', ''],
       ['help-button', 'Afficher l’aide de l’outil', ''],
+      ['favorite-button', 'Ajouter aux favoris', ''], // le libellé suit l’état (voir plus bas)
+      ['profile-save', 'Enregistrer les réglages dans un profil', ''],
     ];
     for (const [id, label, hint] of here) {
       const button = document.getElementById(id);
-      if (button && !button.hidden && !button.disabled && !button.closest('[hidden]')) add(label, hint ? `Action · ${hint}` : 'Action', () => press(id));
+      if (button && !button.hidden && !button.disabled && !button.closest('[hidden]')) {
+        const text = id === 'favorite-button' ? button.title || label : label;
+        add(text, hint ? `Action · ${hint}` : 'Action', () => press(id), id === 'favorite-button' ? 'favori etoile' : '');
+      }
     }
 
     add('Tableau de bord', 'Aller à', () => config.home(), 'accueil');

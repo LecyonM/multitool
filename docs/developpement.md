@@ -80,6 +80,7 @@ multitool/
 ├── ui/                         Interface graphique (aucune étape de build)
 │   ├── help/                   Aide « ? » : <id>.json + img/<id>.png pour chaque outil
 │   ├── js/dashboard.js         Tableau de bord d'accueil (tuiles, alertes) ; les relevés viennent de la commande `machine_status`
+│   ├── js/profiles.js          Favoris et profils de réglages par outil (stockage local ; jamais de champ secret)
 │   ├── js/palette.js           Palette de commandes (Ctrl+Maj+P) : outils et actions ; configurée par `app.js` (`MultitoolPalette.configure`)
 │   ├── index.html
 │   ├── css/style.css           Structure et thèmes de base (clair / sombre / contraste élevé)

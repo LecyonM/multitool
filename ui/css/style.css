@@ -2560,3 +2560,70 @@ textarea {
   padding: 12px 10px;
   color: var(--ink-soft);
 }
+
+/* ---------- Favoris (étoile et groupe en tête de la liste) et profils de réglages ---------- */
+.favorite-button[aria-pressed="true"] .favorite-star {
+  fill: currentColor;
+}
+
+.nav-favorites .nav-group-title {
+  padding: 9px 16px 9px 18px;
+  color: var(--ink-soft);
+}
+
+.nav-favorites .nav-group-title::before {
+  content: "★ ";
+  color: var(--accent, var(--ink));
+}
+
+.profile-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.profile-bar[hidden] {
+  display: none;
+}
+
+.profile-label {
+  font-weight: 600;
+}
+
+.profile-select {
+  width: auto;
+  min-width: 140px;
+  max-width: 100%;
+  flex: 1 1 160px;
+  min-height: 38px;
+}
+
+.profile-bar .btn-ghost {
+  min-height: 38px;
+  color: var(--ink);
+  background: transparent;
+  border: var(--bw) solid var(--field-line);
+}
+
+.profile-bar .btn-ghost:hover:not(:disabled) {
+  background: var(--accent-wash);
+}
+
+.profile-bar .btn-ghost.btn-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.confirm-dialog .prompt-input {
+  width: 100%;
+  margin: 0 0 8px;
+}
+
+.confirm-dialog .prompt-hint {
+  min-height: 1.4em;
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
