@@ -290,7 +290,7 @@ fn pdf_coverage(title: String, output: Output) -> usize {
     multitool_export::count_unsupported(&title, &output)
 }
 
-/// Écrit le résultat en CSV ou en JSON, à l'endroit choisi par l'utilisateur. Renvoie le chemin écrit.
+/// Écrit le résultat en CSV, en JSON ou (image d'un QR code) en SVG, à l'endroit choisi par l'utilisateur. Renvoie le chemin écrit.
 #[tauri::command]
 async fn export_data(
     format: String,
@@ -311,6 +311,7 @@ async fn export_data(
                     &output,
                 )?,
             ),
+            "svg" => ("svg", multitool_export::render_svg(&output)?),
             other => return Err(format!("Format d'export inconnu : {other}")),
         };
         let mut target = std::path::PathBuf::from(path);

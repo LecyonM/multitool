@@ -84,7 +84,7 @@ echo "motdepasse" | multitool-cli run pwned_password --password -
 ```
 
 Les champs portent l'identifiant que montre `info` (`--champ valeur` ou `--champ=valeur`) ; une case à cocher s'écrit `--champ` ou `--champ=false` ; les champs omis prennent leur valeur par défaut.
-`--format text|json|csv` (texte aligné par défaut) ; l'avancement s'affiche sur la sortie d'erreur sauf avec `--quiet`. Un champ secret (mot de passe) se donne par `--champ -` pour le lire sur l'entrée standard
+`--format text|json|csv|svg` (texte aligné par défaut ; `svg` pour les outils qui produisent une image, comme le QR code, dont le texte dessine aussi le code avec des demi-blocs Unicode à lire sur fond sombre) ; l'avancement s'affiche sur la sortie d'erreur sauf avec `--quiet`. Un champ secret (mot de passe) se donne par `--champ -` pour le lire sur l'entrée standard
 plutôt que sur la ligne de commande (qui reste dans l'historique du terminal). **Codes de sortie** : 0 réussite, 1 l'outil a échoué (ou demande des droits d'administrateur), 2 erreur d'utilisation.
 
 ## Exporter un résultat (PDF, CSV, JSON)
@@ -94,6 +94,7 @@ Trois boutons « Exporter en PDF », « Exporter en CSV » et « Exporter en JSO
 - **CSV** : séparateur « ; » et BOM UTF-8 (s'ouvre directement dans Excel en français). Un résultat à plusieurs parties (récapitulatif, tableau) donne plusieurs
   blocs séparés par une ligne vide. Les cellules qui commenceraient par `=`, `+`, `-` ou `@` reçoivent une apostrophe pour qu'un tableur ne les exécute pas comme une formule.
 - **JSON** : outil, date, version de Multitool et résultat ; chaque ligne d'un tableau est un objet « colonne : valeur », prêt pour un script.
+- **Image (SVG)** : les outils qui produisent une image (« Générateur de QR codes ») ajoutent un bouton « Enregistrer l'image (SVG) » ; l'image est vectorielle, donc nette à toute taille. Le PDF d'un tel résultat passe par la fenêtre d'impression (le PDF direct ne dessine pas les images).
 
 ## Exporter un résultat en PDF
 

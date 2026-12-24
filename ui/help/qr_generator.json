@@ -1,0 +1,24 @@
+{
+ "intro": "Fabrique un QR code à scanner avec un téléphone : adresse web, texte, connexion Wi-Fi (on la rejoint d'un seul geste), e-mail, numéro de téléphone ou position GPS. Le code est calculé sur cette machine et n'est envoyé nulle part.",
+ "steps": [
+  "Choisissez le type de contenu.",
+  "Saisissez le contenu (pour le Wi-Fi : le nom du réseau, puis le mot de passe dans le champ masqué).",
+  "Cliquez sur « Exécuter », scannez le code, ou enregistrez l'image avec « Enregistrer l'image (SVG) »."
+ ],
+ "example": {
+  "title": "Exemple : un QR code vers une adresse web.",
+  "values": {
+   "kind": "text",
+   "content": "https://github.com/LecyonM/multitool",
+   "level": "M"
+  },
+  "caption": "Le code s'affiche toujours noir sur blanc, même en thème sombre, pour rester lisible par un téléphone.",
+  "alt": "Capture réelle de l'outil après l'exemple : le QR code d'une adresse web et ses caractéristiques."
+ },
+ "tips": [
+  "Wi-Fi : le mot de passe se saisit dans un champ masqué, n'est jamais enregistré et n'apparaît ni dans le tableau ni dans la description de l'image (il reste lisible par quiconque scanne le code : ne l'affichez que là où c'est voulu).",
+  "Plus la correction d'erreurs est forte (L, M, Q, H), plus le code supporte d'être abîmé ou masqué, mais plus il est grand et dense.",
+  "L'image SVG s'agrandit sans perte : elle convient à l'impression. Un SVG s'ouvre dans un navigateur, Word, LibreOffice ou Inkscape.",
+  "En ligne de commande : « multitool-cli qr_generator --kind text --content … » dessine le code dans le terminal (fond sombre) ; « --format svg » écrit l'image."
+ ]
+}

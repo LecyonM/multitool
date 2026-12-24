@@ -21,7 +21,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A13 | Disque : treemap, images similaires, nettoyage planifié | à faire |
 | A14 | Scanner de fichiers : réputation du hash, règles YARA, dossier entier | à faire |
 | A15 | Désinstalleur/Démarrage : impact au boot, point de restauration, programmes rarement utilisés | à faire |
-| A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | partiel : mots de passe, force/entropie et JWT RS/PS/ES/EdDSA faits (v0.39.0) ; reste le QR code et les fuseaux horaires |
+| A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | partiel : mots de passe, force/entropie et JWT RS/PS/ES/EdDSA faits (v0.39.0), QR code fait (v0.40.0, outil « Générateur de QR codes ») ; reste les fuseaux horaires |
 | A17 | Traducteur/Vidéos : traduction par lot, mémoire de traduction, file d'attente avec reprise | à faire |
 | B1 | Rapport complet de diagnostic en un clic (PDF) | fait (v0.18.0) |
 | B2 | Surveillance en arrière-plan avec icône et notifications | à faire |
@@ -49,7 +49,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C14 | Comparateur de dossiers | fait (v0.28.0) |
 | C15 | Éditeur du fichier hosts | fait (v0.34.0) |
 | C16 | Visionneuse de journaux d'événements | fait (v0.35.0) |
-| C17 | Convertisseur de formats, comparateur de textes, testeur de regex, générateur de QR codes | partiel : testeur de regex (v0.26.0) et comparateur de textes (v0.27.0) faits ; reste le convertisseur de formats et le QR code |
+| C17 | Convertisseur de formats, comparateur de textes, testeur de regex, générateur de QR codes | partiel : testeur de regex (v0.26.0), comparateur de textes (v0.27.0) et générateur de QR codes (v0.40.0) faits ; reste le convertisseur de formats |
 | D1 | Tests CI sur Windows et macOS | fait (en observation, v0.17.3) |
 | D2 | Signature Windows et notarisation macOS | à faire |
 | D3 | Découper les 4 dernières fonctions longues | à faire |

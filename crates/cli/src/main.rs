@@ -4,7 +4,7 @@
 //! multitool-cli list [--json]                       liste des outils
 //! multitool-cli info <outil>                        champs d'un outil, avec leurs valeurs par défaut
 //! multitool-cli run <outil> [--champ valeur …]      exécute un outil
-//!     --format text|json|csv   (défaut : text)      --quiet : pas d'avancement sur stderr
+//!     --format text|json|csv|svg   (défaut : text ; svg : image d'un QR code)      --quiet : pas d'avancement sur stderr
 //! ```
 //!
 //! Codes de sortie : 0 réussite, 1 l'outil a échoué, 2 erreur d'utilisation (outil ou champ inconnu, valeur invalide).
@@ -25,7 +25,7 @@ Utilisation :
   multitool-cli list [--json]                      liste des outils
   multitool-cli info <outil>                       champs d'un outil et valeurs par défaut
   multitool-cli run <outil> [--champ valeur ...]   exécute un outil
-      --format text|json|csv    format de sortie (défaut : text)
+      --format text|json|csv|svg  format de sortie (défaut : text ; svg : outils qui produisent une image, comme le QR code)
       --quiet                   n'affiche pas l'avancement (stderr)
   multitool-cli --version
 
@@ -212,6 +212,7 @@ enum Format {
     Text,
     Json,
     Csv,
+    Svg,
 }
 
 /// Lit `--champ valeur`, `--champ=valeur` et `--champ` (case à cocher, sans valeur) ; refuse un champ que l'outil n'a pas.
@@ -257,7 +258,12 @@ fn parse_options(args: &[String], fields: &[Field]) -> Result<RunOptions, String
                     "text" => Format::Text,
                     "json" => Format::Json,
                     "csv" => Format::Csv,
-                    _ => return Err(format!("Format inconnu : « {v} » (text, json ou csv).")),
+                    "svg" => Format::Svg,
+                    _ => {
+                        return Err(format!(
+                            "Format inconnu : « {v} » (text, json, csv ou svg)."
+                        ))
+                    }
                 }
             }
             (_, value) => options.values.push((name, value)),
@@ -407,6 +413,7 @@ fn run(
             let rendered = match options.format {
                 Format::Text => Ok(render_text(&output)),
                 Format::Csv => Ok(multitool_export::render_csv(&output)),
+                Format::Svg => multitool_export::render_svg(&output),
                 Format::Json => multitool_export::render_json(
                     &descriptor.info.name,
                     &iso_now(),
@@ -465,6 +472,13 @@ pub fn render_text(output: &Output) -> String {
         }
         let rows: Vec<Vec<String>> = selection.rows.iter().map(|r| r.cells.clone()).collect();
         text.push_str(&aligned(&selection.columns, &rows));
+    }
+    if let Some(matrix) = &output.matrix {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        // Les caractères pleins sont les modules blancs : à lire dans un terminal à fond sombre.
+        text.push_str(&matrix.to_blocks(2));
     }
     if !output.text.is_empty() {
         if !text.is_empty() {
@@ -711,6 +725,22 @@ mod tests {
         assert!(build_input(&fields, &[], &mut "".as_bytes())
             .unwrap_err()
             .contains("Il manque"));
+    }
+
+    #[test]
+    fn image_outputs_are_drawn_with_blocks_and_exported_as_svg() {
+        let matrix =
+            multitool_core::Matrix::from_modules(&[vec![true, false], vec![false, true]], "image");
+        let output = Output::table(vec![("Taille", "2")]).with_matrix(matrix);
+        let text = render_text(&output);
+        // 2 modules + marge de 2 de chaque côté = 6 colonnes, 3 lignes de texte ; le centre montre les deux modules noirs.
+        let drawing: Vec<&str> = text.lines().skip(1).filter(|l| !l.is_empty()).collect();
+        assert_eq!(drawing.len(), 3);
+        assert!(drawing.iter().all(|l| l.chars().count() == 6));
+        assert_eq!(drawing[1], "██▄▀██");
+        assert!(multitool_export::render_svg(&output)
+            .unwrap()
+            .contains("<svg"));
     }
 
     #[test]

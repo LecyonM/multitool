@@ -17,6 +17,53 @@ use multitool_core::{Grid, Output};
 const REGULAR: &[u8] = include_bytes!("../fonts/DejaVuSans.ttf");
 const BOLD: &[u8] = include_bytes!("../fonts/DejaVuSans-Bold.ttf");
 
+/// Échappe le texte pour l'insérer dans un document XML.
+fn xml_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// Image SVG d'un code QR (ou de toute [`multitool_core::Matrix`]) : modules noirs sur fond blanc, avec la marge blanche de 4 modules
+/// que les lecteurs exigent. Les modules d'une même ligne sont regroupés pour garder un fichier petit.
+pub fn render_svg(output: &Output) -> Result<String, String> {
+    let matrix = output
+        .matrix
+        .as_ref()
+        .ok_or("Ce résultat ne contient pas d'image : seul le QR code peut être exporté en SVG.")?;
+    let size = matrix.size();
+    let quiet = 4;
+    let side = size + 2 * quiet;
+    let mut path = String::new();
+    for (y, row) in matrix.rows.iter().enumerate() {
+        let bytes = row.as_bytes();
+        let mut x = 0;
+        while x < bytes.len() {
+            if bytes[x] == b'1' {
+                let start = x;
+                while x < bytes.len() && bytes[x] == b'1' {
+                    x += 1;
+                }
+                path.push_str(&format!(
+                    "M{} {}h{}v1h-{}z",
+                    start + quiet,
+                    y + quiet,
+                    x - start,
+                    x - start
+                ));
+            } else {
+                x += 1;
+            }
+        }
+    }
+    Ok(format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {side} {side}\" width=\"{px}\" height=\"{px}\" shape-rendering=\"crispEdges\" role=\"img\">\n<title>{title}</title>\n<rect width=\"{side}\" height=\"{side}\" fill=\"#fff\"/>\n<path fill=\"#000\" d=\"{path}\"/>\n</svg>\n",
+        px = side * 8,
+        title = xml_escape(&matrix.caption),
+    ))
+}
+
 /// Une cellule CSV : entre guillemets si elle contient le séparateur ou un guillemet.
 /// Les cellules qui commencent par `=`, `+`, `-` ou `@` (hors nombres) sont précédées d'une apostrophe : sans cela,
 /// un tableur les exécuterait comme une formule (injection CSV), et les résultats viennent parfois du réseau.
@@ -353,6 +400,30 @@ fn sanitize(text: &str, has_glyph: impl Fn(char) -> bool) -> (String, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn svg_groups_runs_of_modules_and_adds_the_quiet_zone() {
+        let modules = vec![
+            vec![true, true, false],
+            vec![false, true, false],
+            vec![true, false, true],
+        ];
+        let matrix = multitool_core::Matrix::from_modules(&modules, "Code <test> & \"essai\"");
+        let svg = render_svg(&Output::text("").with_matrix(matrix)).unwrap();
+        assert!(
+            svg.contains("viewBox=\"0 0 11 11\""),
+            "3 modules + 2 marges de 4"
+        );
+        assert!(
+            svg.contains("M4 4h2v1h-2zM5 5h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1z"),
+            "{svg}"
+        );
+        assert!(svg.contains("<title>Code &lt;test&gt; &amp; &quot;essai&quot;</title>"));
+        assert!(svg.contains("fill=\"#fff\"") && svg.starts_with("<?xml"));
+        assert!(render_svg(&Output::text("sans image"))
+            .unwrap_err()
+            .contains("QR code"));
+    }
 
     #[test]
     fn sanitize_replaces_what_the_font_cannot_draw() {

@@ -2,6 +2,11 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.40.0)
+
+- **A16 / C17 : générateur de QR codes** (nouvel outil, famille Texte, 46 outils). Texte ou adresse web, Wi-Fi (mot de passe masqué, jamais enregistré ni affiché), e-mail, téléphone, position GPS ; quatre niveaux de correction d'erreurs ; code dessiné noir sur blanc dans tous les thèmes ; bouton « Enregistrer l'image (SVG) » ; dessin en demi-blocs dans `multitool-cli` et `--format svg`. Chaque code est relu par un décodeur indépendant dans les tests (`rqrr`) ; vérifié aussi dans l'application réelle (affichage, bouton, fichier SVG). Pas essayé avec un vrai téléphone.
+- Cœur : nouveau type `Matrix` et `Output::with_matrix` (image en modules noirs et blancs) ; `multitool_export::render_svg` ; commande `export_data` au format `svg`. « Exporter en PDF » passe par l'impression quand le résultat contient une image.
+
 ## 2026-12-25 (v0.39.0)
 
 - **A16 (début) : boîte à outils d'encodage.** Nouvelles opérations « Mots de passe aléatoires » (longueur, nombre, `simple`, `lisible` ; tirage sans biais ; entropie et temps de casse) et « Force d'un mot de passe » (champ masqué jamais enregistré ; estimation tenant compte des motifs : répétitions, suites, clavier, années, mots courants). La vérification de signature JWT accepte désormais une clé publique PEM ou un certificat pour RS256/384/512, PS256/384/512, ES256, ES384 et EdDSA (clé privée refusée, confusion HS256/clé publique bloquée). L'outil devient un dossier `encoding_toolbox/` (`mod.rs`, `password.rs`, `jwt_keys.rs`, jeux d'essai OpenSSL) ; dépendance directe `ring` (déjà présente via rustls). Le champ « Secret HMAC » devient une zone de texte pour accueillir une clé PEM. Reste pour A16 : QR code et fuseaux horaires.

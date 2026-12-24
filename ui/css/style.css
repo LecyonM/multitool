@@ -2627,3 +2627,22 @@ textarea {
   font-size: 13px;
   color: var(--ink-soft);
 }
+
+/* Code QR : toujours noir sur blanc (même en thème sombre), de taille fixe pour rester net et facile à scanner. */
+.qr-figure {
+  margin: 0 0 1rem;
+}
+
+.qr-image {
+  display: block;
+  width: min(100%, 18rem);
+  height: auto;
+  border: var(--bw, 1px) solid var(--field-line);
+  border-radius: 4px;
+}
+
+@media print {
+  .qr-image {
+    width: 8cm;
+  }
+}

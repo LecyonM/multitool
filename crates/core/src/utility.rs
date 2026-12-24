@@ -362,6 +362,73 @@ pub struct Output {
     /// Tableau dont on coche des lignes avant de choisir une action (voir [`Selection`]).
     #[serde(default)]
     pub selection: Option<Selection>,
+    /// Image faite de carrés noirs et blancs, comme un code QR (voir [`Matrix`]).
+    #[serde(default)]
+    pub matrix: Option<Matrix>,
+}
+
+/// Image en modules noirs et blancs (code QR) : l'interface la dessine, l'export SVG et la ligne de commande la reproduisent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Matrix {
+    /// Une chaîne par ligne de modules, composée de `1` (module noir) et `0` (module blanc) ; toutes ont la même longueur.
+    pub rows: Vec<String>,
+    /// Description lue par les lecteurs d'écran (« Code QR contenant … »).
+    pub caption: String,
+}
+
+impl Matrix {
+    /// Construit l'image à partir de lignes de modules (`true` = noir).
+    pub fn from_modules(modules: &[Vec<bool>], caption: impl Into<String>) -> Self {
+        Self {
+            rows: modules
+                .iter()
+                .map(|row| {
+                    row.iter()
+                        .map(|&dark| if dark { '1' } else { '0' })
+                        .collect()
+                })
+                .collect(),
+            caption: caption.into(),
+        }
+    }
+
+    /// Nombre de modules par côté (0 si l'image est vide).
+    pub fn size(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// Vrai si le module de la ligne `y` et de la colonne `x` est noir (faux hors de l'image : marge blanche).
+    pub fn is_dark(&self, x: usize, y: usize) -> bool {
+        self.rows
+            .get(y)
+            .and_then(|row| row.as_bytes().get(x))
+            .is_some_and(|&b| b == b'1')
+    }
+
+    /// Dessin en caractères (demi-blocs Unicode, deux lignes de modules par ligne de texte) avec une marge blanche de `quiet` modules,
+    /// à afficher en clair sur fond sombre : pour un terminal, les caractères pleins sont les modules BLANCS.
+    pub fn to_blocks(&self, quiet: usize) -> String {
+        let size = self.size() as isize;
+        let q = quiet as isize;
+        let dark = |x: isize, y: isize| {
+            x >= 0 && y >= 0 && x < size && y < size && self.is_dark(x as usize, y as usize)
+        };
+        let mut out = String::new();
+        let mut y = -q;
+        while y < size + q {
+            for x in -q..size + q {
+                out.push(match (dark(x, y), dark(x, y + 1)) {
+                    (false, false) => '█',
+                    (false, true) => '▀',
+                    (true, false) => '▄',
+                    (true, true) => ' ',
+                });
+            }
+            out.push('\n');
+            y += 2;
+        }
+        out
+    }
 }
 
 /// Une ligne cochable d'une [`Selection`].
@@ -514,6 +581,12 @@ impl Output {
     /// Ajoute un tableau à colonnes sous le récapitulatif.
     pub fn with_grid(mut self, grid: Grid) -> Self {
         self.grid = Some(grid);
+        self
+    }
+
+    /// Ajoute une image en modules noirs et blancs (code QR).
+    pub fn with_matrix(mut self, matrix: Matrix) -> Self {
+        self.matrix = Some(matrix);
         self
     }
 

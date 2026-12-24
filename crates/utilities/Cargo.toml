@@ -25,6 +25,7 @@ webpki-roots = "1.0.12"
 goblin = { version = "0.9", default-features = false, features = ["std", "pe32", "pe64", "elf32", "elf64", "endian_fd"] }
 getrandom = "0.3"
 ring = "0.17"
+qrcode = { version = "0.14", default-features = false }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
 
@@ -38,4 +39,5 @@ uninstaller-fixture = []
 
 [dev-dependencies]
 filetime = "0.2"
+rqrr = { version = "0.9", default-features = false }
 rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }

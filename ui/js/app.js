@@ -30,6 +30,7 @@
     pdf: $('#export-pdf'),
     csv: $('#export-csv'),
     json: $('#export-json'),
+    svg: $('#export-svg'),
     compare: $('#compare-result'),
     history: $('#history'),
     themeSelect: $('#theme-select'),
@@ -821,6 +822,7 @@
     els.pdf.hidden = !visible;
     els.csv.hidden = !visible;
     els.json.hidden = !visible;
+    els.svg.hidden = !(visible && state.lastOutput && state.lastOutput.matrix);
     if (!visible) els.compare.hidden = true;
     els.copy.textContent = COPY_LABEL;
   }
@@ -913,6 +915,7 @@
       figure.append(window.MultitoolGeoMap.build(route[0], `Carte du monde : trajet en ${route.length} étapes localisées`, route));
       nodes.push(figure);
     }
+    if (output.matrix && output.matrix.rows.length) nodes.push(matrixFigure(output.matrix));
     if (output.table && output.table.length) {
       nodes.push(
         h(
@@ -1068,6 +1071,38 @@
     els.readoutBody.replaceChildren(...nodes);
     setCopyVisible(Boolean(state.lastText));
     if (!silent) announce('Résultat disponible.');
+  }
+
+  /** Image en modules noirs et blancs (code QR) : toujours sombre sur fond blanc, quel que soit le thème, pour rester lisible par un lecteur. */
+  function matrixFigure(matrix) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const quiet = 4;
+    const side = matrix.rows.length + 2 * quiet;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${side} ${side}`);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', matrix.caption);
+    svg.setAttribute('shape-rendering', 'crispEdges');
+    svg.classList.add('qr-image');
+    const background = document.createElementNS(NS, 'rect');
+    background.setAttribute('width', side);
+    background.setAttribute('height', side);
+    background.setAttribute('fill', '#fff');
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('fill', '#000');
+    let d = '';
+    matrix.rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        if (row[x] !== '1') continue;
+        const start = x;
+        while (x < row.length && row[x] === '1') x++;
+        d += `M${start + quiet} ${y + quiet}h${x - start}v1h-${x - start}z`;
+        x--;
+      }
+    });
+    path.setAttribute('d', d);
+    svg.append(background, path);
+    return h('figure', { class: 'qr-figure' }, svg);
   }
 
   /** Légende lue par les lecteurs d'écran (invisible) : « 12 lignes, 5 colonnes ». */
@@ -1490,7 +1525,8 @@
     const title = `Multitool : ${name}`;
     const generatedAt = at.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
     const dialog = tauri && tauri.dialog;
-    if (invoke && dialog && dialog.save) {
+    // Le PDF direct ne dessine pas les images (code QR) : on passe alors par la fenêtre d'impression, qui les montre.
+    if (invoke && dialog && dialog.save && !state.lastOutput.matrix) {
       try {
         const unsupported = await invoke('pdf_coverage', { title, output: state.lastOutput });
         if (unsupported === 0) {
@@ -1513,7 +1549,7 @@
     printReport();
   }
 
-  /** Boutons « Exporter en CSV / JSON » : même principe que le PDF, sans solution de repli (aucune impression). */
+  /** Boutons « Exporter en CSV / JSON » et « Enregistrer l'image (SVG) » : même principe que le PDF, sans solution de repli (aucune impression). */
   async function onExportData(format, button) {
     if (!state.lastText || !state.lastRun || !state.lastOutput) return;
     const dialog = tauri && tauri.dialog;
@@ -1525,9 +1561,9 @@
     const label = button.textContent;
     try {
       const path = await dialog.save({
-        title: format === 'csv' ? 'Enregistrer le CSV' : 'Enregistrer le JSON',
+        title: { csv: 'Enregistrer le CSV', json: 'Enregistrer le JSON', svg: "Enregistrer l'image" }[format],
         defaultPath: `${pdfFileName(name, at)}.${format}`,
-        filters: [{ name: format === 'csv' ? 'Tableur CSV' : 'Données JSON', extensions: [format] }],
+        filters: [{ name: { csv: 'Tableur CSV', json: 'Données JSON', svg: 'Image SVG' }[format], extensions: [format] }],
       });
       if (!path) return;
       const generatedAt = at.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
@@ -1747,6 +1783,7 @@
     });
     els.csv.addEventListener('click', () => onExportData('csv', els.csv));
     els.json.addEventListener('click', () => onExportData('json', els.json));
+    els.svg.addEventListener('click', () => onExportData('svg', els.svg));
     els.history.addEventListener('change', onHistoryChange);
 
     document.addEventListener('keydown', (event) => {
