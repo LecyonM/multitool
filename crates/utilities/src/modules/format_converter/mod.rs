@@ -29,6 +29,7 @@ enum Format {
 }
 
 impl Format {
+    /// Format désigné par un identifiant de la liste déroulante (`json`, `yaml`, `csv`, `xml`).
     fn parse(id: &str) -> Option<Self> {
         match id {
             "json" => Some(Self::Json),
@@ -39,6 +40,7 @@ impl Format {
         }
     }
 
+    /// Nom du format affiché dans le récapitulatif.
     fn label(self) -> &'static str {
         match self {
             Self::Json => "JSON",
@@ -123,6 +125,7 @@ fn delimiter_choice(id: &str) -> Option<char> {
     }
 }
 
+/// Nom français d'un séparateur CSV, pour les remarques.
 fn delimiter_name(delimiter: char) -> &'static str {
     match delimiter {
         ';' => "point-virgule",
@@ -132,6 +135,7 @@ fn delimiter_name(delimiter: char) -> &'static str {
     }
 }
 
+/// Phrase qui décrit la forme du contenu (liste de N éléments, objet de N clés, valeur simple).
 fn describe(value: &Value) -> String {
     let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n > 1 { many } else { one });
     match value {
@@ -231,6 +235,7 @@ fn read(text: &str, source: Option<Format>, delimiter: Option<char>, types: bool
     Err(first_error.unwrap_or_else(|| "le format n'est pas reconnu : choisissez-le dans la liste".into()))
 }
 
+/// Lit le texte dans le format donné ; les remarques (séparateur deviné, commentaires perdus, attributs) vont dans `notes`.
 fn read_as(text: &str, format: Format, delimiter: Option<char>, types: bool, notes: &mut Vec<String>) -> Result<Read, String> {
     let plain = |value| Read { value, format, delimiter: None };
     match format {
@@ -264,6 +269,7 @@ fn read_as(text: &str, format: Format, delimiter: Option<char>, types: bool, not
     }
 }
 
+/// Lit du JSON ; les erreurs courantes sont traduites et situées (ligne et colonne).
 fn parse_json(text: &str) -> Result<Value, String> {
     serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')).map_err(|e| {
         let message = e.to_string();
@@ -291,6 +297,7 @@ fn french_json_message(message: &str) -> String {
     table.iter().find(|(english, _)| message.contains(english)).map(|(_, french)| french.to_string()).unwrap_or_else(|| message.to_string())
 }
 
+/// Lit du YAML ; un texte à plusieurs documents (`---`) est refusé avec un message clair.
 fn parse_yaml(text: &str) -> Result<Value, String> {
     serde_norway::from_str::<Value>(text.trim_start_matches('\u{feff}')).map_err(|e| {
         let message = e.to_string();
@@ -326,6 +333,7 @@ fn clean(value: Value, notes: &mut Vec<String>) -> Result<Value, String> {
     Ok(value)
 }
 
+/// Version récursive de `clean` : retire les étiquettes, met les clés en texte, remplace les nombres non finis par `null`.
 fn clean_value(value: Value, depth: usize, report: &mut Cleanup) -> Result<Value, String> {
     if depth > 200 {
         return Err("le contenu est imbriqué sur plus de 200 niveaux".into());

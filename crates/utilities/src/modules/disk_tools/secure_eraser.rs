@@ -102,6 +102,7 @@ struct Context {
     remove_folders: bool,
 }
 
+/// Nombre de passages choisi dans la liste (3 par défaut si la valeur est inconnue).
 fn parse_passes(text: &str) -> u32 {
     match text {
         "1" => 1,
@@ -169,6 +170,7 @@ fn list(root: &Path, is_folder: bool) -> Result<Vec<(PathBuf, u64)>, UtilityErro
     Ok(files)
 }
 
+/// Aperçu : un récapitulatif et le tableau des fichiers (tous cochés) avec le bouton rouge d'effacement.
 fn preview(root: &Path, is_folder: bool, passes: u32, remove_folders: bool, files: &[(PathBuf, u64)]) -> Output {
     let total: u64 = files.iter().map(|(_, size)| size).sum();
     let mut selection = Selection::new(&format!("Fichiers qui seront effacés dans {}", root.display()), &["Fichier", "Taille", "Dossier"]);
@@ -193,6 +195,7 @@ fn preview(root: &Path, is_folder: bool, passes: u32, remove_folders: bool, file
 
 /// Écriture sur place avec synchronisation entre les passages (sans elle, le système peut ne jamais écrire que le dernier).
 trait Sink: Write + Seek {
+    /// Force l'écriture sur le support (sans elle, le système pourrait ne jamais écrire que le dernier passage).
     fn sync(&mut self) -> io::Result<()>;
 }
 
@@ -264,6 +267,7 @@ fn erase_one(path: &Path, passes: u32, tick: impl FnMut(u64)) -> Result<u64, Str
     Ok(len)
 }
 
+/// Efface les fichiers cochés, un à un, en suivant l'avancement ; puis supprime les dossiers devenus vides si demandé.
 fn erase_all(context: &Context, keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Output {
     let root = Path::new(&context.root);
     let sizes: Vec<u64> = keys.iter().map(|k| fs::symlink_metadata(k).map_or(0, |m| m.len())).collect();

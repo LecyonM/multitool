@@ -13,6 +13,7 @@ pub struct Report {
     pub hops: Vec<Vec<String>>,
 }
 
+/// Construit un constat de gravité donnée.
 fn finding(severity: Severity, text: impl Into<String>) -> Finding {
     Finding { severity, text: text.into() }
 }
@@ -41,10 +42,12 @@ fn parse_headers(text: &str) -> Vec<(String, String)> {
     headers
 }
 
+/// Valeurs de tous les en-têtes de ce nom (en minuscules), dans l'ordre du message.
 fn all<'a>(headers: &'a [(String, String)], name: &str) -> Vec<&'a str> {
     headers.iter().filter(|(n, _)| n == name).map(|(_, v)| v.as_str()).collect()
 }
 
+/// Valeur du premier en-tête de ce nom, s'il existe.
 fn first<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
     all(headers, name).into_iter().next()
 }
@@ -119,6 +122,7 @@ fn address(value: &str) -> (String, String) {
     (String::new(), decoded.trim().to_lowercase())
 }
 
+/// Domaine d'une adresse (« nom@exemple.fr » ou « Nom <nom@exemple.fr> » donne « exemple.fr »).
 fn domain_of(addr: &str) -> String {
     addr.rsplit_once('@').map(|(_, d)| d.trim().trim_end_matches('>').to_string()).unwrap_or_default()
 }
@@ -183,6 +187,7 @@ fn ip_in(text: &str) -> Option<String> {
     best
 }
 
+/// Vrai pour une adresse routable sur Internet (ni privée, ni locale, ni de liaison) ; faux si le texte n'est pas une adresse.
 fn is_public_ip(ip: &str) -> bool {
     match ip.parse::<std::net::IpAddr>() {
         Ok(std::net::IpAddr::V4(v4)) => !(v4.is_private() || v4.is_loopback() || v4.is_link_local() || v4.is_unspecified()),

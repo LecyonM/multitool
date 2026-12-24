@@ -95,11 +95,13 @@ pub struct XmlRead {
     pub mixed: usize,
 }
 
+/// Numéro de ligne (à partir de 1) d'un décalage en octets dans le texte, pour situer une erreur.
 fn line_at(text: &str, offset: u64) -> usize {
     let end = (offset as usize).min(text.len());
     text.as_bytes()[..end].iter().filter(|&&b| b == b'\n').count() + 1
 }
 
+/// Caractère désigné par l'une des cinq entités XML prédéfinies (`&lt;`, `&gt;`, `&amp;`, `&apos;`, `&quot;`).
 fn predefined_entity(name: &str) -> Option<char> {
     match name {
         "lt" => Some('<'),
@@ -202,10 +204,12 @@ fn is_name_start(c: char) -> bool {
     c.is_alphabetic() || c == '_' || c == ':'
 }
 
+/// Caractère autorisé dans un nom d'élément ou d'attribut, après le premier.
 fn is_name_char(c: char) -> bool {
     c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | ':' | '·')
 }
 
+/// Caractère permis par XML 1.0 (les autres caractères de contrôle rendent le document invalide).
 fn is_xml_char(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..)
 }
@@ -218,6 +222,7 @@ struct Writer {
 }
 
 impl Writer {
+    /// Nom d'élément valide tiré d'une clé : caractères interdits remplacés par « _ », « _ » ajouté devant un chiffre. Les clés corrigées sont comptées.
     fn name(&mut self, raw: &str) -> String {
         let mut name: String = raw.chars().map(|c| if is_name_char(c) { c } else { '_' }).collect();
         if !name.chars().next().is_some_and(is_name_start) {
@@ -229,6 +234,7 @@ impl Writer {
         name
     }
 
+    /// Échappe un texte (ou une valeur d'attribut) et supprime les caractères interdits en XML, qu'elle compte.
     fn escape(&mut self, text: &str, attribute: bool) -> String {
         let mut out = String::with_capacity(text.len());
         for c in text.chars() {
@@ -250,6 +256,7 @@ impl Writer {
         out
     }
 
+    /// Saut de ligne suivi de l'indentation du niveau `depth` (rien en mode compact).
     fn newline(&mut self, depth: usize) {
         if !self.compact {
             self.out.push('\n');
@@ -301,6 +308,7 @@ impl Writer {
         }
     }
 
+    /// Écrit les éléments d'une liste sous le nom générique `element`, un par ligne.
     fn items(&mut self, items: &[Value], depth: usize) -> Result<(), String> {
         for item in items {
             self.newline(depth);
@@ -309,6 +317,7 @@ impl Writer {
         Ok(())
     }
 
+    /// Écrit un objet : les clés `@nom` deviennent des attributs, `#text` le texte, les autres clés des éléments enfants.
     fn write_object(&mut self, name: &str, object: &Mapping, depth: usize) -> Result<(), String> {
         let mut attributes = String::new();
         let mut text: Option<String> = None;

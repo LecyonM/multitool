@@ -131,6 +131,7 @@ pub fn parse_ping_output(output: &str) -> Option<f64> {
     None
 }
 
+/// Commande `ping` du système : un seul paquet, avec une attente maximale d'une seconde (l'option diffère selon Windows, macOS et Linux).
 fn ping_command(host: &str) -> (String, Vec<String>) {
     if cfg!(windows) {
         ("ping".into(), vec!["-n".into(), "1".into(), "-w".into(), "1000".into(), host.into()])
@@ -141,6 +142,7 @@ fn ping_command(host: &str) -> (String, Vec<String>) {
     }
 }
 
+/// Mesure ICMP : lance un `ping` et renvoie le temps de réponse en millisecondes, ou `None` si la cible ne répond pas.
 fn icmp_probe(host: &str) -> Option<f64> {
     let (program, args) = ping_command(host);
     let mut command = multitool_core::hidden_command(program);
@@ -149,6 +151,7 @@ fn icmp_probe(host: &str) -> Option<f64> {
     parse_ping_output(&String::from_utf8_lossy(&output.stdout))
 }
 
+/// Mesure TCP : temps d'établissement d'une connexion en millisecondes, ou `None` si elle échoue ou si l'adresse est introuvable.
 fn tcp_probe(addr: Option<SocketAddr>) -> Option<f64> {
     let addr = addr?;
     let start = Instant::now();
@@ -179,6 +182,7 @@ impl Entry {
         Entry { label: label.into(), address: address.into(), min: f64::MAX, ..Entry::default() }
     }
 
+    /// Enregistre une mesure (`None` = perdue) : compteurs, minimum, maximum, gigue (écart avec la mesure précédente), pertes d'affilée, pannes et historique.
     pub fn record(&mut self, sample: Option<f64>) {
         self.sent += 1;
         self.last = sample;
@@ -220,14 +224,17 @@ impl Entry {
         }
     }
 
+    /// Pourcentage de mesures perdues.
     pub fn loss(&self) -> f64 {
         if self.sent == 0 { 0.0 } else { (self.sent - self.received) as f64 * 100.0 / self.sent as f64 }
     }
 
+    /// Latence moyenne en millisecondes, ou `None` sans aucune réponse.
     pub fn mean(&self) -> Option<f64> {
         (self.received > 0).then(|| self.sum / self.received as f64)
     }
 
+    /// Gigue moyenne (écart moyen entre deux mesures consécutives), ou `None` s'il y a moins de deux réponses.
     pub fn jitter(&self) -> Option<f64> {
         (self.jitter_n > 0).then(|| self.jitter_sum / self.jitter_n as f64)
     }
@@ -245,6 +252,7 @@ impl Entry {
             .collect()
     }
 
+    /// Ligne du tableau pour cette cible, numérotée `id`.
     fn row(&self, id: usize) -> Vec<String> {
         let ms = |v: Option<f64>| v.map(|v| format!("{v:.1}")).unwrap_or_else(|| "—".into());
         vec![
@@ -277,6 +285,7 @@ pub struct Monitor {
 }
 
 impl Monitor {
+    /// Démarre la surveillance : une tâche par cible, selon la méthode (TCP, ICMP ou chaque saut d'un chemin découvert). Erreur si la méthode est inutilisable.
     pub fn start(method: Method, targets: Vec<String>, port: u16, interval: Duration) -> Result<Arc<Self>, String> {
         let monitor = Arc::new(Monitor {
             entries: Arc::new(Mutex::new(Vec::new())),
@@ -332,6 +341,7 @@ impl Monitor {
         Ok(monitor)
     }
 
+    /// Ajoute une cible et lance sa tâche de mesure, qui répète la sonde à chaque intervalle jusqu'à l'arrêt.
     fn add_target(self: &Arc<Self>, entry: Entry, probe: Probe) {
         let index = {
             let mut e = self.entries.lock().unwrap();
@@ -354,15 +364,18 @@ impl Monitor {
         self.workers.lock().unwrap().push(handle);
     }
 
+    /// Copie de l'état de toutes les cibles à cet instant.
     fn snapshot(&self) -> Vec<Entry> {
         self.entries.lock().unwrap().clone()
     }
 }
 
+/// Vérifie que la commande `ping` existe sur cette machine.
 fn icmp_probe_available() -> Option<()> {
     multitool_core::hidden_command("ping").arg(if cfg!(windows) { "/?" } else { "-V" }).stdout(Stdio::null()).stderr(Stdio::null()).status().ok().map(|_| ())
 }
 
+/// Découvre les sauts du chemin avec `traceroute` (ou `tracert`) et renvoie leur numéro et leur adresse ; interrompu proprement à l'arrêt.
 fn discover_route(program: &str, args: &[String], running: &AtomicBool) -> Vec<(usize, Option<String>)> {
     use std::io::{BufRead, BufReader};
     let mut command = multitool_core::hidden_command(program);
@@ -386,6 +399,7 @@ fn discover_route(program: &str, args: &[String], running: &AtomicBool) -> Vec<(
     hops
 }
 
+/// Protège une cellule pour le CSV (guillemets si elle contient une virgule, un point-virgule, un guillemet ou un saut de ligne).
 fn csv_field(s: &str) -> String {
     if s.contains([',', '"', '\n', ';']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() }
 }

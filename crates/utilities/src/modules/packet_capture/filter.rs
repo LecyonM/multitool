@@ -50,6 +50,7 @@ const PROTOCOLS: [&str; 22] = [
     "eth", "vlan", "ip", "ipv4", "ipv6", "arp", "icmp", "icmpv6", "tcp", "udp", "dns", "mdns", "llmnr", "dhcp", "http", "tls", "ssh", "quic", "ssdp", "ntp", "icmp_any", "ssl",
 ];
 
+/// Champ désigné par son nom (`ip.addr`, `tcp.port`, `len`…), insensible à la casse ; `None` si le nom est inconnu.
 fn field_of(name: &str) -> Option<Field> {
     Some(match name.to_lowercase().as_str() {
         "ip.addr" | "addr" | "ipv6.addr" => Field::IpAddr,
@@ -81,6 +82,7 @@ enum Token {
     Close,
 }
 
+/// Découpe le filtre en mots, textes entre guillemets, opérateurs et parenthèses ; erreur si un guillemet reste ouvert.
 fn tokenize(text: &str) -> Result<Vec<Token>, String> {
     let chars: Vec<char> = text.chars().collect();
     let mut tokens = Vec::new();
@@ -168,10 +170,12 @@ struct Parser {
 }
 
 impl Parser {
+    /// Jeton courant, sans avancer.
     fn peek(&self) -> Option<&Token> {
         self.tokens.get(self.pos)
     }
 
+    /// Niveau le moins prioritaire de la grammaire : termes reliés par `or` / `||`.
     fn or(&mut self) -> Result<Expr, String> {
         let mut left = self.and()?;
         while self.peek() == Some(&Token::Or) {
@@ -181,6 +185,7 @@ impl Parser {
         Ok(left)
     }
 
+    /// Termes reliés par `and` / `&&` ; deux termes côte à côte valent aussi « et ».
     fn and(&mut self) -> Result<Expr, String> {
         let mut left = self.not()?;
         // Deux termes côte à côte valent « et ».
@@ -193,6 +198,7 @@ impl Parser {
         Ok(left)
     }
 
+    /// Négation `not` / `!` (peut se répéter), sinon un terme simple.
     fn not(&mut self) -> Result<Expr, String> {
         if self.peek() == Some(&Token::Not) {
             self.pos += 1;
@@ -201,6 +207,7 @@ impl Parser {
         self.primary()
     }
 
+    /// Terme simple : expression entre parenthèses, nom de protocole, texte à chercher ou comparaison `champ opérateur valeur`.
     fn primary(&mut self) -> Result<Expr, String> {
         let token = self.peek().cloned().ok_or("filtre incomplet")?;
         self.pos += 1;
@@ -242,6 +249,7 @@ impl Parser {
     }
 }
 
+/// Vérifie qu'une valeur convient au champ (nombre pour un port ou une longueur, adresse ou réseau CIDR pour une IP).
 fn validate(field: Field, op: Op, value: &str) -> Result<(), String> {
     match field {
         Field::Port | Field::SrcPort | Field::DstPort | Field::Len if op != Op::Contains => {
@@ -266,6 +274,7 @@ fn cidr(text: &str) -> Option<(IpAddr, u8)> {
     (len <= if addr.is_ipv4() { 32 } else { 128 }).then_some((addr, len))
 }
 
+/// Vrai si l'adresse est celle indiquée ou appartient au réseau CIDR indiqué (IPv4 ou IPv6).
 fn ip_in(ip: IpAddr, spec: &str) -> bool {
     if let Some((net, len)) = cidr(spec) {
         return match (ip, net) {
@@ -283,6 +292,7 @@ fn ip_in(ip: IpAddr, spec: &str) -> bool {
     spec.parse::<IpAddr>().is_ok_and(|other| other == ip)
 }
 
+/// Compare deux nombres avec l'opérateur donné.
 fn num(op: Op, left: u64, right: u64) -> bool {
     match op {
         Op::Eq => left == right,
@@ -295,6 +305,7 @@ fn num(op: Op, left: u64, right: u64) -> bool {
     }
 }
 
+/// Recherche de texte sans tenir compte des majuscules.
 fn contains(haystack: &str, needle: &str) -> bool {
     haystack.to_lowercase().contains(&needle.to_lowercase())
 }
@@ -303,6 +314,7 @@ fn contains(haystack: &str, needle: &str) -> bool {
 pub struct Filter(Expr);
 
 impl Filter {
+    /// Lit un filtre d'affichage (syntaxe proche de Wireshark) ; un texte vide laisse tout passer. Les erreurs sont en français.
     pub fn parse(text: &str) -> Result<Self, String> {
         if text.trim().is_empty() {
             return Ok(Filter(Expr::All));
@@ -316,11 +328,13 @@ impl Filter {
         Ok(Filter(expr))
     }
 
+    /// Vrai si le paquet résumé passe le filtre.
     pub fn matches(&self, s: &Summary) -> bool {
         eval(&self.0, s)
     }
 }
 
+/// Évalue récursivement l'expression pour un paquet.
 fn eval(expr: &Expr, s: &Summary) -> bool {
     match expr {
         Expr::All => true,
@@ -339,6 +353,7 @@ fn eval(expr: &Expr, s: &Summary) -> bool {
     }
 }
 
+/// Évalue une comparaison `champ opérateur valeur` sur un paquet ; `!=` signifie qu'aucune des deux adresses ne correspond.
 fn cmp(field: Field, op: Op, value: &str, s: &Summary) -> bool {
     let negate = op == Op::Ne;
     // « != » signifie « aucune des deux adresses ne vaut » (comme le Wireshark moderne).

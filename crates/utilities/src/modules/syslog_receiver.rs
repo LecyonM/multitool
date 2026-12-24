@@ -71,20 +71,25 @@ pub struct Parsed {
 }
 
 impl Parsed {
+    /// Gravité (0 = urgence … 7 = débogage) : les 3 bits de poids faible de la valeur PRI.
     pub fn severity(&self) -> Option<u8> {
         self.pri.map(|p| p & 7)
     }
+    /// Origine du message (noyau, mail, authentification…) : la valeur PRI divisée par 8.
     pub fn facility(&self) -> Option<u8> {
         self.pri.map(|p| p >> 3)
     }
+    /// Nom français de la gravité, ou « — » si le message n'en indique pas.
     pub fn severity_name(&self) -> &'static str {
         self.severity().map(|s| SEVERITIES[s as usize]).unwrap_or("—")
     }
+    /// Nom de l'origine du message, ou « — » si elle est inconnue.
     pub fn facility_name(&self) -> &'static str {
         self.facility().and_then(|f| FACILITIES.get(f as usize).copied()).unwrap_or("—")
     }
 }
 
+/// Valeur vide pour le tiret « - » que la RFC 5424 utilise quand un champ est absent.
 fn nil(s: &str) -> String {
     if s == "-" { String::new() } else { s.to_string() }
 }
@@ -171,6 +176,7 @@ fn skip_structured_data(s: &str) -> &str {
     s.get(i..).unwrap_or("").trim_start()
 }
 
+/// Phrase en français qui résume le message : qui l'envoie, sur quelle machine et ce que sa gravité signifie.
 fn explain(p: &Parsed, source: &str) -> String {
     let who = if p.program.is_empty() { "un programme non identifié".to_string() } else { format!("le programme « {} »", p.program) };
     let host = if p.host.is_empty() { source.to_string() } else { p.host.clone() };
@@ -195,6 +201,7 @@ struct Msg {
     raw: String,
 }
 
+/// Heure (UTC) au format HH:MM:SS d'un horodatage en secondes.
 fn hhmmss(secs: i64) -> String {
     let d = secs.rem_euclid(86_400);
     format!("{:02}:{:02}:{:02}", d / 3600, d % 3600 / 60, d % 60)
@@ -209,6 +216,7 @@ struct Store {
     inner: Mutex<Inner>,
 }
 
+/// Verrouille un mutex même si une autre tâche a planté en le tenant (les données restent utilisables).
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -222,6 +230,7 @@ pub struct Filter {
     source: Vec<String>,
 }
 
+/// Gravité désignée par un mot (français ou anglais, avec ou sans « s » final) ou un chiffre de 0 à 7.
 fn severity_from(word: &str) -> Option<u8> {
     let w = word.to_lowercase();
     if let Ok(n) = w.parse::<u8>() {
@@ -241,6 +250,7 @@ fn severity_from(word: &str) -> Option<u8> {
 }
 
 impl Filter {
+    /// Lit la saisie du filtre : `gravité:erreur`, `hôte:…`, `programme:…`, `source:…` ; tout autre mot est un texte à retrouver. Erreur si la gravité est inconnue.
     pub fn parse(text: &str) -> Result<Filter, String> {
         let mut f = Filter::default();
         for token in text.split_whitespace() {
@@ -259,6 +269,7 @@ impl Filter {
         Ok(f)
     }
 
+    /// Vrai si le message passe le filtre : gravité au plus égale, et chaque critère retrouvé (sans tenir compte des majuscules).
     fn matches(&self, m: &Msg) -> bool {
         if let Some(max) = self.max_severity {
             // Sans gravité connue, un message ne passe pas un filtre de gravité.
@@ -275,6 +286,7 @@ impl Filter {
 }
 
 impl Store {
+    /// Ajoute un message reçu (horodaté et décodé) ; le plus ancien est oublié au-delà de la capacité maximale.
     fn push(&self, source: String, raw: String) {
         let received = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
         let parsed = parse(&raw);
@@ -287,6 +299,7 @@ impl Store {
         }
     }
 
+    /// Ligne du tableau pour un message.
     fn row(m: &Msg) -> Vec<String> {
         vec![
             m.id.to_string(),
@@ -315,11 +328,13 @@ impl Store {
         poll
     }
 
+    /// Copie des messages qui passent le filtre.
     fn selected(&self, filter: &Filter) -> Vec<Msg> {
         lock(&self.inner).msgs.iter().filter(|m| filter.matches(m)).cloned().collect()
     }
 }
 
+/// Affichage hexadécimal par lignes de 16 octets, avec la version texte à droite.
 fn hexdump(bytes: &[u8]) -> String {
     bytes
         .chunks(16)
@@ -342,12 +357,14 @@ pub struct Receiver {
     hint: String,
 }
 
+/// Adresses IPv4 de cette machine sur le réseau local, à communiquer aux équipements qui envoient leurs journaux.
 fn lan_addresses() -> Vec<String> {
     if_addrs::get_if_addrs()
         .map(|list| list.into_iter().filter(|i| !i.is_loopback()).filter_map(|i| match i.ip() { IpAddr::V4(v) if !v.is_link_local() => Some(v.to_string()), _ => None }).collect())
         .unwrap_or_default()
 }
 
+/// Message d'erreur clair quand l'ouverture du port échoue (droits insuffisants, port déjà utilisé…).
 fn bind_error(e: &std::io::Error, port: u16, proto: &str) -> String {
     match e.kind() {
         std::io::ErrorKind::PermissionDenied => format!("Droits insuffisants pour écouter le port {port} : lancez Multitool en administrateur, ou choisissez un port au-dessus de 1024 (5514 par exemple) et indiquez-le sur vos équipements."),
@@ -357,6 +374,7 @@ fn bind_error(e: &std::io::Error, port: u16, proto: &str) -> String {
 }
 
 impl Receiver {
+    /// Ouvre les ports UDP et TCP puis lance l'écoute : un récepteur UDP et un accepteur TCP, avec une tâche par connexion (limitée).
     pub fn start(udp_port: u16, tcp_port: u16) -> Result<Arc<Self>, String> {
         let udp = UdpSocket::bind(("0.0.0.0", udp_port)).map_err(|e| bind_error(&e, udp_port, "UDP"))?;
         let udp_port = udp.local_addr().map(|a| a.port()).unwrap_or(udp_port);

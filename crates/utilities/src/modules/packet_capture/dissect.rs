@@ -15,14 +15,17 @@ pub const LINK_RAW_IP: i32 = 101;
 pub const LINK_LINUX_SLL: i32 = 113;
 pub const LINK_LINUX_SLL2: i32 = 276;
 
+/// Entier de 16 bits en gros-boutiste (ordre réseau) à la position `o`, ou `None` si les données sont trop courtes.
 pub fn be16(d: &[u8], o: usize) -> Option<u16> {
     Some(u16::from_be_bytes(d.get(o..o + 2)?.try_into().ok()?))
 }
 
+/// Entier de 32 bits en gros-boutiste (ordre réseau) à la position `o`, ou `None` si les données sont trop courtes.
 pub fn be32(d: &[u8], o: usize) -> Option<u32> {
     Some(u32::from_be_bytes(d.get(o..o + 4)?.try_into().ok()?))
 }
 
+/// Nom français du type de liaison d'une capture (Ethernet, IP brut, boucle locale…).
 pub fn link_name(link: i32) -> String {
     match link {
         LINK_NULL => "Boucle locale (BSD)".into(),
@@ -33,6 +36,7 @@ pub fn link_name(link: i32) -> String {
     }
 }
 
+/// Décode un paquet couche par couche (liaison, réseau, transport, application) ; ne plante jamais, même sur un paquet tronqué ou invalide.
 pub fn dissect(link: i32, data: &[u8]) -> Dissected {
     let mut d = Dissected::default();
     let (ethertype, offset) = match link_layer(&mut d, link, data) {
@@ -53,6 +57,7 @@ pub fn dissect(link: i32, data: &[u8]) -> Dissected {
     d
 }
 
+/// Nom du protocole désigné par un champ EtherType inconnu du décodeur principal (LLDP, EAPOL, VLAN, PPPoE…).
 fn ethertype_name(t: u16) -> String {
     match t {
         0x88cc => "LLDP".into(),
@@ -92,6 +97,7 @@ fn link_layer(d: &mut Dissected, link: i32, data: &[u8]) -> Option<(u16, usize)>
     found
 }
 
+/// Décode l'en-tête Ethernet II (adresses MAC, type) et renvoie l'EtherType et le début des données.
 fn ethernet(d: &mut Dissected, data: &[u8]) -> Option<(u16, usize)> {
     if data.len() < 14 {
         return None;
@@ -134,6 +140,7 @@ fn ethernet(d: &mut Dissected, data: &[u8]) -> Option<(u16, usize)> {
     Some((ethertype, offset))
 }
 
+/// Nom du protocole IP d'après son numéro (6 = TCP, 17 = UDP…).
 fn proto_name(n: u8) -> String {
     match n {
         1 => "ICMP".into(),
@@ -152,6 +159,7 @@ fn proto_name(n: u8) -> String {
     }
 }
 
+/// Décode un en-tête IPv4 (adresses, TTL, fragmentation) puis passe au transport.
 fn ipv4(d: &mut Dissected, b: &[u8]) {
     let mut layer = Layer::new("IPv4");
     if b.len() < 20 || b[0] >> 4 != 4 {
@@ -204,6 +212,7 @@ fn ipv4(d: &mut Dissected, b: &[u8]) {
     transport(d, b[9], payload);
 }
 
+/// Décode un en-tête IPv6 (adresses, limite de sauts) puis passe au transport.
 fn ipv6(d: &mut Dissected, b: &[u8]) {
     if b.len() < 40 || b[0] >> 4 != 6 {
         d.proto = "IPv6".into();
@@ -252,6 +261,7 @@ fn ipv6(d: &mut Dissected, b: &[u8]) {
     transport(d, next, b.get(offset.min(end)..end).unwrap_or(&[]));
 }
 
+/// Décode une requête ou une réponse ARP (qui possède quelle adresse).
 fn arp(d: &mut Dissected, b: &[u8]) {
     d.proto = "ARP".into();
     d.facts.protos.push("arp");
@@ -296,6 +306,7 @@ fn arp(d: &mut Dissected, b: &[u8]) {
     }
 }
 
+/// Aiguille vers le décodeur TCP, UDP ou ICMP selon le numéro de protocole.
 fn transport(d: &mut Dissected, number: u8, payload: &[u8]) {
     match number {
         6 => tcp(d, payload),
@@ -309,6 +320,7 @@ fn transport(d: &mut Dissected, number: u8, payload: &[u8]) {
     }
 }
 
+/// Décode un segment TCP (ports, indicateurs, numéros de séquence, fenêtre) et tente de reconnaître l'application au-dessus.
 fn tcp(d: &mut Dissected, b: &[u8]) {
     d.proto = "TCP".into();
     d.facts.protos.push("tcp");
@@ -391,6 +403,7 @@ fn tcp(d: &mut Dissected, b: &[u8]) {
     }
 }
 
+/// Port suivi de son service courant entre parenthèses, si on le connaît.
 fn port_text(port: u16) -> String {
     match service_name(port) {
         Some(name) => format!("{port} ({name})"),
@@ -398,6 +411,7 @@ fn port_text(port: u16) -> String {
     }
 }
 
+/// Décode un datagramme UDP (ports, longueur) et tente de reconnaître l'application au-dessus.
 fn udp(d: &mut Dissected, b: &[u8]) {
     d.proto = "UDP".into();
     d.facts.protos.push("udp");
@@ -433,6 +447,7 @@ fn udp(d: &mut Dissected, b: &[u8]) {
     apps::udp_payload(d, sport, dport, payload);
 }
 
+/// Décode un message ICMP ou ICMPv6 (type, code et sens courant : écho, destination injoignable…).
 fn icmp(d: &mut Dissected, v6: bool, b: &[u8]) {
     d.proto = if v6 { "ICMPv6" } else { "ICMP" }.into();
     d.facts.protos.push(if v6 { "icmpv6" } else { "icmp" });

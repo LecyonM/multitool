@@ -29,6 +29,7 @@ const PUBLIC: [(&str, Ipv4Addr); 4] = [
 ];
 const TYPES: [(&str, u16); 9] = [("A", 1), ("AAAA", 28), ("MX", 15), ("TXT", 16), ("NS", 2), ("CNAME", 5), ("SOA", 6), ("CAA", 257), ("PTR", 12)];
 
+/// Nom d'un type d'enregistrement DNS d'après son numéro (`TYPE123` si inconnu).
 fn type_name(t: u16) -> String {
     TYPES.iter().find(|(_, n)| *n == t).map(|(s, _)| (*s).to_string()).unwrap_or_else(|| format!("TYPE{t}"))
 }
@@ -151,6 +152,7 @@ pub fn analyze_mx(records: &[String]) -> (u8, String) {
     (if n >= 2 { 2 } else { 1 }, format!("{n} serveur(s) : {}{}", records.join(", "), if n < 2 { " — un seul : pas de secours si il tombe" } else { "" }))
 }
 
+/// Évalue l'enregistrement SPF parmi les TXT : note (0 = absent, en double ou sans effet, 1 = souple ou incomplet, 2 = strict `-all`) et explication ; signale aussi le dépassement de 10 recherches DNS.
 pub fn analyze_spf(txts: &[String]) -> (u8, String) {
     let spf: Vec<&String> = txts.iter().filter(|t| t.trim().to_lowercase().starts_with("v=spf1")).collect();
     match spf.as_slice() {
@@ -175,6 +177,7 @@ pub fn analyze_spf(txts: &[String]) -> (u8, String) {
     }
 }
 
+/// Évalue l'enregistrement DMARC parmi les TXT : note (0 = absent, 1 = simple surveillance ou invalide, 2 = `quarantine` ou `reject`) et explication, avec l'état des rapports.
 pub fn analyze_dmarc(txts: &[String]) -> (u8, String) {
     let Some(record) = txts.iter().find(|t| t.trim().to_lowercase().starts_with("v=dmarc1")) else {
         return (0, "aucun enregistrement DMARC : les faux courriers ne sont soumis à aucune consigne".into());
@@ -192,6 +195,7 @@ pub fn analyze_dmarc(txts: &[String]) -> (u8, String) {
     }
 }
 
+/// Évalue la clé DKIM d'un sélecteur : note (0 = absente ou révoquée, 1 = clé courte, 2 = clé de 2048 bits ou plus) et explication.
 pub fn analyze_dkim(txts: &[String]) -> (u8, String) {
     match txts.iter().find(|t| t.to_lowercase().contains("p=")) {
         None => (0, "aucune clé trouvée pour ce sélecteur".into()),
@@ -208,10 +212,12 @@ pub fn analyze_dkim(txts: &[String]) -> (u8, String) {
     }
 }
 
+/// Numéro d'un type d'enregistrement d'après son nom (A, MX, TXT…), sans tenir compte de la casse.
 fn type_code(name: &str) -> Option<u16> {
     TYPES.iter().find(|(s, _)| s.eq_ignore_ascii_case(name)).map(|(_, n)| *n)
 }
 
+/// Adresse du serveur DNS saisie (IPv4, avec le port 53 par défaut) ; `None` si elle est invalide.
 fn parse_server(text: &str) -> Option<SocketAddr> {
     if let Ok(ip) = text.parse::<Ipv4Addr>() {
         return Some(SocketAddr::new(IpAddr::V4(ip), 53));
@@ -219,6 +225,7 @@ fn parse_server(text: &str) -> Option<SocketAddr> {
     text.parse::<SocketAddr>().ok().filter(SocketAddr::is_ipv4)
 }
 
+/// Nom de la zone inverse d'une adresse IP (`4.3.2.1.in-addr.arpa` ou `ip6.arpa`), pour retrouver son nom.
 pub fn reverse_name(ip: IpAddr) -> String {
     match ip {
         IpAddr::V4(v4) => {
@@ -232,6 +239,7 @@ pub fn reverse_name(ip: IpAddr) -> String {
     }
 }
 
+/// Nettoie la saisie (retire `https://`, le chemin et le point final) et vérifie que c'est un nom de domaine valide.
 fn clean_name(text: &str) -> Result<String, String> {
     let name = text.trim().trim_start_matches("https://").trim_start_matches("http://").split('/').next().unwrap_or("").trim_end_matches('.').to_lowercase();
     let valid = !name.is_empty()
@@ -255,6 +263,7 @@ pub struct Response {
     pub records: Vec<Record>,
 }
 
+/// Construit le paquet d'une requête DNS (récursion demandée) pour un nom et un type.
 pub fn build_query(id: u16, name: &str, qtype: u16) -> Vec<u8> {
     let mut p = Vec::with_capacity(32 + name.len());
     p.extend_from_slice(&id.to_be_bytes());
@@ -291,6 +300,7 @@ fn read_name(data: &[u8], mut at: usize) -> Result<(String, usize), ()> {
     Err(())
 }
 
+/// Décode la valeur d'un enregistrement selon son type (adresse, nom, MX, TXT…) ; erreur si les données sont tronquées.
 fn decode(data: &[u8], kind: u16, at: usize, len: usize) -> Result<String, ()> {
     let r = data.get(at..at + len).ok_or(())?;
     Ok(match kind {
@@ -327,6 +337,7 @@ fn decode(data: &[u8], kind: u16, at: usize, len: usize) -> Result<String, ()> {
     })
 }
 
+/// Décode une réponse DNS : vérifie l'identifiant, saute les questions et lit les enregistrements ; erreur si elle est invalide.
 pub fn parse_response(data: &[u8], id: u16) -> Result<Response, ()> {
     if data.len() < 12 || data[0..2] != id.to_be_bytes() || data[2] & 0x80 == 0 {
         return Err(());
@@ -350,6 +361,7 @@ pub fn parse_response(data: &[u8], id: u16) -> Result<Response, ()> {
     Ok(Response { rcode: data[3] & 15, truncated: data[2] & 2 != 0, records })
 }
 
+/// Envoie une requête en UDP et mesure le temps de réponse ; bascule en TCP si la réponse est tronquée.
 fn exchange(server: SocketAddr, name: &str, qtype: u16, timeout: Duration) -> Result<(Response, Duration), String> {
     let id = (std::process::id() as u16) ^ (Instant::now().elapsed().subsec_nanos() as u16) ^ qtype ^ 0x3c3c;
     let packet = build_query(id, name, qtype);
@@ -375,6 +387,7 @@ fn exchange(server: SocketAddr, name: &str, qtype: u16, timeout: Duration) -> Re
     }
 }
 
+/// Rejoue la requête en TCP (précédée de sa longueur), quand la réponse UDP était tronquée.
 fn tcp_exchange(server: SocketAddr, packet: &[u8], id: u16, timeout: Duration) -> Result<Response, String> {
     let mut stream = TcpStream::connect_timeout(&server, timeout).map_err(|e| format!("réponse tronquée et connexion TCP impossible : {e}"))?;
     stream.set_read_timeout(Some(timeout)).ok();
@@ -388,6 +401,7 @@ fn tcp_exchange(server: SocketAddr, packet: &[u8], id: u16, timeout: Duration) -
     parse_response(&body, id).map_err(|()| "réponse TCP illisible".into())
 }
 
+/// Explication en français du code de réponse DNS (NXDOMAIN, SERVFAIL, refus…).
 fn rcode_text(rcode: u8) -> &'static str {
     match rcode {
         0 => "Réponse normale",
@@ -398,6 +412,7 @@ fn rcode_text(rcode: u8) -> &'static str {
     }
 }
 
+/// Interroge un serveur DNS pour chaque type demandé, en parallèle, et présente les enregistrements, les temps de réponse et les erreurs.
 pub fn lookup(server: SocketAddr, label: &str, name: &str, kinds: &[u16], timeout: Duration) -> Output {
     let results: Vec<(u16, Exchange)> =
         thread::scope(|s| {

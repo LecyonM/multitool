@@ -106,6 +106,7 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// Transformation désignée par un identifiant de la liste déroulante.
     fn from_id(id: &str) -> Option<Self> {
         Some(match id {
             "replace" => Self::Replace,
@@ -133,6 +134,7 @@ impl Mode {
     }
 }
 
+/// Extensions saisies (séparées par virgule, point-virgule ou espace), en minuscules et sans point.
 pub(super) fn parse_extensions(text: &str) -> HashSet<String> {
     text.split([',', ';', ' ']).map(|e| e.trim().trim_start_matches('.').to_lowercase()).filter(|e| !e.is_empty()).collect()
 }
@@ -178,6 +180,7 @@ pub struct Planned {
     pub problem: String,
 }
 
+/// Calcule le nouveau nom de chaque fichier et marque ceux qui ne seront pas renommés (inchangé, nom invalide, conflit).
 pub fn make_plan(files: &[PathBuf], mode: Mode, text: &str, with: &str) -> Vec<Planned> {
     // La numérotation se fait dossier par dossier : « 001 » recommence dans chaque sous-dossier.
     let mut counters: BTreeMap<PathBuf, usize> = BTreeMap::new();
@@ -299,10 +302,12 @@ fn mark_problems(plan: &mut [Planned]) {
     }
 }
 
+/// Chemin complet du fichier une fois renommé (même dossier, nouveau nom).
 fn target_of(p: &Planned) -> PathBuf {
     Path::new(&p.old).with_file_name(&p.new_name)
 }
 
+/// Aperçu : récapitulatif et tableau à cocher (anciens et nouveaux noms) avec le bouton de renommage.
 fn preview(root: &Path, plan: &[Planned], examined: usize) -> Output {
     let ready = plan.iter().filter(|p| p.problem.is_empty()).count();
     let unchanged = plan.iter().filter(|p| p.problem == "inchangé").count();

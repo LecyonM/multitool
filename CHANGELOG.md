@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-24 (v0.45.1)
+
+- **Passe de commentaires (1/3)** : 108 fonctions documentées en français (convertisseur de formats, effaceur sécurisé, renommage en masse, analyse d'e-mails, moniteur de ping, récepteur syslog, filtre et décodeur de la capture de paquets, requêtes DNS). Commentaires uniquement : aucun changement de comportement (vérifié automatiquement par comparaison avec la version précédente).
+
 ## 2026-12-24 (v0.45.0)
 
 - **C11 : effaceur sécurisé de fichiers** (nouvel outil, famille Fichiers, 50 outils). Écrase (1, 3 ou 7 passages, synchronisés) puis supprime un fichier ou tous les fichiers d'un dossier, après un aperçu à cocher et une confirmation renforcée (bouton rouge). Garde-fous : liens, racine de disque, dossiers système, dossier personnel refusés ; fichier modifié entre l'aperçu et le clic ignoré. L'outil dit clairement que l'écrasement n'est pas fiable sur SSD, clé USB, systèmes de fichiers à copie sur écriture et dossiers synchronisés. 8 tests, vérifié dans l'application réelle ; aucun logiciel de récupération essayé.
