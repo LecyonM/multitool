@@ -37,6 +37,7 @@ pub enum Level {
 }
 
 impl Level {
+    /// Libellé français du niveau de gravité (Critique, Élevé, Moyen, Faible, OK, Inconnu).
     fn label(self) -> &'static str {
         match self {
             Level::Critical => "Critique",
@@ -59,9 +60,11 @@ pub struct Finding {
 }
 
 impl Finding {
+    /// Constat « tout va bien » pour un contrôle réussi.
     pub fn ok(title: &str, detail: &str) -> Self {
         Self::new(Level::Ok, title, detail, "")
     }
+    /// Constat « indisponible » quand le contrôle n'a pas pu être fait (droits insuffisants, fonction absente).
     pub fn unknown(title: &str, detail: &str) -> Self {
         Self::new(Level::Unknown, title, detail, "")
     }
@@ -93,6 +96,7 @@ impl Utility for SecurityAudit {
     }
 }
 
+/// Lance tous les contrôles adaptés au système (Windows ou Linux, secrets, réseau, ports) et renvoie les constats triés du plus grave au moins grave.
 pub fn audit(host: &dyn Host) -> Vec<Finding> {
     let mut findings = match host.os() {
         Os::Windows => {
@@ -131,6 +135,7 @@ pub fn score(findings: &[Finding]) -> u32 {
     100u32.saturating_sub(penalty)
 }
 
+/// Note de A à E correspondant à un score sur 100.
 fn grade(score: u32) -> &'static str {
     match score {
         90..=100 => "A",
@@ -146,6 +151,7 @@ pub(crate) fn default_report() -> Output {
     report(&RealHost, false)
 }
 
+/// Construit le rapport d'audit : note, score, nombre de constats par gravité et détail, avec ou sans les contrôles réussis.
 fn report(host: &dyn Host, show_ok: bool) -> Output {
     let findings = audit(host);
     let count = |levels: &[Level]| findings.iter().filter(|f| levels.contains(&f.level)).count();

@@ -108,6 +108,7 @@ pub fn entropy_bits(password: &str) -> (f64, u32) {
     (password.chars().count() as f64 * f64::from(pool.max(1)).log2(), pool)
 }
 
+/// Présente le résultat : verdict (nombre de fuites où le mot de passe apparaît), longueur, force théorique (entropie) et conseils.
 fn report(password: &str, count: u64) -> Output {
     let (bits, _) = entropy_bits(password);
     let length = password.chars().count();

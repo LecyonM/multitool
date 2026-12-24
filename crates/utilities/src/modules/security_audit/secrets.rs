@@ -5,11 +5,13 @@
 use super::host::Host;
 use super::{Finding, Level};
 
+/// Assemble un dossier et un chemin relatif avec le séparateur du système d'origine (Windows ou Unix).
 fn join(home: &str, rel: &str) -> String {
     let sep = if home.contains('\\') { '\\' } else { '/' };
     format!("{}{sep}{}", home.trim_end_matches(['/', '\\']), rel.replace('/', &sep.to_string()))
 }
 
+/// Décode du Base64 (utilisé pour lire l'en-tête des clés privées).
 fn b64(text: &str) -> Vec<u8> {
     let mut out = Vec::new();
     let (mut acc, mut bits) = (0u32, 0);
@@ -60,6 +62,7 @@ const SECRET_NAMES: &[&str] = &["password", "passwords", "motdepasse", "mot de p
 const SECRET_EXTS: &[&str] = &["pem", "pfx", "p12", "key", "ppk", "env"];
 const FOLDERS: &[&str] = &["Desktop", "Documents", "Downloads", "Bureau", "Téléchargements"];
 
+/// Vrai si le nom de fichier ressemble à un secret (clé, mot de passe, jeton, coffre…), hors fichiers courants sans risque.
 fn is_secret_name(name: &str) -> bool {
     let lower = name.to_lowercase();
     let ext = lower.rsplit_once('.').map(|(_, e)| e).unwrap_or("");
@@ -71,11 +74,13 @@ fn is_secret_name(name: &str) -> bool {
 
 const HISTORY: &[&str] = &[".bash_history", ".zsh_history", "AppData/Roaming/Microsoft/Windows/PowerShell/PSReadLine/ConsoleHost_history.txt"];
 
+/// Vrai si une ligne d'historique de commandes contient un mot de passe ou une clé passés en clair.
 fn leaks_secret(line: &str) -> bool {
     let l = line.to_lowercase();
     l.contains("--password") || l.contains("password=") || l.contains("passwd=") || l.contains("-p'") || l.contains("api_key=") || l.contains("apikey=") || l.contains("token=") || l.contains("secret=") || l.contains("ghp_") || l.contains("sshpass -p") || l.contains("-password ") && l.contains("convertto-securestring") || line.contains("AKIA") && line.split("AKIA").nth(1).is_some_and(|r| r.chars().take(16).all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) && r.len() >= 16)
 }
 
+/// Cherche les secrets exposés dans le dossier personnel : clés SSH non chiffrées ou trop ouvertes, fichiers de secrets et historiques de commandes.
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let Some(home) = host.home() else {
         return vec![Finding::unknown("Secrets dans le dossier personnel", "Dossier personnel introuvable : contrôle non effectué.")];

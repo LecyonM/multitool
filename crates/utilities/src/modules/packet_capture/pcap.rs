@@ -94,6 +94,7 @@ pub fn install_hint() -> &'static str {
     }
 }
 
+/// Noms ou chemins possibles de la bibliothèque de capture (Npcap `wpcap.dll` sous Windows, libpcap ailleurs).
 fn candidates() -> Vec<String> {
     if cfg!(windows) {
         let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
@@ -105,6 +106,7 @@ fn candidates() -> Vec<String> {
     }
 }
 
+/// Charge la bibliothèque ; sous Windows, cherche aussi les DLL voisines (Npcap range `Packet.dll` à côté de `wpcap.dll`).
 fn open_library(path: &str) -> Result<Library, libloading::Error> {
     #[cfg(windows)]
     {
@@ -118,6 +120,7 @@ fn open_library(path: &str) -> Result<Library, libloading::Error> {
     }
 }
 
+/// Essaie chaque chemin possible puis relie les fonctions nécessaires ; l'erreur indique comment installer Npcap ou libpcap.
 fn load() -> Result<Lib, String> {
     let mut last = String::new();
     for path in candidates() {
@@ -129,6 +132,7 @@ fn load() -> Result<Lib, String> {
     Err(format!("libpcap / Npcap est introuvable ({last}). {}", install_hint()))
 }
 
+/// Récupère dans la bibliothèque chargée les fonctions de capture utilisées par l'outil.
 fn bind(library: Library) -> Result<Lib, String> {
     macro_rules! sym {
         ($name:literal) => {
@@ -153,6 +157,7 @@ fn bind(library: Library) -> Result<Lib, String> {
     })
 }
 
+/// Bibliothèque de capture, chargée une seule fois puis partagée (le résultat, succès ou erreur, est mémorisé).
 fn lib() -> Result<Arc<Lib>, String> {
     static LIB: OnceLock<Result<Arc<Lib>, String>> = OnceLock::new();
     LIB.get_or_init(|| load().map(Arc::new)).clone()
@@ -240,6 +245,7 @@ fn short(name: &str) -> String {
     name.rsplit('\\').next().unwrap_or(name).to_string()
 }
 
+/// Convertit un texte C (terminé par un zéro) en `String` ; vide si le pointeur est nul.
 fn c_text(ptr: *const c_char) -> String {
     if ptr.is_null() {
         String::new()
@@ -248,6 +254,7 @@ fn c_text(ptr: *const c_char) -> String {
     }
 }
 
+/// Liste les cartes réseau utilisables pour une capture, avec leur description et leurs adresses.
 pub fn list_interfaces() -> Result<Vec<Interface>, String> {
     let lib = lib()?;
     let mut errbuf = vec![0 as c_char; 256];
@@ -334,6 +341,7 @@ impl Capture {
         Ok(capture)
     }
 
+    /// Compile et applique un filtre de capture BPF (syntaxe tcpdump) ; les erreurs sont expliquées en français.
     fn set_filter(&mut self, bpf: &str) -> Result<(), String> {
         let text = CString::new(bpf).map_err(|_| "Filtre de capture invalide".to_string())?;
         let mut program = BpfProgram { len: 0, insns: std::ptr::null_mut() };
@@ -348,10 +356,12 @@ impl Capture {
         Ok(())
     }
 
+    /// Dernier message d'erreur de la bibliothèque pour cette capture.
     fn error(&self) -> String {
         c_text(unsafe { (self.lib.geterr)(self.handle) })
     }
 
+    /// Lit le paquet suivant : un paquet, un délai sans trafic, la fin d'un fichier ou une erreur.
     pub fn next(&mut self) -> Next {
         let mut header: *mut PktHdr = std::ptr::null_mut();
         let mut data: *const u8 = std::ptr::null();

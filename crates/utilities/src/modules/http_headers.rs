@@ -69,6 +69,7 @@ pub struct Report {
     pub too_many: bool,
 }
 
+/// Adresse absolue d'une redirection `Location` (complète, relative au site, au protocole ou au dossier courant).
 fn resolve(base: &str, location: &str) -> String {
     if location.contains("://") {
         return location.to_string();
@@ -86,6 +87,7 @@ fn resolve(base: &str, location: &str) -> String {
     format!("{}/{}", dir.trim_end_matches('/'), location)
 }
 
+/// Suit les redirections à la main (12 s au plus par requête, nombre limité de sauts) et garde les en-têtes de chaque étape.
 pub fn fetch(start: &str) -> Result<Report, String> {
     let config = ureq::Agent::config_builder()
         .user_agent("Multitool (analyse d'en-têtes)")
@@ -118,6 +120,7 @@ pub fn fetch(start: &str) -> Result<Report, String> {
     Ok(Report { hops, too_many: true })
 }
 
+/// Message d'erreur réseau en français (domaine introuvable, délai dépassé, connexion refusée…).
 fn network_error(err: ureq::Error) -> String {
     match err {
         ureq::Error::HostNotFound => "Ce nom de domaine est introuvable.".into(),
@@ -128,6 +131,7 @@ fn network_error(err: ureq::Error) -> String {
     }
 }
 
+/// Valeur d'un en-tête recherché sans tenir compte de la casse.
 fn header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
     headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
 }
@@ -141,6 +145,7 @@ pub enum Level {
 }
 
 impl Level {
+    /// Libellé français du niveau de gravité d'un constat.
     fn label(self) -> &'static str {
         match self {
             Level::Good => "Correct",
@@ -312,6 +317,7 @@ pub fn grade(findings: &[(String, Level, String)]) -> (&'static str, u32) {
     (letter, percent)
 }
 
+/// Présente le rapport : chemin des redirections, en-têtes de sécurité attendus (HSTS, CSP, X-Frame-Options…), cookies et fuites d'information.
 fn render(report: &Report) -> Output {
     let last = report.hops.last().expect("au moins une réponse");
     let https = last.url.to_ascii_lowercase().starts_with("https://");
@@ -350,6 +356,7 @@ fn render(report: &Report) -> Output {
     Output::table(summary).with_grid(grid).with_text(text)
 }
 
+/// Texte usuel d'un code de statut HTTP (200 OK, 404 Introuvable…).
 fn status_text(code: u16) -> &'static str {
     match code {
         200 => "OK",

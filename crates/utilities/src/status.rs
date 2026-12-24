@@ -55,6 +55,7 @@ impl StatusMonitor {
         }
     }
 
+    /// Relève l'état de la machine (processeur, mémoire, débit réseau) ; le débit se calcule par rapport au relevé précédent.
     pub fn sample(&mut self) -> MachineStatus {
         self.system.refresh_cpu_usage();
         self.system.refresh_memory();

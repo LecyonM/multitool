@@ -34,6 +34,7 @@ pub enum Level {
 }
 
 impl Level {
+    /// Libellé français du niveau (OK, À surveiller, PROBLÈME, Non testé).
     fn label(self) -> &'static str {
         match self {
             Level::Ok => "OK",
@@ -62,6 +63,7 @@ pub struct Conclusion {
     pub advice: String,
 }
 
+/// Maillon de la chaîne de diagnostic portant cet identifiant.
 fn level_of<'a>(steps: &'a [Step], id: &str) -> Option<&'a Step> {
     steps.iter().find(|s| s.id == id)
 }
@@ -146,6 +148,7 @@ pub fn tcp_alive(result: &std::io::Result<TcpStream>) -> bool {
     }
 }
 
+/// Tente une connexion TCP : renvoie si elle a abouti (ou a été refusée, donc la machine répond) et le temps mis en millisecondes.
 fn connect_ms(address: SocketAddr) -> (bool, Option<f64>) {
     let start = Instant::now();
     let result = TcpStream::connect_timeout(&address, TCP_TIMEOUT);
@@ -153,10 +156,12 @@ fn connect_ms(address: SocketAddr) -> (bool, Option<f64>) {
     (alive, result.ok().map(|_| start.elapsed().as_secs_f64() * 1000.0))
 }
 
+/// Construit un maillon du diagnostic.
 fn step(id: &'static str, title: &'static str, level: Level, detail: impl Into<String>) -> Step {
     Step { id, title, level, detail: detail.into(), tag: "" }
 }
 
+/// Maillon « carte réseau » : une adresse IPv4 valide est-elle attribuée ?
 fn check_card() -> Step {
     let addresses: Vec<std::net::Ipv4Addr> = if_addrs::get_if_addrs()
         .unwrap_or_default()
@@ -176,6 +181,7 @@ fn check_card() -> Step {
     }
 }
 
+/// Maillon « passerelle » : la box ou le routeur répond-il sur l'un des ports courants ?
 fn check_gateway() -> Step {
     let Some(gateway) = default_gateway() else {
         return step("gateway", "Passerelle (box ou routeur)", Level::Bad, "introuvable : aucune route par défaut");
@@ -190,6 +196,7 @@ fn check_gateway() -> Step {
     step("gateway", "Passerelle (box ou routeur)", Level::Warn, format!("{gateway} ne répond à aucune connexion de test (souvent normal)"))
 }
 
+/// Maillon « DNS » : les serveurs configurés répondent-ils et résolvent-ils le site de test ?
 fn check_dns(site: &str) -> Step {
     let servers = dns_servers();
     if servers.is_empty() {
@@ -234,6 +241,7 @@ fn check_dns(site: &str) -> Step {
     result
 }
 
+/// Maillon « Internet » : des adresses de référence sont-elles joignables, sans passer par le DNS ?
 fn check_internet() -> Step {
     let mut best: Option<(String, f64)> = None;
     let mut reached = 0;
@@ -256,6 +264,7 @@ fn check_internet() -> Step {
     }
 }
 
+/// Maillon « web » : le site de test se résout-il et accepte-t-il une connexion sur le port 443 ?
 fn check_web(site: &str) -> Step {
     let address = format!("{site}:443");
     let resolved = address.to_socket_addrs().ok().and_then(|mut a| a.next());
@@ -271,6 +280,7 @@ fn check_web(site: &str) -> Step {
     }
 }
 
+/// Maillon « qualité » : pertes et latence sur une série de mesures vers Internet.
 fn check_quality() -> Step {
     let samples = probe(INTERNET_ADDRESSES[0], QUALITY_SAMPLES, || {});
     let received: Vec<f64> = samples.iter().flatten().copied().collect();
@@ -290,10 +300,12 @@ fn check_quality() -> Step {
     step("quality", "Qualité de la liaison", level, format!("{lost} perte(s) sur {sent} (moyenne {mean:.0} ms, gigue {jitter:.0} ms)"))
 }
 
+/// Maillon non testé, avec la raison (un maillon précédent est défaillant).
 fn skipped(id: &'static str, title: &'static str, why: &str) -> Step {
     step(id, title, Level::Skipped, why)
 }
 
+/// Nettoie le nom de site saisi (retire `https://` et le `/` final) et vérifie qu'il est valide.
 fn clean_site(text: &str) -> Result<String, UtilityError> {
     let site = text.trim().trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/').to_string();
     let valid = !site.is_empty()

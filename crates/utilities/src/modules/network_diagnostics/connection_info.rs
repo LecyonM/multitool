@@ -73,6 +73,7 @@ impl Utility for ConnectionInfo {
     }
 }
 
+/// Nature d'une adresse (boucle locale, liaison locale, privée, publique…).
 fn kind_of(addr: &if_addrs::IfAddr) -> &'static str {
     match addr.ip() {
         IpAddr::V4(ip) if ip.is_loopback() => "Boucle locale",
@@ -107,6 +108,7 @@ fn nature_of(name: &str) -> &'static str {
     }
 }
 
+/// État d'IPv6 : adresse globale disponible, locale uniquement, ou absente.
 fn ipv6_summary(interfaces: &[if_addrs::Interface]) -> String {
     let global = interfaces.iter().any(|i| match &i.addr {
         if_addrs::IfAddr::V6(v6) => {
@@ -124,6 +126,7 @@ fn ipv6_summary(interfaces: &[if_addrs::Interface]) -> String {
     }
 }
 
+/// Indique qu'un VPN est probablement actif d'après les cartes réseau de type tunnel.
 pub(crate) fn vpn_summary(interfaces: &[if_addrs::Interface]) -> Option<String> {
     let mut names: Vec<&str> = interfaces
         .iter()
@@ -175,6 +178,7 @@ pub fn parse_provider(text: &str) -> Option<Vec<(&'static str, String)>> {
     Some(rows)
 }
 
+/// Nom de la machine d'après les variables d'environnement usuelles.
 fn machine_name() -> String {
     ["COMPUTERNAME", "HOSTNAME", "HOST"]
         .iter()
@@ -183,6 +187,7 @@ fn machine_name() -> String {
         .unwrap_or_else(|| "inconnu".into())
 }
 
+/// Adresse IP publique, demandée à un service externe (délai de 6 s) ; un message explique l'échec.
 fn public_ip() -> String {
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(6)))
@@ -268,6 +273,7 @@ pub fn parse_macos_route(text: &str) -> Option<Ipv4Addr> {
         .find_map(|line| line.trim().strip_prefix("gateway:")?.trim().parse().ok())
 }
 
+/// Serveurs DNS IPv4 d'un fichier `resolv.conf` (lignes `nameserver`).
 pub fn parse_resolv_conf(text: &str) -> Vec<Ipv4Addr> {
     text.lines()
         .filter_map(|line| line.trim().strip_prefix("nameserver")?.trim().parse().ok())

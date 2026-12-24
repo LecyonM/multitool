@@ -64,6 +64,7 @@ pub enum Query {
     Asn(u32),
 }
 
+/// Reconnaît ce qui est saisi : nom de domaine, adresse IP ou numéro d'AS (AS15169) ; accepte une adresse web complète et nettoie la saisie.
 pub fn classify(text: &str) -> Result<Query, String> {
     let mut t = text.trim();
     if t.is_empty() {
@@ -95,6 +96,7 @@ pub fn classify(text: &str) -> Result<Query, String> {
     Ok(Query::Domain(domain))
 }
 
+/// Adresse de la requête RDAP pour un domaine, une IP ou un AS, à partir de l'URL du service.
 fn url_for(base: &str, q: &Query) -> String {
     match q {
         Query::Domain(d) => format!("{base}/domain/{d}"),
@@ -103,6 +105,7 @@ fn url_for(base: &str, q: &Query) -> String {
     }
 }
 
+/// Interroge le service RDAP (délai de 15 s) et renvoie le JSON ; les erreurs courantes (hors ligne, délai, 404, 429) sont expliquées en français.
 pub fn fetch(base: &str, q: &Query) -> Result<Value, String> {
     let config = ureq::Agent::config_builder()
         .user_agent("Multitool (RDAP)")
@@ -133,10 +136,12 @@ pub fn fetch(base: &str, q: &Query) -> Result<Value, String> {
     }
 }
 
+/// Heure actuelle en secondes depuis 1970.
 fn now_secs() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
+/// Numéro de jour (depuis 1970) d'une date du calendrier grégorien.
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
@@ -153,10 +158,12 @@ fn day_number(date: &str) -> Option<i64> {
     Some(days_from_civil(p.next()?.parse().ok()?, p.next()?.parse().ok()?, p.next()?.parse().ok()?))
 }
 
+/// Texte non vide d'une clé du JSON, s'il existe.
 fn text(v: &Value, key: &str) -> Option<String> {
     v.get(key).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string)
 }
 
+/// Traduit un statut RDAP (`client transfer prohibited`…) en une expression française compréhensible.
 fn translate_status(s: &str) -> String {
     match s {
         "active" | "ok" => "actif",
@@ -177,10 +184,12 @@ fn translate_status(s: &str) -> String {
     .to_string()
 }
 
+/// Date de l'événement RDAP demandé (`registration`, `expiration`…), s'il est présent.
 fn event_date(v: &Value, action: &str) -> Option<String> {
     v.get("events")?.as_array()?.iter().find(|e| e.get("eventAction").and_then(Value::as_str) == Some(action)).and_then(|e| text(e, "eventDate"))
 }
 
+/// Valeur d'une propriété vCard (nom, organisation, courriel…) d'une entité RDAP.
 fn vcard_field(entity: &Value, name: &str) -> Option<String> {
     let props = entity.get("vcardArray")?.as_array()?.get(1)?.as_array()?;
     props.iter().find_map(|p| {
@@ -193,6 +202,7 @@ fn vcard_field(entity: &Value, name: &str) -> Option<String> {
     })
 }
 
+/// Entités RDAP qui ont le rôle indiqué (registrar, titulaire, contact technique…).
 fn entities_with_role<'a>(v: &'a Value, role: &str) -> Vec<&'a Value> {
     v.get("entities")
         .and_then(Value::as_array)
@@ -200,6 +210,7 @@ fn entities_with_role<'a>(v: &'a Value, role: &str) -> Vec<&'a Value> {
         .unwrap_or_default()
 }
 
+/// Date au format AAAA-MM-JJ ; pour une expiration, ajoute le temps restant (ou écoulé) en jours.
 fn date_line(date: &str, now: i64, expiry: bool) -> String {
     let shown = date.get(..10).unwrap_or(date).to_string();
     if !expiry {
@@ -277,6 +288,7 @@ pub fn watch_table(queries: &[Query], results: &[Result<Value, String>], now: i6
     .with_text(text)
 }
 
+/// Résume la réponse RDAP en tableau lisible : dates, statuts, registraire, serveurs de noms ou réseau, selon le type de ressource.
 pub fn summarize(q: &Query, v: &Value, now: i64) -> Output {
     let mut rows: Vec<(String, String)> = Vec::new();
     let mut push = |k: &str, val: Option<String>| {

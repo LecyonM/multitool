@@ -18,6 +18,7 @@ impl Autostart {
         Self { user_dir, system_dirs }
     }
 
+    /// Gestionnaire du dossier `autostart` de l'utilisateur (`$XDG_CONFIG_HOME` ou `~/.config`).
     #[cfg(all(unix, not(target_os = "macos")))]
     pub fn for_current_user() -> Option<Self> {
         let config = std::env::var_os("XDG_CONFIG_HOME")
@@ -44,6 +45,7 @@ impl Autostart {
     }
 }
 
+/// Vrai pour un nom de fichier `.desktop` simple (ni chemin, ni fichier caché).
 fn is_desktop_file_name(name: &str) -> bool {
     name.ends_with(".desktop") && !name.contains(['/', '\\']) && !name.starts_with('.')
 }
@@ -65,6 +67,7 @@ fn value<'a>(content: &'a str, key: &str) -> Option<&'a str> {
     None
 }
 
+/// Vrai si le fichier n'est ni caché (`Hidden=true`) ni désactivé par GNOME (`X-GNOME-Autostart-enabled=false`).
 fn is_enabled(content: &str) -> bool {
     let off = |key: &str, falsy: &str| value(content, key).is_some_and(|v| v.eq_ignore_ascii_case(falsy));
     !off("Hidden", "true") && !off("X-GNOME-Autostart-enabled", "false")

@@ -50,6 +50,7 @@ struct Parts {
     query: String,
 }
 
+/// Construit un constat de gravité donnée.
 fn finding(severity: Severity, text: impl Into<String>) -> Finding {
     Finding { severity, text: text.into() }
 }
@@ -152,6 +153,7 @@ enum Script {
     Other,
 }
 
+/// Alphabet d'un caractère (latin, cyrillique, grec, autre) ; `None` si ce n'est pas une lettre.
 fn script_of(c: char) -> Option<Script> {
     match c {
         'a'..='z' | 'A'..='Z' | '\u{00C0}'..='\u{024F}' => Some(Script::Latin),
@@ -206,6 +208,7 @@ fn normalize(label: &str) -> String {
     mapped.replace("rn", "m").replace("vv", "w")
 }
 
+/// Distance d'édition entre deux textes : nombre minimal d'insertions, de suppressions ou de remplacements pour passer de l'un à l'autre (détecte les noms de domaine presque identiques à une marque).
 fn levenshtein(a: &str, b: &str) -> usize {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let mut row: Vec<usize> = (0..=b.len()).collect();

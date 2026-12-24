@@ -14,6 +14,7 @@ impl Layer {
         Self { name: name.into(), fields: Vec::new() }
     }
 
+    /// Ajoute une ligne « libellé : valeur » à la couche.
     pub fn add(&mut self, label: &str, value: impl Into<String>) -> &mut Self {
         self.fields.push((label.into(), value.into()));
         self
@@ -38,6 +39,7 @@ pub struct Facts {
 }
 
 impl Facts {
+    /// Vrai si le paquet relève de ce protocole (sans tenir compte de la casse).
     pub fn has(&self, proto: &str) -> bool {
         self.protos.iter().any(|p| p.eq_ignore_ascii_case(proto))
     }
@@ -72,6 +74,7 @@ pub struct Dissected {
     pub payload_len: usize,
 }
 
+/// Adresse MAC au format `aa:bb:cc:dd:ee:ff`.
 pub fn mac_text(m: &[u8]) -> String {
     m.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":")
 }

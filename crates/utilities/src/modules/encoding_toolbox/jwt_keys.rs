@@ -14,6 +14,7 @@ pub enum KeyKind {
 }
 
 impl KeyKind {
+    /// Nom de l'algorithme de la clé (RSA, EC P-256, EC P-384, Ed25519).
     fn name(&self) -> &'static str {
         match self {
             KeyKind::Rsa => "RSA",

@@ -80,6 +80,7 @@ pub fn name_of(code: &str) -> &str {
         .map_or(code, |(_, name)| name)
 }
 
+/// Vrai si le code de langue (`fr`, `en`, `zh-CN`…) fait partie des langues proposées.
 pub fn is_known(code: &str) -> bool {
     LANGUAGES.iter().any(|(known, _)| *known == code)
 }

@@ -88,6 +88,7 @@ pub enum Level {
 }
 
 impl Level {
+    /// Libellé français du niveau (Critique, Erreur, Avertissement, Information).
     fn label(self) -> &'static str {
         match self {
             Self::Critical => "Critique",
@@ -106,6 +107,7 @@ enum Filter {
 }
 
 impl Filter {
+    /// Filtre de niveau désigné par un identifiant de la liste déroulante (erreurs, avertissements, tout).
     fn from_id(id: &str) -> Option<Self> {
         Some(match id {
             "errors" => Self::Errors,
@@ -115,6 +117,7 @@ impl Filter {
         })
     }
 
+    /// Vrai si un événement de ce niveau passe le filtre.
     fn keeps(self, level: Level) -> bool {
         match self {
             Self::Errors => level <= Level::Error,
@@ -314,6 +317,7 @@ fn one_line(message: &str) -> String {
     }
 }
 
+/// Présente les événements : tableau (regroupé par événement identique si demandé) et synthèse par niveau et par source.
 fn render(events: &[Event], group: bool, hours: u32, read: usize) -> Output {
     let count = |level: Level| events.iter().filter(|e| e.level == level).count();
     let mut by_source: HashMap<&str, usize> = HashMap::new();

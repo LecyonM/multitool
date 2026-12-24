@@ -110,6 +110,7 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// Mode de rangement désigné par un identifiant de la liste déroulante (type, année, mois, extension).
     fn from_id(id: &str) -> Option<Self> {
         Some(match id {
             "type" => Self::Type,
@@ -176,6 +177,7 @@ pub struct Plan {
     pub ignored: usize,
 }
 
+/// Calcule le dossier de destination de chaque fichier et repère ceux qui ne seront pas déplacés (déjà rangé, nom déjà pris, dossier de même nom).
 pub fn make_plan(root: &Path, files: &[PathBuf], mode: Mode, tz: &TimeZone) -> Plan {
     let mut items = Vec::new();
     let mut ignored = 0;
@@ -211,6 +213,7 @@ pub fn make_plan(root: &Path, files: &[PathBuf], mode: Mode, tz: &TimeZone) -> P
     Plan { items, ignored }
 }
 
+/// Aperçu : récapitulatif et tableau à cocher (fichier, dossier de destination, état) avec le bouton de rangement.
 fn preview(root: &Path, plan: &Plan, examined: usize) -> Output {
     let ready: Vec<&Planned> = plan.items.iter().filter(|p| p.problem.is_empty()).collect();
     let already = plan.items.iter().filter(|p| p.problem == ALREADY).count();

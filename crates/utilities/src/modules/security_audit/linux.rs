@@ -4,6 +4,7 @@
 use super::host::Host;
 use super::{Finding, Level};
 
+/// Contrôles de base de Linux : ASLR, pare-feu, SSH, comptes, droits des fichiers sensibles et redémarrage en attente.
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let mut out = vec![aslr(host), firewall(host)];
     out.extend(ssh(host));
@@ -20,6 +21,7 @@ pub fn checks(host: &dyn Host) -> Vec<Finding> {
     out
 }
 
+/// Vérifie que la randomisation de l'espace mémoire (ASLR) est complète.
 fn aslr(host: &dyn Host) -> Finding {
     let title = "Randomisation de l'espace mémoire (ASLR)";
     match host.read("/proc/sys/kernel/randomize_va_space").map(|s| s.trim().to_string()) {
@@ -34,6 +36,7 @@ fn aslr(host: &dyn Host) -> Finding {
     }
 }
 
+/// Vérifie qu'un pare-feu courant (ufw ou firewalld) est actif ; un pare-feu écrit à la main n'est pas détecté sans les droits root.
 fn firewall(host: &dyn Host) -> Finding {
     let title = "Pare-feu";
     let ufw = host.read("/etc/ufw/ufw.conf").is_some_and(|c| c.lines().any(|l| l.trim().eq_ignore_ascii_case("ENABLED=yes")));
@@ -61,6 +64,7 @@ fn directive(text: &str, key: &str) -> Option<String> {
         })
 }
 
+/// Analyse la configuration du serveur SSH (connexion directe en root, connexion par mot de passe) ; les fichiers de `sshd_config.d` passent avant le fichier principal.
 fn ssh(host: &dyn Host) -> Vec<Finding> {
     let Some(main) = host.read("/etc/ssh/sshd_config") else { return Vec::new() };
     // Les fichiers de sshd_config.d sont lus avant le fichier principal (la première valeur compte).
@@ -96,6 +100,7 @@ fn ssh(host: &dyn Host) -> Vec<Finding> {
     out
 }
 
+/// Cherche les comptes qui n'ont pas de mot de passe (lecture de `/etc/shadow`).
 fn accounts(host: &dyn Host) -> Vec<Finding> {
     let title = "Comptes sans mot de passe";
     let Some(shadow) = host.read("/etc/shadow") else {
@@ -121,6 +126,7 @@ fn accounts(host: &dyn Host) -> Vec<Finding> {
     }
 }
 
+/// Vérifie les droits de `/etc/shadow` et `/etc/passwd` (lisibles ou modifiables par tous = critique).
 fn permissions(host: &dyn Host) -> Vec<Finding> {
     let mut out = Vec::new();
     // (fichier, bits interdits, gravité, constat)

@@ -115,6 +115,7 @@ pub fn to_value(text: &str, delimiter: char, types: bool) -> Result<Value, Strin
     Ok(Value::Sequence(items))
 }
 
+/// Cellule protégée par des guillemets si elle contient le séparateur, un guillemet, un saut de ligne ou des espaces aux extrémités.
 fn quote(cell: &str, delimiter: char) -> String {
     if cell.contains([delimiter, '"', '\n', '\r']) || cell.starts_with(' ') || cell.ends_with(' ') {
         format!("\"{}\"", cell.replace('"', "\"\""))

@@ -83,7 +83,7 @@ impl Registry {
         self.utilities.is_empty()
     }
 
-    /// Liste triée par catégorie (ordre de [`CATEGORY_ORDER`], les autres ensuite), puis par `order`, puis par nom.
+    /// Liste triée par catégorie (ordre de `CATEGORY_ORDER`, les autres ensuite), puis par `order`, puis par nom.
     pub fn descriptors(&self) -> Vec<UtilityDescriptor> {
         let mut list: Vec<UtilityDescriptor> = self
             .utilities

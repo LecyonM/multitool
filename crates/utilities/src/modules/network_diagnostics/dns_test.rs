@@ -153,6 +153,7 @@ struct Extras {
     doh: String,
 }
 
+/// Contrôles complémentaires d'un serveur DNS : détournement des noms inexistants, DNSSEC (validation et protection), DNS sur HTTPS et sur TLS.
 fn extras_for(server: SocketAddr) -> Extras {
     let random = format!("mt-{:x}-introuvable.com", rand_seed());
     let hijack = match query(server, &random, TIMEOUT) {
@@ -197,6 +198,7 @@ fn extras_for(server: SocketAddr) -> Extras {
     Extras { hijack, dnssec, dnssec_enforced, dot, doh }
 }
 
+/// Nombre pseudo-aléatoire tiré de l'heure et du processus, pour fabriquer un nom de domaine inexistant.
 fn rand_seed() -> u64 {
     use std::time::{SystemTime, UNIX_EPOCH};
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
@@ -290,6 +292,7 @@ pub fn build_query_dnssec(id: u16, name: &str) -> Vec<u8> {
     packet
 }
 
+/// État, temps de réponse et adresses (ou raison de l'échec) d'une réponse DNS, en texte pour le tableau.
 fn describe(reply: &Reply) -> (String, String, String) {
     match reply {
         Reply::Answer { ips, elapsed } => {
@@ -324,6 +327,7 @@ fn parse_server(text: &str) -> Option<SocketAddr> {
     }
 }
 
+/// Nettoie le nom saisi (retire `https://` et le chemin) et vérifie qu'il est valide.
 fn clean_name(text: &str) -> Result<String, UtilityError> {
     let name = text
         .trim()
@@ -401,6 +405,7 @@ pub fn query(server: SocketAddr, name: &str, timeout: Duration) -> Reply {
     }
 }
 
+/// Construit le paquet d'une requête DNS de type A pour un nom.
 pub fn build_query(id: u16, name: &str) -> Vec<u8> {
     let mut packet = Vec::with_capacity(32 + name.len());
     packet.extend_from_slice(&id.to_be_bytes());

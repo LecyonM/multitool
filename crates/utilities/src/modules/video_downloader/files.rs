@@ -148,6 +148,7 @@ pub fn part_path(target: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// Décode les séquences `%XX` d'une adresse web (accents et caractères spéciaux dans un nom de fichier).
 fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());

@@ -94,6 +94,7 @@ pub fn parse_target(text: &str, port_field: Option<u16>) -> Result<(String, u16)
     Ok((host, port))
 }
 
+/// Heure actuelle en secondes depuis 1970.
 fn now_secs() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
@@ -142,6 +143,7 @@ impl ServerCertVerifier for Recorder {
     }
 }
 
+/// Se connecte au serveur en TLS et récupère sa chaîne de certificats, vérifiée avec les autorités de confiance intégrées.
 pub fn inspect(host: &str, port: u16, timeout: Duration) -> Result<Found, String> {
     inspect_with_roots(host, port, timeout, {
         let mut roots = RootCertStore::empty();
@@ -150,6 +152,7 @@ pub fn inspect(host: &str, port: u16, timeout: Duration) -> Result<Found, String
     })
 }
 
+/// Comme `inspect`, avec des autorités de confiance au choix (utile aux tests) : la connexion réussit même si le certificat est refusé, et le verdict de la vérification est conservé pour l'affichage.
 pub fn inspect_with_roots(host: &str, port: u16, timeout: Duration, roots: RootCertStore) -> Result<Found, String> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let inner = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build().map_err(|e| format!("Vérification impossible : {e}"))?;
@@ -222,6 +225,7 @@ pub struct CertInfo {
     pub is_ca: bool,
 }
 
+/// Nom lisible d'un algorithme de signature d'après son identifiant (OID).
 fn signature_name(oid: &str) -> String {
     match oid {
         "1.2.840.113549.1.1.11" => "RSA avec SHA-256",
@@ -239,6 +243,7 @@ fn signature_name(oid: &str) -> String {
     .to_string()
 }
 
+/// Décode un certificat X.509 : sujet, émetteur, validité, noms alternatifs, clé, signature et empreinte.
 pub fn parse_cert(der: &[u8]) -> Result<CertInfo, String> {
     let (_, cert) = parse_x509_certificate(der).map_err(|e| format!("Certificat illisible : {e}"))?;
     let mut names = Vec::new();
@@ -306,10 +311,12 @@ pub fn date(ts: i64) -> String {
     format!("{:04}-{:02}-{:02}", if m <= 2 { y + 1 } else { y }, m, d)
 }
 
+/// Nombre de jours entiers avant l'expiration (négatif si elle est passée).
 pub fn days_left(not_after: i64, now: i64) -> i64 {
     (not_after - now).div_euclid(86_400)
 }
 
+/// Phrase sur l'échéance : expiré depuis N jours, expire aujourd'hui, dans N jours.
 fn expiry_text(days: i64) -> String {
     match days {
         d if d < 0 => format!("expiré depuis {} jour(s)", -d),
@@ -407,6 +414,7 @@ pub fn render_watch(targets: &[(String, u16)], results: &[Result<Found, String>]
     .with_text(text.join("\n"))
 }
 
+/// Présente le résultat : verdict de confiance, certificat du serveur, chaîne complète et alertes (expiration proche, nom non couvert, signature faible…).
 pub fn render(host: &str, port: u16, found: &Found, now: i64) -> Output {
     let parsed: Vec<Result<CertInfo, String>> = found.chain.iter().map(|d| parse_cert(d)).collect();
     let leaf = parsed.first().and_then(|r| r.as_ref().ok());

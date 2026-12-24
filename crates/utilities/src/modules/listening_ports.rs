@@ -148,6 +148,7 @@ fn program_path(pid: u32) -> Option<String> {
 
 // ---------- Linux : /proc ----------
 
+/// Adresse IPv4 ou IPv6 écrite en hexadécimal dans `/proc/net`.
 fn parse_hex_ip(hex: &str) -> Option<IpAddr> {
     match hex.len() {
         8 => {
@@ -198,6 +199,7 @@ pub fn parse_proc_net(text: &str, proto: &'static str) -> Vec<(Socket, u64)> {
     out
 }
 
+/// Associe chaque connexion de `/proc` (numéro d'inode) au processus qui la possède.
 #[cfg(target_os = "linux")]
 fn inode_owners() -> HashMap<u64, (u32, String)> {
     let mut map = HashMap::new();
@@ -219,6 +221,7 @@ fn inode_owners() -> HashMap<u64, (u32, String)> {
 
 // ---------- Windows : netstat -ano ----------
 
+/// Lit la sortie de `netstat -ano` (Windows) : protocole, adresses, état et identifiant du processus.
 #[cfg_attr(target_os = "linux", allow(dead_code))]
 pub fn parse_netstat(text: &str) -> Vec<Socket> {
     let mut out = Vec::new();
@@ -261,6 +264,7 @@ pub fn parse_netstat(text: &str) -> Vec<Socket> {
     out
 }
 
+/// Lit la sortie de `tasklist` (Windows) : nom du programme de chaque identifiant de processus.
 #[cfg_attr(target_os = "linux", allow(dead_code))]
 pub fn parse_tasklist(text: &str) -> HashMap<u32, String> {
     text.lines()
@@ -273,6 +277,7 @@ pub fn parse_tasklist(text: &str) -> HashMap<u32, String> {
 
 // ---------- macOS : lsof ----------
 
+/// Lit la sortie de `lsof -i` (macOS) : programme, processus, protocole et adresses.
 #[cfg_attr(target_os = "linux", allow(dead_code))]
 pub fn parse_lsof(text: &str) -> Vec<Socket> {
     let mut out = Vec::new();
@@ -298,6 +303,7 @@ pub fn parse_lsof(text: &str) -> Vec<Socket> {
     out
 }
 
+/// Relève les ports ouverts avec leur processus, selon le système (`/proc`, `netstat` ou `lsof`).
 fn read_sockets() -> Result<Vec<Socket>, String> {
     #[cfg(target_os = "linux")]
     {

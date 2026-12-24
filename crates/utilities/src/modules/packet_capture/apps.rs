@@ -6,6 +6,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use super::dissect::{be16, be32};
 use super::model::{mac_text, Dissected, Layer};
 
+/// Reconnaît l'application d'un datagramme UDP d'après les ports et le contenu (DNS, mDNS, LLMNR, DHCP, SSDP, NTP, QUIC) ; sinon affiche le texte lisible.
 pub fn udp_payload(d: &mut Dissected, sport: u16, dport: u16, p: &[u8]) {
     let either = |port: u16| sport == port || dport == port;
     if p.is_empty() {
@@ -47,6 +48,7 @@ pub fn udp_payload(d: &mut Dissected, sport: u16, dport: u16, p: &[u8]) {
     readable(d, p);
 }
 
+/// Reconnaît l'application d'un segment TCP d'après les ports et le contenu (DNS, HTTP, TLS) ; sinon affiche le texte lisible.
 pub fn tcp_payload(d: &mut Dissected, sport: u16, dport: u16, p: &[u8]) {
     if (sport == 53 || dport == 53) && p.len() > 2 && dns(d, &p[2..], "DNS") {
         return;
@@ -79,6 +81,7 @@ fn readable(d: &mut Dissected, p: &[u8]) {
 
 // ---------------------------------------------------------------- DNS
 
+/// Nom du type d'enregistrement DNS (A, AAAA, MX…), ou son numéro s'il est rare.
 fn dns_type(t: u16) -> String {
     match t {
         1 => "A".into(),
@@ -132,6 +135,7 @@ fn dns_name(m: &[u8], start: usize) -> Option<(String, usize)> {
     Some((if name.is_empty() { ".".into() } else { name }, after.unwrap_or(pos)))
 }
 
+/// Texte lisible de la donnée d'une réponse DNS (adresse, nom, texte…) ; `?` si elle est tronquée.
 fn dns_rdata(m: &[u8], pos: usize, len: usize, kind: u16) -> String {
     let data = match m.get(pos..pos + len) {
         Some(d) => d,
@@ -160,6 +164,7 @@ fn dns_rdata(m: &[u8], pos: usize, len: usize, kind: u16) -> String {
     }
 }
 
+/// Décode un message DNS (aussi mDNS et LLMNR) : question ou réponse, avec explication ; renvoie `false` si ce n'est pas du DNS.
 fn dns(d: &mut Dissected, m: &[u8], label: &str) -> bool {
     if m.len() < 12 {
         return false;
@@ -239,6 +244,7 @@ fn dns(d: &mut Dissected, m: &[u8], label: &str) -> bool {
     true
 }
 
+/// Signification française d'un code de réponse DNS.
 fn rcode_text(code: u16) -> String {
     match code {
         0 => "aucune erreur".into(),
@@ -253,6 +259,7 @@ fn rcode_text(code: u16) -> String {
 
 // ---------------------------------------------------------------- DHCP
 
+/// Décode un message DHCP (découverte, offre, requête, accusé) avec l'adresse proposée ; renvoie `false` si ce n'est pas du DHCP.
 fn dhcp(d: &mut Dissected, p: &[u8]) -> bool {
     if p.len() < 241 || be32(p, 236) != Some(0x6382_5363) {
         return false;
@@ -354,6 +361,7 @@ fn dhcp(d: &mut Dissected, p: &[u8]) -> bool {
 
 // ---------------------------------------------------------------- HTTP
 
+/// Reconnaît une requête ou une réponse HTTP en clair (méthode, adresse, code, hôte) ; renvoie `false` si ce n'est pas du HTTP.
 fn http(d: &mut Dissected, p: &[u8]) -> bool {
     const METHODS: [&str; 9] = ["GET ", "POST ", "PUT ", "DELETE ", "HEAD ", "OPTIONS ", "PATCH ", "CONNECT ", "TRACE "];
     let head_end = p.windows(4).position(|w| w == b"\r\n\r\n").unwrap_or(p.len().min(2000));
@@ -421,6 +429,7 @@ fn http(d: &mut Dissected, p: &[u8]) -> bool {
 
 // ---------------------------------------------------------------- TLS
 
+/// Nom d'une version de TLS d'après son code (1.0 à 1.3).
 fn tls_version(v: u16) -> &'static str {
     match v {
         0x0304 => "TLS 1.3",
@@ -432,6 +441,7 @@ fn tls_version(v: u16) -> &'static str {
     }
 }
 
+/// Nom d'une suite de chiffrement TLS d'après son code (le code en hexadécimal si elle est rare).
 fn cipher_name(c: u16) -> String {
     match c {
         0x1301 => "TLS_AES_128_GCM_SHA256".into(),
@@ -446,6 +456,7 @@ fn cipher_name(c: u16) -> String {
     }
 }
 
+/// Reconnaît un enregistrement TLS (poignée de main, alerte, données chiffrées) ; renvoie `false` si ce n'est pas du TLS.
 fn tls(d: &mut Dissected, p: &[u8]) -> bool {
     let (Some(&kind), Some(version), Some(len)) = (p.first(), be16(p, 1), be16(p, 3)) else { return false };
     if !(0x14..=0x17).contains(&kind) || !(0x0300..=0x0304).contains(&version) || usize::from(len) > 18_432 {
@@ -503,6 +514,7 @@ fn tls(d: &mut Dissected, p: &[u8]) -> bool {
     true
 }
 
+/// Lit un ClientHello ou un ServerHello : version, nom du site demandé (SNI), protocoles et suite de chiffrement choisie.
 fn tls_hello(d: &mut Dissected, layer: &mut Layer, client: bool, b: &[u8]) {
     // b : type(1) longueur(3) version(2) aléa(32) id de session(1+n) …
     let mut o = 4 + 2 + 32;

@@ -93,10 +93,12 @@ pub enum Net {
     V6 { addr: u128, prefix: u32 },
 }
 
+/// Masque IPv4 d'un préfixe (24 donne 255.255.255.0) sous forme d'entier.
 fn mask_v4(prefix: u32) -> u32 {
     if prefix == 0 { 0 } else { u32::MAX << (32 - prefix) }
 }
 
+/// Masque IPv6 d'un préfixe sous forme d'entier de 128 bits.
 fn mask_v6(prefix: u32) -> u128 {
     if prefix == 0 { 0 } else { u128::MAX << (128 - prefix) }
 }
@@ -152,6 +154,7 @@ pub fn parse_network(text: &str) -> Result<Net, String> {
     Err(format!("« {addr_part} » n'est pas une adresse IPv4 ou IPv6 valide."))
 }
 
+/// Nombre avec séparateurs de milliers (espaces), pour les grands réseaux IPv6.
 fn group(n: u128) -> String {
     let s = n.to_string();
     let mut out = String::new();
@@ -164,6 +167,7 @@ fn group(n: u128) -> String {
     out
 }
 
+/// Nature d'une adresse IPv4 : privée, locale, multicast, documentation, publique…
 fn kind_v4(a: Ipv4Addr) -> &'static str {
     let o = a.octets();
     if a.is_unspecified() { "Adresse non spécifiée (0.0.0.0)" }
@@ -177,6 +181,7 @@ fn kind_v4(a: Ipv4Addr) -> &'static str {
     else { "Publique (routable sur internet)" }
 }
 
+/// Nature d'une adresse IPv6 : locale, multicast, documentation, publique…
 fn kind_v6(a: Ipv6Addr) -> &'static str {
     let s = a.segments();
     if a.is_unspecified() { "Adresse non spécifiée (::)" }
@@ -270,6 +275,7 @@ pub fn vlsm(network: u32, prefix: u32, needs: &[u32]) -> Result<Vec<Allocation>,
     Ok(plan)
 }
 
+/// Décrit un réseau : masque, adresse du réseau et de diffusion, première et dernière adresse, nombre d'hôtes, et sous-réseaux si une découpe est demandée.
 pub fn describe(net: &Net, split: Option<u32>) -> Result<Output, String> {
     match *net {
         Net::V4 { addr, prefix } => {

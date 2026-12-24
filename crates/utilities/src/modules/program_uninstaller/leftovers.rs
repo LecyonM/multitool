@@ -20,6 +20,7 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// Libellé français du type de reste (dossier, fichier, clé de registre).
     pub fn label(self) -> &'static str {
         match self {
             Kind::Folder => "Dossier",

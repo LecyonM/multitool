@@ -52,6 +52,7 @@ struct Facts {
     external: Vec<String>,
 }
 
+/// Examine une archive ZIP (et les documents Office, qui en sont) sans rien extraire : archive-bombe, chemins piégés (Zip-Slip), programmes déguisés ou cachés, éléments chiffrés, archives imbriquées, macros, liens DDE et objets distants.
 pub fn analyze_zip(bytes: &[u8], file_ext: &str) -> Vec<Finding> {
     let mut zip = match zip::ZipArchive::new(std::io::Cursor::new(bytes)) {
         Ok(z) => z,

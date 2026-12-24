@@ -50,6 +50,7 @@ E 'proxy.pac' (R $ps 'AutoConfigURL')
 Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object { $_.ServerAddresses } | ForEach-Object { "dns=$($_.InterfaceAlias)|$($_.ServerAddresses -join ',')" }
 "#;
 
+/// Contrôles approfondis de Windows : un seul script PowerShell collecte les informations, puis `evaluate` les analyse (sans droits administrateur, ce qui est illisible est signalé comme indisponible).
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let Some(output) = host.run("powershell", &["-NoProfile", "-NonInteractive", "-Command", SCRIPT]) else {
         return vec![Finding::unknown(
@@ -62,18 +63,22 @@ pub fn checks(host: &dyn Host) -> Vec<Finding> {
 
 type Lines = Vec<(String, String)>;
 
+/// Découpe la sortie du script en paires `clé = valeur` (une par ligne).
 fn parse(text: &str) -> Lines {
     text.lines().filter_map(|l| l.trim().split_once('=')).map(|(k, v)| (k.trim().to_string(), v.trim().to_string())).collect()
 }
 
+/// Première valeur associée à une clé, si elle existe.
 fn one<'a>(v: &'a Lines, key: &str) -> Option<&'a str> {
     v.iter().find(|(k, _)| k == key).map(|(_, x)| x.as_str())
 }
 
+/// Toutes les valeurs d'une clé, chacune découpée en champs séparés par `|`.
 fn all<'a>(v: &'a Lines, key: &str) -> Vec<Vec<&'a str>> {
     v.iter().filter(|(k, _)| k == key).map(|(_, x)| x.split('|').collect()).collect()
 }
 
+/// Texte en minuscules, pour comparer sans tenir compte de la casse.
 fn lower(s: &str) -> String {
     s.to_lowercase()
 }
@@ -92,6 +97,7 @@ fn odd_folder(path: &str) -> Option<&'static str> {
     }
 }
 
+/// Vrai si le chemin se termine par une extension de programme ou de script (.exe, .dll, .bat, .ps1…).
 fn is_script_or_program(path: &str) -> bool {
     let l = lower(path);
     [".exe", ".dll", ".scr", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".hta", ".jar"].iter().any(|e| l.ends_with(e))
@@ -99,6 +105,7 @@ fn is_script_or_program(path: &str) -> bool {
 
 const SHELLS: &[&str] = &["powershell", "pwsh", "cmd.exe", "cmd /c", "wscript", "cscript", "mshta", "rundll32", "regsvr32", "bitsadmin", "certutil", "curl ", "wmic", "msiexec"];
 
+/// Reconnaît une commande qui télécharge, décode ou cache son exécution, et décrit pourquoi elle est suspecte.
 fn suspicious_command(cmd: &str) -> Option<String> {
     let l = lower(cmd);
     if l.contains("-enc") || l.contains("frombase64") || l.contains("downloadstring") || l.contains("-windowstyle hidden") || l.contains("-w hidden") || l.contains("iex ") || l.contains("invoke-expression") || l.contains("http://") || l.contains("https://") && SHELLS.iter().any(|s| l.contains(s)) {
@@ -113,6 +120,7 @@ fn suspicious_command(cmd: &str) -> Option<String> {
     None
 }
 
+/// Énumère au plus `max` éléments séparés par des virgules, suivis de « … » s'il y en a d'autres.
 fn list(items: &[String], max: usize) -> String {
     let mut s: Vec<&str> = items.iter().take(max).map(String::as_str).collect();
     if items.len() > max {
@@ -121,6 +129,7 @@ fn list(items: &[String], max: usize) -> String {
     s.join(" ; ")
 }
 
+/// Raccourcit un texte à 90 caractères pour l'affichage.
 fn cut(s: &str) -> String {
     if s.chars().count() > 90 {
         format!("{}…", s.chars().take(90).collect::<String>())
@@ -129,6 +138,7 @@ fn cut(s: &str) -> String {
     }
 }
 
+/// Transforme les informations collectées en constats : durcissement, persistance, comptes et exposition.
 fn evaluate(v: &Lines) -> Vec<Finding> {
     let mut out = Vec::new();
     hardening(v, &mut out);
@@ -138,6 +148,7 @@ fn evaluate(v: &Lines) -> Vec<Finding> {
     out
 }
 
+/// Constats sur le durcissement du système : SmartScreen, LSA, WDigest, Credential Guard, PowerShell 2.0 et journalisation, LLMNR, NetBIOS, signature SMB, journal des événements.
 fn hardening(v: &Lines, out: &mut Vec<Finding>) {
     let on = |k: &str| one(v, k).map(|s| matches!(lower(s).as_str(), "1" | "2" | "true" | "on" | "enabled" | "warn" | "block"));
     let unknown = |t: &str| Finding::unknown(t, "Information indisponible (droits ou fonction absente).");
@@ -207,6 +218,7 @@ fn hardening(v: &Lines, out: &mut Vec<Finding>) {
     });
 }
 
+/// Cherche les traces de persistance : programmes au démarrage, tâches planifiées, services hors dossiers système, abonnements WMI, extensions de navigateur et exclusions de l'antivirus.
 fn persistence(v: &Lines, out: &mut Vec<Finding>) {
     // Démarrage automatique (clés Run, dossier Démarrage)
     let mut bad = Vec::new();
@@ -304,6 +316,7 @@ fn persistence(v: &Lines, out: &mut Vec<Finding>) {
     }
 }
 
+/// Constats sur les comptes : nombre d'administrateurs locaux, comptes sans mot de passe obligatoire ou dont il n'expire jamais.
 fn accounts(v: &Lines, out: &mut Vec<Finding>) {
     let admins = all(v, "admin");
     if admins.is_empty() {
@@ -326,6 +339,7 @@ fn accounts(v: &Lines, out: &mut Vec<Finding>) {
     }
 }
 
+/// Constats sur l'exposition au réseau : dossiers partagés, partages ouverts en écriture, Wi-Fi mémorisés ouverts ou en WEP, proxy automatique.
 fn exposure(v: &Lines, out: &mut Vec<Finding>) {
     let shares = all(v, "share");
     if !shares.is_empty() {

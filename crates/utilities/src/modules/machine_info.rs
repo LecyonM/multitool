@@ -31,10 +31,12 @@ impl Utility for MachineInfo {
     }
 }
 
+/// Pourcentage arrondi (« — » si le total est nul).
 fn percent(part: u64, total: u64) -> String {
     (part * 100).checked_div(total).map_or("—".into(), |p| format!("{p} %"))
 }
 
+/// Durée lisible : « 12 min », « 3 h 05 min » ou « 2 j 4 h 10 min ».
 fn duration_text(seconds: u64) -> String {
     let (days, hours, minutes) = (seconds / 86_400, seconds % 86_400 / 3600, seconds % 3600 / 60);
     match (days, hours) {
@@ -44,6 +46,7 @@ fn duration_text(seconds: u64) -> String {
     }
 }
 
+/// Fiche de la machine : système, temps de fonctionnement, processeur, mémoire, disques, BIOS, et conseils si la mémoire ou un disque est presque plein.
 pub fn describe() -> Output {
     let mut system = System::new_all();
     system.refresh_cpu_all();
@@ -176,6 +179,7 @@ fn hardware_rows() -> Vec<(String, String)> {
     }
 }
 
+/// Contenu d'un petit fichier sans espaces autour ; `None` s'il est absent ou vide.
 fn read_trimmed(path: &Path) -> Option<String> {
     std::fs::read_to_string(path).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
@@ -227,6 +231,7 @@ pub fn linux_battery_rows(dir: &Path) -> Vec<(String, String)> {
     rows
 }
 
+/// Lignes supplémentaires propres à Windows (BIOS, fabricant, modèle…) lues avec PowerShell.
 #[cfg(windows)]
 fn windows_rows() -> Vec<(String, String)> {
     let script = "$b=Get-CimInstance Win32_BIOS;$s=Get-CimInstance Win32_ComputerSystem;$g=(Get-CimInstance Win32_VideoController|Select-Object -ExpandProperty Name) -join ', ';$bat=Get-CimInstance Win32_Battery|Select-Object -First 1;\"$($s.Manufacturer)|$($s.Model)|$($b.SMBIOSBIOSVersion)|$g|$($bat.EstimatedChargeRemaining)\"";

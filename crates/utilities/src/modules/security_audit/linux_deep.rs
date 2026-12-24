@@ -17,6 +17,7 @@ const SYSCTLS: &[(&str, &str, Level, &str, &str)] = &[
     ("fs/suid_dumpable", "0", Level::Low, "Vidage mémoire des programmes setuid", "sysctl -w fs.suid_dumpable=0"),
 ];
 
+/// Contrôles approfondis de Linux : réglages du noyau, routage, ptrace, AppArmor/SELinux, sudo, comptes UID 0, programmes setuid, fichiers modifiables par tous, persistance et droits du dossier personnel.
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let mut out = Vec::new();
     out.extend(sysctl(host));
@@ -32,6 +33,7 @@ pub fn checks(host: &dyn Host) -> Vec<Finding> {
     out
 }
 
+/// Compare les réglages réseau et noyau (`/proc/sys`) aux valeurs recommandées et regroupe les écarts en un seul constat.
 fn sysctl(host: &dyn Host) -> Vec<Finding> {
     let mut bad = Vec::new();
     let mut read = 0;
@@ -61,6 +63,7 @@ fn sysctl(host: &dyn Host) -> Vec<Finding> {
     }
 }
 
+/// Vérifie si la machine fait suivre les paquets d'un réseau à un autre (normal pour un routeur ou un VPN).
 fn ip_forward(host: &dyn Host) -> Finding {
     let title = "Routage IP (ip_forward)";
     match host.read("/proc/sys/net/ipv4/ip_forward").map(|s| s.trim().to_string()).as_deref() {
@@ -70,6 +73,7 @@ fn ip_forward(host: &dyn Host) -> Finding {
     }
 }
 
+/// Vérifie que Yama limite l'examen de la mémoire d'un programme par un autre (`ptrace_scope`).
 fn ptrace(host: &dyn Host) -> Finding {
     let title = "Espionnage entre processus (ptrace)";
     match host.read("/proc/sys/kernel/yama/ptrace_scope").map(|s| s.trim().to_string()).as_deref() {
@@ -79,6 +83,7 @@ fn ptrace(host: &dyn Host) -> Finding {
     }
 }
 
+/// Vérifie qu'AppArmor ou SELinux confine les programmes.
 fn mandatory_access(host: &dyn Host) -> Option<Finding> {
     let title = "Confinement des programmes (AppArmor / SELinux)";
     let apparmor = host.read("/sys/module/apparmor/parameters/enabled").is_some_and(|s| s.trim() == "Y");
@@ -95,6 +100,7 @@ fn mandatory_access(host: &dyn Host) -> Option<Finding> {
     Some(Finding::new(Level::Low, title, "Ni AppArmor ni SELinux n'est actif : un programme compromis n'est pas confiné.", "Debian/Ubuntu : sudo apt install apparmor apparmor-utils et activez-le dans les paramètres du noyau ; Fedora : SELinux est livré actif."))
 }
 
+/// Cherche les droits sudo accordés sans mot de passe (`NOPASSWD`) dans `/etc/sudoers` et `sudoers.d`.
 fn sudo(host: &dyn Host) -> Vec<Finding> {
     let title = "Droits sudo sans mot de passe";
     let mut texts = Vec::new();
@@ -127,6 +133,7 @@ fn sudo(host: &dyn Host) -> Vec<Finding> {
     }
 }
 
+/// Cherche les comptes autres que root qui ont l'identifiant 0, donc tous les droits.
 fn uid_zero(host: &dyn Host) -> Option<Finding> {
     let passwd = host.read("/etc/passwd")?;
     let extra: Vec<&str> = passwd.lines().filter_map(|l| { let f: Vec<&str> = l.split(':').collect(); (f.get(2) == Some(&"0") && f.first() != Some(&"root")).then(|| f[0]) }).collect();
@@ -140,6 +147,7 @@ fn uid_zero(host: &dyn Host) -> Option<Finding> {
 /// Programmes setuid courants et attendus (nom de fichier seul).
 const KNOWN_SUID: &[&str] = &["sudo", "su", "passwd", "chsh", "chfn", "gpasswd", "newgrp", "mount", "umount", "ping", "ping6", "pkexec", "fusermount", "fusermount3", "ssh-keysign", "unix_chkpwd", "pam_timestamp_check", "dbus-daemon-launch-helper", "chage", "expiry", "crontab", "at", "newuidmap", "newgidmap", "traceroute6.iputils", "mount.nfs", "polkit-agent-helper-1", "Xorg.wrap", "snap-confine", "vmware-user-suid-wrapper", "ksu", "staprun", "userhelper", "mtr-packet", "bwrap", "doas", "sg", "ntfs-3g", "mount.cifs", "unix2_chkpwd", "pt_chown", "lppasswd", "ssh-agent", "kismet_capture", "ubuntu-core-launcher", "VBoxHeadless", "VBoxSDL", "VirtualBoxVM", "VBoxNetAdpCtl", "VBoxNetDHCP", "VBoxNetNAT", "VBoxVolInfo"];
 
+/// Cherche les programmes setuid inattendus (hors liste de programmes courants) dans les dossiers usuels.
 fn suid(host: &dyn Host) -> Option<Finding> {
     let out = host.run("find", &["/usr", "/bin", "/sbin", "/opt", "/home", "/tmp", "/var/tmp", "-xdev", "-type", "f", "-perm", "-4000"])?;
     let odd: Vec<&str> = out.lines().map(str::trim).filter(|p| !p.is_empty()).filter(|p| { let name = p.rsplit('/').next().unwrap_or(p); !KNOWN_SUID.contains(&name) || p.starts_with("/tmp") || p.starts_with("/home") || p.starts_with("/var/tmp") }).collect();
@@ -151,6 +159,7 @@ fn suid(host: &dyn Host) -> Option<Finding> {
     })
 }
 
+/// Cherche les fichiers système modifiables par tous les utilisateurs.
 fn world_writable(host: &dyn Host) -> Option<Finding> {
     let out = host.run("find", &["/etc", "/usr/local/bin", "/usr/local/sbin", "/usr/bin", "/usr/sbin", "-xdev", "-type", "f", "-perm", "-0002"])?;
     let files: Vec<&str> = out.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
@@ -161,6 +170,7 @@ fn world_writable(host: &dyn Host) -> Option<Finding> {
     })
 }
 
+/// Cherche les traces de persistance : `ld.so.preload`, tâches cron suspectes, lancements automatiques et scripts de session.
 fn persistence(host: &dyn Host) -> Vec<Finding> {
     let mut out = Vec::new();
     if let Some(t) = host.read("/etc/ld.so.preload") {
@@ -215,6 +225,7 @@ fn persistence(host: &dyn Host) -> Vec<Finding> {
     out
 }
 
+/// Vérifie que le dossier personnel n'est pas ouvert en écriture, ni en lecture, aux autres utilisateurs.
 fn home_permissions(host: &dyn Host) -> Option<Finding> {
     let home = host.home()?;
     let mode = host.mode(&home)?;

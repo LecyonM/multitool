@@ -39,6 +39,7 @@ pub struct TempCleaner {
 }
 
 impl TempCleaner {
+    /// Nettoyeur réel : les emplacements temporaires du système et de l'utilisateur.
     pub fn real() -> Self {
         Self { locations: system_locations() }
     }

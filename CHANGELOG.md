@@ -2,9 +2,13 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-24 (v0.45.2)
+
+- **Passe de commentaires terminée (2/2)** : les 245 dernières fonctions sans commentaire sont documentées en français (audits Windows et Linux, diagnostic réseau, RDAP, TLS, DNS, ports d'écoute, captures de paquets, décodeurs d'applications, mises à jour, ligne de commande, fichiers hosts, doublons, traducteur…). Plus aucune fonction publique ou privée de premier niveau n'est sans commentaire (hors méthodes de traits et tests). Commentaires uniquement : aucun changement de comportement (vérifié automatiquement par comparaison avec la version précédente). Au passage, deux avertissements de `cargo doc` (une adresse web nue et un lien vers un élément privé) sont corrigés.
+
 ## 2026-12-24 (v0.45.1)
 
-- **Passe de commentaires (1/3)** : 108 fonctions documentées en français (convertisseur de formats, effaceur sécurisé, renommage en masse, analyse d'e-mails, moniteur de ping, récepteur syslog, filtre et décodeur de la capture de paquets, requêtes DNS). Commentaires uniquement : aucun changement de comportement (vérifié automatiquement par comparaison avec la version précédente).
+- **Passe de commentaires (1/2)** : 108 fonctions documentées en français (convertisseur de formats, effaceur sécurisé, renommage en masse, analyse d'e-mails, moniteur de ping, récepteur syslog, filtre et décodeur de la capture de paquets, requêtes DNS). Commentaires uniquement : aucun changement de comportement (vérifié automatiquement par comparaison avec la version précédente).
 
 ## 2026-12-24 (v0.45.0)
 

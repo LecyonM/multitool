@@ -76,6 +76,7 @@ impl Utility for FolderCompare {
     }
 }
 
+/// Dossier saisi (guillemets retirés) ; erreur si le champ est vide ou si le dossier est introuvable (`which` dit lequel : premier ou second).
 fn folder(text: &str, which: &str) -> Result<PathBuf, UtilityError> {
     let text = text.trim().trim_matches('"');
     if text.is_empty() {
@@ -139,6 +140,7 @@ pub fn compare(
     rows
 }
 
+/// Vrai si deux dates de modification sont connues et proches (tolérance de quelques secondes, utile entre systèmes de fichiers différents).
 fn same_date(a: Option<SystemTime>, b: Option<SystemTime>) -> bool {
     match (a, b) {
         (Some(a), Some(b)) => {
@@ -177,6 +179,7 @@ fn fill(file: &mut File, buffer: &mut [u8]) -> Option<usize> {
     Some(total)
 }
 
+/// Présente la comparaison : verdict, compteurs (seulement à gauche, seulement à droite, différents, identiques) et tableau fichier par fichier.
 fn report(left: &Path, right: &Path, rows: &[(String, Status)], content: bool) -> Output {
     let count = |wanted: Status| rows.iter().filter(|(_, s)| *s == wanted).count();
     let (only_left, only_right, different, same) = (count(Status::OnlyLeft), count(Status::OnlyRight), count(Status::Different), count(Status::Same));

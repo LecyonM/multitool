@@ -45,6 +45,7 @@ struct Section {
 
 /// Les sections, dans l'ordre d'affichage. `site` est le site de référence pour les tests réseau.
 fn sections() -> Vec<Section> {
+    /// Prépare l'exécution d'un outil avec ses réglages, pour la lancer plus tard dans le rapport.
     fn run_utility(utility: impl Utility + 'static, input: Input) -> Runner {
         Box::new(move |_| utility.run(&input))
     }
@@ -192,6 +193,7 @@ pub fn flatten(output: &Output) -> String {
 /// Chaque élément : titre, libellés à citer, unité des lignes, résultat.
 type Done<'a> = (&'a str, &'a [&'a str], &'a str, Result<Output, UtilityError>);
 
+/// Assemble le rapport complet : une ligne de synthèse par section (ou « non disponible » avec la raison) et le détail de chaque section en texte.
 fn assemble(results: &[Done]) -> Output {
     let mut summary = Vec::new();
     let mut detail = String::new();

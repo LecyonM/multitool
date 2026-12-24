@@ -42,6 +42,7 @@ pub struct Store {
     inner: Mutex<Inner>,
 }
 
+/// Verrouille un mutex même si une autre tâche a planté en le tenant.
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
@@ -51,6 +52,7 @@ impl Store {
         Store { link, inner: Mutex::new(Inner { next_no: 1, ..Inner::default() }) }
     }
 
+    /// Ajoute un paquet capturé : le décode, calcule son temps relatif au premier paquet et met à jour les statistiques ; les plus anciens sont oubliés au-delà de la capacité.
     pub fn push(&self, raw: RawPacket) {
         let d = dissect(self.link, &raw.data);
         let summary = Summary { src: d.src, dst: d.dst, proto: d.proto, info: d.info, facts: d.facts, len: raw.wire_len };
@@ -75,6 +77,7 @@ impl Store {
         });
     }
 
+    /// Efface tous les paquets conservés et remet la numérotation à 1.
     pub fn clear(&self) {
         *lock(&self.inner) = Inner { next_no: 1, ..Inner::default() };
     }
@@ -140,6 +143,7 @@ impl Store {
         })
     }
 
+    /// Synthèse des paquets retenus par le filtre : volume, durée, débit moyen, répartition par protocole et conversations les plus lourdes.
     pub fn summary(&self, filter: &Filter, status: &str) -> Output {
         struct Conv {
             packets: u64,

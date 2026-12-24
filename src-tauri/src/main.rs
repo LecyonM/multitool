@@ -32,6 +32,7 @@ struct AppState {
 }
 
 impl AppState {
+    /// Retrouve une session de capture en direct par son identifiant ; erreur si elle n'existe plus.
     fn session(&self, id: &str) -> Result<Arc<dyn LiveSession>, String> {
         self.live
             .lock()
@@ -77,6 +78,7 @@ async fn live_start(
     })
 }
 
+/// Commande de l'interface : renvoie les éléments arrivés depuis `cursor` (filtrés), pour mettre à jour le tableau en direct.
 #[tauri::command]
 async fn live_poll(
     state: State<'_, AppState>,
@@ -87,6 +89,7 @@ async fn live_poll(
     state.session(&session)?.poll(cursor, &filter)
 }
 
+/// Commande de l'interface : détail complet d'un élément (couches, explication, contenu brut).
 #[tauri::command]
 async fn live_detail(
     state: State<'_, AppState>,
@@ -96,6 +99,7 @@ async fn live_detail(
     Ok(state.session(&session)?.detail(id))
 }
 
+/// Commande de l'interface : synthèse des éléments retenus par le filtre (calculée hors du fil principal).
 #[tauri::command]
 async fn live_summary(
     state: State<'_, AppState>,
@@ -108,6 +112,7 @@ async fn live_summary(
         .map_err(|err| format!("Tâche interrompue : {err}"))
 }
 
+/// Commande de l'interface : exporte les éléments retenus vers un fichier au format choisi et renvoie le message de confirmation.
 #[tauri::command]
 async fn live_export(
     state: State<'_, AppState>,
@@ -122,12 +127,14 @@ async fn live_export(
         .map_err(|err| format!("Tâche interrompue : {err}"))?
 }
 
+/// Commande de l'interface : vide les éléments déjà reçus sans arrêter la session.
 #[tauri::command]
 async fn live_clear(state: State<'_, AppState>, session: String) -> Result<(), String> {
     state.session(&session)?.clear();
     Ok(())
 }
 
+/// Commande de l'interface : arrête la session en direct.
 #[tauri::command]
 async fn live_stop(state: State<'_, AppState>, session: String) -> Result<(), String> {
     state.session(&session)?.stop();
@@ -375,6 +382,7 @@ async fn machine_status(
         .map_err(|_| "État interne verrouillé".to_string())
 }
 
+/// Point d'entrée : enregistre les modules, l'état partagé et les commandes, puis lance la fenêtre.
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

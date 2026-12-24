@@ -76,6 +76,7 @@ pub fn check_public(ip: IpAddr) -> Result<(), String> {
     }
 }
 
+/// Vrai pour une adresse routable sur Internet (ni privée, ni locale, ni réservée) : seules celles-ci peuvent être localisées.
 pub fn is_public(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
@@ -130,6 +131,7 @@ pub struct Geo {
     pub eu: Option<bool>,
 }
 
+/// Lit la réponse du service de géolocalisation ; une erreur du service est expliquée en français.
 pub fn parse_geo(text: &str) -> Result<Geo, String> {
     let v: Value = serde_json::from_str(text).map_err(|_| "Réponse illisible du service de géolocalisation.".to_string())?;
     if v.get("success").and_then(Value::as_bool) == Some(false) {
@@ -167,6 +169,7 @@ pub fn parse_geo(text: &str) -> Result<Geo, String> {
     })
 }
 
+/// Interroge le service de géolocalisation (délai de 10 s) pour une adresse, ou pour l'adresse publique de cette connexion si aucune n'est donnée.
 pub fn fetch_geo(base: &str, ip: Option<&str>) -> Result<Geo, String> {
     let config = ureq::Agent::config_builder()
         .user_agent("Multitool (géolocalisation IP)")
@@ -196,6 +199,7 @@ pub fn map_link(lat: f64, lon: f64) -> String {
     format!("https://www.openstreetmap.org/?mlat={lat:.4}&mlon={lon:.4}#map=10/{lat:.4}/{lon:.4}")
 }
 
+/// Présente le résultat : lieu, fuseau horaire, réseau et fournisseur, avec la carte et un lien vers elle.
 fn render(geo: &Geo, resolved_from: Option<&str>, own: bool) -> Output {
     let mut rows: Vec<(String, String)> = Vec::new();
     let mut push = |label: &str, value: String| {

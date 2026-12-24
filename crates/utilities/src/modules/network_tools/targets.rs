@@ -8,6 +8,7 @@ use multitool_core::UtilityError;
 /// Nombre maximal de machines pour un scan de réseau.
 pub const MAX_HOSTS: usize = 4096;
 
+/// Erreur de saisie avec le message donné.
 fn invalid(message: impl Into<String>) -> UtilityError {
     UtilityError::InvalidInput(message.into())
 }
@@ -101,6 +102,7 @@ fn range_bounds(whole: &str, start: &str, end: &str) -> Result<(u32, u32), Utili
     Ok((first, last))
 }
 
+/// Adresse IPv4 d'une saisie : adresse écrite telle quelle ou nom de machine résolu en IPv4.
 fn single_address(text: &str) -> Result<Ipv4Addr, UtilityError> {
     if let Ok(address) = text.parse::<Ipv4Addr>() {
         return Ok(address);
@@ -174,6 +176,7 @@ pub fn parse_ports(spec: &str) -> Result<Vec<u16>, UtilityError> {
     Ok(ports.into_iter().collect())
 }
 
+/// Numéro de port valide (1 à 65535) ; l'erreur cite la saisie complète.
 fn port_number(whole: &str, text: &str) -> Result<u16, UtilityError> {
     text.parse::<u16>()
         .ok()

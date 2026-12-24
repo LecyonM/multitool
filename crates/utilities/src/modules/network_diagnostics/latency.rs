@@ -198,6 +198,7 @@ pub fn video_call_verdict(best: &Stats) -> String {
     }
 }
 
+/// Appréciation de la latence : instable si des mesures se perdent (10 % ou plus), sinon excellente, bonne, moyenne ou élevée selon la meilleure moyenne.
 fn verdict(best_mean: f64, reachable: &[&Stats]) -> &'static str {
     let lossy = reachable.iter().any(|s| s.loss_percent() >= 10);
     if lossy {
@@ -213,6 +214,7 @@ fn verdict(best_mean: f64, reachable: &[&Stats]) -> &'static str {
     }
 }
 
+/// Durée en millisecondes avec la virgule française (une décimale sous 10 ms, arrondie au-delà).
 fn ms(value: f64) -> String {
     if value < 10.0 {
         format!("{value:.1} ms").replace('.', ",")
@@ -221,10 +223,12 @@ fn ms(value: f64) -> String {
     }
 }
 
+/// Durée en secondes avec la virgule française.
 fn seconds(value: f64) -> String {
     format!("{value:.1} s").replace('.', ",")
 }
 
+/// Débit en Mbit/s avec la virgule française (deux décimales sous 10, une au-delà).
 fn format_mbit(value: f64) -> String {
     if value < 10.0 {
         format!("{value:.2}").replace('.', ",")
@@ -233,6 +237,7 @@ fn format_mbit(value: f64) -> String {
     }
 }
 
+/// Adresse du serveur à mesurer : retire `https://` et le chemin, et ajoute le port 443 s'il manque ; erreur si le nom est invalide.
 fn with_default_port(text: &str) -> Result<String, UtilityError> {
     let text = text.trim_start_matches("https://").trim_start_matches("http://");
     let host = text.split('/').next().unwrap_or("");
@@ -282,6 +287,7 @@ pub fn sparkline(samples: &[Option<f64>]) -> String {
         .collect()
 }
 
+/// Médiane d'une liste de valeurs.
 fn median(values: &[f64]) -> f64 {
     let mut sorted = values.to_vec();
     sorted.sort_by(f64::total_cmp);
@@ -367,6 +373,7 @@ impl Stats {
         }
     }
 
+    /// Pourcentage de mesures perdues (0 s'il n'y en a eu aucune).
     pub fn loss_percent(&self) -> usize {
         (self.sent - self.received)
             .saturating_mul(100)

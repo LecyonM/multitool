@@ -146,6 +146,7 @@ impl Collector {
         }
     }
 
+    /// Retient un gros fichier ; la liste est élaguée régulièrement pour ne garder que les plus gros.
     fn note_large(&mut self, path: PathBuf, len: u64) {
         self.largest.push((path, len));
         if self.largest.len() > 400 {
@@ -189,6 +190,7 @@ impl Collector {
     }
 }
 
+/// Mesure la taille de chaque élément du dossier (récursivement) avec la progression, et garde les plus gros fichiers.
 pub fn analyze(root: &Path, progress: &dyn Fn(ProgressUpdate)) -> Analysis {
     let mut collector = Collector::default();
     let mut items: Vec<Item> = Vec::new();
@@ -239,6 +241,7 @@ pub fn analyze(root: &Path, progress: &dyn Fn(ProgressUpdate)) -> Analysis {
     Analysis { kinds, old_big, root: root.to_path_buf(), items, total, stats: collector.stats, largest_files: largest }
 }
 
+/// Présente le contenu du dossier trié par taille (part du total, type), avec les plus gros fichiers.
 fn report(analysis: &Analysis) -> Output {
     let mut selection = Selection::new(
         &format!("Contenu de {}", analysis.root.display()),

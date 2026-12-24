@@ -122,6 +122,7 @@ fn count(ops: &[Op]) -> (usize, usize, usize, usize) {
     (same, removed, added, changed)
 }
 
+/// Présente la comparaison : nombre de lignes identiques, modifiées, supprimées et ajoutées, puis tableau des changements avec leurs numéros de ligne.
 fn report(ops: &[Op], left: &[&str], right: &[&str]) -> Output {
     let (same, removed, added, changed) = count(ops);
     let mut rows = vec![

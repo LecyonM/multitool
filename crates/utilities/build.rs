@@ -9,6 +9,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
+/// Découvre les fichiers de `src/modules` et génère la liste des outils : ajouter un utilitaire ne demande aucune autre modification.
 fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let modules_dir = manifest_dir.join("src").join("modules");

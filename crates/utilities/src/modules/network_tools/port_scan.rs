@@ -213,6 +213,7 @@ pub fn server_header(response: &str) -> Option<String> {
         .map(|s| s.chars().filter(|c| !c.is_control()).take(60).collect())
 }
 
+/// Teste un port : ouvert (avec la bannière du service si elle existe), fermé (connexion refusée) ou sans réponse (filtré).
 fn check(address: SocketAddr, timeout: Duration) -> Verdict {
     match TcpStream::connect_timeout(&address, timeout) {
         Ok(mut stream) => {
@@ -227,6 +228,7 @@ fn check(address: SocketAddr, timeout: Duration) -> Verdict {
     }
 }
 
+/// Bannière d'un service web : envoie une requête `HEAD` et lit la première ligne et l'en-tête `Server`.
 fn web_banner(mut stream: TcpStream) -> String {
     use std::io::Write;
     let _ = stream.set_read_timeout(Some(Duration::from_millis(400)));

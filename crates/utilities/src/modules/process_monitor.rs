@@ -100,6 +100,7 @@ pub struct Group {
     pub first_pid: u32,
 }
 
+/// Regroupe les processus de même nom (insensible à la casse) : nombre, processeur, mémoire et durée cumulés.
 pub fn group_by_name(rows: Vec<Row>) -> Vec<Group> {
     let mut groups: HashMap<String, Group> = HashMap::new();
     for row in rows {
@@ -114,6 +115,7 @@ pub fn group_by_name(rows: Vec<Row>) -> Vec<Group> {
     groups.into_values().collect()
 }
 
+/// Présente les programmes les plus gourmands, filtrés par nom et triés par processeur ou mémoire, avec les totaux de la machine.
 pub fn report(rows: Vec<Row>, totals: &Totals, sort: &str, filter: &str, count: usize) -> Output {
     let total_processes = rows.len();
     let mut groups = group_by_name(rows);

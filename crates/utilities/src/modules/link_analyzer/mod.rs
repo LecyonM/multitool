@@ -23,6 +23,7 @@ pub enum Severity {
 }
 
 impl Severity {
+    /// Libellé de la gravité (Info, Attention, DANGER).
     fn label(self) -> &'static str {
         match self {
             Severity::Info => "Info",
@@ -108,6 +109,7 @@ fn hops_text(hops: &[Vec<String>]) -> String {
     text
 }
 
+/// Assemble le résultat : verdict, lignes d'information, constats triés du plus grave au moins grave et texte complémentaire.
 fn assemble(rows: Vec<(String, String)>, mut findings: Vec<Finding>, extra: String, subject: &str) -> Output {
     findings.sort_by_key(|f| std::cmp::Reverse(f.severity));
     let mut table = vec![("Verdict".to_string(), verdict(&findings, subject))];

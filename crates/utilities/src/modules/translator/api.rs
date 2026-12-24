@@ -1,4 +1,4 @@
-//! Appels au service de traduction gratuit MyMemory (https://mymemory.translated.net),
+//! Appels au service de traduction gratuit MyMemory (<https://mymemory.translated.net>),
 //! qui ne demande ni compte ni clé.
 
 use std::time::Duration;
@@ -52,12 +52,14 @@ impl Client {
     }
 }
 
+/// Erreur « limite gratuite atteinte » : explique comment obtenir une limite plus haute avec une adresse e-mail.
 fn quota_error() -> UtilityError {
     UtilityError::Failed(
         "La limite gratuite de traduction est atteinte pour aujourd'hui. Indiquez une adresse e-mail dans le champ prévu pour obtenir une limite plus élevée, ou réessayez demain.".into(),
     )
 }
 
+/// Erreur réseau expliquée en français (service injoignable, délai dépassé…).
 fn network_error(error: ureq::Error) -> UtilityError {
     let message = match error {
         ureq::Error::HostNotFound | ureq::Error::ConnectionFailed | ureq::Error::Io(_) => {

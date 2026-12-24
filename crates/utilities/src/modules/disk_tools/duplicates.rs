@@ -105,6 +105,7 @@ pub struct Found {
     pub truncated: bool,
 }
 
+/// Empreinte SHA-256 d'un fichier, ou seulement de ses premiers octets si une limite est donnée ; `None` si la lecture échoue.
 fn hash_file(path: &Path, limit: Option<usize>) -> Option<String> {
     let mut file = File::open(path).ok()?;
     let mut hasher = Sha256::new();
@@ -122,6 +123,7 @@ fn hash_file(path: &Path, limit: Option<usize>) -> Option<String> {
     Some(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// Cherche les doublons : regroupe par taille, compare l'empreinte du début puis du fichier entier, et classe les groupes qui font gagner le plus de place d'abord.
 pub fn find(root: &Path, min_size: u64, progress: &dyn Fn(ProgressUpdate)) -> Found {
     // 1. Regroupement par taille.
     let mut by_size: HashMap<u64, Vec<PathBuf>> = HashMap::new();
@@ -178,10 +180,12 @@ pub fn find(root: &Path, min_size: u64, progress: &dyn Fn(ProgressUpdate)) -> Fo
     Found { groups, scanned, truncated }
 }
 
+/// Date de dernière modification d'un fichier, si on peut la lire.
 fn modified(path: &str) -> Option<SystemTime> {
     fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
+/// Date au format JJ/MM/AAAA (UTC) d'une date de modification ; vide si elle est inconnue.
 pub(super) fn date_of(time: Option<SystemTime>) -> String {
     let Some(time) = time else { return String::new() };
     let seconds = time.duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
@@ -198,6 +202,7 @@ pub(super) fn date_of(time: Option<SystemTime>) -> String {
 }
 
 impl Found {
+    /// Présente les groupes de doublons dans un tableau à cocher, avec la place qui serait récupérée.
     fn into_output(self, root: &Path) -> Output {
         let wasted: u64 = self.groups.iter().map(|g| g.size * (g.files.len() as u64 - 1)).sum();
         let mut selection = Selection::new(
@@ -240,6 +245,7 @@ impl Found {
     }
 }
 
+/// Supprime les fichiers cochés, après avoir revérifié pour chacun qu'il reste au moins un exemplaire identique ; renvoie le compte rendu.
 fn delete(groups: &[Group], keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Output {
     let mut grid = Grid::new(&["Résultat", "Fichier"]);
     let (mut deleted, mut freed, mut refused) = (0u64, 0u64, 0u64);

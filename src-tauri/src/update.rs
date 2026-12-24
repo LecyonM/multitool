@@ -43,6 +43,7 @@ fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
     parts.next().is_none().then_some(version)
 }
 
+/// Vrai si l'adresse pointe vers le dépôt officiel sur GitHub (les autres liens ne sont jamais ouverts ni téléchargés).
 fn is_github_link(url: &str) -> bool {
     url.starts_with(&format!("https://github.com/{REPO}/"))
 }
@@ -122,6 +123,7 @@ fn can_install_by_itself(download: &str) -> bool {
     }
 }
 
+/// Adresse de l'API qui donne la dernière version publiée (modifiable seulement dans la version de test).
 fn api_url() -> String {
     #[cfg(feature = "uninstaller-fixture")]
     if let Ok(url) = std::env::var("MULTITOOL_UPDATE_URL") {
@@ -187,6 +189,7 @@ fn safe_file_name(url: &str) -> Result<String, String> {
         .ok_or_else(|| "Nom de fichier de mise à jour refusé.".to_string())
 }
 
+/// Octets en hexadécimal (pour comparer les empreintes SHA-256).
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -284,6 +287,7 @@ pub fn download_installer(
     Ok(target)
 }
 
+/// Vérifie le fichier téléchargé : empreinte SHA-256 publiée si elle existe, sinon taille attendue.
 fn verify(
     done: u64,
     actual_sha: &str,
@@ -359,6 +363,7 @@ pub fn install(
     launch(&file)
 }
 
+/// Windows : lance l'installateur, qui relance ensuite l'application.
 #[cfg(windows)]
 fn launch(installer: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
@@ -371,6 +376,7 @@ fn launch(installer: &Path) -> Result<(), String> {
         .map_err(|e| format!("Impossible de lancer l'installateur : {e}"))
 }
 
+/// Linux : remplace l'AppImage en cours d'utilisation par la nouvelle version, puis la relance.
 #[cfg(not(windows))]
 fn launch(new_file: &Path) -> Result<(), String> {
     let target = running_appimage()

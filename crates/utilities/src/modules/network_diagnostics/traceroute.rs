@@ -74,6 +74,7 @@ impl Utility for Traceroute {
     }
 }
 
+/// Présente le chemin saut par saut (adresse, temps, lieu) ; erreur claire si aucun saut n'a pu être lu.
 fn build_output(host: &str, hops: &[Hop], places: &HashMap<String, Geo>) -> Result<Output, UtilityError> {
     if hops.is_empty() {
         return Err(UtilityError::Failed(format!(
@@ -259,6 +260,7 @@ pub fn reverse_names(addresses: &[String], max: Duration) -> HashMap<String, Str
     names
 }
 
+/// Nettoie le nom ou l'adresse saisi (retire `https://`, le chemin et le port) et vérifie qu'il est valide.
 fn clean_host(text: &str) -> Result<String, UtilityError> {
     let host = text
         .trim()
@@ -282,6 +284,7 @@ fn clean_host(text: &str) -> Result<String, UtilityError> {
     }
 }
 
+/// Commande de traçage du système : `tracert` sous Windows, `traceroute` ou `tracepath` ailleurs ; `None` si aucune n'est installée.
 pub(crate) fn command_for(host: &str) -> Option<(&'static str, Vec<String>)> {
     let h = host.to_string();
     if cfg!(windows) {

@@ -114,6 +114,7 @@ pub struct Entry {
 }
 
 impl Doc {
+    /// Lit le fichier hosts en conservant son format (marque UTF-8, fins de ligne Windows ou Unix, saut de ligne final) pour le réécrire à l'identique.
     pub fn parse(text: &str) -> Self {
         let bom = text.starts_with('\u{feff}');
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
@@ -123,6 +124,7 @@ impl Doc {
         Self { bom, crlf, final_newline, lines }
     }
 
+    /// Reconstitue le texte du fichier avec le format d'origine.
     pub fn render(&self) -> String {
         let eol = if self.crlf { "\r\n" } else { "\n" };
         let mut out = String::new();
@@ -178,11 +180,13 @@ impl Doc {
         Ok(())
     }
 
+    /// Lignes qui sont des entrées (adresse et noms), actives ou désactivées, avec leur numéro de ligne.
     fn entries(&self) -> Vec<(usize, Entry)> {
         self.lines.iter().enumerate().filter_map(|(i, l)| parse_line(l).map(|e| (i, e))).collect()
     }
 }
 
+/// Message d'erreur de lecture ou d'écriture ; explique qu'il faut les droits administrateur quand l'accès est refusé.
 fn io_message(verb: &str, path: &Path, error: &std::io::Error) -> String {
     if error.kind() == std::io::ErrorKind::PermissionDenied {
         format!(
@@ -252,6 +256,7 @@ fn add_entry(doc: &mut Doc, ip: &str, names: &str, comment: &str) -> Result<Stri
     Ok(text)
 }
 
+/// Convertit les lignes cochées en numéros triés et sans doublon ; erreur si la liste est périmée.
 fn parse_keys(keys: &[String], doc: &Doc) -> Result<Vec<usize>, UtilityError> {
     let mut indexes: Vec<usize> = Vec::new();
     for key in keys {
@@ -312,10 +317,12 @@ fn same_family(a: &str, b: &str) -> bool {
     a.contains(':') == b.contains(':')
 }
 
+/// Vrai pour une adresse locale (127.0.0.1, ::1) ou nulle (0.0.0.0), utilisée pour bloquer un site.
 fn is_local_or_blocking(ip: &str) -> bool {
     ip.parse::<IpAddr>().is_ok_and(|a| a.is_loopback() || a.is_unspecified())
 }
 
+/// Nom (ou sous-domaine) d'un site très connu (Google, Microsoft, antivirus…) que cette entrée redirige, s'il y en a un.
 fn watched_name(entry: &Entry) -> Option<&str> {
     entry.names.iter().map(String::as_str).find(|n| {
         let n = n.to_ascii_lowercase();
@@ -358,6 +365,7 @@ fn warning_for(entries: &[(usize, Entry)], position: usize) -> Option<Warning> {
     None
 }
 
+/// Présente les entrées du fichier dans un tableau à cocher, avec l'état et les remarques.
 fn list_output(path: &Path, doc: &Doc, report: Option<String>) -> Output {
     let entries = doc.entries();
     let active = entries.iter().filter(|(_, e)| e.enabled).count();

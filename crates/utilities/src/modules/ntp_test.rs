@@ -90,6 +90,7 @@ pub fn ask(name: &str, timeout: Duration) -> Result<Sample, String> {
     }
 }
 
+/// Heure actuelle en secondes depuis 1970 (avec décimales).
 fn unix_now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
 }
@@ -102,6 +103,7 @@ pub fn request(t1: f64) -> [u8; 48] {
     packet
 }
 
+/// Convertit une heure Unix en horodatage NTP de 8 octets (secondes depuis 1900 et fraction).
 fn to_ntp(unix: f64) -> [u8; 8] {
     let ntp = unix + NTP_TO_UNIX;
     let seconds = ntp.trunc() as u32;
@@ -112,6 +114,7 @@ fn to_ntp(unix: f64) -> [u8; 8] {
     out
 }
 
+/// Convertit un horodatage NTP de 8 octets en heure Unix.
 fn from_ntp(bytes: &[u8]) -> f64 {
     let seconds = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     let fraction = u32::from_be_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
@@ -171,6 +174,7 @@ pub fn judge(offset: f64) -> &'static str {
     }
 }
 
+/// Médiane d'une liste de valeurs (la liste est triée au passage).
 fn median(values: &mut [f64]) -> f64 {
     values.sort_by(f64::total_cmp);
     let mid = values.len() / 2;
@@ -181,6 +185,7 @@ fn median(values: &mut [f64]) -> f64 {
     }
 }
 
+/// Présente le résultat de chaque serveur : strate, écart de l'horloge, délai réseau et état, avec un texte de synthèse sur l'écart de la machine.
 fn report(names: &[String], results: &[Result<Sample, String>]) -> Output {
     let mut grid = Grid::new(&["Serveur", "Adresse", "Strate", "Écart de cette machine", "Délai réseau", "État"]);
     let mut offsets: Vec<f64> = Vec::new();

@@ -12,6 +12,7 @@ const WORDS: &[(&str, &[&str])] = &[
     ("nl", &["de", "het", "een", "en", "van", "is", "dat", "op", "te", "in", "niet", "met", "voor", "zijn", "ik", "je", "ze", "ook", "maar"]),
 ];
 
+/// Langue probable d'un caractère d'après son écriture (cyrillique, arabe, hébreu, hindi, thaï, japonais, coréen, chinois, grec) ; `None` pour l'alphabet latin et les autres.
 fn script_of(c: char) -> Option<&'static str> {
     match c as u32 {
         0x0400..=0x04FF => Some("ru"),

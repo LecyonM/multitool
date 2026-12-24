@@ -32,6 +32,7 @@ Utilisation :
 Cases à cocher : --champ (cochée) ou --champ=false. Champ secret (mot de passe) : --champ - lit la valeur sur l'entrée standard.
 Codes de sortie : 0 réussite, 1 échec de l'outil, 2 erreur d'utilisation.";
 
+/// Point d'entrée : lit les arguments, exécute la commande et termine avec son code de sortie.
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let registry = multitool_utilities::registry();
@@ -83,11 +84,13 @@ pub fn execute(
     }
 }
 
+/// Affiche un message d'usage sur la sortie d'erreur et renvoie le code 2.
 fn usage_error(err: &mut dyn Write, message: &str) -> i32 {
     let _ = writeln!(err, "{message}");
     2
 }
 
+/// Commande `list` : liste les outils (en JSON avec `--json`).
 fn list(registry: &Registry, args: &[String], out: &mut dyn Write) -> i32 {
     let descriptors = registry.descriptors();
     if args.iter().any(|a| a == "--json") {
@@ -174,6 +177,7 @@ fn field_help(field: &Field) -> String {
     format!("{} — {kind}", field.label)
 }
 
+/// Valeur affichée comme texte (une chaîne sans guillemets, le reste en JSON).
 fn value_text(value: &Value) -> String {
     match value {
         Value::String(s) => s.clone(),
@@ -181,6 +185,7 @@ fn value_text(value: &Value) -> String {
     }
 }
 
+/// Message pour un outil inconnu, avec les identifiants proches s'il y en a.
 fn unknown_tool(registry: &Registry, id: &str) -> String {
     let close: Vec<String> = registry
         .descriptors()
@@ -354,6 +359,7 @@ fn build_input(
     Ok(input)
 }
 
+/// Message pour une option inconnue, avec la liste des options de cet outil.
 fn unknown_field(name: &str, fields: &[Field]) -> String {
     let known: Vec<String> = fields
         .iter()
@@ -542,6 +548,7 @@ fn iso_now() -> String {
     iso_from_unix(seconds)
 }
 
+/// Date et heure UTC au format ISO 8601 (`1970-01-01T00:00:00Z`) d'un horodatage Unix.
 fn iso_from_unix(seconds: u64) -> String {
     let z = (seconds / 86_400) as i64 + 719_468;
     let era = z.div_euclid(146_097);

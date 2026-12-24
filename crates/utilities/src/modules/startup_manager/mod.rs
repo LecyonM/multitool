@@ -33,10 +33,13 @@ pub struct Entry {
 }
 
 pub trait Backend: Send + Sync {
+    /// Programmes lancés à l'ouverture de session, avec leur état (actif ou désactivé).
     fn entries(&self) -> Vec<Entry>;
+    /// Active ou désactive un programme du démarrage sans le supprimer.
     fn set_enabled(&self, id: &str, enabled: bool) -> Result<(), String>;
 }
 
+/// Gestionnaire de démarrage du système en cours (registre Windows, dossier `autostart` de Linux) ; `None` s'il n'existe pas ici.
 fn current() -> Option<Box<dyn Backend>> {
     #[cfg(feature = "uninstaller-fixture")]
     if let Some(dir) = std::env::var_os("MULTITOOL_STARTUP_FIXTURE") {
@@ -157,6 +160,7 @@ pub fn first_path(command: &str) -> Option<String> {
 }
 
 impl StartupManager {
+    /// Présente les programmes du démarrage dans un tableau à cocher, avec le compte rendu de la dernière action.
     fn list_output(&self, report: Option<String>) -> Output {
         let mut entries = self.backend.entries();
         entries.sort_by_key(|e| e.name.to_lowercase());

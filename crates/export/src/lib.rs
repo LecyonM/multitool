@@ -79,6 +79,7 @@ fn csv_cell(text: &str) -> String {
     }
 }
 
+/// Ligne CSV : cellules protégées puis séparées par des points-virgules (ouverture directe dans Excel en français).
 fn csv_line(cells: &[String]) -> String {
     cells
         .iter()

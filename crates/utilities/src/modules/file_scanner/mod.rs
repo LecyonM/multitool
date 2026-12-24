@@ -140,6 +140,7 @@ pub fn analyze(name: &str, bytes: &[u8], size: u64) -> Analysis {
     Analysis { detected, findings, entropy: entropy(&bytes[..bytes.len().min(4 * 1024 * 1024)]) }
 }
 
+/// Vrai si le contenu est la chaîne de test EICAR (reconstituée en mémoire, jamais écrite dans un fichier du dépôt).
 fn is_eicar(bytes: &[u8]) -> bool {
     if bytes.len() > 4096 {
         return false;
@@ -178,6 +179,7 @@ pub struct Hashes {
     pub md5: String,
 }
 
+/// Calcule SHA-256, SHA-1 et MD5 en une seule lecture du fichier, avec la progression.
 fn hash_file(path: &Path, size: u64, progress: &dyn Fn(ProgressUpdate)) -> Result<Hashes, UtilityError> {
     let mut file = File::open(path).map_err(|e| UtilityError::Failed(format!("Impossible d'ouvrir le fichier : {e}")))?;
     let (mut s256, mut s1, mut m5) = (Sha256::new(), Sha1::new(), Md5::new());
@@ -210,6 +212,7 @@ fn read_zone_identifier(path: &Path) -> Option<String> {
     std::fs::read_to_string(std::path::PathBuf::from(stream)).ok()
 }
 
+/// Lit le flux `Zone.Identifier` de Windows (origine du téléchargement : zone, site d'où il vient, page de référence) et en tire des constats.
 pub fn parse_zone(text: &str) -> Vec<Finding> {
     let mut zone = None;
     let mut host = None;
@@ -304,6 +307,7 @@ pub fn risk(findings: &[Finding]) -> (u32, &'static str) {
     (score, verdict)
 }
 
+/// Présente le rapport d'analyse : verdict et score de risque, taille, entropie, empreintes, constats détaillés et rappel des limites d'une analyse statique.
 fn report(name: &str, size: u64, a: &Analysis, h: &Hashes) -> Output {
     let (score, verdict) = risk(&a.findings);
     let problems = a.findings.iter().filter(|f| f.level != Level::Info).count();
