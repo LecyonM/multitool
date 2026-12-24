@@ -270,9 +270,10 @@ pub fn server_header(response: &str) -> Option<String> {
 
 /// Teste un port : ouvert (avec la bannière du service si elle existe), fermé (connexion refusée) ou sans réponse (filtré).
 fn check(address: SocketAddr, timeout: Duration) -> Verdict {
+    let started = Instant::now();
     match TcpStream::connect_timeout(&address, timeout) {
         Ok(mut stream) => {
-            let mut banner = read_banner(&mut stream);
+            let mut banner = read_banner(&mut stream, banner_wait(started.elapsed()));
             if banner.is_empty() && WEB_PORTS.contains(&address.port()) {
                 banner = web_banner(stream);
             }
@@ -297,9 +298,15 @@ fn web_banner(mut stream: TcpStream) -> String {
     server_header(&text).unwrap_or_else(|| text.lines().next().unwrap_or("").chars().take(40).collect())
 }
 
+/// Temps laissé au service pour annoncer sa bannière : trois fois le temps de connexion (un serveur lointain met plus longtemps
+/// à répondre), entre 300 ms et 1 s. Un plancher trop court faisait manquer des bannières quand la machine est chargée.
+fn banner_wait(connect_time: Duration) -> Duration {
+    (connect_time * 3).clamp(Duration::from_millis(300), Duration::from_secs(1))
+}
+
 /// Première ligne annoncée spontanément par le service (SSH, FTP, SMTP…), le cas échéant.
-fn read_banner(stream: &mut TcpStream) -> String {
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(150)));
+fn read_banner(stream: &mut TcpStream, wait: Duration) -> String {
+    let _ = stream.set_read_timeout(Some(wait));
     let mut buffer = [0u8; 128];
     let Ok(read) = stream.read(&mut buffer) else {
         return String::new();
@@ -389,6 +396,13 @@ mod tests {
             Some("Server: Apache/2.4")
         );
         assert_eq!(server_header("HTTP/1.0 404\r\n"), None);
+    }
+
+    #[test]
+    fn the_banner_wait_follows_the_connection_time_within_limits() {
+        assert_eq!(banner_wait(Duration::from_millis(1)), Duration::from_millis(300));
+        assert_eq!(banner_wait(Duration::from_millis(200)), Duration::from_millis(600));
+        assert_eq!(banner_wait(Duration::from_secs(2)), Duration::from_secs(1));
     }
 
     #[test]

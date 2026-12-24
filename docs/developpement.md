@@ -111,7 +111,7 @@ multitool/
 | `video_downloader` | Téléchargeur de vidéo | Internet | Télécharge une vidéo depuis un lien, avec barre d'avancement (voir ci-dessous) |
 | `network_scanner` | Scanner de réseau | Réseau | Liste les machines allumées d'un réseau (`192.168.1.0/24`), avec nom et adresse MAC |
 | `port_scanner` | Scanner de ports | Réseau | Teste les ports TCP d'une machine (de quelques ports aux 65 535) et liste les ports ouverts |
-| `connection_info` | Informations sur ma connexion | Réseau | Cartes réseau, passerelle, serveurs DNS, adresse publique |
+| `connection_info` | Informations sur ma connexion | Réseau | Cartes réseau, passerelle, serveurs DNS, adresse publique ; type de NAT (STUN), MTU du chemin |
 | `full_report` | Rapport complet de diagnostic | Réseau | Appelle 9 autres utilitaires (réglages légers) et réunit récapitulatif + détail ; une section en échec n'arrête pas les autres |
 | `wifi_analyzer` | Analyseur Wi-Fi | Réseau | `nmcli` (Linux), `netsh wlan` (Windows), `airport` (macOS ancien) ; analyse indépendante du système |
 | `leak_test` | Test de fuite DNS et IP | Internet | Résolveur vu d'internet via `whoami.akamai.net`, localisé par `ipwho.is` ; verdict séparé de la collecte |

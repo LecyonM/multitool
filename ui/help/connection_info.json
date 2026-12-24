@@ -4,7 +4,7 @@
   "Cliquez sur « Exécuter » : la fiche s'affiche en quelques secondes.",
   "Notez l'adresse IP de la machine, la passerelle (votre box ou routeur) et les serveurs DNS.",
   "Réutilisez ces valeurs dans les autres outils : la passerelle dans « Traceroute » ou « Ping continu », le réseau (ex. 192.168.1.0/24) dans « Scanner de réseau », les DNS dans « Test DNS ».",
-  "Laissez la case de l'adresse publique cochée pour connaître l'adresse vue depuis internet (elle contacte api.ipify.org, puis ipwho.is pour afficher votre fournisseur d'accès, son numéro de réseau ASN et la ville approximative). La colonne « Nature » indique si une carte est en Wi-Fi, filaire, VPN ou virtuelle."
+  "Laissez la case de l'adresse publique cochée pour connaître l'adresse vue depuis internet (elle contacte api.ipify.org, puis ipwho.is pour afficher votre fournisseur d'accès, son numéro de réseau ASN et la ville approximative). La colonne « Nature » indique si une carte est en Wi-Fi, filaire, VPN ou virtuelle. Deux cases facultatives ajoutent le type de NAT (utile pour les jeux, la visio et le pair-à-pair) et la MTU du chemin (utile quand un VPN est lent ou que des pages se chargent à moitié)."
  ],
  "example": {
   "title": "Exemple : fiche de la connexion sans interroger internet.",
@@ -17,6 +17,8 @@
  "tips": [
   "Décochez la case de l'adresse publique pour que rien ne sorte de la machine.",
   "Plusieurs cartes (Wi-Fi, câble, VPN) peuvent apparaître : repérez celle qui a une passerelle.",
-  "Un résultat copiable en un clic grâce au bouton « Copier le résultat »."
+  "Un résultat copiable en un clic grâce au bouton « Copier le résultat ».",
+  "Le type de NAT envoie de petites requêtes UDP à des serveurs STUN publics ; la MTU utilise la commande ping du système.",
+  "NAT « symétrique » ou adresse en 100.64.x.x (CG-NAT) : le pair-à-pair direct et l'accès depuis internet seront difficiles."
  ]
 }

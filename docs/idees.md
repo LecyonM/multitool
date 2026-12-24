@@ -6,7 +6,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 
 | N° | Idée | État |
 |---|---|---|
-| A1 | Fuites DNS/IPv6 avec un VPN, type de NAT, MTU du chemin | partiel : fuites faites (v0.20.0) ; reste type de NAT (STUN) et MTU |
+| A1 | Fuites DNS/IPv6 avec un VPN, type de NAT, MTU du chemin | fait : fuites (v0.20.0), type de NAT par STUN et MTU du chemin (v0.54.0), deux cases de « Informations sur ma connexion » |
 | A2 | Wi-Fi dans « Informations de connexion » : canal, bande, signal, canaux voisins | fait via l'Analyseur Wi-Fi (v0.19.0) |
 | A3 | DNS : DoH, test DNSSEC avec domaine invalide, comparaison avec le DNS de la box | fait (v0.23.0) |
 | A4 | Latence : débit multi-flux, gigue par paquet, verdict visioconférence | partiel : gigue et verdict faits (v0.24.0) ; reste le débit multi-flux |
@@ -63,7 +63,7 @@ est soumis à validation avant d'être écrit (consigne du projet). Les idées m
 
 | Outil | Pour aller plus loin |
 |---|---|
-| Informations de connexion | ⚙ Détection des fuites DNS et IPv6 (la requête passe-t-elle bien par le VPN ?) ; type de NAT (STUN) ; MTU réelle du chemin ; wifi : canal, bande, force du signal, norme (n/ac/ax) et canaux voisins saturés. |
+| Informations de connexion | ✅ (v0.54.0 pour NAT et MTU) ⚙ Détection des fuites DNS et IPv6 (la requête passe-t-elle bien par le VPN ?) ; type de NAT (STUN) ; MTU réelle du chemin ; wifi : canal, bande, force du signal, norme (n/ac/ax) et canaux voisins saturés. |
 | Test DNS | DNS sur HTTPS (DoH) en plus de DoT ; comparaison avec le DNS de la box ; test de la validation DNSSEC avec un domaine volontairement invalide ; temps de résolution à froid et en cache. |
 | Latence / débit | Test de débit multi-flux ; stabilité sur 24 h avec courbe ; gigue (jitter) par paquet ; vérification du chemin IPv4 contre IPv6 ; comparaison avec un seuil de visioconférence (« Teams/Zoom OK ? »). |
 | Traceroute | Carte du trajet (réutiliser la carte zoomable de la géolocalisation) ; pays et opérateur de chaque saut ; détection du saut où la latence explose ; mode MTR (statistiques continues par saut). |

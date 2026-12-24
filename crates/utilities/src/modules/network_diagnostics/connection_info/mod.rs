@@ -1,4 +1,8 @@
 //! « Informations sur ma connexion » : cartes réseau, passerelle, serveurs DNS, adresse publique.
+//! Options : type de NAT vu par des serveurs STUN (`nat.rs`) et MTU du chemin (`mtu.rs`).
+
+mod mtu;
+mod nat;
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
@@ -21,11 +25,16 @@ impl Utility for ConnectionInfo {
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::checkbox(
+        vec![
+            Field::checkbox(
             "public_ip",
             "Chercher mon adresse publique et mon fournisseur (contacte api.ipify.org et ipwho.is)",
         )
-        .default_value(json!(true))]
+        .default_value(json!(true)),
+            Field::checkbox("nat", "Déterminer le type de NAT (envoie des requêtes UDP à des serveurs STUN publics : stun.l.google.com et stun.cloudflare.com)"),
+            Field::checkbox("mtu", "Mesurer la MTU du chemin vers internet (taille maximale des paquets ; une dizaine de ping, avec la commande `ping` du système)"),
+            Field::text("mtu_target", "Machine visée par la mesure de MTU").default_value(json!("1.1.1.1")).placeholder("1.1.1.1 ou www.exemple.com").optional(),
+        ]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
@@ -69,8 +78,48 @@ impl Utility for ConnectionInfo {
                 rows.extend(provider_rows(&ip));
             }
         }
-        Ok(Output::table(rows).with_grid(grid))
+        let mut notes = Vec::new();
+        let mut rows: Vec<(String, String)> = rows.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        if input.bool("nat") {
+            let public = rows.iter().find(|(k, _)| k == "Adresse publique").map(|(_, v)| v.clone());
+            let (nat_rows, note) = nat::describe(&nat::probe(&nat::servers()), public.as_deref());
+            rows.extend(nat_rows);
+            notes.push(note);
+        }
+        if input.bool("mtu") {
+            let target = input.string("mtu_target");
+            let target = if target.trim().is_empty() { "1.1.1.1" } else { target.trim() };
+            let (mtu_rows, note) = describe_mtu(target);
+            rows.extend(mtu_rows);
+            notes.extend(note);
+        }
+        let output = Output::table(rows).with_grid(grid);
+        Ok(if notes.is_empty() { output } else { output.with_text(notes.join("\n\n")) })
     }
+}
+
+/// Lignes du tableau (et conseil éventuel) pour la mesure de MTU vers `target`.
+fn describe_mtu(target: &str) -> (Vec<(String, String)>, Option<String>) {
+    if !valid_target(target) {
+        return (vec![("MTU du chemin".into(), format!("« {target} » n'est pas un nom de machine ou une adresse valide"))], None);
+    }
+    let label = format!("MTU du chemin vers {target}");
+    match mtu::measure(target) {
+        Err(e) => (vec![(label, format!("mesure impossible : {e}"))], None),
+        Ok(mtu::Found::Silent) => (vec![(label, "mesure impossible : la machine visée ne répond pas au ping (ICMP filtré ?). Essayez une autre cible.".into())], None),
+        Ok(mtu::Found::TooSmall) => (vec![(label, "inférieure à 100 octets, ou paquets trop gros jamais refusés proprement : mesure non concluante".into())], None),
+        Ok(mtu::Found::Mtu { bytes, limited }) => {
+            let value = if limited { format!("{bytes} octets : {}", mtu::explain(bytes)) } else { format!("{bytes} octets ou plus : aucune limitation constatée jusqu'à la taille standard d'Ethernet") };
+            let rows = vec![(label, value), ("Taille maximale utile (MSS TCP IPv4)".into(), format!("{} octets", bytes.saturating_sub(40)))];
+            let note = (limited && bytes < 1500).then(|| format!("MTU : si des sites chargent à moitié ou si un VPN est lent, réglez la MTU de la carte réseau, du VPN ou du routeur à {bytes} (ou activez le « MSS clamping » du routeur). Les routeurs qui jettent les paquets trop gros sans le dire (« trou noir ») sont la cause classique de pages qui ne s'affichent pas."));
+            (rows, note)
+        }
+    }
+}
+
+/// Nom de machine ou adresse acceptable en argument de `ping` (pas d'option déguisée, pas d'espace).
+fn valid_target(t: &str) -> bool {
+    !t.is_empty() && t.len() <= 253 && !t.starts_with('-') && t.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '_'))
 }
 
 /// Nature d'une adresse (boucle locale, liaison locale, privée, publique…).
