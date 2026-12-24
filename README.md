@@ -47,7 +47,7 @@
 | **Système** | Fiche de la machine · **Moniteur de processus** · Gestionnaire de démarrage · Désinstalleur de programmes · **Journaux d'événements** |
 | **Sécurité** | **Mot de passe compromis** · Audit de sécurité (étendu : persistance, durcissement, comptes et secrets, réseau) · **Vérificateur de fichiers** · Certificat TLS d'un serveur · **Analyseur de liens et de courriels** |
 | **Internet** | Téléchargeur de vidéo · **En-têtes HTTP et sécurité · Whois / RDAP · Géolocalisation d'une adresse IP · Test de fuite DNS et IP** |
-| **Texte** | Traducteur (plus de 60 langues) · **Testeur d'expressions régulières · Comparateur de textes · Générateur de QR codes** |
+| **Texte** | Traducteur (plus de 60 langues) · **Testeur d'expressions régulières · Comparateur de textes · Générateur de QR codes · Convertisseur de formats (JSON, YAML, CSV, XML)** |
 
 La capture de paquets demande Npcap (Windows) ou libpcap et des droits sur la carte réseau (voir [Installation](docs/installation.md#capture-de-paquets-npcap-libpcap-et-droits)). Quelques outils dépendent du système : le désinstalleur est réservé à Windows, le gestionnaire de démarrage et l'audit de sécurité à Windows et Linux
 (sous macOS, l'audit ne contrôle que les ports). Le détail, les limites et ce qui a été vérifié sont dans la [documentation des outils](docs/outils.md).

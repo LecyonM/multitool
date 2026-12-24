@@ -1052,7 +1052,8 @@
 
   function showOutput(output, entry, { silent = false } = {}) {
     const { nodes, parts } = buildOutput(output);
-    state.lastText = parts.join('\n\n');
+    // Un outil peut imposer le texte copié (le contenu converti, sans son récapitulatif).
+    state.lastText = typeof output.copy === 'string' ? output.copy : parts.join('\n\n');
     state.lastOutput = output;
     state.lastRun = entry || state.lastRun;
     els.readoutTitle.textContent = 'Résultat';

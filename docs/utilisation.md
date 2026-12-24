@@ -10,7 +10,7 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
 - **Liste à gauche**, regroupée par catégorie, avec recherche (`Ctrl+K`, `Échap` pour vider).
 - **Palette de commandes** (`Ctrl+Maj+P`) : tapez quelques lettres (sans accents) pour ouvrir un outil, changer de thème, de style ou de taille, activer le contraste élevé, ou agir sur l'outil affiché
   (exécuter, copier, exporter en PDF/CSV/JSON, aide, comparer). Flèches pour choisir, `Entrée` pour valider, `Échap` pour fermer.
-- **Formulaire à gauche du contenu, afficheur de résultat à droite**, avec un bouton « Copier le résultat ».
+- **Formulaire à gauche du contenu, afficheur de résultat à droite**, avec un bouton « Copier le résultat » (il copie tout le résultat ; pour « Convertisseur de formats », seulement le contenu converti).
   `Ctrl+Entrée` lance l'utilitaire depuis n'importe quel champ.
 - **Barre d'avancement** : pendant l'exécution d'un utilitaire qui signale sa progression, l'afficheur montre le
   pourcentage, une barre et un message (taille, vitesse, temps restant). Elle reste lisible dans les quatre

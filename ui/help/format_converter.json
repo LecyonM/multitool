@@ -1,0 +1,29 @@
+{
+ "intro": "Convertit un contenu entre JSON, YAML, CSV et XML sans quitter votre machine. L'ordre des clés est conservé, et l'outil indique sous le résultat tout ce qu'il a dû simplifier : commentaires YAML perdus, cellules CSV imbriquées, noms d'éléments XML corrigés.",
+ "steps": [
+  "Collez le contenu à convertir dans la grande zone.",
+  "Laissez « Détecter automatiquement », ou choisissez le format du contenu si la détection se trompe.",
+  "Choisissez le format voulu dans « Convertir en ».",
+  "Cliquez sur « Exécuter » : le résultat s'affiche et le bouton « Copier » ne copie que le contenu converti."
+ ],
+ "example": {
+  "title": "Exemple : un tableau CSV (séparateur « ; ») converti en JSON.",
+  "values": {
+   "text": "nom;age;ville;actif\nAda;36;Lyon;vrai\nLinus;54;Helsinki;faux",
+   "from": "auto",
+   "to": "json",
+   "delimiter": "auto",
+   "types": true,
+   "compact": false
+  },
+  "caption": "Le séparateur est deviné, les nombres et les booléens sont reconnus, chaque ligne devient un objet.",
+  "alt": "Capture de l'outil après l'exemple : le tableau est devenu une liste JSON de deux objets, avec la remarque sur le séparateur deviné."
+ },
+ "tips": [
+  "Un CSV devient une liste d'objets (la première ligne donne les noms) ; l'inverse demande une liste d'objets ou une liste de listes.",
+  "XML : un attribut s'écrit « @nom », le texte mêlé à des balises « #text », des éléments répétés forment une liste.",
+  "Un nombre n'est reconnu que s'il se réécrit à l'identique : « 007 », « 1.10 » ou « +33612345678 » restent du texte.",
+  "En CSV, une cellule qui commence par = + - ou @ est signalée : un tableur pourrait l'exécuter comme une formule.",
+  "Limite : 5 Mo de texte."
+ ]
+}

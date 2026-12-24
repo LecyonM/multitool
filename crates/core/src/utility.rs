@@ -365,6 +365,10 @@ pub struct Output {
     /// Image faite de carrés noirs et blancs, comme un code QR (voir [`Matrix`]).
     #[serde(default)]
     pub matrix: Option<Matrix>,
+    /// Texte que le bouton « Copier » place dans le presse-papiers à la place de tout le résultat
+    /// (le contenu converti, sans le récapitulatif qui l'accompagne).
+    #[serde(default)]
+    pub copy: Option<String>,
 }
 
 /// Image en modules noirs et blancs (code QR) : l'interface la dessine, l'export SVG et la ligne de commande la reproduisent.
@@ -612,6 +616,12 @@ impl Output {
         self.text = text.into();
         self
     }
+
+    /// Fixe le texte copié par le bouton « Copier » (sinon, tout le résultat est copié).
+    pub fn with_copy(mut self, text: impl Into<String>) -> Self {
+        self.copy = Some(text.into());
+        self
+    }
 }
 
 /// Erreur d'un utilitaire. Le texte (`Display`) est destiné à l'utilisateur : pas de jargon technique brut.
@@ -724,6 +734,21 @@ pub trait Utility: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copy_text_is_optional_and_survives_serialisation() {
+        let plain = Output::text("résultat");
+        assert_eq!(plain.copy, None, "par défaut, tout le résultat est copié");
+        let custom = Output::table(vec![("Taille", "3 octets")])
+            .with_text("abc")
+            .with_copy("abc");
+        assert_eq!(custom.copy.as_deref(), Some("abc"));
+        let json = serde_json::to_string(&custom).unwrap();
+        assert_eq!(serde_json::from_str::<Output>(&json).unwrap(), custom);
+        // Un résultat enregistré avant l'ajout du champ doit toujours se relire.
+        let old = r#"{"text":"x","table":[]}"#;
+        assert_eq!(serde_json::from_str::<Output>(old).unwrap().copy, None);
+    }
 
     #[test]
     fn a_grid_stays_rectangular() {

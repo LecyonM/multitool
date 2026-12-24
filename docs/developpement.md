@@ -116,6 +116,7 @@ multitool/
 | `pwned_password` | Mot de passe compromis | Sécurité | Empreinte SHA-1, k-anonymat (5 caractères envoyés) ; premier champ `FieldKind::Secret` (masqué, jamais mémorisé) |
 | `folder_compare` | Comparateur de dossiers | Fichiers | Parcours sûr (`walk.rs`), comparaison octet par octet, lecture seule |
 | `bulk_rename` | Renommage en masse | Fichiers | Aperçu puis action `rename` (sélection), jamais d'écrasement |
+| `format_converter` | Convertisseur de formats | Texte | Dossier `format_converter/` : `mod.rs` (détection, valeur intermédiaire `serde_norway::Value` qui garde l'ordre des clés, JSON/YAML, remarques), `csv.rs` (RFC 4180 écrit à la main), `xml.rs` (lecture `quick-xml`, écriture à la main) ; `Output::with_copy` (texte du bouton « Copier ») |
 | `qr_generator` | Générateur de QR codes | Texte | Crate `qrcode` ; `Output::with_matrix` (image en modules noirs/blancs dessinée par l'interface, export SVG, demi-blocs dans la CLI) ; relecture par `rqrr` dans les tests |
 | `text_diff` | Comparateur de textes | Texte | Plus longue sous-suite commune (programmation dynamique), contexte de 2 lignes, 4 000 lignes au plus |
 | `regex_tester` | Testeur d'expressions régulières | Texte | Crate `regex` (sans références arrière ni lookaround, temps garanti) ; correspondances, groupes, remplacement |
@@ -248,6 +249,7 @@ Exemple : `temp_cleaner` (dossier `Windows\Temp`).
 ### Types de résultats
 
 - `Output::text("…")` : texte affiché dans l'afficheur (police à chasse fixe).
+- `output.with_copy("…")` : texte que le bouton « Copier le résultat » place dans le presse-papiers à la place de tout le résultat (utile quand le résultat est un contenu à réutiliser, comme dans « Convertisseur de formats »).
 - `Output::table(vec![("libellé", "valeur"), …])` : lignes libellé / valeur.
 - `Grid::new(&["Colonne A", "Colonne B"])` puis `grid.push(vec![…])` et `output.with_grid(grid)` : tableau à colonnes (liste de machines, de ports…). Les lignes restent toujours rectangulaires. Se combine avec `Output::table(…)` et `.with_text(…)`.
 - En cas de problème de saisie : `Err(UtilityError::InvalidInput("message clair"))`. Le message est affiché tel quel.

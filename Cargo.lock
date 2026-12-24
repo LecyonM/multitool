@@ -2417,7 +2417,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-app"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "multitool-core",
  "multitool-export",
@@ -2434,7 +2434,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-cli"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "multitool-core",
  "multitool-export",
@@ -2444,7 +2444,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-core"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2452,7 +2452,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-export"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "genpdf",
  "multitool-core",
@@ -2462,7 +2462,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-utilities"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "dns-lookup",
  "filetime",
@@ -2476,6 +2476,7 @@ dependencies = [
  "multitool-core",
  "oui-data",
  "qrcode",
+ "quick-xml",
  "rcgen",
  "regex",
  "ring",
@@ -2483,6 +2484,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "serde_norway",
  "sha1 0.10.7",
  "sha2 0.10.9",
  "socket2",
@@ -3723,6 +3725,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde_norway"
+version = "0.9.42"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e408f29489b5fd500fab51ff1484fc859bb655f32c671f307dcd733b72e8168c"
+dependencies = [
+ "indexmap 2.14.2",
+ "itoa 1.0.19",
+ "ryu",
+ "serde",
+ "unsafe-libyaml-norway",
+]
+
+[[package]]
 name = "serde_repr"
 version = "0.1.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4908,6 +4923,12 @@ name = "unicode-segmentation"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
+
+[[package]]
+name = "unsafe-libyaml-norway"
+version = "0.2.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b39abd59bf32521c7f2301b52d05a6a2c975b6003521cbd0c6dc1582f0a22104"
 
 [[package]]
 name = "untrusted"

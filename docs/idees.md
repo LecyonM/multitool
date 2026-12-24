@@ -49,7 +49,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C14 | Comparateur de dossiers | fait (v0.28.0) |
 | C15 | Éditeur du fichier hosts | fait (v0.34.0) |
 | C16 | Visionneuse de journaux d'événements | fait (v0.35.0) |
-| C17 | Convertisseur de formats, comparateur de textes, testeur de regex, générateur de QR codes | partiel : testeur de regex (v0.26.0), comparateur de textes (v0.27.0) et générateur de QR codes (v0.40.0) faits ; reste le convertisseur de formats |
+| C17 | Convertisseur de formats, comparateur de textes, testeur de regex, générateur de QR codes | fait : testeur de regex (v0.26.0), comparateur de textes (v0.27.0), générateur de QR codes (v0.40.0), convertisseur de formats (v0.43.0) |
 | D1 | Tests CI sur Windows et macOS | fait (en observation, v0.17.3) |
 | D2 | Signature Windows et notarisation macOS | à faire |
 | D3 | Découper les 4 dernières fonctions longues | à faire |

@@ -2,99 +2,105 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
-## 2026-12-25 (v0.42.1)
+## 2026-12-24 (v0.43.0)
+
+- **C17 terminé : convertisseur de formats** (nouvel outil, famille Texte, 48 outils). Convertit entre JSON, YAML, CSV et XML en gardant l'ordre des clés ; détection automatique du format ; CSV RFC 4180 (guillemets, séparateur deviné, BOM) avec nombres et booléens reconnus seulement s'ils se réécrivent à l'identique ; XML avec attributs (`@nom`), texte mêlé (`#text`) et listes ; remarques sous le résultat pour tout ce qui est simplifié (commentaires YAML, cellules CSV imbriquées, cellules pouvant être lues comme formules, noms XML corrigés). Nouvelles dépendances directes `serde_norway` (YAML) et `quick-xml` (déjà présente par ailleurs). 23 tests unitaires, aller-retour CSV→JSON→CSV et XML→JSON→XML identiques, vérifié dans l'application réelle.
+- Cœur et interface : nouveau champ `Output.copy` (`Output::with_copy`) : le bouton « Copier le résultat » copie ce texte à la place de tout le résultat, pour que la copie d'une conversion ne contienne pas le récapitulatif.
+- Journal : les dates des entrées des versions 0.20.0 à 0.42.1 sont corrigées (elles indiquaient le 25 décembre, les modifications datent du 24).
+
+## 2026-12-24 (v0.42.1)
 
 - **Intégration continue** : quand GitHub annule les tests macOS faute de machine disponible, les compilations (installateurs Windows, Linux, macOS) n'étaient plus lancées du tout (« needs: tests » voyait un résultat « annulé »). La compilation démarre désormais sauf échec réel des tests (`if: !cancelled() && needs.tests.result != 'failure'`). Important pour une publication : un tag `vX.Y.Z` ne risque plus de rester sans installateurs à cause d'une file d'attente macOS.
 - Correctif immédiat : la ligne de version de `Cargo.toml` avait été abîmée par une substitution ratée dans le premier envoi de la 0.42.1 (la compilation échouait) ; elle est rétablie.
 
-## 2026-12-25 (v0.42.0)
+## 2026-12-24 (v0.42.0)
 
 - **C10 : analyseur de liens et de courriels** (nouvel outil, famille Sécurité, 47 outils). Mode lien : adresse déguisée (« @ », IP en décimal/hexadécimal/octal), punycode et homographes, imitation de marques (une cinquantaine, avec leurs domaines officiels), terminaisons à risque, raccourcisseurs, double extension, redirection ouverte, caractères invisibles, liens neutralisés. Mode courriel : SPF/DKIM/DMARC, De / Répondre à / Return-Path, nom affiché trompeur, chemin des relais et adresse d'origine probable. Verdict en tête, constats triés par gravité. Aucun accès réseau, le lien n'est jamais visité. Nouvelle dépendance directe `idna` (déjà présente via ureq).
 - Interface : dans les tableaux de résultats, les cellules de plus de 48 caractères passent à la ligne au lieu de forcer un défilement horizontal.
 
-## 2026-12-25 (v0.41.0)
+## 2026-12-24 (v0.41.0)
 
 - **A16 terminé : fuseaux horaires** dans la boîte à outils d'encodage. Conversion d'une date et d'une heure entre fuseaux (noms de villes, identifiants IANA, décalages fixes), heure d'été gérée et expliquée, changement de jour signalé, heures inexistantes ou doubles lors des changements d'heure signalées. Base IANA intégrée par la bibliothèque `jiff`. Dates de changement d'heure recoupées avec Python.
 - Correctif de forme : l'analyse du séparateur « → » est simplifiée (avertissement clippy corrigé juste après le premier envoi).
 - Documentation : C5 (suivi d'expiration de domaines) était déjà fait en v0.15.0 (mode « Surveiller plusieurs domaines » de Whois / RDAP) ; la feuille de route le dit désormais.
 
-## 2026-12-25 (v0.40.0)
+## 2026-12-24 (v0.40.0)
 
 - **A16 / C17 : générateur de QR codes** (nouvel outil, famille Texte, 46 outils). Texte ou adresse web, Wi-Fi (mot de passe masqué, jamais enregistré ni affiché), e-mail, téléphone, position GPS ; quatre niveaux de correction d'erreurs ; code dessiné noir sur blanc dans tous les thèmes ; bouton « Enregistrer l'image (SVG) » ; dessin en demi-blocs dans `multitool-cli` et `--format svg`. Chaque code est relu par un décodeur indépendant dans les tests (`rqrr`) ; vérifié aussi dans l'application réelle (affichage, bouton, fichier SVG). Pas essayé avec un vrai téléphone.
 - Cœur : nouveau type `Matrix` et `Output::with_matrix` (image en modules noirs et blancs) ; `multitool_export::render_svg` ; commande `export_data` au format `svg`. « Exporter en PDF » passe par l'impression quand le résultat contient une image.
 
-## 2026-12-25 (v0.39.0)
+## 2026-12-24 (v0.39.0)
 
 - **A16 (début) : boîte à outils d'encodage.** Nouvelles opérations « Mots de passe aléatoires » (longueur, nombre, `simple`, `lisible` ; tirage sans biais ; entropie et temps de casse) et « Force d'un mot de passe » (champ masqué jamais enregistré ; estimation tenant compte des motifs : répétitions, suites, clavier, années, mots courants). La vérification de signature JWT accepte désormais une clé publique PEM ou un certificat pour RS256/384/512, PS256/384/512, ES256, ES384 et EdDSA (clé privée refusée, confusion HS256/clé publique bloquée). L'outil devient un dossier `encoding_toolbox/` (`mod.rs`, `password.rs`, `jwt_keys.rs`, jeux d'essai OpenSSL) ; dépendance directe `ring` (déjà présente via rustls). Le champ « Secret HMAC » devient une zone de texte pour accueillir une clé PEM. Reste pour A16 : QR code et fuseaux horaires.
 
-## 2026-12-25 (v0.38.0)
+## 2026-12-24 (v0.38.0)
 
 - **B10 : accessibilité des tableaux.** Légende pour lecteur d'écran sur chaque tableau (nombre de lignes et de colonnes), flèches ↑ ↓ / Début / Fin entre les cases à cocher des tableaux sélectionnables, libellés de cases plus précis (« Sélectionner 5, 0.0.0.0, publicite.exemple.com »). Vérifié dans l'application réelle au clavier ; pas essayé avec un vrai lecteur d'écran.
 
-## 2026-12-25 (v0.37.0)
+## 2026-12-24 (v0.37.0)
 
 - **B3 : favoris et profils de réglages.** Étoile à côté du titre de chaque outil (groupe « Favorites » en tête de la liste), et profils nommés par outil : « Enregistrer… », menu « Profil », « Supprimer » avec confirmation ; jamais de champ confidentiel enregistré ; boîte de saisie accessible. Deux actions dans la palette de commandes. Nouveau fichier `ui/js/profiles.js`. Vérifié dans l'application réelle (ajout/retrait de favori, enregistrement, remplacement signalé, application, suppression, outil sans champ).
 
-## 2026-12-25 (v0.36.0)
+## 2026-12-24 (v0.36.0)
 
 - **A11 : « Voisins réseau (ARP) » repère les appareils inconnus.** Nouveau champ « Appareils connus » (adresse MAC + nom) : colonne « Appareil » (nom ou INCONNU), compteurs d'inconnus et d'appareils absents ; alerte renforcée quand la passerelle partage son adresse MAC (usurpation ARP possible). 2 + 1 tests ; aide « ? » refaite avec capture ; variable d'essai `MULTITOOL_ARP_FILE`.
 
-## 2026-12-25 (v0.35.0)
+## 2026-12-24 (v0.35.0)
 
 - **C16 : nouvel outil « Journaux d'événements »** (famille Système) : erreurs et avertissements récents du journal Windows (PowerShell) ou systemd (`journalctl`), regroupés par message avec nombre d'occurrences, sources les plus bavardes, lecture seule, absent sous macOS. Aide « ? » avec capture, README (45 outils) et docs à jour. Lecture des vrais journaux non vérifiée ici (pas de Windows ni de journal systemd).
 
-## 2026-12-25 (v0.34.0)
+## 2026-12-24 (v0.34.0)
 
 - **C15 : nouvel outil « Éditeur du fichier hosts »** (famille Réseau) : liste, ajoute, désactive, réactive et supprime des lignes sans toucher au reste (commentaires, BOM, fins de ligne), copies de sécurité (`.multitool-original` et `.multitool-precedent`), refus si le fichier a changé entre-temps, alertes sur les sites connus détournés et les noms en double. Aide « ? » avec capture, README (44 outils) et docs à jour.
 
-## 2026-12-25 (v0.33.1)
+## 2026-12-24 (v0.33.1)
 
 - **Correction des tests Windows de la compilation GitHub** (5 tests rouges sous Windows, verts sous Linux ; les anciens « échecs » macOS étaient seulement des runners macOS non obtenus par GitHub, sans rapport avec le code).
   - `dhcp_check` : sous Windows, l'ICMP « port inaccessible » d'un envoi précédent faisait échouer la lecture suivante (« connexion réinitialisée », erreur 10054). La sonde l'ignore désormais et continue d'écouter (correction réelle, pas seulement du test).
   - `port_scan` : sous Windows un port fermé met jusqu'à ~2 s à refuser (le système réessaie le SYN) ; avec un délai court il est compté « sans réponse ». Les deux tests concernés utilisent un délai adapté ; comportement documenté dans `docs/outils.md`.
   - `startup_manager` : le test utilisait `/bin/sh`, inexistant sous Windows ; il utilise maintenant l'exécutable du test lui-même.
 
-## 2026-12-25 (v0.33.0)
+## 2026-12-24 (v0.33.0)
 
 - **C13 (première partie) : nouvel outil « Renommage en masse »** (famille Fichiers) : sept transformations, aperçu obligatoire, jamais d'écrasement ni de nom invalide, vérification de chaque fichier au moment du clic. Aide « ? » avec capture, README (43 outils) et docs à jour.
 
-## 2026-12-25 (v0.32.0)
+## 2026-12-24 (v0.32.0)
 
 - **B5 : palette de commandes (`Ctrl+Maj+P`).** Outils, thème clair/sombre/automatique, contraste élevé, 18 styles (noms lus dans les réglages), taille de l'interface, et actions de l'outil affiché (exécuter, copier, exports, aide, comparer). Nouveau fichier `ui/js/palette.js` ; accessible (rôles combobox / listbox, navigation au clavier). Vérifiée dans l'application réelle.
 
-## 2026-12-25 (v0.31.0)
+## 2026-12-24 (v0.31.0)
 
 - **B6 : ligne de commande.** Nouvelle crate `multitool-cli` (exécutable `multitool-cli`) : `list`, `info <outil>`, `run <outil> --champ valeur`, sortie texte, JSON ou CSV, avancement sur stderr, codes de sortie 0/1/2, secret lu sur l'entrée standard. La compilation des versions (`build.yml`) joint désormais `multitool-cli-<système>` aux installateurs. 7 tests ; essais réels sur plusieurs outils. Documenté dans `docs/utilisation.md`.
 
-## 2026-12-25 (v0.30.0)
+## 2026-12-24 (v0.30.0)
 
 - **C12 : nouvel outil « Moniteur de processus »** (famille Système) : les programmes les plus gourmands en mémoire ou processeur, regroupés par nom, lecture seule. Aide « ? » avec capture, README (42 outils) et docs à jour.
 
-## 2026-12-25 (v0.29.0)
+## 2026-12-24 (v0.29.0)
 
 - **C9 : nouvel outil « Mot de passe compromis »** (famille Sécurité) : vérification dans la base Have I Been Pwned par k-anonymat (le mot de passe ne quitte jamais l'ordinateur). Nouveau type de champ `Secret` (saisie masquée, non mémorisée, absente de l'historique et des rapports). Aide « ? » avec capture, README (41 outils) et docs à jour.
 
-## 2026-12-25 (v0.28.0)
+## 2026-12-24 (v0.28.0)
 
 - **C14 : nouvel outil « Comparateur de dossiers »** (famille Fichiers) : fichiers manquants, en trop ou différents entre deux dossiers, comparaison du contenu octet par octet, lecture seule. Aide « ? » avec capture, README (40 outils) et docs à jour.
 
-## 2026-12-25 (v0.27.0)
+## 2026-12-24 (v0.27.0)
 
 - **C17 (partie 2) : nouvel outil « Comparateur de textes »** (famille Texte) : différences ligne par ligne, contexte, options espaces et majuscules. Aide « ? » avec capture, README (39 outils) et docs à jour.
 
-## 2026-12-25 (v0.26.0)
+## 2026-12-24 (v0.26.0)
 
 - **C17 (partie 1) : nouvel outil « Testeur d'expressions régulières »** (famille Texte) : correspondances, groupes, positions et remplacement. Dépendance ajoutée : `regex`. Aide « ? » avec capture, README (38 outils) et docs à jour.
 
-## 2026-12-25 (v0.25.0)
+## 2026-12-24 (v0.25.0)
 
 - **C8 : nouvel outil « Test de l'heure (NTP) »** (famille Réseau) : écart de l'horloge de la machine face à quatre serveurs de temps publics (et un serveur au choix), écart médian et verdict. Aide « ? » avec capture, README (37 outils) et docs à jour.
 
-## 2026-12-25 (v0.24.0)
+## 2026-12-24 (v0.24.0)
 
 - **A4 (partie) : Test de latence, gigue et verdict visioconférence.** Nouvelle colonne « Gigue » (écart moyen entre deux mesures successives) et ligne « Visioconférence (Teams, Zoom, Meet) » : latence, gigue et pertes sont jugées ensemble, le pire critère décide et il est nommé. Correction : le commit v0.23.0 contenait ce code à moitié fini avec un test à ajuster, corrigé ici. Reste de A4 : débit multi-flux.
 
-## 2026-12-25 (v0.23.0)
+## 2026-12-24 (v0.23.0)
 
 - **A3 : Test DNS approfondi.** Colonne « DNSSEC (signature invalide) » (un DNS qui valide refuse `dnssec-failed.org`) et colonne « DNS sur HTTPS (DoH) » pour les quatre grands DNS publics. La comparaison avec le DNS de la box existait déjà (ligne « Cette machine » face aux DNS publics). Lecture de la réponse testée sur des paquets écrits à la main et sur un faux serveur HTTP.
 
@@ -102,15 +108,15 @@ Une entrée par tâche ou modification, la plus récente en premier.
 
 - **Mises à jour liées aux étiquettes uniquement** : vérification des workflows. La publication des installateurs (`build.yml`) et la mise à jour du dépôt APT (`apt.yml`) ne se déclenchent que sur une étiquette `v*` ; le logiciel lit la dernière version GitHub. Rien à changer, comportement documenté dans `docs/installation.md`.
 
-## 2026-12-25 (v0.22.0)
+## 2026-12-24 (v0.22.0)
 
 - **A5 (suite) : carte du trajet dans le Traceroute.** La carte zoomable de la géolocalisation affiche maintenant le trajet : ligne rouge et points numérotés (un par saut localisé), bouton « Zoom sur le trajet ». Nouvelle colonne « Position » (latitude, longitude) dans le tableau. Aide « ? » et capture mises à jour (capture faite avec un faux traceroute et un faux service de localisation).
 
-## 2026-12-25 (v0.21.0)
+## 2026-12-24 (v0.21.0)
 
 - **A5 : Traceroute avec pays et opérateur par saut.** Deux colonnes « Pays » et « Opérateur » (fournisseur et numéro d'AS, via ipwho.is, requêtes en parallèle, 6 s maximum) et une ligne « Pays traversés » dans le résumé. Les sauts locaux ne sont pas envoyés au service. Si le service ne répond pas, les colonnes affichent « — » sans bloquer le résultat. La carte du trajet reste à faire.
 
-## 2026-12-25 (v0.20.0)
+## 2026-12-24 (v0.20.0)
 
 - **C1 + A1 (fuites) : nouvel outil « Test de fuite DNS et IP »** (famille Internet) : IPv4 et IPv6 publiques, résolveurs DNS vus d'internet, verdict « fuite DNS / fuite IPv6 probable » avec un VPN actif. Aide « ? », README (36 outils) et docs à jour. Appels réels non testables hors ligne (voir `docs/outils.md`).
 
