@@ -16,7 +16,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A8 | Géolocalisation : plusieurs sources, détection VPN/proxy/Tor, réputation, mode par lot | à faire |
 | A9 | Capture : suivre le flux TCP, statistiques par conversation, détection d'anomalies | à faire |
 | A10 | Syslog : règles d'alerte, export tournant ; Ping : alertes, SLA mensuel, graphique | à faire |
-| A11 | ARP/DHCP : appareil inconnu, doublon d'IP, deux serveurs DHCP | à faire |
+| A11 | ARP/DHCP : appareil inconnu, doublon d'IP, deux serveurs DHCP | fait (v0.36.0) : appareil inconnu, passerelle à MAC partagée ; deux serveurs DHCP déjà couverts ; doublon d'IP non faisable sans sondage ARP actif |
 | A12 | Machine/Audit : S.M.A.R.T., mises à jour en attente, audit en PDF, comparaison avec le précédent | à faire |
 | A13 | Disque : treemap, images similaires, nettoyage planifié | à faire |
 | A14 | Scanner de fichiers : réputation du hash, règles YARA, dossier entier | à faire |

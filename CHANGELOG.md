@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.36.0)
+
+- **A11 : « Voisins réseau (ARP) » repère les appareils inconnus.** Nouveau champ « Appareils connus » (adresse MAC + nom) : colonne « Appareil » (nom ou INCONNU), compteurs d'inconnus et d'appareils absents ; alerte renforcée quand la passerelle partage son adresse MAC (usurpation ARP possible). 2 + 1 tests ; aide « ? » refaite avec capture ; variable d'essai `MULTITOOL_ARP_FILE`.
+
 ## 2026-12-25 (v0.35.0)
 
 - **C16 : nouvel outil « Journaux d'événements »** (famille Système) : erreurs et avertissements récents du journal Windows (PowerShell) ou systemd (`journalctl`), regroupés par message avec nombre d'occurrences, sources les plus bavardes, lecture seule, absent sous macOS. Aide « ? » avec capture, README (45 outils) et docs à jour. Lecture des vrais journaux non vérifiée ici (pas de Windows ni de journal systemd).

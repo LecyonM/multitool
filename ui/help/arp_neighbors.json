@@ -1,21 +1,24 @@
 {
- "intro": "Affiche la table ARP : adresse IP, adresse MAC et fabricant des machines voisines, et signale les adresses MAC en double (usurpation ARP possible).",
+ "intro": "Affiche la table ARP : adresse IP, adresse MAC et fabricant des machines voisines, et signale les adresses MAC en double (usurpation ARP possible). Avec votre liste d'appareils connus, il repère aussi les intrus.",
  "steps": [
   "Cliquez sur « Exécuter » : la table des voisins s'affiche.",
   "Laissez cochée la détection des adresses aléatoires pour repérer les téléphones et machines virtuelles.",
-  "Cherchez une même adresse MAC associée à plusieurs adresses IP : c'est le signe d'une usurpation possible."
+  "Pour repérer un intrus, saisissez vos appareils (une adresse MAC par ligne, suivie d'un nom) : tout voisin absent de la liste est marqué « INCONNU ».",
+  "Cherchez une même adresse MAC associée à plusieurs adresses IP, surtout celle de votre box : c'est le signe d'une usurpation possible."
  ],
  "example": {
-  "title": "Exemple : table des voisins de cette machine.",
+  "title": "Exemple : trois appareils connus, un voisin inconnu dans la table.",
   "values": {
-   "randomized": true
+   "randomized": true,
+   "known": "70:fc:8f:12:34:56 Ma box\n50:a6:d8:00:00:01 Portable de Léa\na4:83:e7:11:22:33 Imprimante"
   },
-  "caption": "La liste dépend des machines avec lesquelles vous avez récemment échangé.",
-  "alt": "Capture réelle de l'outil après l'exemple : Exemple : table des voisins de cette machine."
+  "caption": "L'appareil « de:ad:be:ef:12:34 » n'est pas dans la liste : il est marqué INCONNU.",
+  "alt": "Capture de l'outil après l'exemple : la table des voisins avec la colonne Appareil et un voisin inconnu."
  },
  "tips": [
   "Votre box est repérée « Passerelle » ; la colonne « Origine probable » reconnaît Docker, machines virtuelles et Wi-Fi privé.",
   "Lancez d'abord « Scanner de réseau » pour remplir la table.",
+  "Un téléphone qui utilise une adresse Wi-Fi privée change d'adresse MAC selon le réseau : il peut apparaître comme inconnu.",
   "« Fabricant d'une adresse MAC » permet d'identifier une adresse précise."
  ]
 }

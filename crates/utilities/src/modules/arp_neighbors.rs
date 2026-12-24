@@ -30,20 +30,55 @@ impl Utility for ArpNeighbors {
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::checkbox("randomized", "Signaler les adresses aléatoires (téléphones, machines virtuelles)").default_value(serde_json::json!(true))]
+        vec![
+            Field::checkbox("randomized", "Signaler les adresses aléatoires (téléphones, machines virtuelles)").default_value(serde_json::json!(true)),
+            Field::textarea("known", "Appareils connus : une adresse MAC par ligne, suivie d'un nom")
+                .placeholder("70:fc:8f:12:34:56 Ma box\n50:a6:d8:00:00:01 Portable de Léa")
+                .optional(),
+        ]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let entries: Vec<(Ipv4Addr, String)> = read_arp_table().into_iter().collect();
-        Ok(analyze(entries, input.bool("randomized")))
+        let known = parse_known(&input.string("known"))?;
+        Ok(analyze(entries, input.bool("randomized"), &known))
     }
+}
+
+/// Appareils autorisés : adresse MAC (6 octets) → nom donné par l'utilisateur.
+pub type Known = BTreeMap<Vec<u8>, String>;
+
+/// Lit la liste « adresse MAC [nom] » (une par ligne ; `#` commence un commentaire). Une ligne illisible est refusée
+/// en la citant, plutôt qu'ignorée : sinon un appareil mal saisi serait signalé « inconnu » sans explication.
+pub fn parse_known(text: &str) -> Result<Known, UtilityError> {
+    let mut known = Known::new();
+    for (number, line) in text.lines().enumerate() {
+        let line = line.split('#').next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        let (mac, name) = line.split_once(char::is_whitespace).map_or((line, ""), |(m, n)| (m, n.trim()));
+        match normalize(mac) {
+            Some(bytes) if bytes.len() == 6 => {
+                known.insert(bytes, if name.is_empty() { "Appareil connu".into() } else { name.to_string() });
+            }
+            _ => return Err(UtilityError::InvalidInput(format!("Ligne {} : « {mac} » n'est pas une adresse MAC complète (6 octets, ex. 70:fc:8f:12:34:56).", number + 1))),
+        }
+    }
+    Ok(known)
 }
 
 /// Transforme la table ARP brute (couples IP / MAC) en résultat : tableau trié par adresse IP, avec fabricant, remarques
 /// (passerelle, MAC partagée, adresse aléatoire, multicast) et origine probable, plus un récapitulatif chiffré.
-/// `flag_random` active le repérage des adresses administrées localement ; une table vide donne un texte d'aide.
+/// `flag_random` active le repérage des adresses administrées localement ; `known` (si non vide) fait signaler les voisins
+/// absents de la liste ; une table vide donne un texte d'aide.
 /// Fonction pure (hors recherche de la passerelle), donc testable sans réseau.
-pub fn analyze(entries: Vec<(Ipv4Addr, String)>, flag_random: bool) -> Output {
+pub fn analyze(entries: Vec<(Ipv4Addr, String)>, flag_random: bool, known: &Known) -> Output {
+    analyze_with(entries, flag_random, known, default_gateway())
+}
+
+/// Comme [`analyze`], avec la passerelle fournie (testable sans réseau).
+fn analyze_with(entries: Vec<(Ipv4Addr, String)>, flag_random: bool, known: &Known, gateway: Option<Ipv4Addr>) -> Output {
     // BTreeMap : tri numérique des adresses IP et, en cas de doublon d'IP, la dernière entrée l'emporte.
     let sorted: BTreeMap<Ipv4Addr, String> = entries.into_iter().collect();
     if sorted.is_empty() {
@@ -54,9 +89,14 @@ pub fn analyze(entries: Vec<(Ipv4Addr, String)>, flag_random: bool) -> Output {
     for (ip, mac) in &sorted {
         by_mac.entry(mac.to_lowercase()).or_default().push(*ip);
     }
-    let mut grid = Grid::new(&["Adresse IP", "Adresse MAC", "Fabricant", "Remarque", "Origine probable"]);
-    let gateway = default_gateway();
-    let (mut duplicates, mut random) = (0, 0);
+    let mut columns = vec!["Adresse IP", "Adresse MAC", "Fabricant", "Remarque", "Origine probable"];
+    let checking = !known.is_empty();
+    if checking {
+        columns.insert(1, "Appareil");
+    }
+    let mut grid = Grid::new(&columns);
+    let (mut duplicates, mut random, mut unknown, mut gateway_shared) = (0, 0, 0, false);
+    let seen: Vec<Vec<u8>> = sorted.values().filter_map(|m| normalize(m)).collect();
     for (ip, mac) in &sorted {
         let bytes = normalize(mac);
         let shared = by_mac.get(&mac.to_lowercase()).map(Vec::len).unwrap_or(1);
@@ -68,6 +108,10 @@ pub fn analyze(entries: Vec<(Ipv4Addr, String)>, flag_random: bool) -> Output {
         }
         if Some(*ip) == gateway {
             notes.insert(0, "Passerelle (votre box ou routeur)".into());
+            if shared > 1 {
+                gateway_shared = true;
+                notes.insert(1, "ATTENTION : la passerelle partage son adresse MAC".into());
+            }
         }
         if let Some(b) = &bytes {
             // Premier octet de la MAC : bit 1 (0x02) = adresse administrée localement (aléatoire ou virtuelle),
@@ -80,21 +124,45 @@ pub fn analyze(entries: Vec<(Ipv4Addr, String)>, flag_random: bool) -> Output {
                 notes.push(address_kind(b[0]).split(',').next().unwrap_or("").to_string());
             }
         }
-        grid.push(vec![
+        let device = match bytes.as_ref().and_then(|b| known.get(b)) {
+            Some(name) => name.clone(),
+            None if checking && bytes.as_ref().is_some_and(|b| b[0] & 1 == 0) => {
+                unknown += 1;
+                notes.push("Appareil inconnu : absent de votre liste".into());
+                "INCONNU".to_string()
+            }
+            None => "—".to_string(),
+        };
+        let mut cells = vec![
             ip.to_string(),
             mac.to_lowercase(),
             vendor_of(mac).map(String::from).unwrap_or_else(|| "— (inconnu)".into()),
             if notes.is_empty() { "—".into() } else { notes.join(" ; ") },
             bytes.as_deref().map_or("—", origin).into(),
-        ]);
+        ];
+        if checking {
+            cells.insert(1, device);
+        }
+        grid.push(cells);
     }
-    let mut out = Output::table(vec![
+    let mut summary = vec![
         ("Voisins connus", sorted.len().to_string()),
         ("Adresses MAC en double", by_mac.values().filter(|v| v.len() > 1).count().to_string()),
         ("Adresses aléatoires ou virtuelles", random.to_string()),
-    ])
-    .with_grid(grid);
+    ];
+    if checking {
+        summary.push(("Appareils inconnus", unknown.to_string()));
+        let absent = known.keys().filter(|k| !seen.contains(k)).count();
+        summary.push(("Appareils de votre liste absents de la table", absent.to_string()));
+    }
+    let mut out = Output::table(summary).with_grid(grid);
     let mut notes = Vec::new();
+    if gateway_shared {
+        notes.push("ATTENTION : l'adresse MAC de votre passerelle est aussi celle d'une autre adresse IP. C'est parfois normal (box à plusieurs adresses), mais c'est aussi le signe d'une usurpation ARP : un appareil se ferait passer pour votre box pour lire votre trafic.");
+    }
+    if unknown > 0 {
+        notes.push("Les « appareils inconnus » sont ceux dont l'adresse MAC n'est pas dans votre liste : un voisin inconnu n'est pas forcément un intrus (téléphone d'invité, objet connecté), mais vérifiez-le. Les adresses de groupe (multicast) ne sont jamais comptées.");
+    }
     if duplicates > 0 {
         notes.push("Une même adresse MAC derrière plusieurs adresses IP est normale pour un routeur ou une machine à plusieurs adresses, mais c'est aussi la signature d'une usurpation ARP (attaque « homme du milieu ») : vérifiez qu'il s'agit bien d'un équipement connu.");
     }
@@ -113,7 +181,7 @@ mod tests {
 
     #[test]
     fn neighbors_are_sorted_and_enriched() {
-        let out = analyze(vec![(ip("192.168.1.20"), "50:A6:D8:00:00:01".into()), (ip("192.168.1.3"), "00:00:00:00:00:09".into())], true);
+        let out = analyze(vec![(ip("192.168.1.20"), "50:A6:D8:00:00:01".into()), (ip("192.168.1.3"), "00:00:00:00:00:09".into())], true, &Known::new());
         let g = out.grid.unwrap();
         assert_eq!(g.rows[0][0], "192.168.1.3");
         assert_eq!(g.rows[1][2], "Apple, Inc.");
@@ -123,7 +191,7 @@ mod tests {
 
     #[test]
     fn duplicate_mac_is_reported() {
-        let out = analyze(vec![(ip("10.0.0.1"), "AA:BB:CC:00:00:01".into()), (ip("10.0.0.7"), "aa:bb:cc:00:00:01".into()), (ip("10.0.0.9"), "AA:BB:CC:00:00:02".into())], false);
+        let out = analyze(vec![(ip("10.0.0.1"), "AA:BB:CC:00:00:01".into()), (ip("10.0.0.7"), "aa:bb:cc:00:00:01".into()), (ip("10.0.0.9"), "AA:BB:CC:00:00:02".into())], false, &Known::new());
         let g = out.grid.unwrap();
         assert!(g.rows[0][3].contains("Même MAC que 10.0.0.7"));
         assert!(g.rows[1][3].contains("10.0.0.1"));
@@ -135,12 +203,61 @@ mod tests {
     #[test]
     fn random_addresses_are_flagged_only_when_asked() {
         let entries = vec![(ip("10.0.0.5"), "12:34:56:00:00:01".into())];
-        assert!(analyze(entries.clone(), true).grid.unwrap().rows[0][3].contains("aléatoire"));
-        assert_eq!(analyze(entries, false).grid.unwrap().rows[0][3], "—");
+        assert!(analyze(entries.clone(), true, &Known::new()).grid.unwrap().rows[0][3].contains("aléatoire"));
+        assert_eq!(analyze(entries, false, &Known::new()).grid.unwrap().rows[0][3], "—");
     }
 
     #[test]
     fn empty_table_explains_what_to_do() {
-        assert!(analyze(vec![], true).text.contains("Scanner de réseau"));
+        assert!(analyze(vec![], true, &Known::new()).text.contains("Scanner de réseau"));
+    }
+
+    #[test]
+    fn known_devices_are_named_and_strangers_are_flagged() {
+        let known = parse_known("# ma liste\n50:A6:D8:00:00:01  Portable de Léa\n02-00-00-00-00-aa\n").unwrap();
+        assert_eq!(known.len(), 2);
+        let out = analyze(
+            vec![(ip("10.9.9.2"), "50:a6:d8:00:00:01".into()), (ip("10.9.9.3"), "aa:bb:cc:00:00:09".into()), (ip("10.9.9.4"), "02:00:00:00:00:aa".into()), (ip("10.9.9.5"), "01:00:5e:00:00:fb".into())],
+            false,
+            &known,
+        );
+        let g = out.grid.unwrap();
+        assert_eq!(g.columns[1], "Appareil");
+        assert_eq!(g.rows[0][1], "Portable de Léa");
+        assert_eq!(g.rows[1][1], "INCONNU");
+        assert!(g.rows[1][4].contains("Appareil inconnu"));
+        assert_eq!(g.rows[2][1], "Appareil connu", "une ligne sans nom reçoit un nom par défaut");
+        assert_eq!(g.rows[3][1], "—", "le multicast n'est jamais un appareil inconnu");
+        let value = |label: &str| out.table.iter().find(|e| e.label == label).unwrap().value.clone();
+        assert_eq!(value("Appareils inconnus"), "1");
+        assert_eq!(value("Appareils de votre liste absents de la table"), "0");
+        assert!(out.text.contains("appareils inconnus"));
+        // Sans liste : ni colonne ni compteur.
+        let plain = analyze(vec![(ip("10.9.9.3"), "aa:bb:cc:00:00:09".into())], false, &Known::new());
+        assert_eq!(plain.grid.unwrap().columns.len(), 5);
+        assert!(plain.table.iter().all(|e| e.label != "Appareils inconnus"));
+    }
+
+    #[test]
+    fn the_list_of_known_devices_is_validated_line_by_line() {
+        assert!(parse_known("").unwrap().is_empty());
+        assert_eq!(parse_known("aabbccddeeff").unwrap().len(), 1);
+        for bad in ["pas-une-mac", "aa:bb:cc", "aa:bb:cc:dd:ee:ff:00", "ok\naa:bb:cc:dd:ee:gg Nom"] {
+            let error = parse_known(bad).unwrap_err().to_string();
+            assert!(error.contains("n'est pas une adresse MAC complète"), "{bad}: {error}");
+        }
+        assert!(parse_known("aa:bb:cc:dd:ee:ff Nom\nxx").unwrap_err().to_string().contains("Ligne 2"));
+    }
+
+    #[test]
+    fn a_gateway_sharing_its_mac_raises_an_alert() {
+        let entries = vec![(ip("10.9.9.1"), "aa:bb:cc:00:00:01".into()), (ip("10.9.9.50"), "AA:BB:CC:00:00:01".into()), (ip("10.9.9.60"), "aa:bb:cc:00:00:02".into())];
+        let out = analyze_with(entries.clone(), false, &Known::new(), Some(ip("10.9.9.1")));
+        let g = out.grid.unwrap();
+        assert!(g.rows[0][3].starts_with("Passerelle") && g.rows[0][3].contains("ATTENTION : la passerelle partage"));
+        assert!(!g.rows[1][3].contains("ATTENTION"));
+        assert!(out.text.contains("usurpation ARP : un appareil se ferait passer pour votre box"));
+        let calm = analyze_with(entries, false, &Known::new(), Some(ip("10.9.9.60")));
+        assert!(!calm.text.contains("votre passerelle est aussi"));
     }
 }

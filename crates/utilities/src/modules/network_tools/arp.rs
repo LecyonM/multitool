@@ -7,6 +7,10 @@ use std::net::Ipv4Addr;
 /// Lit la table ARP : `/proc/net/arp` sous Linux, sinon la commande `arp -a`
 /// (Windows, macOS). Renvoie une table vide si rien n'est lisible.
 pub fn read_arp_table() -> HashMap<Ipv4Addr, String> {
+    // Fichier d'exemple (essais, captures d'écran) : même format que `/proc/net/arp` ou `arp -a`.
+    if let Some(path) = std::env::var_os("MULTITOOL_ARP_FILE").filter(|p| !p.is_empty()) {
+        return std::fs::read_to_string(path).map(|text| parse_arp(&text)).unwrap_or_default();
+    }
     if let Ok(text) = std::fs::read_to_string("/proc/net/arp") {
         return parse_arp(&text);
     }
