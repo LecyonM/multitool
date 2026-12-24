@@ -5,6 +5,7 @@ Une entrée par tâche ou modification, la plus récente en premier.
 ## 2026-12-25 (v0.41.0)
 
 - **A16 terminé : fuseaux horaires** dans la boîte à outils d'encodage. Conversion d'une date et d'une heure entre fuseaux (noms de villes, identifiants IANA, décalages fixes), heure d'été gérée et expliquée, changement de jour signalé, heures inexistantes ou doubles lors des changements d'heure signalées. Base IANA intégrée par la bibliothèque `jiff`. Dates de changement d'heure recoupées avec Python.
+- Correctif de forme : l'analyse du séparateur « → » est simplifiée (avertissement clippy corrigé juste après le premier envoi).
 - Documentation : C5 (suivi d'expiration de domaines) était déjà fait en v0.15.0 (mode « Surveiller plusieurs domaines » de Whois / RDAP) ; la feuille de route le dit désormais.
 
 ## 2026-12-25 (v0.40.0)

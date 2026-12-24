@@ -178,8 +178,7 @@ pub struct Request {
 
 /// Analyse la saisie ; `now` est l'instant présent (injecté pour les tests).
 pub fn parse(text: &str, now: Timestamp) -> Result<Request, String> {
-    let normalized = text.replace('→', "->").replace('>', "->").replace("-->", "->");
-    let normalized = normalized.replace("->->", "->");
+    let normalized = text.replace('→', "->");
     let (left, right) = match normalized.split_once("->") {
         Some((l, r)) => (l.trim().to_string(), r.trim().to_string()),
         None => (normalized.trim().to_string(), String::new()),
