@@ -17,7 +17,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A9 | Capture : suivre le flux TCP, statistiques par conversation, détection d'anomalies | fait (v0.49.0) : suivi du flux dans le détail d'un paquet, 4 détections dans la synthèse (statistiques par conversation et décodage TLS existaient) ; carte des destinations non faite |
 | A10 | Syslog : règles d'alerte, export tournant ; Ping : alertes, SLA mensuel, graphique | à faire |
 | A11 | ARP/DHCP : appareil inconnu, doublon d'IP, deux serveurs DHCP | fait (v0.36.0) : appareil inconnu, passerelle à MAC partagée ; deux serveurs DHCP déjà couverts ; doublon d'IP non faisable sans sondage ARP actif |
-| A12 | Machine/Audit : S.M.A.R.T., mises à jour en attente, audit en PDF, comparaison avec le précédent | à faire |
+| A12 | Machine/Audit : S.M.A.R.T., mises à jour en attente, audit en PDF, comparaison avec le précédent | fait (v0.50.0) : S.M.A.R.T. et mises à jour en attente dans la fiche de la machine (deux cases) ; l'audit s'exporte déjà en PDF et se compare au relevé précédent grâce aux boutons communs |
 | A13 | Disque : treemap, images similaires, nettoyage planifié | à faire |
 | A14 | Scanner de fichiers : réputation du hash, règles YARA, dossier entier | à faire |
 | A15 | Désinstalleur/Démarrage : impact au boot, point de restauration, programmes rarement utilisés | à faire |
@@ -74,7 +74,7 @@ est soumis à validation avant d'être écrit (consigne du projet). Les idées m
 | Journaux Syslog | Règles d'alerte (mot-clé, gravité) ; export vers fichier tournant ; géolocalisation des IP citées. |
 | Ping continu | Seuils d'alerte et notification ; export de la disponibilité mensuelle (SLA) ; graphique de latence. |
 | Voisins ARP / Détecteur DHCP | ⚙ Détection d'intrus (appareil inconnu apparu) par comparaison à une liste de confiance ; alerte sur doublon d'adresse IP ou deux serveurs DHCP. |
-| Fiche de la machine / Audit | ⚙ Santé des disques (S.M.A.R.T.) ; mises à jour de sécurité en attente ; export du rapport d'audit en PDF daté pour archivage ; comparaison avec l'audit précédent. |
+| Fiche de la machine / Audit | ✅ (v0.50.0) ⚙ Santé des disques (S.M.A.R.T.) ; mises à jour de sécurité en attente ; export du rapport d'audit en PDF daté pour archivage ; comparaison avec l'audit précédent. |
 | Espace disque / Doublons / Nettoyage | ⚙ Treemap (carte des gros dossiers) ; doublons à proximité (images similaires) ; planification d'un nettoyage ; mode « simulation » systématique avec gain estimé. |
 | Scanner de fichiers | Réputation du hachage (VirusTotal, MalwareBazaar) en option avec clé d'API ; règles YARA importables ; analyse de dossier entier avec rapport. |
 | Désinstalleur / Démarrage | ⚙ Impact au démarrage estimé (temps de boot) ; restauration d'une désinstallation (point de retour) ; programmes rarement utilisés. |

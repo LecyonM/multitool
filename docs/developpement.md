@@ -68,7 +68,7 @@ multitool/
 │           ├── packet_capture/     Capture de paquets en direct : libpcap/Npcap (chargé à l'exécution), décodage, traduction, filtre, mémoire, session, flux TCP (`flow.rs`), anomalies (`anomalies.rs`)
 │           ├── security_audit/     Audit de sécurité (lecture seule) : windows / linux (bases), windows_deep / linux_deep (avancés), secrets, network, ports, faux système de test
 │           ├── file_scanner/       Vérificateur de fichiers : kinds (vrai type, nom), binary (PE/ELF), content (scripts, SQL, PDF, OLE…), archive (ZIP, Office)
-│           ├── machine_info.rs     Fiche de la machine (un utilitaire = un seul fichier)
+│           ├── machine_info/       Fiche de la machine : mod.rs (système, mémoire, disques), health.rs (S.M.A.R.T.), updates.rs (mises à jour en attente)
 │           ├── tls_cert/           Certificat TLS d'un serveur : mod.rs (lecture de la chaîne), probe.rs (sondage des versions et des suites, `ClientHello` écrits à la main)
 │           ├── http_headers/       En-têtes HTTP et sécurité : mod.rs (redirections, audit, note), preload.rs (conditions du préchargement HSTS, état sur hstspreload.org)
 │           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
@@ -131,7 +131,7 @@ multitool/
 | `traceroute` | Traceroute | Réseau | Chemin jusqu'à un site, saut par saut |
 | `wake_on_lan` | Wake-on-LAN | Réseau | Allume un PC du réseau avec son adresse MAC |
 | `program_uninstaller` | Désinstalleur de programmes | Système | Désinstalle un programme puis cherche et supprime ses restes (Windows uniquement, voir ci-dessous) |
-| `machine_info` | Fiche de la machine | Système | Système, processeur, mémoire, disques et place libre, températures |
+| `machine_info` | Fiche de la machine | Système | Système, processeur, mémoire, disques et place libre, températures ; santé des disques (`smartctl`, `Get-PhysicalDisk`, `diskutil`) et mises à jour en attente (`apt`, `dnf`, Windows Update, `softwareupdate`) en option |
 | `startup_manager` | Gestionnaire de démarrage | Système | Désactive / réactive les programmes lancés à l'ouverture de session (Windows et Linux) |
 | `subnet_calc` | Calculateur de sous-réseaux | Réseau | Calcul IPv4 / IPv6 et découpage |
 | `mac_vendor` | Fabricant d'une adresse MAC | Réseau | Base IEEE embarquée (`oui-data`) ; `vendor_of` est réutilisé par `arp_neighbors` |

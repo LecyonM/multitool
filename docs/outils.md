@@ -414,10 +414,11 @@ EICAR sur le disque pour ne pas déclencher l'antivirus des machines de test). D
 
 ## Fiche de la machine et gestionnaire de démarrage
 
-- **Fiche de la machine** (`machine_info.rs`, bibliothèque `sysinfo`) : nom, système et version, noyau, architecture, durée depuis
+- **Fiche de la machine** (`machine_info/`, bibliothèque `sysinfo`) : nom, système et version, noyau, architecture, durée depuis
   le démarrage, processeur (modèle, cœurs physiques et logiques, fréquence), mémoire et mémoire d'échange, tableau des disques (type,
   système de fichiers, total, libre, occupé) et températures quand le système les expose (rarement sous Windows). Exportable en PDF.
   Ajouts : modèle, carte mère et BIOS/UEFI (Linux : `/sys/class/dmi/id` ; Windows : PowerShell `Win32_BIOS`), carte graphique (Windows), **batterie** (charge, santé = capacité actuelle / d'origine, cycles) et un bloc « À surveiller » (RAM ≥ 90 %, disque < 10 % libre, plus de 30 jours sans redémarrage, batterie sous 60 %).
+  Deux cases : **« Lire la santé des disques (S.M.A.R.T.) »** (cochée par défaut ; ajoute une ligne « Santé du disque » par disque physique : *Bon état*, *À surveiller* ou *Défaillant*, avec température, heures de fonctionnement, usure) et **« Chercher les mises à jour en attente »** (décochée : ligne « Mises à jour en attente » avec le nombre, dont les mises à jour de sécurité, et la liste dans le texte ; rien n'est installé). Santé des disques : Linux `smartctl -j` (paquet `smartmontools`, souvent les droits administrateur ; secteurs réalloués, en attente ou irrécupérables, usure, réserve et erreurs NVMe, alerte critique, 60 °C et plus), Windows `Get-PhysicalDisk` et compteurs de fiabilité (PowerShell), macOS `diskutil` (état S.M.A.R.T.) ; quand la lecture est impossible, la ligne dit pourquoi. Mises à jour : `apt list --upgradable` ou `dnf check-update` (Linux, d'après la dernière actualisation des paquets), service Windows Update via PowerShell et `softwareupdate -l` (macOS), qui contactent le serveur et peuvent durer jusqu'à une minute. Les disques en mauvais état et les mises à jour de sécurité alimentent le bloc « À surveiller ». Le rapport complet de diagnostic n'active aucune des deux cases.
 - **Gestionnaire de démarrage** (`startup_manager/`) : tableau à cocher des programmes lancés à l'ouverture de session, boutons
   « Désactiver au démarrage », « Réactiver au démarrage », « Actualiser ». **Rien n'est supprimé**, on change un interrupteur ;
   les changements valent à la prochaine ouverture de session. Non proposé sous macOS.

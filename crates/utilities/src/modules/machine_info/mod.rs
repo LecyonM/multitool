@@ -1,5 +1,9 @@
 //! « Fiche de la machine » : système, processeur, mémoire, disques (place libre), températures.
-//! Lecture seule, sans droits administrateur ; le résultat s'exporte en PDF.
+//! Lecture seule ; le résultat s'exporte en PDF. Options : santé des disques (S.M.A.R.T., `health.rs`, droits
+//! administrateur parfois nécessaires) et mises à jour en attente (`updates.rs`, interroge le système de mise à jour).
+
+mod health;
+mod updates;
 
 use std::path::Path;
 
@@ -17,17 +21,20 @@ impl Utility for MachineInfo {
         UtilityInfo::new(
             "machine_info",
             "Fiche de la machine",
-            "Résume votre ordinateur : système, processeur, mémoire, disques et place libre, températures. Exportable en PDF.",
+            "Résume votre ordinateur : système, processeur, mémoire, disques et place libre, températures, santé des disques (S.M.A.R.T.) et mises à jour en attente. Exportable en PDF.",
             "Système",
         ).order(10)
     }
 
     fn fields(&self) -> Vec<Field> {
-        Vec::new()
+        vec![
+            Field::checkbox("smart", "Lire la santé des disques (S.M.A.R.T. ; peut demander les droits administrateur)").default_value(serde_json::json!(true)),
+            Field::checkbox("updates", "Chercher les mises à jour en attente (Windows et macOS : jusqu'à une minute)"),
+        ]
     }
 
-    fn run(&self, _input: &Input) -> Result<Output, UtilityError> {
-        Ok(describe())
+    fn run(&self, input: &Input) -> Result<Output, UtilityError> {
+        Ok(describe_with(Options { smart: input.bool("smart"), updates: input.bool("updates") }))
     }
 }
 
@@ -46,8 +53,15 @@ fn duration_text(seconds: u64) -> String {
     }
 }
 
-/// Fiche de la machine : système, temps de fonctionnement, processeur, mémoire, disques, BIOS, et conseils si la mémoire ou un disque est presque plein.
-pub fn describe() -> Output {
+/// Lectures facultatives, plus lentes ou plus délicates que le reste de la fiche.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Options {
+    pub smart: bool,
+    pub updates: bool,
+}
+
+/// Fiche de la machine : système, temps de fonctionnement, processeur, mémoire, disques, BIOS, conseils si la mémoire ou un disque est presque plein, puis les lectures facultatives demandées (santé des disques, mises à jour en attente).
+pub fn describe_with(options: Options) -> Output {
     let mut system = System::new_all();
     system.refresh_cpu_all();
     let cpus = system.cpus();
@@ -87,6 +101,30 @@ pub fn describe() -> Output {
     }
 
     rows.extend(hardware_rows());
+    let mut extra_advice = Vec::new();
+    let mut extra_text = String::new();
+    if options.smart {
+        let found = health::collect();
+        for disk in &found.disks {
+            rows.push(disk.row());
+            extra_advice.extend(disk.advice());
+        }
+        if let Some(note) = found.note {
+            rows.push(("Santé des disques".into(), format!("non lue : {note}")));
+        }
+    }
+    if options.updates {
+        match updates::collect() {
+            Ok(pending) => {
+                rows.push(("Mises à jour en attente".into(), pending.summary()));
+                extra_advice.extend(pending.advice());
+                if pending.total > 0 {
+                    extra_text = format!("Mises à jour en attente :\n{}\n\n", pending.list(25));
+                }
+            }
+            Err(reason) => rows.push(("Mises à jour en attente".into(), format!("non lues : {reason}"))),
+        }
+    }
     let mut disks_grid = Grid::new(&["Disque", "Emplacement", "Type", "Système de fichiers", "Total", "Libre", "Occupé"]);
     let disks = Disks::new_with_refreshed_list();
     let mut listed: Vec<_> = disks.list().iter().filter(|d| d.total_space() > 0).collect();
@@ -116,7 +154,7 @@ pub fn describe() -> Output {
         .iter()
         .filter_map(|c| c.temperature().filter(|t| t.is_finite() && *t > 0.0).map(|t| format!("{} : {t:.0} °C", c.label())))
         .collect();
-    let mut text = String::new();
+    let mut text = extra_text;
     if temps.is_empty() {
         text.push_str("Températures : non disponibles sur ce système (Windows ne les expose pas sans pilote dédié).");
     } else {
@@ -131,6 +169,7 @@ pub fn describe() -> Output {
         disks.list().iter().filter(|d| d.total_space() > 0 && !d.is_removable()).map(|d| (d.mount_point().display().to_string(), d.available_space() * 100 / d.total_space())).collect(),
         rows.iter().find(|(k, _)| k == "Batterie (santé)").and_then(|(_, v)| v.split(' ').next().and_then(|n| n.trim_end_matches('%').parse().ok())),
     );
+    let advice: Vec<String> = advice.into_iter().chain(extra_advice).collect();
     if !advice.is_empty() {
         text.push_str("\n\nÀ surveiller :\n");
         for a in &advice {
@@ -269,7 +308,7 @@ mod tests {
 
     #[test]
     fn the_sheet_describes_this_machine() {
-        let output = describe();
+        let output = describe_with(Options::default());
         let get = |label: &str| output.table.iter().find(|e| e.label == label).map(|e| e.value.clone());
         assert!(get("Processeur").is_some());
         assert!(get("Mémoire (RAM)").unwrap().contains("utilisés"));
@@ -278,6 +317,23 @@ mod tests {
         assert_eq!(grid.columns.len(), 7);
         assert!(grid.rows.iter().all(|r| r.len() == 7));
         assert!(!output.text.is_empty());
+    }
+
+    #[test]
+    fn disk_health_and_updates_appear_only_when_asked() {
+        let labels = |o: &Output| o.table.iter().map(|e| e.label.clone()).collect::<Vec<_>>();
+        let plain = describe_with(Options::default());
+        assert!(!labels(&plain).iter().any(|l| l.starts_with("Santé") || l.starts_with("Mises à jour")));
+        // Par l'outil lui-même : sans case cochée dans l'entrée (rapport complet), rien n'est ajouté.
+        let by_tool = MachineInfo.run(&Input::new()).unwrap();
+        assert!(!labels(&by_tool).iter().any(|l| l.starts_with("Santé") || l.starts_with("Mises à jour")));
+        // Demandées : soit les disques, soit la raison pour laquelle on n'a pas pu les lire ; idem pour les mises à jour.
+        let asked = describe_with(Options { smart: true, updates: true });
+        let value = |label: &str| asked.table.iter().find(|e| e.label.starts_with(label)).map(|e| e.value.clone());
+        assert!(value("Santé").is_some(), "{:?}", labels(&asked));
+        let updates = value("Mises à jour en attente").expect("ligne des mises à jour");
+        assert!(updates.contains("en attente") || updates.starts_with("non lues"), "{updates}");
+        assert!(MachineInfo.fields().iter().any(|f| f.id == "smart") && MachineInfo.fields().iter().any(|f| f.id == "updates"));
     }
 
     #[test]

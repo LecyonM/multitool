@@ -1,5 +1,5 @@
 {
- "intro": "Résume votre ordinateur : système, processeur, mémoire, disques et place libre, températures. Exportable en PDF.",
+ "intro": "Résume votre ordinateur : système, processeur, mémoire, disques et place libre, températures, santé des disques (S.M.A.R.T.) et mises à jour en attente. Exportable en PDF.",
  "steps": [
   "Cliquez sur « Exécuter » : la fiche s'affiche.",
   "Utilisez « Exporter en PDF » pour garder une fiche technique de la machine.",
@@ -14,6 +14,8 @@
  "tips": [
   "Le bloc « À surveiller » signale une mémoire saturée, un disque presque plein, une batterie usée ou l'absence de redémarrage depuis longtemps.",
   "Un disque presque plein se voit tout de suite ; poursuivez avec « Analyseur d'espace disque ».",
-  "Les températures ne sont pas disponibles sur toutes les machines."
+  "Les températures ne sont pas disponibles sur toutes les machines.",
+  "La case « Lire la santé des disques » interroge le disque lui-même (S.M.A.R.T.) : bon état, à surveiller ou défaillant. Sous Linux il faut le paquet smartmontools et souvent les droits administrateur ; si la lecture est impossible, la fiche dit pourquoi.",
+  "La case « Chercher les mises à jour en attente » liste ce qui n'est pas encore installé (rien n'est installé). Sous Windows et macOS, la recherche contacte le service de mise à jour et peut durer une minute ; sous Linux elle suit la dernière actualisation des paquets."
  ]
 }
