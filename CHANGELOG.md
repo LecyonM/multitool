@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.34.0)
+
+- **C15 : nouvel outil « Éditeur du fichier hosts »** (famille Réseau) : liste, ajoute, désactive, réactive et supprime des lignes sans toucher au reste (commentaires, BOM, fins de ligne), copies de sécurité (`.multitool-original` et `.multitool-precedent`), refus si le fichier a changé entre-temps, alertes sur les sites connus détournés et les noms en double. Aide « ? » avec capture, README (44 outils) et docs à jour.
+
 ## 2026-12-25 (v0.33.1)
 
 - **Correction des tests Windows de la compilation GitHub** (5 tests rouges sous Windows, verts sous Linux ; les anciens « échecs » macOS étaient seulement des runners macOS non obtenus par GitHub, sans rapport avec le code).

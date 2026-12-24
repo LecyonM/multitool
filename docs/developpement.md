@@ -127,6 +127,7 @@ multitool/
 | `subnet_calc` | Calculateur de sous-réseaux | Réseau | Calcul IPv4 / IPv6 et découpage |
 | `mac_vendor` | Fabricant d'une adresse MAC | Réseau | Base IEEE embarquée (`oui-data`) ; `vendor_of` est réutilisé par `arp_neighbors` |
 | `dns_lookup` | Requêtes DNS détaillées | Réseau | Client DNS UDP/TCP écrit à la main, comparaison de serveurs |
+| `hosts_editor` | Éditeur du fichier hosts | Réseau | Sélection + actions `add`/`disable`/`enable`/`delete`, copies de sécurité, empreinte anti-modification concurrente ; chemin forçable par `MULTITOOL_HOSTS_FILE` |
 | `listening_ports` | Ports en écoute | Réseau | `/proc`, `netstat -ano`, `lsof` |
 | `arp_neighbors` | Voisins réseau (ARP) | Réseau | Table ARP + fabricant + doublons |
 | `encoding_toolbox` | Boîte à outils d'encodage | Réseau | Empreintes, Base64, JWT, clé SSH, dates Unix |

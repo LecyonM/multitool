@@ -1,0 +1,21 @@
+{
+ "intro": "Affiche le fichier « hosts » de votre ordinateur : la liste qui associe un nom de site à une adresse avant même d'interroger le DNS. On s'en sert pour bloquer un site, tester un serveur sous un nom facile ou repérer un détournement (certains virus y redirigent des sites connus).",
+ "steps": [
+  "Cliquez sur « Exécuter » pour lire le fichier : chaque entrée est listée avec son état.",
+  "Pour ajouter une ligne, remplissez l'adresse IP et le ou les noms, puis cliquez sur « Ajouter l'entrée saisie ci-dessus » (0.0.0.0 bloque un site).",
+  "Pour désactiver, activer ou supprimer, cochez des lignes puis cliquez sur le bouton correspondant.",
+  "Lancez Multitool en administrateur (sudo sous Linux et macOS) : sinon le système refuse d'écrire dans ce fichier."
+ ],
+ "example": {
+  "title": "Exemple : lire un fichier hosts contenant un blocage, un serveur local et une redirection suspecte.",
+  "values": {},
+  "caption": "La ligne « www.paypal.com » est marquée « À vérifier » : un site très connu y est redirigé vers une autre adresse.",
+  "alt": "Capture de l'outil après l'exemple : la liste des entrées du fichier hosts avec leur état."
+ },
+ "tips": [
+  "Avant chaque modification, deux copies sont gardées à côté du fichier : « .multitool-original » (état d'origine, jamais écrasée) et « .multitool-precedent » (avant le dernier changement).",
+  "Seules les lignes touchées changent : vos commentaires et la mise en forme restent intacts.",
+  "Une ligne désactivée est mise en commentaire avec la marque « #MULTITOOL-OFF# » : elle reste visible et réactivable.",
+  "Si un changement n'est pas pris en compte, videz le cache DNS (Windows : ipconfig /flushdns) ou relancez le navigateur."
+ ]
+}
