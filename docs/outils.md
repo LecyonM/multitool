@@ -294,6 +294,12 @@ Six outils ajoutés en 0.7.0, chacun dans un fichier de `crates/utilities/src/mo
 - **Récepteur syslog** (`syslog_receiver`, famille Réseau, en direct) : écoute UDP **et** TCP (messages séparés par un saut de ligne ou précédés de leur longueur), comprend RFC 3164 et RFC 5424, et affiche
   gravité, facilité, hôte, programme et message ; le détail explique le message en français. Filtre : texte libre, `gravite:erreur` (erreur et plus grave), `hote:`, `programme:`, `source:`. Synthèse par
   gravité et par source, export `.csv` et `.log`. Le port 514 demande les droits administrateur sous Linux et macOS (prendre 5514 sinon). Mémoire limitée à 50 000 messages. Heures affichées en UTC.
+  **Règles d'alerte** (champ « Règles d'alerte », une par ligne, avec la même syntaxe que le filtre : `gravite:erreur`, `Failed password`, `programme:sshd hote:routeur`, jusqu'à 20 ; lignes vides et `#` ignorés) :
+  un message qui en déclenche une est marqué « ⚠ » dans le tableau, le détail cite les règles déclenchées, la ligne d'état compte les alertes depuis le début de l'écoute, la synthèse donne le nombre par règle
+  et l'export `.csv` ajoute une colonne « Alertes ». **Enregistrement dans un dossier** (champ « Enregistrer aussi chaque message dans un dossier », vide = désactivé) : chaque message est ajouté à `syslog.log`
+  (une ligne : date UTC ISO, source, message d'origine) ; à la taille choisie (10 Mo par défaut), le fichier devient `syslog.1.log`, les précédents sont décalés et `syslog.5.log` est supprimé, soit 5 fichiers conservés.
+  Une erreur d'écriture (disque plein, dossier disparu) s'affiche dans la ligne d'état sans interrompre la réception. La synthèse liste aussi les **adresses IP publiques citées** dans les messages, les plus fréquentes
+  d'abord, à coller dans la géolocalisation par lot. Règles et dossier sont vérifiés au démarrage : une règle fausse est citée dans l'erreur.
 
 **Vérifié** : tests unitaires (faux serveurs HTTP, TLS avec certificats générés, RDAP, DHCP et syslog sur la boucle locale) et essai de bout en bout dans la vraie fenêtre pour les six outils
 (l'empreinte du certificat est identique à celle d'`openssl`). **Non vérifié** : Windows et macOS pour DHCP (port 68), `ping`, `tracert` et `traceroute` (seules leurs sorties écrites à la main sont testées,

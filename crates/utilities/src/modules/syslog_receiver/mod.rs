@@ -2,8 +2,12 @@
 //! Linux ou NAS, et les affiche en direct, traduits en français (gravité, origine, programme). Comprend les formats
 //! RFC 3164 (historique) et RFC 5424 (moderne). Filtre, synthèse, export `.csv` et `.log`.
 //! Le port standard 514 demande les droits administrateur sous Linux et macOS : prenez 5514 sinon.
+//! Règles d'alerte (mêmes critères que le filtre) et enregistrement dans des fichiers qui tournent : voir `alerts.rs`.
+
+mod alerts;
 
 use std::collections::{BTreeMap, VecDeque};
+use std::path::PathBuf;
 use std::fs;
 use std::io::Read;
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
@@ -38,7 +42,14 @@ impl Utility for SyslogReceiver {
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::number("port", "Port d'écoute (UDP et TCP)").default_value(json!(514)).range(1.0, 65535.0).placeholder("514 est le port standard (droits administrateur) ; 5514 sans droits")]
+        vec![
+            Field::number("port", "Port d'écoute (UDP et TCP)").default_value(json!(514)).range(1.0, 65535.0).placeholder("514 est le port standard (droits administrateur) ; 5514 sans droits"),
+            Field::textarea("alerts", "Règles d'alerte (une par ligne, mêmes critères que le filtre : gravite:erreur, programme:sshd, Failed password…)")
+                .placeholder("gravite:erreur\nFailed password\nprogramme:sshd hote:routeur")
+                .optional(),
+            Field::folder("folder", "Enregistrer aussi chaque message dans un dossier (journal « syslog.log » qui tourne ; vide = pas d'enregistrement)").default_value(json!("")).optional(),
+            Field::number("max_mb", "Taille d'un fichier journal avant rotation (Mo, 5 fichiers conservés)").default_value(json!(10)).range(1.0, 1000.0).optional(),
+        ]
     }
 
     fn run(&self, _input: &Input) -> Result<Output, UtilityError> {
@@ -50,7 +61,15 @@ impl Utility for SyslogReceiver {
         if port == 0 {
             return Err(UtilityError::InvalidInput("Port invalide.".into()));
         }
-        Receiver::start(port, port).map(|r| r as Arc<dyn LiveSession>).map_err(UtilityError::Failed)
+        let rules = alerts::parse_rules(&input.string("alerts")).map_err(UtilityError::InvalidInput)?;
+        let folder = input.string("folder");
+        let sink = if folder.trim().is_empty() {
+            None
+        } else {
+            let max_bytes = (input.number("max_mb").unwrap_or(10.0).clamp(1.0, 1000.0) * 1_048_576.0) as u64;
+            Some(alerts::Sink::open(&PathBuf::from(folder.trim()), max_bytes).map_err(UtilityError::InvalidInput)?)
+        };
+        Receiver::start_with(port, port, Options { rules, sink }).map(|r| r as Arc<dyn LiveSession>).map_err(UtilityError::Failed)
     }
 }
 
@@ -199,6 +218,8 @@ struct Msg {
     source: String,
     parsed: Parsed,
     raw: String,
+    /// Numéros des règles d'alerte déclenchées par ce message.
+    alerts: Vec<usize>,
 }
 
 /// Heure (UTC) au format HH:MM:SS d'un horodatage en secondes.
@@ -214,6 +235,24 @@ struct Inner {
 
 struct Store {
     inner: Mutex<Inner>,
+    rules: Vec<alerts::Rule>,
+    extras: Mutex<Extras>,
+}
+
+/// Réglages facultatifs d'une écoute : règles d'alerte et fichier journal.
+#[derive(Default)]
+pub struct Options {
+    rules: Vec<alerts::Rule>,
+    sink: Option<alerts::Sink>,
+}
+
+/// État des alertes et de l'enregistrement dans un fichier.
+#[derive(Default)]
+struct Extras {
+    /// Messages ayant déclenché chaque règle depuis le début de l'écoute.
+    hits: Vec<usize>,
+    sink: Option<alerts::Sink>,
+    sink_error: Option<String>,
 }
 
 /// Verrouille un mutex même si une autre tâche a planté en le tenant (les données restent utilisables).
@@ -287,16 +326,52 @@ impl Filter {
 
 impl Store {
     /// Ajoute un message reçu (horodaté et décodé) ; le plus ancien est oublié au-delà de la capacité maximale.
+    fn new(options: Options) -> Store {
+        let extras = Extras { hits: vec![0; options.rules.len()], sink: options.sink, sink_error: None };
+        Store { inner: Mutex::new(Inner { msgs: VecDeque::new(), next_id: 0 }), rules: options.rules, extras: Mutex::new(extras) }
+    }
+
     fn push(&self, source: String, raw: String) {
         let received = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
         let parsed = parse(&raw);
+        let mut msg = Msg { id: 0, received, source, parsed, raw, alerts: Vec::new() };
+        msg.alerts = self.rules.iter().enumerate().filter(|(_, rule)| rule.filter.matches(&msg)).map(|(i, _)| i).collect();
+        {
+            let mut extras = lock(&self.extras);
+            for i in &msg.alerts {
+                extras.hits[*i] += 1;
+            }
+            let written = extras.sink.as_mut().map(|sink| sink.write_line(msg.received, &msg.source, &msg.raw));
+            match written {
+                Some(Err(e)) => extras.sink_error = Some(e),
+                Some(Ok(())) => extras.sink_error = None,
+                None => {}
+            }
+        }
         let mut inner = lock(&self.inner);
         inner.next_id += 1;
-        let id = inner.next_id;
-        inner.msgs.push_back(Msg { id, received, source, parsed, raw });
+        msg.id = inner.next_id;
+        inner.msgs.push_back(msg);
         if inner.msgs.len() > CAPACITY {
             inner.msgs.pop_front();
         }
+    }
+
+    /// Nombre total d'alertes déclenchées depuis le début de l'écoute et état de l'enregistrement, pour la ligne d'état.
+    fn status_extras(&self) -> String {
+        let extras = lock(&self.extras);
+        let total: usize = extras.hits.iter().sum();
+        let mut text = String::new();
+        if total > 0 {
+            text.push_str(&format!(" · ⚠ {total} alerte(s)"));
+        }
+        if let Some(sink) = &extras.sink {
+            text.push_str(&format!(" · journal : {}", sink.dir().display()));
+        }
+        if let Some(error) = &extras.sink_error {
+            text.push_str(&format!(" · {error}"));
+        }
+        text
     }
 
     /// Ligne du tableau pour un message.
@@ -309,7 +384,7 @@ impl Store {
             m.parsed.facility_name().to_string(),
             m.parsed.host.clone(),
             if m.parsed.pid.is_empty() { m.parsed.program.clone() } else { format!("{}[{}]", m.parsed.program, m.parsed.pid) },
-            m.parsed.text.clone(),
+            if m.alerts.is_empty() { m.parsed.text.clone() } else { format!("⚠ {}", m.parsed.text) },
         ]
     }
 
@@ -332,6 +407,25 @@ impl Store {
     fn selected(&self, filter: &Filter) -> Vec<Msg> {
         lock(&self.inner).msgs.iter().filter(|m| filter.matches(m)).cloned().collect()
     }
+}
+
+/// Adresses IP publiques citées dans le texte des messages, les plus fréquentes d'abord (texte de la synthèse ; vide s'il n'y en a pas).
+fn cited_addresses(msgs: &[Msg]) -> String {
+    let mut counts: BTreeMap<IpAddr, usize> = BTreeMap::new();
+    for m in msgs {
+        for (ip, n) in super::ip_geolocation::batch::extract_ips(&m.parsed.text) {
+            if super::ip_geolocation::is_public(ip) {
+                *counts.entry(ip).or_default() += n;
+            }
+        }
+    }
+    let mut list: Vec<(IpAddr, usize)> = counts.into_iter().collect();
+    list.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    if list.is_empty() {
+        return String::new();
+    }
+    let shown = list.iter().take(15).map(|(ip, n)| format!("  {ip}  ×{n}")).collect::<Vec<_>>().join("\n");
+    format!("Adresses IP publiques citées dans les messages (les plus fréquentes) :\n{shown}\n\nPour savoir d'où elles viennent, collez-les dans « Géolocalisation d'une adresse IP » (champ « Plusieurs adresses »).")
 }
 
 /// Affichage hexadécimal par lignes de 16 octets, avec la version texte à droite.
@@ -375,14 +469,20 @@ fn bind_error(e: &std::io::Error, port: u16, proto: &str) -> String {
 
 impl Receiver {
     /// Ouvre les ports UDP et TCP puis lance l'écoute : un récepteur UDP et un accepteur TCP, avec une tâche par connexion (limitée).
+    #[cfg(test)]
     pub fn start(udp_port: u16, tcp_port: u16) -> Result<Arc<Self>, String> {
+        Self::start_with(udp_port, tcp_port, Options::default())
+    }
+
+    /// Comme [`Receiver::start`], avec des règles d'alerte et un fichier journal facultatifs.
+    pub fn start_with(udp_port: u16, tcp_port: u16, options: Options) -> Result<Arc<Self>, String> {
         let udp = UdpSocket::bind(("0.0.0.0", udp_port)).map_err(|e| bind_error(&e, udp_port, "UDP"))?;
         let udp_port = udp.local_addr().map(|a| a.port()).unwrap_or(udp_port);
         let tcp = TcpListener::bind(("0.0.0.0", if tcp_port == 0 { udp_port } else { tcp_port })).or_else(|e| if tcp_port == 0 { TcpListener::bind(("0.0.0.0", 0)) } else { Err(e) }).map_err(|e| bind_error(&e, tcp_port, "TCP"))?;
         let tcp_port = tcp.local_addr().map(|a| a.port()).unwrap_or(tcp_port);
         udp.set_read_timeout(Some(Duration::from_millis(200))).map_err(|e| e.to_string())?;
         tcp.set_nonblocking(true).map_err(|e| e.to_string())?;
-        let store = Arc::new(Store { inner: Mutex::new(Inner { msgs: VecDeque::new(), next_id: 0 }) });
+        let store = Arc::new(Store::new(options));
         let running = Arc::new(AtomicBool::new(true));
         let addrs = lan_addresses();
         let hint = if addrs.is_empty() { String::new() } else { format!(" · à indiquer sur vos équipements : {}", addrs.join(" ou ")) };
@@ -535,7 +635,7 @@ impl LiveSession for Receiver {
     }
 
     fn columns(&self) -> Vec<String> {
-        ["Reçu (UTC)", "Source", "Gravité", "Facilité", "Hôte", "Programme", "Message"].iter().map(|s| s.to_string()).collect()
+        ["N°", "Reçu (UTC)", "Source", "Gravité", "Facilité", "Hôte", "Programme", "Message"].iter().map(|s| s.to_string()).collect()
     }
 
     fn poll(&self, cursor: u64, filter: &str) -> Result<LivePoll, String> {
@@ -546,6 +646,7 @@ impl LiveSession for Receiver {
         if !poll.running {
             poll.status = format!("Arrêté · {} message(s) conservés", poll.total);
         }
+        poll.status.push_str(&self.store.status_extras());
         Ok(poll)
     }
 
@@ -556,7 +657,11 @@ impl LiveSession for Receiver {
         let rows = |v: Vec<(&str, String)>| v.into_iter().filter(|(_, x)| !x.is_empty()).map(|(k, x)| (k.to_string(), x)).collect::<Vec<_>>();
         Some(LiveDetail {
             title: format!("Message syslog n° {id}"),
-            explain: explain(p, &m.source),
+            explain: if m.alerts.is_empty() {
+                explain(p, &m.source)
+            } else {
+                format!("{} ⚠ Règle d'alerte déclenchée : {}.", explain(p, &m.source), m.alerts.iter().map(|i| format!("« {} »", self.store.rules[*i].text)).collect::<Vec<_>>().join(", "))
+            },
             sections: vec![
                 LiveSection { title: "Étiquette (PRI)".into(), rows: rows(vec![("Gravité", match p.severity() { Some(s) => format!("{s} : {}", p.severity_name()), None => String::new() }), ("Facilité", match p.facility() { Some(f) => format!("{f} : {}", p.facility_name()), None => String::new() }), ("Format", p.format.to_string())]) },
                 LiveSection { title: "Origine".into(), rows: rows(vec![("Adresse source", m.source.clone()), ("Hôte déclaré", p.host.clone()), ("Programme", p.program.clone()), ("Identifiant de processus", p.pid.clone()), ("Horodatage du message", p.timestamp.clone())]) },
@@ -587,7 +692,19 @@ impl LiveSession for Receiver {
             e.1 += 1;
             e.2 = m.parsed.severity().or(e.2);
         }
+        let mut rule_hits = vec![0usize; self.store.rules.len()];
+        for m in &msgs {
+            for i in &m.alerts {
+                rule_hits[*i] += 1;
+            }
+        }
         let mut rows = vec![("Messages".to_string(), msgs.len().to_string())];
+        if !rule_hits.is_empty() {
+            rows.push(("Alertes déclenchées".to_string(), rule_hits.iter().sum::<usize>().to_string()));
+            for (rule, n) in self.store.rules.iter().zip(&rule_hits) {
+                rows.push((format!("Alerte : {}", rule.text), n.to_string()));
+            }
+        }
         for (i, n) in by_severity.iter().enumerate() {
             if *n > 0 {
                 rows.push((format!("Gravité : {}", SEVERITIES[i]), n.to_string()));
@@ -602,16 +719,21 @@ impl LiveSession for Receiver {
         for (src, (host, n, sev)) in list.into_iter().take(50) {
             grid.push(vec![src, host, n.to_string(), sev.map(|s| SEVERITIES[s as usize].to_string()).unwrap_or_else(|| "—".into())]);
         }
-        Output::table(rows).with_grid(grid)
+        Output::table(rows).with_grid(grid).with_text(cited_addresses(&msgs))
     }
 
     fn export(&self, format: &str, filter: &str, path: &str) -> Result<String, String> {
         let msgs = self.store.selected(&Filter::parse(filter)?);
         let text = match format {
             "csv" => {
-                let mut t = ["Numéro", "Reçu (UTC)", "Source", "Gravité", "Facilité", "Hôte", "Programme", "Message"].join(",") + "\n";
+                let mut t = ["Numéro", "Reçu (UTC)", "Source", "Gravité", "Facilité", "Hôte", "Programme", "Message", "Alertes"].join(",") + "\n";
                 for m in &msgs {
-                    t.push_str(&Store::row(m).iter().map(|c| csv_field(c)).collect::<Vec<_>>().join(","));
+                    let mut cells = Store::row(m);
+                    if let Some(last) = cells.last_mut() {
+                        *last = m.parsed.text.clone();
+                    }
+                    cells.push(m.alerts.iter().map(|i| self.store.rules[*i].text.clone()).collect::<Vec<_>>().join(" | "));
+                    t.push_str(&cells.iter().map(|c| csv_field(c)).collect::<Vec<_>>().join(","));
                     t.push('\n');
                 }
                 t
@@ -705,7 +827,7 @@ mod tests {
     }
 
     fn msg(raw: &str, source: &str) -> Msg {
-        Msg { id: 1, received: 0, source: source.into(), parsed: parse(raw), raw: raw.into() }
+        Msg { id: 1, received: 0, source: source.into(), parsed: parse(raw), raw: raw.into(), alerts: Vec::new() }
     }
 
     #[test]
@@ -742,6 +864,9 @@ mod tests {
         let (udp_port, tcp_port) = r.ports();
         let sender = UdpSocket::bind("127.0.0.1:0").unwrap();
         sender.send_to(b"<27>Oct 11 22:14:15 sw1 sshd[9]: Failed password", ("127.0.0.1", udp_port)).unwrap();
+        // UDP d'abord, puis TCP : les deux transports arrivent sur des fils différents, l'ordre n'est sûr qu'ainsi
+        // (le tableau de synthèse retient l'hôte du dernier message de chaque source).
+        wait_messages(&r, 1);
         let mut tcp = TcpStream::connect(("127.0.0.1", tcp_port)).unwrap();
         tcp.write_all(b"<14>1 2024-01-02T03:04:05Z nas backup 5 - - Sauvegarde terminee\n").unwrap();
         tcp.write_all(b"<11>Dec  1 03:04:05 pare-feu fw: refus\n").unwrap();
@@ -803,7 +928,7 @@ mod tests {
 
     #[test]
     fn memory_is_bounded() {
-        let store = Store { inner: Mutex::new(Inner { msgs: VecDeque::new(), next_id: 0 }) };
+        let store = Store::new(Options::default());
         for i in 0..(CAPACITY + 10) {
             store.push("s".into(), format!("<14>{i}"));
         }
@@ -811,6 +936,119 @@ mod tests {
         assert_eq!(poll.total as usize, CAPACITY);
         assert_eq!(poll.rows.len(), POLL_BATCH);
         assert_eq!(poll.rows[0][0], "11", "les plus anciens sont écartés, la numérotation est conservée");
+    }
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("mt-syslog-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn column_titles_match_the_cells_of_a_row() {
+        let r = Receiver::start(0, 0).unwrap();
+        r.store.push("10.0.0.5".into(), "<27>Oct 11 22:14:15 sw1 sshd[9]: Failed password".into());
+        let columns = r.columns();
+        let poll = r.poll(0, "").unwrap();
+        assert_eq!(columns.len(), poll.rows[0].len(), "{columns:?} / {:?}", poll.rows[0]);
+        assert_eq!((columns[0].as_str(), columns[7].as_str()), ("N°", "Message"));
+        r.stop();
+    }
+
+    #[test]
+    fn alert_rules_mark_messages_count_hits_and_appear_everywhere() {
+        let rules = alerts::parse_rules("gravite:erreur\nFailed password\nprogramme:backup").unwrap();
+        let r = Receiver::start_with(0, 0, Options { rules, sink: None }).unwrap();
+        let (udp_port, _) = r.ports();
+        let sender = UdpSocket::bind("127.0.0.1:0").unwrap();
+        sender.send_to(b"<27>Oct 11 22:14:15 sw1 sshd[9]: Failed password for root from 203.0.113.9", ("127.0.0.1", udp_port)).unwrap();
+        sender.send_to(b"<14>Oct 11 22:14:16 nas backup[5]: Sauvegarde terminee", ("127.0.0.1", udp_port)).unwrap();
+        sender.send_to(b"<30>Oct 11 22:14:17 nas cron[1]: tache ok", ("127.0.0.1", udp_port)).unwrap();
+        wait_messages(&r, 3);
+
+        let poll = r.poll(0, "").unwrap();
+        let ssh = poll.rows.iter().find(|row| row[6] == "sshd[9]").unwrap();
+        assert!(ssh[7].starts_with("⚠ Failed password"), "{}", ssh[7]);
+        assert!(poll.rows.iter().find(|row| row[6] == "backup[5]").unwrap()[7].starts_with("⚠ "));
+        assert!(!poll.rows.iter().find(|row| row[6] == "cron[1]").unwrap()[7].starts_with('⚠'));
+        assert!(poll.status.contains("⚠ 3 alerte(s)"), "deux règles pour le premier message, une pour le second : {}", poll.status);
+
+        // Le filtre d'affichage ne change pas le compteur global, mais la synthèse suit le filtre.
+        let detail = r.detail(ssh[0].parse().unwrap()).unwrap();
+        assert!(detail.explain.contains("Règle d'alerte déclenchée : « gravite:erreur », « Failed password »"), "{}", detail.explain);
+        let summary = r.summary("");
+        let value = |label: &str| summary.table.iter().find(|e| e.label == label).map(|e| e.value.clone());
+        assert_eq!(value("Alertes déclenchées").as_deref(), Some("3"));
+        assert_eq!(value("Alerte : gravite:erreur").as_deref(), Some("1"));
+        assert_eq!(value("Alerte : programme:backup").as_deref(), Some("1"));
+        assert!(!summary.text.contains("203.0.113.9"), "les adresses de documentation ne sont pas publiques");
+
+        let dir = temp_dir("csv");
+        fs::create_dir_all(&dir).unwrap();
+        let csv = dir.join("j.csv");
+        r.export("csv", "", csv.to_str().unwrap()).unwrap();
+        let text = fs::read_to_string(&csv).unwrap();
+        assert!(text.lines().next().unwrap().ends_with(",Message,Alertes"), "{text}");
+        assert!(text.contains("Failed password for root from 203.0.113.9,gravite:erreur | Failed password"), "{text}");
+        assert!(!text.contains("⚠"), "le marqueur n'est qu'un affichage : {text}");
+        let _ = fs::remove_dir_all(dir);
+        r.stop();
+    }
+
+    #[test]
+    fn messages_are_written_to_rotating_files_and_write_errors_do_not_stop_reception() {
+        let dir = temp_dir("sink");
+        let sink = alerts::Sink::open(&dir, 1024).unwrap();
+        let store = Store::new(Options { rules: Vec::new(), sink: Some(sink) });
+        for i in 0..40 {
+            store.push("10.0.0.1".into(), format!("<14>Oct 11 22:14:15 h p[1]: ligne {i:02} {}", "y".repeat(80)));
+        }
+        assert!(dir.join("syslog.log").exists() && dir.join("syslog.1.log").exists(), "rotation faite");
+        let current = fs::read_to_string(dir.join("syslog.log")).unwrap();
+        assert!(current.lines().last().unwrap().contains("ligne 39"), "{current}");
+        assert!(store.status_extras().contains(&format!("journal : {}", dir.display())), "{}", store.status_extras());
+        assert_eq!(lock(&store.inner).msgs.len(), 40);
+
+        // Le dossier disparaît (disque retiré…) : l'erreur est signalée, la réception continue.
+        fs::remove_dir_all(&dir).unwrap();
+        fs::write(&dir, "un fichier prend la place").unwrap();
+        for i in 0..40 {
+            store.push("10.0.0.1".into(), format!("<14>apres {i} {}", "z".repeat(80)));
+        }
+        assert_eq!(lock(&store.inner).msgs.len(), 80, "aucun message perdu à l'affichage");
+        assert!(store.status_extras().contains("Rotation des journaux impossible"), "{}", store.status_extras());
+        let _ = fs::remove_file(&dir);
+    }
+
+    #[test]
+    fn summary_lists_the_public_addresses_cited_in_messages() {
+        let r = Receiver::start(0, 0).unwrap();
+        for text in ["<27>Oct 11 sw sshd[9]: Failed password from 8.8.8.8 port 22", "<27>Oct 11 sw sshd[9]: Failed password from 8.8.8.8 port 23 puis 1.1.1.1", "<27>Oct 11 sw sshd[9]: connexion de 192.168.1.5 et 127.0.0.1"] {
+            r.store.push("10.0.0.5".into(), text.into());
+        }
+        let summary = r.summary("");
+        let lines: Vec<&str> = summary.text.lines().collect();
+        assert!(lines[0].starts_with("Adresses IP publiques citées"), "{}", summary.text);
+        assert_eq!((lines[1].trim(), lines[2].trim()), ("8.8.8.8  ×2", "1.1.1.1  ×1"), "{}", summary.text);
+        assert!(!summary.text.contains("192.168.1.5") && !summary.text.contains("127.0.0.1"));
+        assert!(summary.text.contains("Géolocalisation d'une adresse IP"));
+        r.stop();
+        let none = Receiver::start(0, 0).unwrap();
+        none.store.push("s".into(), "<14>rien a signaler".into());
+        assert!(none.summary("").text.is_empty());
+        none.stop();
+    }
+
+    #[test]
+    fn start_live_validates_alert_rules_and_the_journal_folder() {
+        let tool = SyslogReceiver;
+        let bad_rule = Input::new().with("port", json!(5514)).with("alerts", json!("gravite:nimportequoi"));
+        assert!(matches!(tool.start_live(&bad_rule), Err(UtilityError::InvalidInput(m)) if m.contains("Règle d'alerte")));
+        let blocker = temp_dir("blocker");
+        fs::write(&blocker, "x").unwrap();
+        let bad_dir = Input::new().with("port", json!(5514)).with("folder", json!(blocker.join("sous").to_str().unwrap()));
+        assert!(matches!(tool.start_live(&bad_dir), Err(UtilityError::InvalidInput(m)) if m.contains("Dossier des journaux")));
+        let _ = fs::remove_file(&blocker);
     }
 
     #[test]

@@ -16,6 +16,8 @@
  },
  "tips": [
   "Autorisez ce port dans le pare-feu de cette machine.",
-  "UDP et TCP sont tous deux écoutés."
+  "UDP et TCP sont tous deux écoutés.",
+  "Règles d'alerte : une par ligne, avec la syntaxe du filtre (gravite:erreur, Failed password…). Les messages concernés sont marqués ⚠ et comptés.",
+  "Indiquez un dossier pour garder aussi tous les messages dans des fichiers qui tournent (5 conservés)."
  ]
 }

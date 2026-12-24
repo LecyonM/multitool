@@ -1,7 +1,7 @@
 //! « Géolocalisation d'une adresse IP » : pays, région, ville approximative, fuseau horaire, fournisseur d'accès et réseau (ASN)
 //! d'une adresse IP publique (ou d'un nom de site, ou de votre propre adresse), d'après le service `ipwho.is`.
 
-mod batch;
+pub(crate) mod batch;
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
 use std::time::Duration;
