@@ -1,9 +1,10 @@
 //! Outils disque : vérificateur d'empreintes, analyseur d'espace, nettoyeur de fichiers temporaires,
-//! détecteur de doublons, comparateur de dossiers.
+//! détecteur de doublons, comparateur de dossiers, renommage en masse.
 //!
 //! - `walk.rs` : parcours de dossiers sûr (ne suit jamais les liens ni les jonctions) ;
 //! - `file_hash.rs`, `disk_usage.rs`, `temp_cleaner.rs`, `duplicates.rs` : les utilitaires.
 
+mod bulk_rename;
 mod disk_usage;
 mod duplicates;
 mod file_hash;
@@ -19,4 +20,5 @@ pub fn register(registry: &mut Registry) {
     registry.register(Box::new(temp_cleaner::TempCleaner::real()));
     registry.register(Box::new(duplicates::Duplicates));
     registry.register(Box::new(folder_compare::FolderCompare));
+    registry.register(Box::new(bulk_rename::BulkRename));
 }

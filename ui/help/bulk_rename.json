@@ -1,0 +1,23 @@
+{
+ "intro": "Renomme d'un coup tous les fichiers d'un dossier : remplacer un texte, ajouter un préfixe ou un suffixe, numéroter, passer en minuscules ou retirer accents et espaces. Un aperçu s'affiche toujours avant : rien n'est renommé tant que vous n'avez pas cliqué sur le bouton.",
+ "steps": [
+  "Choisissez le dossier, puis la transformation.",
+  "Saisissez le texte demandé (à chercher, préfixe, suffixe ou nom de base) ; limitez éventuellement aux extensions voulues.",
+  "Cliquez sur « Exécuter » : l'aperçu liste ancien et nouveau nom.",
+  "Décochez les lignes à garder telles quelles, puis cliquez sur « Renommer les fichiers cochés »."
+ ],
+ "example": {
+  "title": "Exemple : nettoyer les noms (sans accents ni espaces) d'un dossier.",
+  "values": {
+   "folder": "/tmp/renamedemo",
+   "mode": "clean"
+  },
+  "caption": "Chaque nom accentué ou avec espaces reçoit une version propre ; les lignes en conflit sont décochées.",
+  "alt": "Capture de l'outil après l'exemple : l'aperçu des quatre fichiers avec leur nouveau nom."
+ },
+ "tips": [
+  "Un fichier existant n'est jamais écrasé : si le nouveau nom est déjà pris, la ligne est ignorée.",
+  "Les extensions ne changent pas (sauf minuscules ou majuscules), et les dossiers ne sont jamais renommés.",
+  "Pour annuler, relancez l'outil avec la transformation inverse (ex. remplacer « _ » par une espace)."
+ ]
+}

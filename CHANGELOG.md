@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.33.0)
+
+- **C13 (première partie) : nouvel outil « Renommage en masse »** (famille Fichiers) : sept transformations, aperçu obligatoire, jamais d'écrasement ni de nom invalide, vérification de chaque fichier au moment du clic. Aide « ? » avec capture, README (43 outils) et docs à jour.
+
 ## 2026-12-25 (v0.32.0)
 
 - **B5 : palette de commandes (`Ctrl+Maj+P`).** Outils, thème clair/sombre/automatique, contraste élevé, 18 styles (noms lus dans les réglages), taille de l'interface, et actions de l'outil affiché (exécuter, copier, exports, aide, comparer). Nouveau fichier `ui/js/palette.js` ; accessible (rôles combobox / listbox, navigation au clavier). Vérifiée dans l'application réelle.

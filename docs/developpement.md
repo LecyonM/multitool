@@ -112,6 +112,7 @@ multitool/
 | `process_monitor` | Moniteur de processus | Système | `sysinfo` : deux relevés à 1 s d'écart pour le processeur, regroupement par nom, lecture seule |
 | `pwned_password` | Mot de passe compromis | Sécurité | Empreinte SHA-1, k-anonymat (5 caractères envoyés) ; premier champ `FieldKind::Secret` (masqué, jamais mémorisé) |
 | `folder_compare` | Comparateur de dossiers | Fichiers | Parcours sûr (`walk.rs`), comparaison octet par octet, lecture seule |
+| `bulk_rename` | Renommage en masse | Fichiers | Aperçu puis action `rename` (sélection), jamais d'écrasement |
 | `text_diff` | Comparateur de textes | Texte | Plus longue sous-suite commune (programmation dynamique), contexte de 2 lignes, 4 000 lignes au plus |
 | `regex_tester` | Testeur d'expressions régulières | Texte | Crate `regex` (sans références arrière ni lookaround, temps garanti) ; correspondances, groupes, remplacement |
 | `ntp_test` | Test de l'heure (NTP) | Réseau | Client SNTP écrit à la main (UDP 123), écart = ((T2−T1)+(T3−T4))/2, 4 serveurs publics en parallèle |
