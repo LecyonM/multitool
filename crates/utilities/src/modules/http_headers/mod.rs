@@ -1,6 +1,8 @@
 //! « En-têtes HTTP et sécurité » : suit les redirections d'une adresse une par une, liste les en-têtes de la réponse finale
 //! et dit en français ce qui manque (HSTS, CSP, cookies sans `Secure`…). Une requête GET, rien n'est envoyé d'autre.
 
+mod preload;
+
 use std::time::{Duration, Instant};
 
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
@@ -25,15 +27,19 @@ impl Utility for HttpHeaders {
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::text("url", "Adresse")
-            .default_value(json!("https://www.wikipedia.org"))
-            .placeholder("https://exemple.com (https:// ajouté si absent)")]
+        vec![
+            Field::text("url", "Adresse")
+                .default_value(json!("https://www.wikipedia.org"))
+                .placeholder("https://exemple.com (https:// ajouté si absent)"),
+            Field::checkbox("preload", "Vérifier aussi l'inscription à la liste de préchargement HSTS (envoie le nom de domaine à hstspreload.org)"),
+        ]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let url = normalize_url(&input.string("url")).map_err(UtilityError::InvalidInput)?;
         let report = fetch(&url).map_err(UtilityError::Failed)?;
-        Ok(render(&report))
+        let registration = input.bool("preload").then(|| check_registration(&report, preload::API));
+        Ok(render(&report, registration))
     }
 }
 
@@ -175,6 +181,7 @@ pub fn audit(headers: &[(String, String)], https: bool) -> Vec<(String, Level, S
                 } else {
                     add("Strict-Transport-Security", Level::Warn, &format!("Durée courte ({} jours) : visez au moins 180 jours.", age / 86_400));
                 }
+                add("HSTS preload (en-tête)", Level::Info, &preload::header_note(&preload::parse_header(v)));
             }
         }
     } else {
@@ -317,12 +324,44 @@ pub fn grade(findings: &[(String, Level, String)]) -> (&'static str, u32) {
     (letter, percent)
 }
 
+/// Résultat de la vérification facultative de la liste de préchargement : domaine interrogé et état, ou raison de l'échec.
+type Registration = (Option<String>, Result<preload::Status, String>);
+
+/// Interroge `hstspreload.org` (`api`) pour le domaine de la réponse finale ; sans objet pour une réponse en http://, une adresse IP ou un nom local.
+fn check_registration(report: &Report, api: &str) -> Registration {
+    let last = report.hops.last().expect("au moins une réponse");
+    if !last.url.to_ascii_lowercase().starts_with("https://") {
+        return (None, Err("Sans objet : la réponse finale n'est pas en https://.".into()));
+    }
+    match preload::host_of(&last.url).as_deref().and_then(preload::domain_for) {
+        None => (None, Err("Sans objet : adresse IP ou nom local, jamais inscriptibles.".into())),
+        Some(domain) => {
+            let status = preload::fetch_status(api, &domain).map_err(|e| format!("Vérification impossible : {e}"));
+            (Some(domain), status)
+        }
+    }
+}
+
 /// Présente le rapport : chemin des redirections, en-têtes de sécurité attendus (HSTS, CSP, X-Frame-Options…), cookies et fuites d'information.
-fn render(report: &Report) -> Output {
+/// `registration` : résultat de la vérification facultative de la liste de préchargement.
+fn render(report: &Report, registration: Option<Registration>) -> Output {
     let last = report.hops.last().expect("au moins une réponse");
     let https = last.url.to_ascii_lowercase().starts_with("https://");
     let mut findings = redirect_findings(&report.hops);
     findings.extend(audit(&last.headers, https));
+    let mut preload_row = None;
+    if let Some((domain, result)) = registration {
+        match result {
+            Ok(status) => {
+                let header = header(&last.headers, "strict-transport-security").map(preload::parse_header);
+                let (level, advice) = preload::advice(header.as_ref(), &status);
+                let domain = domain.unwrap_or_default();
+                preload_row = Some(format!("{} ({domain})", status.label()));
+                findings.push((format!("HSTS preload (liste, {domain})"), level, advice));
+            }
+            Err(reason) => preload_row = Some(reason),
+        }
+    }
     let (letter, percent) = grade(&findings);
     let problems = findings.iter().filter(|(_, l, _)| matches!(l, Level::Missing | Level::Warn)).count();
 
@@ -334,6 +373,9 @@ fn render(report: &Report) -> Output {
         ("Points de sécurité à revoir".to_string(), problems.to_string()),
         ("Note de sécurité".to_string(), format!("{letter} ({percent} % des contrôles réussis)")),
     ];
+    if let Some(row) = preload_row {
+        summary.push(("Liste de préchargement HSTS".to_string(), row));
+    }
     if report.too_many {
         summary.push(("Attention".to_string(), format!("Arrêt après {MAX_HOPS} redirections : la chaîne ne se termine peut-être jamais.")));
     }
@@ -490,11 +532,77 @@ mod tests {
         assert_eq!(report.hops[1].status, 200);
         assert!(report.hops[1].url.ends_with("/final"));
         assert!(!report.too_many);
-        let out = render(&report);
+        let out = render(&report, None);
         assert!(out.table.iter().any(|e| e.label == "Redirections" && e.value == "1"));
         let grid = out.grid.unwrap();
         assert!(grid.rows.iter().any(|r| r[0] == "En-tête" && r[1].eq_ignore_ascii_case("server") && r[2] == "Test/1.0"));
         assert!(grid.rows.iter().any(|r| r[1] == "Cookie a" && r[0].contains("À améliorer")));
+    }
+
+    /// Faux service d'inscription : répond une fois avec le JSON donné.
+    fn fake_registry(json: &'static str) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 2048];
+            let _ = s.read(&mut buf);
+            let reply = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{json}", json.len());
+            s.write_all(reply.as_bytes()).unwrap();
+        });
+        format!("http://127.0.0.1:{port}/api/v2/status")
+    }
+
+    /// Rapport d'une seule réponse finale en https:// avec les en-têtes donnés.
+    fn https_report(host: &str, headers: &[(&str, &str)]) -> Report {
+        Report { hops: vec![Hop { url: format!("https://{host}/"), status: 200, headers: h(headers), millis: 5 }], too_many: false }
+    }
+
+    #[test]
+    fn the_hsts_header_is_checked_for_preloading_without_any_request() {
+        let ready = audit(&h(&[("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload")]), true);
+        let line = ready.iter().find(|(n, _, _)| n.starts_with("HSTS preload")).unwrap();
+        assert_eq!(line.1, Level::Info);
+        assert!(line.2.contains("remplit les conditions"), "{}", line.2);
+        let plain = audit(&h(&[("Strict-Transport-Security", "max-age=63072000")]), true);
+        assert!(plain.iter().any(|(n, l, t)| n.starts_with("HSTS preload") && *l == Level::Info && t.contains("il manque includeSubDomains, preload")));
+        assert!(!audit(&h(&[]), true).iter().any(|(n, _, _)| n.starts_with("HSTS preload")), "pas d'en-tête : rien à évaluer");
+        // Information seulement : la note ne change pas.
+        assert_eq!(grade(&ready).1, grade(&audit(&h(&[("Strict-Transport-Security", "max-age=63072000")]), true)).1);
+    }
+
+    #[test]
+    fn the_registration_is_looked_up_only_when_asked_and_when_it_makes_sense() {
+        let report = https_report("www.exemple.com", &[("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload")]);
+        let plain = render(&report, None);
+        assert!(!plain.table.iter().any(|e| e.label == "Liste de préchargement HSTS"));
+
+        let api = fake_registry(r#"{"name":"exemple.com","status":"preloaded"}"#);
+        let (domain, status) = check_registration(&report, &api);
+        assert_eq!(domain.as_deref(), Some("exemple.com"), "www. retiré");
+        let out = render(&report, Some((domain, status)));
+        let row = out.table.iter().find(|e| e.label == "Liste de préchargement HSTS").unwrap();
+        assert_eq!(row.value, "Inscrit (précharge dans les navigateurs) (exemple.com)");
+        let grid = out.grid.unwrap();
+        assert!(grid.rows.iter().any(|r| r[0].contains("Correct") && r[1] == "HSTS preload (liste, exemple.com)"), "{:?}", grid.rows);
+
+        // Inscrit mais en-tête retombé : point à revoir compté.
+        let weak = https_report("exemple.com", &[("Strict-Transport-Security", "max-age=300")]);
+        let api = fake_registry(r#"{"status":"preloaded"}"#);
+        let out = render(&weak, Some(check_registration(&weak, &api)));
+        assert!(out.grid.unwrap().rows.iter().any(|r| r[0].contains("À améliorer") && r[2].contains("retiré de la liste")));
+
+        // Cas sans objet : aucune requête n'est faite (l'adresse de l'API est inutilisable exprès).
+        let dead = "http://127.0.0.1:9/x";
+        let (domain, result) = check_registration(&https_report("127.0.0.1", &[]), dead);
+        assert!(domain.is_none() && result.unwrap_err().starts_with("Sans objet"));
+        let http = Report { hops: vec![Hop { url: "http://exemple.com/".into(), status: 200, headers: vec![], millis: 1 }], too_many: false };
+        assert!(check_registration(&http, dead).1.unwrap_err().contains("pas en https://"));
+        // Service injoignable : l'outil continue et le dit.
+        let (domain, result) = check_registration(&https_report("exemple.com", &[]), "http://127.0.0.1:1/x");
+        let out = render(&https_report("exemple.com", &[]), Some((domain, result)));
+        let row = out.table.iter().find(|e| e.label == "Liste de préchargement HSTS").unwrap();
+        assert!(row.value.starts_with("Vérification impossible"), "{}", row.value);
     }
 
     #[test]

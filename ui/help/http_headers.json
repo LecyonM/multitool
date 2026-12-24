@@ -16,6 +16,7 @@
  "tips": [
   "La « Note de sécurité » (A à F) résume les contrôles réussis ; la politique CSP, le CORS et les redirections http→https sont aussi analysés.",
   "Vérifiez que l'adresse HTTP redirige bien vers HTTPS.",
-  "Un en-tête absent n'est pas toujours une faille : le texte indique pourquoi il compte."
+  "Un en-tête absent n'est pas toujours une faille : le texte indique pourquoi il compte.",
+  "HSTS preload : une ligne d'information dit si l'en-tête remplit les conditions de la liste intégrée aux navigateurs (un an, includeSubDomains, preload). La case « Vérifier aussi l'inscription… » interroge en plus hstspreload.org avec le nom de domaine : à cocher seulement si cela ne vous gêne pas."
  ]
 }
