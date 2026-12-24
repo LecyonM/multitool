@@ -769,6 +769,15 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+/* Détail d'un paquet : le texte d'un flux TCP ou d'un échange HTTP garde ses retours à la ligne et défile s'il est long. */
+.live-section .readout-table .row.is-long dd {
+  white-space: pre-wrap;
+  max-height: 22rem;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
 .readout-text {
   margin: 0;
   font-family: var(--font-mono);

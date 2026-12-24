@@ -70,7 +70,7 @@ fn ethertype_name(t: u16) -> String {
 }
 
 /// Renvoie le type de contenu et la position où il commence.
-fn link_layer(d: &mut Dissected, link: i32, data: &[u8]) -> Option<(u16, usize)> {
+pub(super) fn link_layer(d: &mut Dissected, link: i32, data: &[u8]) -> Option<(u16, usize)> {
     let ip_by_version = |at: usize| match data.get(at)? >> 4 {
         4 => Some((0x0800, at)),
         6 => Some((0x86dd, at)),

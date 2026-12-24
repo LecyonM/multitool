@@ -3,11 +3,14 @@
 //!
 //! - `pcap.rs` : accès à libpcap / Npcap chargé à l'exécution, écriture de fichiers `.pcap` ;
 //! - `dissect.rs`, `apps.rs`, `model.rs` : décodage (Ethernet, IP, ARP, ICMP, TCP, UDP, DNS, DHCP, HTTP, TLS, SSH…) ;
-//! - `filter.rs` : filtre d'affichage ; `store.rs` : mémoire, synthèse, export ; `session.rs` : fil de capture.
+//! - `filter.rs` : filtre d'affichage ; `store.rs` : mémoire, synthèse, export ; `session.rs` : fil de capture ;
+//! - `flow.rs` : lecture légère des paquets et remontage d'un flux TCP (« suivre le flux ») ; `anomalies.rs` : détections (balayages, ARP, mots de passe en clair).
 
+mod anomalies;
 mod apps;
 mod dissect;
 mod filter;
+mod flow;
 mod ifnames;
 mod model;
 mod pcap;

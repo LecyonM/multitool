@@ -18,6 +18,8 @@
  },
  "tips": [
   "Sans filtre, le trafic est très abondant : filtrez dès le départ.",
-  "Sur certains systèmes, la capture demande des droits administrateur."
+  "Sur certains systèmes, la capture demande des droits administrateur.",
+  "Cliquez sur un paquet TCP pour « suivre le flux » : en bas du détail, la section « Suivre le flux TCP » remet la conversation dans l'ordre (ce que le client a envoyé, puis le serveur), sans doublons de retransmission, avec un repère là où des paquets manquent. Les échanges chiffrés (HTTPS) restent illisibles.",
+  "Le bouton de synthèse affiche en plus les « Anomalies détectées » : balayage de ports, balayage du réseau, adresse IP annoncée par deux adresses MAC (doublon ou usurpation ARP) et identifiants envoyés en clair. Ce sont des indices à vérifier, pas des preuves, et le mot de passe n'est jamais affiché."
  ]
 }

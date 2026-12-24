@@ -8,8 +8,10 @@ use std::sync::Mutex;
 
 use multitool_core::{format_size, Grid, LiveDetail, LivePoll, LiveSection, Output};
 
+use super::anomalies;
 use super::dissect::{dissect, link_name};
 use super::filter::Filter;
+use super::flow::{follow, readable, tcp_segment};
 use super::model::{hex_dump, Summary};
 use super::pcap::{write_pcap, RawPacket};
 
@@ -135,12 +137,37 @@ impl Store {
         if let Some(text) = &d.text {
             sections.push(LiveSection { title: "Contenu lisible (texte)".into(), rows: vec![("Texte".into(), text.clone())] });
         }
+        sections.extend(self.follow_section(&data));
         Some(LiveDetail {
             title: format!("Paquet {no} : {}", d.info),
             explain: d.explain,
             sections,
             hex: hex_dump(&data),
         })
+    }
+
+    /// Section « Suivre le flux TCP » : ce que chaque côté de la conversation du paquet a envoyé, remonté dans l'ordre à partir des paquets conservés.
+    /// `None` si ce n'est pas du TCP ou si la conversation n'a échangé aucune donnée.
+    fn follow_section(&self, data: &[u8]) -> Option<LiveSection> {
+        let selected = tcp_segment(self.link, data)?;
+        let followed = {
+            let inner = lock(&self.inner);
+            follow(&selected, inner.packets.iter().filter_map(|p| tcp_segment(self.link, &p.data)))
+        };
+        if followed.to_server_total == 0 && followed.to_client_total == 0 {
+            return None;
+        }
+        let end = |(ip, port): (std::net::IpAddr, u16)| if ip.is_ipv6() { format!("[{ip}]:{port}") } else { format!("{ip}:{port}") };
+        let mut rows = vec![
+            ("Conversation".to_string(), format!("{} ⇄ {} ({} paquet(s) dans la capture)", end(followed.client), end(followed.server), followed.packets)),
+            ("Volume".to_string(), format!("{} octet(s) envoyés par le client, {} par le serveur", followed.to_server_total, followed.to_client_total)),
+        ];
+        if followed.missing > 0 {
+            rows.push(("Attention".to_string(), format!("{} octet(s) manquent dans la capture (paquets perdus, trop anciens ou ignorés par le filtre de capture) : repères « absent(s) » dans le texte.", followed.missing)));
+        }
+        rows.push((format!("Client → serveur ({})", end(followed.server)), readable(&followed.to_server, followed.to_server_total, 6_000)));
+        rows.push((format!("Serveur → client ({})", end(followed.client)), readable(&followed.to_client, followed.to_client_total, 6_000)));
+        Some(LiveSection { title: "Suivre le flux TCP".into(), rows })
     }
 
     /// Synthèse des paquets retenus par le filtre : volume, durée, débit moyen, répartition par protocole et conversations les plus lourdes.
@@ -155,8 +182,10 @@ impl Store {
         let mut names: HashMap<String, u64> = HashMap::new();
         let (mut packets, mut bytes, mut last) = (0u64, 0u64, 0f64);
         let mut first = f64::MAX;
+        let found;
         {
             let inner = lock(&self.inner);
+            found = anomalies::detect(self.link, inner.packets.iter().filter(|p| filter.matches(&p.summary)).map(|p| p.data.as_slice()));
             for p in inner.packets.iter().filter(|p| filter.matches(&p.summary)) {
                 let s = &p.summary;
                 packets += 1;
@@ -193,6 +222,7 @@ impl Store {
             ("Durée couverte", format!("{duration:.1} s")),
             ("Débit moyen", rate),
             ("Répartition par protocole", if proto_line.is_empty() { "—".into() } else { proto_line }),
+            ("Anomalies détectées", if found.is_empty() { "aucune".to_string() } else { format!("{} (voir le texte ci-dessous)", found.len()) }),
         ];
         let mut grid = Grid::new(&["Machine A", "Machine B", "Paquets", "Volume", "Protocoles"]);
         let mut ranked: Vec<_> = convs.into_iter().collect();
@@ -210,13 +240,19 @@ impl Store {
         }
         let mut seen: Vec<_> = names.into_iter().collect();
         seen.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-        let text = if seen.is_empty() {
+        let names_text = if seen.is_empty() {
             "Aucun nom de site vu pour l'instant (requêtes DNS, noms HTTP ou SNI TLS).".to_string()
         } else {
             format!(
                 "Noms vus dans le trafic (requêtes DNS, sites HTTP, noms TLS) :\n{}",
                 seen.iter().take(40).map(|(n, c)| format!("  {n}  ×{c}")).collect::<Vec<_>>().join("\n")
             )
+        };
+        let text = if found.is_empty() {
+            names_text
+        } else {
+            let list = found.iter().map(|a| format!("- [{}] {} : {}", a.level, a.title, a.detail)).collect::<Vec<_>>().join("\n");
+            format!("Anomalies détectées (indices à vérifier, pas des preuves) :\n{list}\n\n{names_text}")
         };
         Output::table(table).with_grid(grid).with_text(text)
     }
@@ -289,6 +325,86 @@ mod tests {
         s.push(raw(100, 500_000, web()));
         s.push(raw(101, 0, dns_query()));
         s
+    }
+
+    /// Segment TCP avec numéro de séquence choisi, de A:50000 vers B:80 (ou l'inverse).
+    fn segment(from_a: bool, seq: u32, flags: u8, payload: &[u8]) -> Vec<u8> {
+        let (src, dst, sport, dport) = if from_a { (A, B, 50000u16, 80u16) } else { (B, A, 80, 50000) };
+        let mut t = Vec::new();
+        t.extend(sport.to_be_bytes());
+        t.extend(dport.to_be_bytes());
+        t.extend(seq.to_be_bytes());
+        t.extend(0u32.to_be_bytes());
+        t.extend([0x50, flags]);
+        t.extend(64240u16.to_be_bytes());
+        t.extend([0, 0, 0, 0]);
+        t.extend(payload);
+        eth(0x0800, &ipv4(6, src, dst, &t))
+    }
+
+    fn follow_rows(detail: &LiveDetail) -> Option<&LiveSection> {
+        detail.sections.iter().find(|s| s.title == "Suivre le flux TCP")
+    }
+
+    #[test]
+    fn a_packet_detail_follows_the_whole_tcp_stream() {
+        let s = Store::new(1);
+        s.push(raw(10, 0, segment(true, 100, 0x02, b"")));
+        s.push(raw(10, 1, segment(false, 900, 0x12, b"")));
+        s.push(raw(10, 2, segment(true, 101, 0x18, b"GET /index HTTP/1.1\r\nHost: exemple.fr\r\n\r\n")));
+        s.push(raw(10, 3, segment(false, 901, 0x18, b"HTTP/1.1 200 OK\r\n\r\nbonjour")));
+        for no in [3, 4] {
+            let detail = s.detail(no).unwrap();
+            let section = follow_rows(&detail).unwrap_or_else(|| panic!("section absente pour le paquet {no}"));
+            let all: String = section.rows.iter().map(|(k, v)| format!("{k}={v}\n")).collect();
+            assert!(all.contains("192.168.1.10:50000 ⇄ 93.184.216.34:80 (4 paquet(s)"), "{all}");
+            assert!(all.contains("GET /index HTTP/1.1\nHost: exemple.fr"), "{all}");
+            assert!(all.contains("HTTP/1.1 200 OK\n\nbonjour"), "{all}");
+            assert!(all.contains("Client → serveur (93.184.216.34:80)") && all.contains("Serveur → client (192.168.1.10:50000)"));
+        }
+        // Chaque paquet de la conversation, poignée de main comprise, mène au même flux.
+        assert!(follow_rows(&s.detail(1).unwrap()).is_some());
+        // Une poignée de main seule ne montre rien à suivre ; un paquet UDP non plus.
+        let handshake = Store::new(1);
+        handshake.push(raw(10, 0, segment(true, 100, 0x02, b"")));
+        handshake.push(raw(10, 1, segment(false, 900, 0x12, b"")));
+        assert!(follow_rows(&handshake.detail(1).unwrap()).is_none());
+        let udp_only = filled();
+        assert!(follow_rows(&udp_only.detail(1).unwrap()).is_none());
+    }
+
+    #[test]
+    fn a_missing_part_of_the_stream_is_announced() {
+        let s = Store::new(1);
+        s.push(raw(10, 0, segment(true, 100, 0x02, b"")));
+        s.push(raw(10, 1, segment(true, 101, 0x18, b"debut")));
+        s.push(raw(10, 2, segment(true, 120, 0x18, b"fin")));
+        let detail = s.detail(2).unwrap();
+        let section = follow_rows(&detail).unwrap();
+        assert!(section.rows.iter().any(|(k, v)| k == "Attention" && v.starts_with("14 octet(s) manquent")), "{:?}", section.rows);
+    }
+
+    #[test]
+    fn the_summary_lists_anomalies_only_when_there_are_some() {
+        let quiet = filled().summary(&Filter::parse("").unwrap(), "test");
+        assert!(quiet.table.iter().any(|e| e.label == "Anomalies détectées" && e.value == "aucune"));
+        assert!(!quiet.text.contains("Anomalies détectées"));
+        let s = Store::new(1);
+        for port in 1..=16u16 {
+            let mut t = Vec::new();
+            t.extend(40000u16.to_be_bytes());
+            t.extend(port.to_be_bytes());
+            t.extend(1u32.to_be_bytes());
+            t.extend(0u32.to_be_bytes());
+            t.extend([0x50, 0x02]);
+            t.extend(1000u16.to_be_bytes());
+            t.extend([0, 0, 0, 0]);
+            s.push(raw(5, u32::from(port), eth(0x0800, &ipv4(6, A, B, &t))));
+        }
+        let scan = s.summary(&Filter::parse("").unwrap(), "test");
+        assert!(scan.table.iter().any(|e| e.label == "Anomalies détectées" && e.value.starts_with("1 ")), "{:?}", scan.table);
+        assert!(scan.text.starts_with("Anomalies détectées (indices à vérifier, pas des preuves) :\n- [Élevé] Balayage de ports"), "{}", scan.text);
+        assert!(scan.text.contains("Aucun nom de site vu"), "la liste des noms reste présente");
     }
 
     #[test]

@@ -14,7 +14,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A6 | Ports : versions de services vs versions vulnérables, export Nmap XML, comparaison avec le scan précédent | fait (v0.46.0) : liste prudente de 7 cas documentés, export XML Nmap (bouton générique `with_download`), comparaison via le bouton commun |
 | A7 | DNS/TLS/en-têtes : historique, versions TLS acceptées, suites de chiffrement, HSTS preload | fait : versions TLS et suites de chiffrement (v0.47.0), HSTS preload (v0.48.0) ; l'historique est couvert par le bouton commun de comparaison |
 | A8 | Géolocalisation : plusieurs sources, détection VPN/proxy/Tor, réputation, mode par lot | à faire |
-| A9 | Capture : suivre le flux TCP, statistiques par conversation, détection d'anomalies | à faire |
+| A9 | Capture : suivre le flux TCP, statistiques par conversation, détection d'anomalies | fait (v0.49.0) : suivi du flux dans le détail d'un paquet, 4 détections dans la synthèse (statistiques par conversation et décodage TLS existaient) ; carte des destinations non faite |
 | A10 | Syslog : règles d'alerte, export tournant ; Ping : alertes, SLA mensuel, graphique | à faire |
 | A11 | ARP/DHCP : appareil inconnu, doublon d'IP, deux serveurs DHCP | fait (v0.36.0) : appareil inconnu, passerelle à MAC partagée ; deux serveurs DHCP déjà couverts ; doublon d'IP non faisable sans sondage ARP actif |
 | A12 | Machine/Audit : S.M.A.R.T., mises à jour en attente, audit en PDF, comparaison avec le précédent | à faire |
@@ -70,7 +70,7 @@ est soumis à validation avant d'être écrit (consigne du projet). Les idées m
 | Scanner de ports | ✅ (v0.46.0) Détection de version des services (bannières déjà lues) rapprochée d'une liste de versions vulnérables connues ; export au format Nmap XML ; comparaison avec le scan précédent (« nouveau port ouvert depuis hier »). |
 | DNS / Whois / TLS / en-têtes | Historique des changements d'enregistrements ; alerte d'expiration de certificat par courriel/notification ; ✅ (v0.47.0) versions TLS acceptées (SSL 3.0 à 1.3) et suites de chiffrement ; ✅ (v0.48.0) HSTS preload ; transparence des certificats. |
 | Géolocalisation d'IP | Plusieurs sources comparées (la position diffère-t-elle ?) ; détection VPN/proxy/Tor ; réputation de l'adresse (listes noires) ; géolocalisation par lot (liste d'IP, journal de pare-feu). |
-| Capture de paquets | ⚙ Reconstruction de flux TCP (« suivre le flux ») ; statistiques par conversation et carte des destinations ; décodage TLS (SNI, version) ; détection d'anomalies (scan de ports, ARP spoofing). |
+| Capture de paquets | ✅ (v0.49.0, sauf la carte des destinations) ⚙ Reconstruction de flux TCP (« suivre le flux ») ; statistiques par conversation et carte des destinations ; décodage TLS (SNI, version) ; détection d'anomalies (scan de ports, ARP spoofing). |
 | Journaux Syslog | Règles d'alerte (mot-clé, gravité) ; export vers fichier tournant ; géolocalisation des IP citées. |
 | Ping continu | Seuils d'alerte et notification ; export de la disponibilité mensuelle (SLA) ; graphique de latence. |
 | Voisins ARP / Détecteur DHCP | ⚙ Détection d'intrus (appareil inconnu apparu) par comparaison à une liste de confiance ; alerte sur doublon d'adresse IP ou deux serveurs DHCP. |
