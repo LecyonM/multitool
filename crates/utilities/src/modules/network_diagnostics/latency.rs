@@ -95,10 +95,10 @@ impl Utility for LatencyTest {
             handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
         });
 
-        let mut grid = Grid::new(&["Serveur", "Adresse", "Min", "Moyenne", "Max", "Instabilité", "Pertes", "Médiane", "Profil"]);
+        let mut grid = Grid::new(&["Serveur", "Adresse", "Min", "Moyenne", "Max", "Instabilité", "Gigue", "Pertes", "Médiane", "Profil"]);
         for ((label, address), s) in targets.iter().zip(&stats) {
             grid.push(if s.received == 0 {
-                vec![label.clone(), address.clone(), "—".into(), "—".into(), "—".into(), "—".into(), format!("{} %", s.loss_percent()), "—".into(), s.profile.clone()]
+                vec![label.clone(), address.clone(), "—".into(), "—".into(), "—".into(), "—".into(), "—".into(), format!("{} %", s.loss_percent()), "—".into(), s.profile.clone()]
             } else {
                 vec![
                     label.clone(),
@@ -107,6 +107,7 @@ impl Utility for LatencyTest {
                     ms(s.mean),
                     ms(s.max),
                     ms(s.jitter),
+                    ms(s.step_jitter),
                     format!("{} %", s.loss_percent()),
                     ms(s.median),
                     s.profile.clone(),
@@ -122,6 +123,9 @@ impl Utility for LatencyTest {
             let best = reachable.iter().map(|s| s.mean).fold(f64::MAX, f64::min);
             rows.push(("Meilleure latence moyenne".into(), ms(best)));
             rows.push(("Verdict".into(), verdict(best, &reachable).into()));
+            if let Some(calls) = reachable.iter().min_by(|a, b| a.mean.total_cmp(&b.mean)).map(|s| video_call_verdict(s)) {
+                rows.push(("Visioconférence (Teams, Zoom, Meet)".into(), calls));
+            }
         }
 
         if want_speed {
@@ -165,7 +169,32 @@ impl Utility for LatencyTest {
         }
         Ok(Output::table(rows)
             .with_grid(grid)
-            .with_text("La latence est mesurée par des connexions TCP (port 443 par défaut) : elle est proche d'un ping mais n'en est pas un. « Instabilité » = écart entre les mesures ; plus il est faible, plus la connexion est régulière. « Profil » dessine les mesures successives (▁ = rapide, █ = lent). « Bufferbloat » : de combien la latence grimpe quand la ligne est saturée ; une forte hausse gêne les jeux et les appels vidéo."))
+            .with_text("La latence est mesurée par des connexions TCP (port 443 par défaut) : elle est proche d'un ping mais n'en est pas un. « Instabilité » = écart entre les mesures ; plus il est faible, plus la connexion est régulière. « Gigue » = écart moyen entre deux mesures qui se suivent : c'est elle qui hache le son et l'image d'un appel. « Profil » dessine les mesures successives (▁ = rapide, █ = lent). « Bufferbloat » : de combien la latence grimpe quand la ligne est saturée ; une forte hausse gêne les jeux et les appels vidéo."))
+    }
+}
+
+/// La ligne tient-elle une visioconférence ? Seuils usuels des éditeurs : aller-retour sous 100 ms, gigue sous 30 ms, moins de 1 % de pertes
+/// (« correct » jusqu'à 200 ms, 50 ms et 5 %). Le critère le plus mauvais décide, et on dit lequel.
+pub fn video_call_verdict(best: &Stats) -> String {
+    let loss = best.loss_percent() as f64;
+    let checks = [
+        ("latence", best.mean, 100.0, 200.0, "ms"),
+        ("gigue", best.step_jitter, 30.0, 50.0, "ms"),
+        ("pertes", loss, 1.0, 5.0, "%"),
+    ];
+    let mut level = 0; // 0 bon, 1 correct, 2 mauvais
+    let mut cause = "";
+    for (name, value, good, fair, _) in checks {
+        let here = if value < good { 0 } else if value < fair { 1 } else { 2 };
+        if here > level {
+            level = here;
+            cause = name;
+        }
+    }
+    match level {
+        0 => "oui : latence, gigue et pertes sont dans les seuils d'une bonne visioconférence".into(),
+        1 => format!("correct, avec des à-coups possibles ({cause} limite)"),
+        _ => format!("difficile : {cause} trop élevée pour une visioconférence fluide"),
     }
 }
 
@@ -307,12 +336,19 @@ pub struct Stats {
     pub max: f64,
     pub mean: f64,
     pub jitter: f64,
+    /// Gigue « par paquet » : écart moyen entre deux mesures successives (comme dans la RFC 3550).
+    pub step_jitter: f64,
 }
 
 impl Stats {
     pub fn from(samples: Vec<Option<f64>>, sent: usize) -> Self {
         let profile = sparkline(&samples);
         let values: Vec<f64> = samples.into_iter().flatten().collect();
+        let step_jitter = if values.len() < 2 {
+            0.0
+        } else {
+            values.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>() / (values.len() - 1) as f64
+        };
         if values.is_empty() {
             return Self { sent, profile, ..Self::default() };
         }
@@ -327,6 +363,7 @@ impl Stats {
             max: values.iter().copied().fold(0.0, f64::max),
             mean,
             jitter: variance.sqrt(),
+            step_jitter,
         }
     }
 
@@ -402,6 +439,22 @@ mod tests {
     use super::*;
     use std::io::Write;
     use std::net::TcpListener;
+
+    #[test]
+    fn jitter_is_the_mean_gap_between_successive_samples() {
+        let s = Stats::from(vec![Some(10.0), Some(20.0), None, Some(15.0)], 4);
+        assert!((s.step_jitter - 7.5).abs() < 1e-9); // |20-10| = 10 puis |15-20| = 5
+        assert_eq!(Stats::from(vec![Some(5.0)], 1).step_jitter, 0.0);
+    }
+
+    #[test]
+    fn video_calls_are_judged_on_the_worst_criterion() {
+        let stats = |mean: f64, jitter: f64, received: usize| Stats { mean, step_jitter: jitter, sent: 100, received, ..Stats::default() };
+        assert!(video_call_verdict(&stats(25.0, 3.0, 100)).starts_with("oui"));
+        assert!(video_call_verdict(&stats(120.0, 3.0, 100)).contains("latence limite"));
+        assert!(video_call_verdict(&stats(25.0, 3.0, 96)).contains("pertes limite"));
+        assert!(video_call_verdict(&stats(25.0, 80.0, 100)).starts_with("difficile : gigue"));
+    }
 
     #[test]
     fn stats_handle_losses_and_empty_series() {

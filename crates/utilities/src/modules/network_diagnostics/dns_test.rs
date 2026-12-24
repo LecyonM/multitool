@@ -95,7 +95,9 @@ impl Utility for DnsTest {
             "Réponse",
             "Noms inexistants",
             "DNSSEC",
+            "DNSSEC (signature invalide)",
             "DNS chiffré (DoT)",
+            "DNS sur HTTPS (DoH)",
         ]);
         let (mut answering, mut blocked, mut hijacking) = (0, 0, 0);
         for ((label, address), (reply, extras)) in servers.iter().zip(&results) {
@@ -117,7 +119,9 @@ impl Utility for DnsTest {
                 answer,
                 extras.hijack.clone(),
                 extras.dnssec.clone(),
+                extras.dnssec_enforced.clone(),
                 extras.dot.clone(),
+                extras.doh.clone(),
             ]);
         }
         let mut text = String::new();
@@ -127,7 +131,7 @@ impl Utility for DnsTest {
         if hijacking > 0 {
             text.push_str("« Détourné » : ce serveur renvoie une adresse pour un nom qui n'existe pas (souvent une page de publicité ou de recherche de votre fournisseur). Un DNS public fiable répond « introuvable ».\n");
         }
-        text.push_str("DNSSEC « vérifié » : le serveur contrôle les signatures des noms de domaine (protection contre les fausses réponses). DoT : le serveur accepte aussi les requêtes chiffrées (port 853).\n");
+        text.push_str("DNSSEC « vérifié » : le serveur contrôle les signatures des noms de domaine (protection contre les fausses réponses). « Signature invalide » : on demande un domaine dont la signature est volontairement fausse (dnssec-failed.org) ; un serveur qui protège refuse de répondre (« Protège »), un serveur qui répond ne vérifie rien. DoT et DoH : le serveur accepte aussi les requêtes chiffrées (port 853, ou HTTPS pour les grands DNS publics).\n");
         text.push_str("Les temps comprennent un aller-retour réseau : comparez-les entre eux plutôt qu'à une valeur absolue.");
         Ok(Output::table(vec![
             ("Nom testé", name),
@@ -144,7 +148,9 @@ impl Utility for DnsTest {
 struct Extras {
     hijack: String,
     dnssec: String,
+    dnssec_enforced: String,
     dot: String,
+    doh: String,
 }
 
 fn extras_for(server: SocketAddr) -> Extras {
@@ -163,6 +169,23 @@ fn extras_for(server: SocketAddr) -> Extras {
         None => "—",
     }
     .to_string();
+    let dnssec_enforced = match probe_dnssec_enforcement(server, "dnssec-failed.org", TIMEOUT) {
+        Some(true) => "Protège (refuse les signatures fausses)",
+        Some(false) => "Ne protège pas (répond malgré une signature fausse)",
+        None => "—",
+    }
+    .to_string();
+    let doh = match doh_endpoint(server.ip()) {
+        Some(url) => {
+            if doh_probe(url, "wikipedia.org") {
+                "Disponible"
+            } else {
+                "Injoignable"
+            }
+        }
+        None => "—",
+    }
+    .to_string();
     let mut dot_addr = server;
     dot_addr.set_port(853);
     let dot = if TcpStream::connect_timeout(&dot_addr, Duration::from_millis(1200)).is_ok() {
@@ -171,7 +194,7 @@ fn extras_for(server: SocketAddr) -> Extras {
         "Non"
     }
     .to_string();
-    Extras { hijack, dnssec, dot }
+    Extras { hijack, dnssec, dnssec_enforced, dot, doh }
 }
 
 fn rand_seed() -> u64 {
@@ -180,25 +203,78 @@ fn rand_seed() -> u64 {
     nanos ^ (u64::from(std::process::id()) << 32)
 }
 
-/// Demande `name` avec l'option DNSSEC (bit DO) : `Some(true)` si le serveur a validé la réponse (drapeau AD).
-pub fn probe_dnssec(server: SocketAddr, name: &str, timeout: Duration) -> Option<bool> {
-    let id = (rand_seed() as u16) ^ 0x3c3c;
-    let packet = build_query_dnssec(id, name);
+/// Envoie `packet` à `server` et renvoie la première réponse valide (même identifiant) ; `None` sans réponse.
+fn exchange(server: SocketAddr, packet: &[u8], id: u16, timeout: Duration) -> Option<Vec<u8>> {
     let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
     socket.set_read_timeout(Some(timeout)).ok()?;
-    socket.send_to(&packet, server).ok()?;
+    socket.send_to(packet, server).ok()?;
     let mut buffer = [0u8; 1500];
     loop {
         let (length, from) = socket.recv_from(&mut buffer).ok()?;
-        if from.ip() != server.ip() {
-            continue;
+        if from.ip() == server.ip() && parse_response(&buffer[..length], id).is_ok() {
+            return Some(buffer[..length].to_vec());
         }
-        let data = &buffer[..length];
-        if parse_response(data, id).is_err() {
-            continue;
-        }
-        return Some(authenticated_data(data));
     }
+}
+
+/// Demande `name` avec l'option DNSSEC (bit DO) : `Some(true)` si le serveur a validé la réponse (drapeau AD).
+pub fn probe_dnssec(server: SocketAddr, name: &str, timeout: Duration) -> Option<bool> {
+    let id = (rand_seed() as u16) ^ 0x3c3c;
+    let reply = exchange(server, &build_query_dnssec(id, name), id, timeout)?;
+    Some(authenticated_data(&reply))
+}
+
+/// Le serveur refuse-t-il un domaine à la signature volontairement fausse ?
+/// `Some(true)` : réponse « échec serveur » (SERVFAIL), il valide ; `Some(false)` : il donne une adresse malgré tout.
+pub fn probe_dnssec_enforcement(server: SocketAddr, name: &str, timeout: Duration) -> Option<bool> {
+    let id = (rand_seed() as u16) ^ 0x6b6b;
+    let reply = exchange(server, &build_query(id, name), id, timeout)?;
+    enforcement_verdict(&reply, id)
+}
+
+/// Lit la réponse à la question précédente : SERVFAIL = protège, adresse reçue = ne protège pas.
+fn enforcement_verdict(reply: &[u8], id: u16) -> Option<bool> {
+    match parse_response(reply, id) {
+        Ok((2, _)) => Some(true),
+        Ok((0, ips)) if !ips.is_empty() => Some(false),
+        _ => None,
+    }
+}
+
+/// Adresse DoH (RFC 8484) des grands DNS publics, d'après l'adresse du serveur ; `None` pour les autres.
+fn doh_endpoint(ip: IpAddr) -> Option<&'static str> {
+    match ip.to_string().as_str() {
+        "1.1.1.1" => Some("https://cloudflare-dns.com/dns-query"),
+        "8.8.8.8" => Some("https://dns.google/dns-query"),
+        "9.9.9.9" => Some("https://dns.quad9.net/dns-query"),
+        "208.67.222.222" => Some("https://doh.opendns.com/dns-query"),
+        _ => None,
+    }
+}
+
+/// Une requête DNS sur HTTPS (méthode GET, `?dns=` en base64url) : `true` si la réponse est un paquet DNS valide.
+pub fn doh_probe(endpoint: &str, name: &str) -> bool {
+    let id = 0;
+    let query = crate::modules::encoding_toolbox::b64_encode(&build_query(id, name), true);
+    let config = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .timeout_global(Some(Duration::from_secs(4)))
+        .build();
+    let agent = ureq::Agent::new_with_config(config);
+    let Ok(mut response) = agent
+        .get(&format!("{endpoint}?dns={query}"))
+        .header("Accept", "application/dns-message")
+        .call()
+    else {
+        return false;
+    };
+    if response.status().as_u16() != 200 {
+        return false;
+    }
+    let Ok(body) = response.body_mut().with_config().limit(4096).read_to_vec() else {
+        return false;
+    };
+    parse_response(&body, id).is_ok_and(|(code, _)| code == 0)
 }
 
 /// Drapeau AD (« authenticated data ») d'une réponse DNS.
@@ -469,6 +545,59 @@ mod tests {
         assert_eq!(&packet[10..12], [0, 1]);
         let opt = &packet[packet.len() - 11..];
         assert_eq!(opt, [0, 0, 41, 0x10, 0, 0, 0, 0x80, 0, 0, 0]);
+    }
+
+    #[test]
+    fn a_server_refusing_a_bad_signature_is_protecting() {
+        let id = 9;
+        let mut reply = build_query(id, "dnssec-failed.org");
+        reply[2] = 0x81;
+        reply[3] = 0x82; // SERVFAIL
+        assert_eq!(enforcement_verdict(&reply, id), Some(true));
+        reply[3] = 0x80;
+        assert_eq!(enforcement_verdict(&reply, id), None); // aucune adresse : rien à conclure
+        reply[6..8].copy_from_slice(&1u16.to_be_bytes());
+        reply.extend_from_slice(&[0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 203, 0, 113, 9]);
+        assert_eq!(enforcement_verdict(&reply, id), Some(false));
+        assert_eq!(enforcement_verdict(&reply, id + 1), None);
+    }
+
+    #[test]
+    fn doh_endpoints_are_known_only_for_big_public_servers() {
+        assert!(doh_endpoint("1.1.1.1".parse().unwrap()).unwrap().starts_with("https://cloudflare"));
+        assert_eq!(doh_endpoint("192.168.1.1".parse().unwrap()), None);
+    }
+
+    #[test]
+    fn doh_is_checked_against_a_local_http_server() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = thread::spawn(move || {
+            let mut paths = Vec::new();
+            for mode in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut buffer = [0u8; 2048];
+                let n = stream.read(&mut buffer).unwrap();
+                paths.push(String::from_utf8_lossy(&buffer[..n]).lines().next().unwrap_or("").to_string());
+                if mode == 0 {
+                    let mut body = build_query(0, "wikipedia.org");
+                    body[2] = 0x81;
+                    body[3] = 0x80;
+                    let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/dns-message\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                    stream.write_all(head.as_bytes()).unwrap();
+                    stream.write_all(&body).unwrap();
+                } else {
+                    stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+                }
+            }
+            paths
+        });
+        let url = format!("http://127.0.0.1:{port}/dns-query");
+        assert!(doh_probe(&url, "wikipedia.org"));
+        assert!(!doh_probe(&url, "wikipedia.org"));
+        let paths = server.join().unwrap();
+        assert!(paths[0].starts_with("GET /dns-query?dns=AAABAAABAAAAAAAA"), "{}", paths[0]);
     }
 
     #[test]

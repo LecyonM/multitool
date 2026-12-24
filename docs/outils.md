@@ -128,6 +128,10 @@ Six utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans
   Trois colonnes de contrôle par serveur : **Noms inexistants** (une requête sur un nom aléatoire doit répondre « introuvable » ; une adresse
   renvoyée est signalée « Détourné », typique des pages de pub de certains fournisseurs), **DNSSEC** (requête avec le bit DO sur
   `cloudflare.com` : « Vérifié » si le serveur valide les signatures, drapeau AD) et **DNS chiffré (DoT)** (le port TCP 853 est ouvert).
+  Deux colonnes s'y ajoutent : **DNSSEC (signature invalide)** (on interroge `dnssec-failed.org`, dont la signature est fausse : un serveur qui
+  répond « échec serveur » protège, un serveur qui donne une adresse ne vérifie rien) et **DNS sur HTTPS (DoH)** (requête RFC 8484 en GET, faite
+  seulement pour Cloudflare, Google, Quad9 et OpenDNS, dont l'adresse DoH est connue). Les appels HTTPS réels ne sont pas testables hors
+  ligne : la requête et la lecture de la réponse sont testées contre un faux serveur HTTP local.
 - **Test de latence et de débit** : connexions TCP (port 443) vers Cloudflare, Google DNS, Google, Wikipédia et un serveur de votre
   choix ; min, médiane, moyenne, max, instabilité, pertes, verdict et un « profil » (petit graphique en blocs des mesures successives, `·` = mesure perdue). Ce n'est pas un `ping` (qui demanderait des droits ou l'analyse d'une
   sortie traduite). Case facultative « débit descendant » : télécharge jusqu'à 25 Mo (15 s au plus) depuis Cloudflare et mesure en même temps la
@@ -203,7 +207,7 @@ Six outils de la famille « Réseau », tous en lecture seule ; chacun est un fi
 - **Fabricant d'une adresse MAC** (`mac_vendor`) : retrouve le constructeur dans la base officielle de l'IEEE **embarquée** (crate `oui-data`, fonctionne hors connexion ; la base date de
   la compilation) et repère les adresses aléatoires ou virtuelles, avec leur **origine probable** (Docker, QEMU/KVM, VirtualBox, VMware, Hyper-V, Wi-Fi privé) et les trois écritures (Windows `AA-BB-…`, Cisco `aabb.ccdd.eeff`). Accepte `aa:bb:cc…`, `aa-bb-cc…`, `aabb.ccdd.eeff` et un préfixe de 3 octets.
 - **Requêtes DNS détaillées** (`dns_lookup`) : A, AAAA, MX, TXT, NS, CNAME, SOA, CAA et DNS inverse (saisir une IP), auprès du serveur de la machine ou d'un serveur choisi ; la case
-  « Comparer » interroge en plus Cloudflare, Google, Quad9 et OpenDNS et dit si les réponses diffèrent (propagation). Repli TCP si la réponse UDP est tronquée. Le type **« Sécurité du courrier »** analyse MX, SPF (politique `-all`/`~all`, limite de 10 recherches), DMARC (`p=`, rapports) et DKIM (si un sélecteur est saisi) et donne un score en pourcentage. DNSSEC et DoT sont contrôlés par « Test DNS » ; pas de DoH.
+  « Comparer » interroge en plus Cloudflare, Google, Quad9 et OpenDNS et dit si les réponses diffèrent (propagation). Repli TCP si la réponse UDP est tronquée. Le type **« Sécurité du courrier »** analyse MX, SPF (politique `-all`/`~all`, limite de 10 recherches), DMARC (`p=`, rapports) et DKIM (si un sélecteur est saisi) et donne un score en pourcentage. DNSSEC, DoT et DoH sont contrôlés par « Test DNS ».
 - **Ports en écoute** (`listening_ports`) : ports ouverts avec le programme et le PID, et s'ils sont joignables depuis le réseau ou seulement depuis la machine. Linux : `/proc` (les programmes
   des autres comptes demandent root) ; Windows : `netstat -ano` + `tasklist` ; macOS : `lsof`.
   Colonnes **Risque** (Telnet, RDP, VNC, bases de données… quand ils écoutent sur le réseau, avec conseil) et **Chemin du programme** (Linux : `/proc/<pid>/exe`).

@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.23.0)
+
+- **A3 : Test DNS approfondi.** Colonne « DNSSEC (signature invalide) » (un DNS qui valide refuse `dnssec-failed.org`) et colonne « DNS sur HTTPS (DoH) » pour les quatre grands DNS publics. La comparaison avec le DNS de la box existait déjà (ligne « Cette machine » face aux DNS publics). Lecture de la réponse testée sur des paquets écrits à la main et sur un faux serveur HTTP.
+
 ## 2026-12-25 (documentation)
 
 - **Mises à jour liées aux étiquettes uniquement** : vérification des workflows. La publication des installateurs (`build.yml`) et la mise à jour du dépôt APT (`apt.yml`) ne se déclenchent que sur une étiquette `v*` ; le logiciel lit la dernière version GitHub. Rien à changer, comportement documenté dans `docs/installation.md`.

@@ -8,7 +8,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 |---|---|---|
 | A1 | Fuites DNS/IPv6 avec un VPN, type de NAT, MTU du chemin | partiel : fuites faites (v0.20.0) ; reste type de NAT (STUN) et MTU |
 | A2 | Wi-Fi dans « Informations de connexion » : canal, bande, signal, canaux voisins | fait via l'Analyseur Wi-Fi (v0.19.0) |
-| A3 | DNS : DoH, test DNSSEC avec domaine invalide, comparaison avec le DNS de la box | à faire |
+| A3 | DNS : DoH, test DNSSEC avec domaine invalide, comparaison avec le DNS de la box | fait (v0.23.0) |
 | A4 | Latence : débit multi-flux, gigue par paquet, verdict visioconférence | à faire |
 | A5 | Traceroute : carte du trajet, pays et opérateur par saut, mode MTR | fait (v0.22.0) ; détail : MTR existant ; pays et opérateur par saut faits (v0.21.0) ; carte du trajet faite (v0.22.0) |
 | A6 | Ports : versions de services vs versions vulnérables, export Nmap XML, comparaison avec le scan précédent | à faire |
