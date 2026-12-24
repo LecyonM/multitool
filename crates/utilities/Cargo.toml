@@ -24,6 +24,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 webpki-roots = "1.0.12"
 goblin = { version = "0.9", default-features = false, features = ["std", "pe32", "pe64", "elf32", "elf64", "endian_fd"] }
 getrandom = "0.3"
+ring = "0.17"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
 

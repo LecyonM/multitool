@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.39.0)
+
+- **A16 (début) : boîte à outils d'encodage.** Nouvelles opérations « Mots de passe aléatoires » (longueur, nombre, `simple`, `lisible` ; tirage sans biais ; entropie et temps de casse) et « Force d'un mot de passe » (champ masqué jamais enregistré ; estimation tenant compte des motifs : répétitions, suites, clavier, années, mots courants). La vérification de signature JWT accepte désormais une clé publique PEM ou un certificat pour RS256/384/512, PS256/384/512, ES256, ES384 et EdDSA (clé privée refusée, confusion HS256/clé publique bloquée). L'outil devient un dossier `encoding_toolbox/` (`mod.rs`, `password.rs`, `jwt_keys.rs`, jeux d'essai OpenSSL) ; dépendance directe `ring` (déjà présente via rustls). Le champ « Secret HMAC » devient une zone de texte pour accueillir une clé PEM. Reste pour A16 : QR code et fuseaux horaires.
+
 ## 2026-12-25 (v0.38.0)
 
 - **B10 : accessibilité des tableaux.** Légende pour lecteur d'écran sur chaque tableau (nombre de lignes et de colonnes), flèches ↑ ↓ / Début / Fin entre les cases à cocher des tableaux sélectionnables, libellés de cases plus précis (« Sélectionner 5, 0.0.0.0, publicite.exemple.com »). Vérifié dans l'application réelle au clavier ; pas essayé avec un vrai lecteur d'écran.

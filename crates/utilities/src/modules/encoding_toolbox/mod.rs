@@ -1,5 +1,11 @@
 //! « Boîte à outils d'encodage » : empreintes d'un texte, Base64, hexadécimal, encodage d'URL, lecture d'un jeton JWT,
-//! empreinte d'une clé SSH publique, conversion d'une date Unix. Tout se calcule sur la machine, rien n'est envoyé.
+//! empreinte d'une clé SSH publique, conversion d'une date Unix, mots de passe aléatoires et force d'un mot de passe. Tout se calcule
+//! sur la machine, rien n'est envoyé.
+
+mod jwt_keys;
+mod password;
+#[cfg(test)]
+mod test_vectors;
 
 use crate::util::hex;
 use md5::Md5;
@@ -14,7 +20,7 @@ pub fn register(registry: &mut multitool_core::Registry) {
 
 pub struct EncodingToolbox;
 
-const ACTIONS: [(&str, &str); 12] = [
+const ACTIONS: [(&str, &str); 14] = [
     ("hash", "Empreintes du texte (SHA-256, SHA-512, SHA-1, MD5)"),
     ("b64_encode", "Base64 : encoder"),
     ("b64_decode", "Base64 : décoder"),
@@ -22,11 +28,13 @@ const ACTIONS: [(&str, &str); 12] = [
     ("hex_decode", "Hexadécimal : décoder"),
     ("url_encode", "URL : encoder (%xx)"),
     ("url_decode", "URL : décoder"),
-    ("jwt", "Jeton JWT : lire le contenu (signature HS256 vérifiée si un secret est donné)"),
+    ("jwt", "Jeton JWT : lire le contenu (signature vérifiée avec un secret HS256 ou une clé publique PEM)"),
     ("uuid", "Générer des identifiants UUID v4 (nombre dans « Texte »)"),
     ("crc", "Sommes de contrôle CRC-32 et Adler-32 du texte"),
     ("ssh", "Clé SSH publique : empreintes SHA-256 et MD5"),
     ("time", "Date Unix ↔ date lisible"),
+    ("password", "Mots de passe aléatoires (« Texte » : longueur et nombre, ex. « 20 5 » ; ajoutez « simple » ou « lisible »)"),
+    ("strength", "Force d'un mot de passe (à saisir dans le champ masqué)"),
 ];
 
 impl Utility for EncodingToolbox {
@@ -34,7 +42,7 @@ impl Utility for EncodingToolbox {
         UtilityInfo::new(
             "encoding_toolbox",
             "Boîte à outils d'encodage",
-            "Empreintes, Base64, hexadécimal, encodage d'URL, lecture d'un jeton JWT, empreinte d'une clé SSH et dates Unix. Calculé sur cette machine.",
+            "Empreintes, Base64, hexadécimal, encodage d'URL, jetons JWT (lecture et signature), empreinte d'une clé SSH, dates Unix, mots de passe aléatoires et force d'un mot de passe. Calculé sur cette machine.",
             "Réseau",
         ).order(170)
     }
@@ -43,7 +51,8 @@ impl Utility for EncodingToolbox {
         vec![
             Field::select("action", "Opération", &ACTIONS),
             Field::textarea("text", "Texte à traiter"),
-            Field::text("secret", "Secret HMAC (pour vérifier un jeton JWT HS256)").optional(),
+            Field::textarea("secret", "Secret HMAC ou clé publique PEM (pour vérifier la signature d'un jeton JWT)").optional(),
+            Field::secret("password", "Mot de passe à évaluer (opération « Force d'un mot de passe »)").optional(),
         ]
     }
 
@@ -51,7 +60,7 @@ impl Utility for EncodingToolbox {
         let text = input.string("text");
         let action = input.string("action");
         let bad = UtilityError::InvalidInput;
-        if text.trim().is_empty() && !matches!(action.as_str(), "time" | "uuid") {
+        if text.trim().is_empty() && !matches!(action.as_str(), "time" | "uuid" | "password" | "strength") {
             return Err(bad("Saisissez le texte à traiter.".into()));
         }
         match action.as_str() {
@@ -74,6 +83,14 @@ impl Utility for EncodingToolbox {
             ])),
             "ssh" => ssh_fingerprint(&text).map_err(bad),
             "time" => time_tool(&text).map_err(bad),
+            "password" => password::parse_request(&text).and_then(|request| password::generation_output(&request)).map_err(bad),
+            "strength" => {
+                let candidate = input.string("password");
+                if candidate.is_empty() {
+                    return Err(bad("Saisissez le mot de passe dans le champ masqué « Mot de passe à évaluer ».".into()));
+                }
+                Ok(password::estimate_output(&candidate))
+            }
             other => Err(bad(format!("Opération inconnue : {other}"))),
         }
     }
@@ -342,15 +359,24 @@ fn jwt(text: &str, secret: &str) -> Result<Output, String> {
     }
     if !secret.is_empty() {
         let alg = header["alg"].as_str().unwrap_or("");
-        let verdict = if alg == "HS256" {
+        let verdict = if alg == "HS256" && jwt_keys::looks_like_pem(secret) {
+            "non vérifiée : HS256 utilise un secret partagé, pas une clé publique (ne mélangez pas les deux : c'est la base d'une attaque classique)".to_string()
+        } else if alg == "HS256" {
             let expected = b64_encode(&hmac_sha256(secret.as_bytes(), format!("{}.{}", parts[0], parts[1]).as_bytes()), true);
             if expected == parts[2] {
                 "VALIDE : la signature correspond à ce secret".to_string()
             } else {
                 "INVALIDE : la signature ne correspond pas à ce secret (jeton modifié ou mauvais secret)".to_string()
             }
+        } else if jwt_keys::supports(alg) {
+            if !jwt_keys::looks_like_pem(secret) {
+                return Err(format!("L'algorithme {alg} se vérifie avec une clé publique PEM (« -----BEGIN PUBLIC KEY----- ») dans le champ « Secret HMAC ou clé publique »."));
+            }
+            jwt_keys::verify(alg, &format!("{}.{}", parts[0], parts[1]), parts[2], secret)?
+        } else if alg.eq_ignore_ascii_case("none") {
+            "sans objet : le jeton n'est pas signé".to_string()
         } else {
-            format!("non vérifiable ici : seul HS256 est géré (algorithme {alg})")
+            format!("non vérifiable ici : algorithme {alg} non géré (gérés : HS256, RS256/384/512, PS256/384/512, ES256, ES384, EdDSA)")
         };
         rows.push(("Signature".to_string(), verdict));
     }
@@ -516,5 +542,78 @@ mod tests {
         assert!(value(&jwt(&token, "autre").unwrap(), "Signature").starts_with("INVALIDE"));
         assert!(run("crc", "123456789").unwrap().table[0].value == "cbf43926");
         assert!(run("uuid", "").is_ok());
+    }
+
+    fn jwt_verdict(token: &str, key: &str) -> Result<String, String> {
+        jwt(token, key).map(|out| value(&out, "Signature"))
+    }
+
+    #[test]
+    fn asymmetric_signatures_are_verified_with_public_keys() {
+        use super::test_vectors::*;
+        for (token, key) in [
+            (TOKEN_RS256, RSA_PUBLIC),
+            (TOKEN_PS256, RSA_PUBLIC),
+            (TOKEN_RS256, RSA_CERTIFICATE),
+            (TOKEN_ES256, EC_P256_PUBLIC),
+            (TOKEN_ES384, EC_P384_PUBLIC),
+            (TOKEN_EDDSA, ED25519_PUBLIC),
+        ] {
+            let verdict = jwt_verdict(token, key).unwrap();
+            assert!(verdict.starts_with("VALIDE"), "{verdict}");
+        }
+        // Mauvaise clé : même type mais autre paire.
+        assert!(jwt_verdict(TOKEN_RS256, RSA_PUBLIC_OTHER).unwrap().starts_with("INVALIDE"));
+        // Contenu modifié : on remplace `eliot` par `pirate` dans le contenu (même longueur Base64 évitée : on refait le Base64).
+        let parts: Vec<&str> = TOKEN_ES256.split('.').collect();
+        let forged_payload = b64_encode(br#"{"sub":"pirate","iss":"multitool","exp":4102444800}"#, true);
+        let forged = format!("{}.{forged_payload}.{}", parts[0], parts[2]);
+        assert!(jwt_verdict(&forged, EC_P256_PUBLIC).unwrap().starts_with("INVALIDE"));
+        // Signature tronquée ou illisible : jamais « valide ».
+        let broken = format!("{}.{}.AAAA", parts[0], parts[1]);
+        assert!(jwt_verdict(&broken, EC_P256_PUBLIC).unwrap().starts_with("INVALIDE"));
+    }
+
+    #[test]
+    fn jwt_key_mistakes_are_explained() {
+        use super::test_vectors::*;
+        // Type de clé qui ne correspond pas à l'algorithme.
+        let err = jwt_verdict(TOKEN_RS256, EC_P256_PUBLIC).unwrap_err();
+        assert!(err.contains("RS256") && err.contains("RSA") && err.contains("EC P-256"), "{err}");
+        // Clé P-384 pour un jeton ES256.
+        assert!(jwt_verdict(TOKEN_ES256, EC_P384_PUBLIC).unwrap_err().contains("P-384"));
+        // Algorithme asymétrique sans clé PEM : on explique quoi fournir au lieu de dire « invalide ».
+        assert!(jwt_verdict(TOKEN_RS256, "secret").unwrap_err().contains("clé publique"));
+        // Une clé privée n'est jamais acceptée ni recopiée.
+        let private = "-----BEGIN PRIVATE KEY-----\nTRESSECRET\n-----END PRIVATE KEY-----";
+        let err = jwt_verdict(TOKEN_RS256, private).unwrap_err();
+        assert!(err.contains("PRIVÉE") && !err.contains("TRESSECRET"));
+        assert!(jwt_verdict(TOKEN_RS256, "-----BEGIN PUBLIC KEY-----\n!!!\n-----END PUBLIC KEY-----").is_err());
+        assert!(jwt_verdict(TOKEN_RS256, "-----BEGIN PUBLIC KEY-----\nAAAA").is_err());
+    }
+
+    #[test]
+    fn hs256_token_is_not_checked_against_a_public_key() {
+        use super::test_vectors::RSA_PUBLIC;
+        let header = b64_encode(br#"{"alg":"HS256","typ":"JWT"}"#, true);
+        let payload = b64_encode(br#"{"sub":"eliot"}"#, true);
+        let signature = b64_encode(&hmac_sha256(RSA_PUBLIC.as_bytes(), format!("{header}.{payload}").as_bytes()), true);
+        // Même si la signature « colle » avec le texte de la clé publique, on refuse de valider (confusion d'algorithme).
+        let verdict = jwt_verdict(&format!("{header}.{payload}.{signature}"), RSA_PUBLIC).unwrap();
+        assert!(verdict.starts_with("non vérifiée") && verdict.contains("clé publique"), "{verdict}");
+    }
+
+    #[test]
+    fn password_actions_work_through_the_toolbox() {
+        let out = run("password", "16 3").unwrap();
+        assert_eq!(out.text.lines().count(), 3);
+        assert!(run("password", "5").is_err());
+        assert!(run("password", "").unwrap().text.lines().count() == 5);
+        let input = Input::new().with("action", "strength").with("text", "").with("password", "123456");
+        let out = EncodingToolbox.run(&input).unwrap();
+        assert_eq!(value(&out, "Appréciation"), "très faible");
+        assert!(!out.text.contains("123456"));
+        let missing = Input::new().with("action", "strength").with("text", "");
+        assert!(EncodingToolbox.run(&missing).is_err());
     }
 }

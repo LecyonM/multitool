@@ -21,7 +21,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A13 | Disque : treemap, images similaires, nettoyage planifié | à faire |
 | A14 | Scanner de fichiers : réputation du hash, règles YARA, dossier entier | à faire |
 | A15 | Désinstalleur/Démarrage : impact au boot, point de restauration, programmes rarement utilisés | à faire |
-| A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | à faire |
+| A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | partiel : mots de passe, force/entropie et JWT RS/PS/ES/EdDSA faits (v0.39.0) ; reste le QR code et les fuseaux horaires |
 | A17 | Traducteur/Vidéos : traduction par lot, mémoire de traduction, file d'attente avec reprise | à faire |
 | B1 | Rapport complet de diagnostic en un clic (PDF) | fait (v0.18.0) |
 | B2 | Surveillance en arrière-plan avec icône et notifications | à faire |

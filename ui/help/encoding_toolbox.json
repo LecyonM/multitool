@@ -1,22 +1,24 @@
 {
- "intro": "Boîte à outils de poche : empreintes de texte, Base64, hexadécimal, encodage d'URL, lecture d'un jeton JWT, empreinte d'une clé SSH et dates Unix. Tout est calculé sur cette machine.",
+ "intro": "Boîte à outils de poche : empreintes de texte, Base64, hexadécimal, encodage d'URL, lecture et vérification d'un jeton JWT, empreinte d'une clé SSH, dates Unix, mots de passe aléatoires et estimation de la force d'un mot de passe. Tout est calculé sur cette machine.",
  "steps": [
   "Choisissez l'opération dans la liste.",
-  "Collez le texte à traiter.",
+  "Collez le texte à traiter (ou, pour la force d'un mot de passe, saisissez-le dans le champ masqué).",
   "Cliquez sur « Exécuter » et copiez le résultat."
  ],
  "example": {
-  "title": "Exemple : encoder un texte en Base64.",
+  "title": "Exemple : générer trois mots de passe aléatoires de 20 caractères.",
   "values": {
-   "action": "b64_encode",
-   "text": "bonjour le monde"
+   "action": "password",
+   "text": "20 3"
   },
-  "caption": "Le résultat s'affiche sous le formulaire, prêt à être copié.",
-  "alt": "Capture réelle de l'outil après l'exemple : Exemple : encoder un texte en Base64."
+  "caption": "Chaque mot de passe contient au moins une minuscule, une majuscule, un chiffre et un symbole ; l'entropie et le temps de casse moyen sont indiqués.",
+  "alt": "Capture réelle de l'outil après l'exemple : trois mots de passe aléatoires avec leur entropie."
  },
  "tips": [
-  "Nouveau : UUID v4, CRC-32, et vérification de signature JWT (HS256) en saisissant le secret.",
-  "La lecture d'un jeton JWT n'en vérifie pas la signature : elle montre seulement son contenu.",
+  "Mots de passe : dans « Texte », écrivez la longueur puis le nombre (« 20 5 »). Ajoutez « simple » pour exclure les symboles ou « lisible » pour exclure 0 O 1 l I.",
+  "Force d'un mot de passe : saisissez-le dans le champ masqué (il n'est jamais enregistré). L'estimation tient compte des suites, répétitions, touches voisines du clavier, années et mots courants ; elle est prudente mais approximative.",
+  "JWT : avec un secret, HS256 est vérifié ; avec une clé publique PEM (ou un certificat), RS256/384/512, PS256/384/512, ES256, ES384 et EdDSA le sont aussi. Une clé privée est refusée.",
+  "La lecture d'un jeton JWT sans clé n'en vérifie pas la signature : elle montre seulement son contenu.",
   "Rien ne sort de la machine : vous pouvez coller des données sensibles."
  ]
 }
