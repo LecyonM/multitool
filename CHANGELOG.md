@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.22.0)
+
+- **A5 (suite) : carte du trajet dans le Traceroute.** La carte zoomable de la géolocalisation affiche maintenant le trajet : ligne rouge et points numérotés (un par saut localisé), bouton « Zoom sur le trajet ». Nouvelle colonne « Position » (latitude, longitude) dans le tableau. Aide « ? » et capture mises à jour (capture faite avec un faux traceroute et un faux service de localisation).
+
 ## 2026-12-25 (v0.21.0)
 
 - **A5 : Traceroute avec pays et opérateur par saut.** Deux colonnes « Pays » et « Opérateur » (fournisseur et numéro d'AS, via ipwho.is, requêtes en parallèle, 6 s maximum) et une ligne « Pays traversés » dans le résumé. Les sauts locaux ne sont pas envoyés au service. Si le service ne répond pas, les colonnes affichent « — » sans bloquer le résultat. La carte du trajet reste à faire.

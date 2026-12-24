@@ -2,19 +2,20 @@
  "intro": "Affiche le chemin suivi par vos données jusqu'à un site ou une machine, saut par saut, avec les temps de réponse. Sert à voir où une liaison ralentit ou s'interrompt.",
  "steps": [
   "Saisissez le site ou l'adresse à joindre.",
-  "Cliquez sur « Exécuter » : chaque routeur traversé s'affiche avec son temps de réponse.",
+  "Cliquez sur « Exécuter » : chaque routeur traversé s'affiche avec son temps de réponse, et la carte trace le trajet.",
   "Repérez le saut où le temps augmente brusquement ou où les réponses s'arrêtent."
  ],
  "example": {
-  "title": "Exemple : tracer la route vers la machine locale.",
+  "title": "Exemple : tracer la route vers www.wikipedia.org.",
   "values": {
-   "host": "127.0.0.1"
+   "host": "www.wikipedia.org"
   },
-  "caption": "Un saut par ligne ; les étoiles signalent un routeur qui ne répond pas.",
-  "alt": "Capture réelle de l'outil après l'exemple : Exemple : tracer la route vers la machine locale."
+  "caption": "Exemple illustratif : la carte relie les routeurs localisés, numérotés comme les sauts du tableau.",
+  "alt": "Capture de l'outil après l'exemple : tracer la route vers www.wikipedia.org, avec la carte du trajet."
  },
  "tips": [
   "Les colonnes Nom, Zone, Pays, Opérateur et Écart montrent qui possède chaque routeur, dans quel pays il se trouve et où le temps augmente (les adresses publiques sont envoyées au service ipwho.is pour être localisées) : le plus gros saut est signalé dans le résumé.",
+  "Sur la carte, les points numérotés sont les sauts localisés (zoom, glisser, « Zoom sur le trajet »). La position vient de l'adresse du routeur : elle reste approximative.",
   "Des étoiles au milieu du chemin sont souvent normales (routeur qui ignore ces demandes) : ce qui compte, c'est si la destination répond.",
   "Comparez avec « Ping continu et route (MTR) » pour suivre le chemin dans la durée."
  ]

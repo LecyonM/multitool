@@ -709,6 +709,20 @@
     shell.querySelector('.progress-text').textContent = update.message || '';
   }
 
+  /** Étapes localisées d'un tableau de traceroute (colonnes « Saut » et « Position »), dans l'ordre des sauts. */
+  function routeOf(grid) {
+    if (!grid || !window.MultitoolGeoMap) return [];
+    const hop = grid.columns.indexOf('Saut');
+    const where = grid.columns.indexOf('Position');
+    if (hop < 0 || where < 0) return [];
+    const steps = [];
+    for (const row of grid.rows) {
+      const point = window.MultitoolGeoMap.parseCoordinates(row[where]);
+      if (point) steps.push({ ...point, label: `Saut ${row[hop]}` });
+    }
+    return steps;
+  }
+
   /** Construit les éléments d'un résultat (et son texte copiable) sans toucher à l'écran. */
   function buildOutput(output) {
     const parts = [];
@@ -722,6 +736,13 @@
       const caption = `Carte du monde : position approximative${place ? ` près de ${place}` : ''}`;
       const figure = h('figure', { class: 'geomap' }, h('figcaption', { class: 'geomap-caption', text: 'Position approximative de la connexion' }));
       figure.append(window.MultitoolGeoMap.build(position, caption));
+      nodes.push(figure);
+    }
+    // Traceroute : un tableau « Saut / Position » devient un trajet sur la carte.
+    const route = routeOf(output.grid);
+    if (route.length && window.MultitoolGeoMap) {
+      const figure = h('figure', { class: 'geomap' }, h('figcaption', { class: 'geomap-caption', text: 'Trajet approximatif (position des routeurs d\'après leur adresse)' }));
+      figure.append(window.MultitoolGeoMap.build(route[0], `Carte du monde : trajet en ${route.length} étapes localisées`, route));
       nodes.push(figure);
     }
     if (output.table && output.table.length) {

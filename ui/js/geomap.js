@@ -45,8 +45,9 @@
     return node;
   }
 
-  /** Carte complète : barre de zoom + dessin. Renvoie l'élément à insérer. */
-  function build(position, caption) {
+  /** Carte complète : barre de zoom + dessin. Renvoie l'élément à insérer.
+      `route` (facultatif) : étapes [{ lat, lon, label }] d'un trajet, tracées en ligne avec des points numérotés. */
+  function build(position, caption, route) {
     const data = window.MultitoolGeoData || { land: '', borders: '' };
     const px = position.lon + 180;
     const py = 90 - position.lat;
@@ -66,10 +67,23 @@
     root.append(svg('path', { class: 'geomap-border', d: data.borders }));
     const halo = svg('circle', { class: 'geomap-halo', cx: px, cy: py });
     const shadow = svg('ellipse', { class: 'geomap-shadow' });
+    const steps = (route || []).map((step, index) => ({ ...step, x: step.lon + 180, y: 90 - step.lat, n: index + 1 }));
+    const path = svg('polyline', { class: 'geomap-route' });
+    path.setAttribute('points', steps.map((step) => `${step.x},${step.y}`).join(' '));
+    const marks = steps.map((step) => {
+      const mark = svg('g', { class: 'geomap-step' });
+      const title = svg('title', {});
+      title.textContent = step.label || `Saut ${step.n}`;
+      const text = svg('text', { class: 'geomap-step-text', 'text-anchor': 'middle', y: 1.1 });
+      text.textContent = step.n;
+      mark.append(title, svg('circle', { class: 'geomap-step-dot', r: 3.2 }), text);
+      return mark;
+    });
     const pin = svg('g', { class: 'geomap-pin' });
     pin.append(svg('path', { class: 'geomap-pin-body', d: 'M0 0C-3 -5.5 -8.5 -10 -8.5 -16.5A8.5 8.5 0 0 1 8.5 -16.5C8.5 -10 3 -5.5 0 0Z' }));
     pin.append(svg('circle', { class: 'geomap-pin-dot', cx: 0, cy: -16.5, r: 3.4 }));
-    root.append(halo, shadow, pin);
+    if (steps.length) root.append(path, ...marks);
+    else root.append(halo, shadow, pin);
 
     const status = document.createElement('span');
     status.className = 'geomap-zoom';
@@ -78,6 +92,7 @@
     function draw() {
       root.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
       const k = view.w / FULL.w; // unités de carte par « unité d'écran » : l'épingle garde sa taille à l'écran
+      marks.forEach((mark, i) => mark.setAttribute('transform', `translate(${steps[i].x} ${steps[i].y}) scale(${(0.9 * k).toFixed(5)})`));
       pin.setAttribute('transform', `translate(${px} ${py}) scale(${(1.05 * k).toFixed(5)})`);
       halo.setAttribute('r', (6 * k).toFixed(4));
       shadow.setAttribute('cx', px);
@@ -112,7 +127,20 @@
 
     const plus = button('+', 'Zoomer', () => zoomBy(2));
     const minus = button('−', 'Dézoomer', () => zoomBy(0.5));
-    const toPin = button('Zoom sur l’épingle', 'Zoomer sur l’endroit localisé', () => showWindow(24));
+    function fitRoute() {
+      const xs = steps.map((step) => step.x);
+      const ys = steps.map((step) => step.y);
+      const spanX = Math.max(...xs) - Math.min(...xs);
+      const spanY = Math.max(...ys) - Math.min(...ys);
+      const w = Math.max(MIN_WIDTH, spanX * 1.3 + 6, (spanY * 1.3 + 6) / RATIO);
+      const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+      const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+      view = clampView({ x: cx - w / 2, y: cy - (w * RATIO) / 2, w });
+      draw();
+    }
+    const toPin = steps.length
+      ? button('Zoom sur le trajet', 'Cadrer la carte sur le trajet', fitRoute)
+      : button('Zoom sur l’épingle', 'Zoomer sur l’endroit localisé', () => showWindow(24));
     const world = button('Monde entier', 'Revoir le monde entier', () => {
       view = { ...FULL };
       draw();
@@ -191,6 +219,7 @@
     wrapper.className = 'geomap-body';
     wrapper.append(bar, root);
     draw();
+    if (steps.length > 1) fitRoute();
     return wrapper;
   }
 

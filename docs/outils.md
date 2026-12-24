@@ -133,7 +133,7 @@ Six utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans
   sortie traduite). Case facultative « débit descendant » : télécharge jusqu'à 25 Mo (15 s au plus) depuis Cloudflare et mesure en même temps la
   latence vers 1.1.1.1 : l'écart avec la latence au repos donne la note de **bufferbloat** (A à D). Case « débit montant » : envoie 8 Mo à
   Cloudflare (`speed.cloudflare.com/__up`).
-- **Traceroute** : colonnes Pays et Opérateur obtenues par ipwho.is pour les seules adresses publiques (délai global 6 s, absentes si le service ne répond pas). Enveloppe de `tracert` (Windows), `traceroute` ou `tracepath` (Linux, macOS). Seuls les nombres et adresses sont lus,
+- **Traceroute** : carte du trajet (points numérotés reliés, colonne Position) et colonnes Pays et Opérateur obtenues par ipwho.is pour les seules adresses publiques (délai global 6 s, absentes si le service ne répond pas). Enveloppe de `tracert` (Windows), `traceroute` ou `tracepath` (Linux, macOS). Seuls les nombres et adresses sont lus,
   donc la langue du système n'a pas d'importance. Le tableau ajoute le **nom** de chaque routeur (DNS inverse, 3 s au plus), sa **zone** (réseau local,
   opérateur CGNAT, internet) et l'**écart** de temps avec le saut précédent ; le plus gros saut (≥ 5 ms) est signalé. Le nom saisi ne peut jamais devenir une option de la commande.
 - **Wake-on-LAN** : paquet magique (6 × `FF` puis 16 fois l'adresse MAC, envoyé 3 fois en UDP) vers l'adresse de diffusion et le port

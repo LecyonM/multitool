@@ -2469,3 +2469,25 @@ textarea {
 .geomap-pin-dot {
   fill: #fff;
 }
+
+/* Trajet d'un traceroute : ligne continue et points numérotés (taille constante à l'écran). */
+.geomap-route {
+  fill: none;
+  stroke: #e53935;
+  stroke-opacity: 0.8;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.geomap-step-dot {
+  fill: #e53935;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.geomap-step-text {
+  fill: #fff;
+  font: 700 3.4px sans-serif;
+  pointer-events: none;
+}

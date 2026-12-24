@@ -82,7 +82,7 @@ fn build_output(host: &str, hops: &[Hop], places: &HashMap<String, Geo>) -> Resu
     }
     let addresses: Vec<String> = hops.iter().filter_map(|h| h.address.clone()).collect();
     let names = reverse_names(&addresses, Duration::from_secs(3));
-    let mut grid = Grid::new(&["Saut", "Adresse", "Temps", "Nom", "Zone", "Pays", "Opérateur", "Écart"]);
+    let mut grid = Grid::new(&["Saut", "Adresse", "Temps", "Nom", "Zone", "Pays", "Opérateur", "Position", "Écart"]);
     let mut previous: Option<f64> = None;
     let mut biggest: Option<(usize, f64)> = None;
     for hop in hops {
@@ -104,6 +104,7 @@ fn build_output(host: &str, hops: &[Hop], places: &HashMap<String, Geo>) -> Resu
             hop.address.as_deref().map_or("—", zone).to_string(),
             hop.address.as_ref().and_then(|a| places.get(a)).map_or("—".into(), country_label),
             hop.address.as_ref().and_then(|a| places.get(a)).map_or("—".into(), operator_label),
+            hop.address.as_ref().and_then(|a| places.get(a)).map_or("—".into(), position_label),
             gap.map_or("—".into(), |g| format!("{g:+.1} ms").replace('.', ",")),
         ]);
     }
@@ -144,6 +145,14 @@ fn operator_label(geo: &Geo) -> String {
         (true, Some(asn)) => format!("AS{asn}"),
         (false, None) => name.clone(),
         (false, Some(asn)) => format!("{name} (AS{asn})"),
+    }
+}
+
+/// « 48.86, 2.35 » : lu par l'interface pour placer le saut sur la carte ; « — » si inconnu.
+fn position_label(geo: &Geo) -> String {
+    match (geo.latitude, geo.longitude) {
+        (Some(lat), Some(lon)) => format!("{lat:.2}, {lon:.2}"),
+        _ => "—".into(),
     }
 }
 
@@ -378,7 +387,7 @@ mod tests {
         let mut places = HashMap::new();
         places.insert(
             "1.1.1.1".to_string(),
-            Geo { country: "Australia".into(), flag: "🇦🇺".into(), isp: "Cloudflare".into(), asn: Some(13335), ..Geo::default() },
+            Geo { country: "Australia".into(), flag: "🇦🇺".into(), isp: "Cloudflare".into(), asn: Some(13335), latitude: Some(48.8566), longitude: Some(2.3522), ..Geo::default() },
         );
         let output = build_output("1.1.1.1", &hops, &places).unwrap();
         assert_eq!(output.table[2].value, "1");
@@ -390,7 +399,8 @@ mod tests {
         assert_eq!(grid.rows[2][5], "🇦🇺 Australia");
         assert_eq!(grid.rows[2][6], "Cloudflare (AS13335)");
         assert_eq!(grid.rows[0][5], "—");
-        assert_eq!(grid.rows[2][7], "+11,2 ms");
+        assert_eq!(grid.rows[2][8], "+11,2 ms");
+        assert_eq!(grid.rows[2][7], "48.86, 2.35");
         assert!(output.table.iter().any(|e| e.label == "Pays traversés" && e.value == "🇦🇺 Australia"));
         assert!(output.table.iter().any(|e| e.label == "Plus gros saut de temps"));
         assert!(build_output("x.fr", &[], &HashMap::new()).is_err());
