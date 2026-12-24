@@ -1,0 +1,26 @@
+{
+ "intro": "Écrase le contenu d'un fichier, ou de tous les fichiers d'un dossier, avant de le supprimer, pour qu'un logiciel de récupération ne retrouve pas les données. Un aperçu s'affiche toujours avant, et l'effacement demande une confirmation : il est irréversible, sans corbeille. Attention : sur un SSD, une clé USB ou un dossier synchronisé, écraser ne garantit pas la disparition des données.",
+ "steps": [
+  "Choisissez un fichier OU un dossier (pas les deux), puis le nombre de passages d'écrasement.",
+  "Cliquez sur « Exécuter » : l'aperçu liste tous les fichiers qui seraient effacés, avec leur taille.",
+  "Décochez les fichiers à conserver.",
+  "Cliquez sur le bouton rouge « Effacer définitivement les fichiers cochés » et confirmez."
+ ],
+ "example": {
+  "title": "Exemple : effacer un dossier de documents sensibles (3 passages).",
+  "values": {
+   "folder": "/tmp/erasedemo",
+   "passes": "3",
+   "remove_folders": true
+  },
+  "caption": "Les quatre fichiers sont cochés ; le bouton rouge lance l'effacement après confirmation.",
+  "alt": "Capture de l'outil après l'exemple : l'aperçu de quatre fichiers à effacer et le bouton rouge d'effacement."
+ },
+ "tips": [
+  "Un seul passage de données aléatoires suffit sur un disque dur moderne ; plusieurs passages ne servent qu'à rassurer et allongent le temps.",
+  "Sur un SSD, une clé USB, Btrfs, ZFS, APFS, ReFS, un dossier synchronisé ou un volume avec instantanés, le contrôleur peut avoir gardé d'anciennes copies : chiffrez le disque ou utilisez l'effacement du constructeur.",
+  "Le nom du fichier est brouillé avant la suppression. Les liens ne sont jamais suivis, ni les dossiers système, la racine d'un disque ou votre dossier personnel.",
+  "Un fichier en lecture seule est effacé quand même (la protection est levée) ; un fichier utilisé par un programme est ignoré, avec la raison.",
+  "Limite : 5 000 fichiers par aperçu."
+ ]
+}

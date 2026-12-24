@@ -43,7 +43,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C8 | Test NTP (dérive de l'horloge) | fait (v0.25.0) |
 | C9 | Vérificateur de mot de passe compromis | fait (v0.29.0) |
 | C10 | Analyseur de liens/courriels suspects | fait (v0.42.0) : liens (déguisements, homographes, marques) et en-têtes de courriel (SPF/DKIM/DMARC, chemin) ; le suivi des redirections reste dans « En-têtes HTTP » |
-| C11 | Effaceur sécurisé de fichiers | à faire |
+| C11 | Effaceur sécurisé de fichiers | fait (v0.45.0) : écrasement 1/3/7 passages, aperçu, confirmation, garde-fous ; fiabilité limitée sur SSD (dit dans l'outil) |
 | C12 | Moniteur de processus et ressources | fait (v0.30.0) |
 | C13 | Renommage en masse / rangement de dossier | fait : renommage (v0.33.0), rangement par type/date/extension (v0.44.0) |
 | C14 | Comparateur de dossiers | fait (v0.28.0) |

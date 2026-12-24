@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-24 (v0.45.0)
+
+- **C11 : effaceur sécurisé de fichiers** (nouvel outil, famille Fichiers, 50 outils). Écrase (1, 3 ou 7 passages, synchronisés) puis supprime un fichier ou tous les fichiers d'un dossier, après un aperçu à cocher et une confirmation renforcée (bouton rouge). Garde-fous : liens, racine de disque, dossiers système, dossier personnel refusés ; fichier modifié entre l'aperçu et le clic ignoré. L'outil dit clairement que l'écrasement n'est pas fiable sur SSD, clé USB, systèmes de fichiers à copie sur écriture et dossiers synchronisés. 8 tests, vérifié dans l'application réelle ; aucun logiciel de récupération essayé.
+
 ## 2026-12-24 (v0.44.0)
 
 - **C13 terminé : rangement de dossier** (nouvel outil, famille Fichiers, 49 outils). Range les fichiers d'un dossier par type (Images, Documents, Vidéos, Musique, Archives, Programmes, Autres), par année, par mois de modification ou par extension, après un aperçu à cocher. Jamais d'écrasement, fichiers cachés et système laissés en place, racine d'un disque refusée, bouton pour tout remettre en place. Dates à l'heure locale de l'ordinateur : la bibliothèque `jiff` active sa lecture du fuseau système (`tz-system`). 9 tests, vérifié dans l'application réelle (déplacement, retour arrière, fuseau de Paris) sous Linux ; le fuseau système n'est pas testé sous Windows ni macOS.

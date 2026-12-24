@@ -116,6 +116,7 @@ multitool/
 | `pwned_password` | Mot de passe compromis | Sécurité | Empreinte SHA-1, k-anonymat (5 caractères envoyés) ; premier champ `FieldKind::Secret` (masqué, jamais mémorisé) |
 | `folder_compare` | Comparateur de dossiers | Fichiers | Parcours sûr (`walk.rs`), comparaison octet par octet, lecture seule |
 | `bulk_rename` | Renommage en masse | Fichiers | Aperçu puis action `rename` (sélection), jamais d'écrasement |
+| `secure_eraser` | Effaceur sécurisé de fichiers | Fichiers | Aperçu puis action `erase` (bouton rouge `danger`, confirmation) ; `getrandom` pour l'écrasement ; garde-fous dans `guard` (racine, système, dossier personnel, liens) |
 | `folder_tidy` | Rangement de dossier | Fichiers | Aperçu puis actions `tidy` et `undo` (le contexte de la sélection transporte le plan, puis la liste des déplacements à annuler) ; heure locale via `jiff` (`tz-system`) ; réutilise `list_files` de `bulk_rename` |
 | `format_converter` | Convertisseur de formats | Texte | Dossier `format_converter/` : `mod.rs` (détection, valeur intermédiaire `serde_norway::Value` qui garde l'ordre des clés, JSON/YAML, remarques), `csv.rs` (RFC 4180 écrit à la main), `xml.rs` (lecture `quick-xml`, écriture à la main) ; `Output::with_copy` (texte du bouton « Copier ») |
 | `qr_generator` | Générateur de QR codes | Texte | Crate `qrcode` ; `Output::with_matrix` (image en modules noirs/blancs dessinée par l'interface, export SVG, demi-blocs dans la CLI) ; relecture par `rqrr` dans les tests |
