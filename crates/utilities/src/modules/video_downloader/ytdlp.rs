@@ -113,17 +113,21 @@ fn format_selector(quality: Quality, has_ffmpeg: bool) -> String {
 
 /// Construit la ligne de commande de yt-dlp : sortie nommée `titre [id].ext` dans `dir`, une seule
 /// vidéo (pas de liste de lecture) et modèles de progression lisibles par [`parse_line`].
-/// `ffmpeg_dir` n'est passé que si ffmpeg a été trouvé à côté de l'application.
+/// `ffmpeg_dir` n'est passé que si ffmpeg a été trouvé à côté de l'application. `resume` demande de compléter
+/// un fichier `.part` laissé par une interruption (sinon yt-dlp le recommence).
 fn build_args(
     url: &str,
     dir: &Path,
     selector: &str,
     ffmpeg_dir: Option<&Path>,
+    resume: bool,
 ) -> Vec<std::ffi::OsString> {
     let mut args: Vec<std::ffi::OsString> = Vec::new();
     let mut push = |value: &str| args.push(value.into());
 
     push("--no-playlist");
+    // Reprise d'un fichier partiel : yt-dlp la fait par défaut, mais un fichier de configuration peut l'avoir coupée.
+    push(if resume { "--continue" } else { "--no-continue" });
     // Le fichier garde la date du téléchargement, pas celle de mise en ligne du site.
     push("--no-mtime");
     push("--no-colors");
@@ -330,6 +334,7 @@ pub fn download(
     url: &str,
     dir: &Path,
     quality: Quality,
+    resume: bool,
     progress: &dyn Fn(ProgressUpdate),
 ) -> Result<Saved, UtilityError> {
     progress(ProgressUpdate::indeterminate("Analyse du lien avec yt-dlp…"));
@@ -337,7 +342,7 @@ pub fn download(
     let ffmpeg = find_ffmpeg();
     let selector = format_selector(quality, ffmpeg.is_some());
     let ffmpeg_dir = ffmpeg.as_ref().and_then(|location| location.as_deref());
-    let args = build_args(url, dir, &selector, ffmpeg_dir);
+    let args = build_args(url, dir, &selector, ffmpeg_dir, resume);
 
     let mut child = multitool_core::hidden_command(ytdlp.as_os_str())
         .args(&args)
@@ -399,7 +404,7 @@ pub fn download(
         .ok_or_else(|| UtilityError::Failed("yt-dlp n'a produit aucun fichier.".into()))?;
     let bytes = path.metadata().map(|meta| meta.len()).unwrap_or(0);
     progress(ProgressUpdate::new(1.0, "Terminé"));
-    Ok(Saved { path, bytes })
+    Ok(Saved { path, bytes, resumed_from: 0, retries: 0 })
 }
 
 #[cfg(test)]
@@ -475,10 +480,19 @@ mod tests {
 
     #[test]
     fn the_url_always_comes_after_the_option_separator() {
-        let args = build_args("https://ex.com/--version", Path::new("/d"), "b", None);
+        let args = build_args("https://ex.com/--version", Path::new("/d"), "b", None, true);
         let n = args.len();
         assert_eq!(args[n - 2], "--");
         assert_eq!(args[n - 1], "https://ex.com/--version");
+    }
+
+    #[test]
+    fn resuming_is_asked_for_explicitly_either_way() {
+        let has = |args: &[std::ffi::OsString], flag: &str| args.iter().any(|a| a == flag);
+        let on = build_args("https://ex.com/v", Path::new("/d"), "b", None, true);
+        assert!(has(&on, "--continue") && !has(&on, "--no-continue"));
+        let off = build_args("https://ex.com/v", Path::new("/d"), "b", None, false);
+        assert!(has(&off, "--no-continue") && !has(&off, "--continue"));
     }
 
     #[test]

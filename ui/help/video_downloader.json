@@ -1,22 +1,26 @@
 {
- "intro": "Télécharge une vidéo à partir d'un lien internet : fichier direct ou page d'un site vidéo (avec yt-dlp).",
+ "intro": "Télécharge une ou plusieurs vidéos à partir de liens internet (fichier direct ou page d'un site vidéo avec yt-dlp). Une coupure ne fait pas tout perdre : le téléchargement reprend là où il s'était arrêté.",
  "steps": [
-  "Collez le lien de la vidéo.",
+  "Collez le lien de la vidéo, ou plusieurs liens, un par ligne (les lignes qui commencent par # sont ignorées).",
   "Choisissez le dossier de destination.",
   "Pour un site vidéo, choisissez la qualité maximale souhaitée.",
-  "Cliquez sur « Exécuter » : la progression s'affiche, puis l'emplacement du fichier."
+  "Facultatif : réglez les nouvelles tentatives automatiques en cas de coupure (2 par défaut).",
+  "Cliquez sur « Exécuter » : la progression s'affiche (« Vidéo 2 sur 5 : … »), puis le bilan lien par lien."
  ],
  "example": {
-  "title": "Exemple : télécharger un fichier vidéo direct.",
+  "title": "Exemple : deux vidéos téléchargées d'un coup.",
   "values": {
-   "url": "http://127.0.0.1:8765/exemple.mp4",
+   "url": "http://127.0.0.1:8765/exemple.mp4\nhttp://127.0.0.1:8765/vacances.mp4",
    "folder": "/tmp/demo/Videos",
    "quality": "best"
   },
-  "caption": "Une barre de progression, puis le nom et l'emplacement du fichier enregistré.",
-  "alt": "Capture réelle de l'outil après l'exemple : Exemple : télécharger un fichier vidéo direct."
+  "caption": "Le bilan indique pour chaque lien l'état, le fichier enregistré, sa taille et la méthode utilisée.",
+  "alt": "Capture réelle de l'outil après l'exemple : deux vidéos téléchargées d'un coup."
  },
  "tips": [
+  "Un échec n'arrête pas les liens suivants. Pour réessayer, relancez la même liste : les vidéos terminées sont sautées et les téléchargements interrompus reprennent là où ils s'étaient arrêtés.",
+  "La reprise fonctionne quand le serveur la permet (liens directs avec ETag ou date de modification) ; si le fichier a changé entre-temps, le téléchargement repart de zéro plutôt que de mélanger deux versions.",
+  "« Tout retélécharger » ignore la mémoire des téléchargements : rien n'est écrasé, les nouveaux fichiers deviennent « video (1).mp4 ».",
   "Pour les sites vidéo, le programme yt-dlp doit être installé (le premier lancement l'indique).",
   "Ne téléchargez que des contenus que vous avez le droit de copier."
  ]

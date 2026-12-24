@@ -1,21 +1,34 @@
-//! Téléchargeur de vidéo à partir d'un lien internet, avec barre d'avancement.
+//! Téléchargeur de vidéo à partir d'un ou plusieurs liens internet, avec barre d'avancement.
 //!
 //! Deux moteurs, choisis automatiquement :
-//! - **lien direct** (fichier .mp4, .webm…) : téléchargé nativement (`direct.rs`) ;
+//! - **lien direct** (fichier .mp4, .webm…) : téléchargé nativement (`direct.rs`), avec reprise après une coupure ;
 //! - **page d'un site vidéo** (YouTube, etc.) : confié à yt-dlp s'il est installé (`ytdlp.rs`).
+//!
+//! Plusieurs liens forment une **file d'attente** (`queue.rs`) : chaque lien est traité à son tour, un échec
+//! n'arrête pas les suivants, et un journal dans le dossier de destination permet de relancer la même liste
+//! en ne refaisant que ce qui reste. Les téléchargements interrompus sont décrits par `partial.rs`.
 //!
 //! Ce module est un dossier (`mod.rs` + fichiers) : exemple d'utilitaire découpé en plusieurs fichiers.
 
 mod direct;
 mod files;
 mod format;
+mod partial;
+mod queue;
 mod ytdlp;
 
+#[cfg(test)]
+mod testserver;
+#[cfg(test)]
+mod resume_tests;
+
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use multitool_core::{
-    Field, Input, Output, ProgressUpdate, Registry, Utility, UtilityError, UtilityInfo,
+    Field, Grid, Input, Output, ProgressUpdate, Registry, Utility, UtilityError, UtilityInfo,
 };
+use serde_json::json;
 
 /// Utilitaire « Téléchargeur de vidéo » : choisit entre téléchargement direct et yt-dlp
 /// selon la nature du lien.
@@ -27,16 +40,16 @@ impl Utility for VideoDownloader {
         UtilityInfo::new(
             "video_downloader",
             "Téléchargeur de vidéo",
-            "Télécharge une vidéo à partir d'un lien internet : fichier direct ou page d'un site vidéo (avec yt-dlp).",
+            "Télécharge une ou plusieurs vidéos à partir de liens internet (fichier direct ou page d'un site vidéo avec yt-dlp), avec file d'attente et reprise des téléchargements interrompus.",
             "Internet",
         ).order(30)
     }
 
-    /// Formulaire : lien, dossier de destination et qualité maximale. La qualité ne concerne que
-    /// les pages de sites vidéo (yt-dlp) ; un fichier direct est téléchargé tel quel.
+    /// Formulaire : liens (un par ligne), dossier de destination, qualité maximale, reprise et nouvelles
+    /// tentatives. La qualité ne concerne que les pages de sites vidéo (yt-dlp) ; un fichier direct est téléchargé tel quel.
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("url", "Lien de la vidéo").placeholder("https://…"),
+            Field::textarea("url", "Lien(s) de la vidéo (un par ligne)").placeholder("https://…"),
             Field::folder("folder", "Dossier de destination"),
             Field::select(
                 "quality",
@@ -48,6 +61,18 @@ impl Utility for VideoDownloader {
                     ("480", "480p"),
                 ],
             ),
+            Field::select(
+                "resume",
+                "Si un téléchargement a déjà eu lieu ou a été interrompu",
+                &[
+                    ("yes", "Reprendre et sauter les vidéos terminées"),
+                    ("no", "Tout retélécharger"),
+                ],
+            )
+            .default_value(json!("yes")),
+            Field::number("retries", "Nouvelles tentatives en cas de coupure en cours de téléchargement")
+                .range(0.0, MAX_RETRIES as f64)
+                .default_value(json!(2)),
         ]
     }
 
@@ -66,47 +91,273 @@ impl Utility for VideoDownloader {
     }
 }
 
-/// Cœur de l'utilitaire. `find_ytdlp` n'est appelé que si le lien n'est pas un
+/// Plus grand nombre de nouvelles tentatives proposé.
+const MAX_RETRIES: u32 = 5;
+
+/// Attente avant la première nouvelle tentative (3 s, puis 6 s, 9 s…) ; `MULTITOOL_DOWNLOAD_RETRY_MS` la
+/// remplace pour les essais.
+fn retry_delay() -> Duration {
+    std::env::var("MULTITOOL_DOWNLOAD_RETRY_MS")
+        .ok()
+        .and_then(|value| value.trim().parse().ok())
+        .map_or(Duration::from_secs(3), Duration::from_millis)
+}
+
+/// Recherche de yt-dlp, faite au plus une fois même pour une longue file d'attente.
+struct YtdlpLookup<'a> {
+    find: &'a dyn Fn() -> Option<PathBuf>,
+    found: Option<Option<PathBuf>>,
+}
+
+impl YtdlpLookup<'_> {
+    fn get(&mut self) -> Option<PathBuf> {
+        let find = self.find;
+        self.found.get_or_insert_with(find).clone()
+    }
+}
+
+/// Fichier obtenu pour un lien, et comment.
+struct Fetched {
+    saved: direct::Saved,
+    engine: &'static str,
+}
+
+/// Télécharge un lien : d'abord en direct, puis avec yt-dlp si le lien mène à une page.
+fn fetch(
+    url: &str,
+    dir: &Path,
+    quality: ytdlp::Quality,
+    options: direct::Options,
+    ytdlp: &mut YtdlpLookup,
+    progress: &dyn Fn(ProgressUpdate),
+) -> Result<Fetched, UtilityError> {
+    // Le téléchargement direct est toujours essayé en premier : il ne demande aucun programme externe.
+    match direct::download(url, dir, options, progress)? {
+        direct::Outcome::Saved(saved) => Ok(Fetched { saved, engine: "lien direct" }),
+        direct::Outcome::NotAFile(reason) => match ytdlp.get() {
+            Some(program) => Ok(Fetched {
+                saved: ytdlp::download(&program, url, dir, quality, options.resume, progress)?,
+                engine: "yt-dlp",
+            }),
+            None => Err(UtilityError::Failed(format!("{reason} {}", ytdlp::NOT_INSTALLED))),
+        },
+    }
+}
+
+/// Issue du traitement d'un lien de la file d'attente.
+enum Outcome {
+    Downloaded(Fetched),
+    AlreadyDone { path: PathBuf, bytes: u64 },
+    Failed(String),
+}
+
+/// Cœur de l'utilitaire. `find_ytdlp` n'est appelé que si un lien n'est pas un
 /// fichier direct ; il est injectable pour pouvoir tester sans yt-dlp installé.
 fn execute(
     input: &Input,
     progress: &dyn Fn(ProgressUpdate),
     find_ytdlp: &dyn Fn() -> Option<PathBuf>,
 ) -> Result<Output, UtilityError> {
-    let url = validate_url(&input.string("url"))?;
+    execute_with_delay(input, progress, find_ytdlp, retry_delay())
+}
+
+/// Comme [`execute`], avec l'attente entre deux tentatives imposée (les essais la réduisent).
+fn execute_with_delay(
+    input: &Input,
+    progress: &dyn Fn(ProgressUpdate),
+    find_ytdlp: &dyn Fn() -> Option<PathBuf>,
+    retry_delay: Duration,
+) -> Result<Output, UtilityError> {
+    let links = queue::parse_links(&input.string("url"));
+    if links.urls.is_empty() {
+        return Err(UtilityError::InvalidInput("Saisissez le lien de la vidéo.".into()));
+    }
+    if links.urls.len() > queue::MAX_LINKS {
+        return Err(UtilityError::InvalidInput(format!(
+            "{} liens au plus par file d'attente ({} saisis) : relancez avec la suite après celle-ci.",
+            queue::MAX_LINKS,
+            links.urls.len()
+        )));
+    }
+    // Un lien seul garde les messages d'erreur directs ; plusieurs liens : un lien invalide n'arrête pas les autres.
+    let single = links.urls.len() == 1;
+    let checked: Vec<Result<String, UtilityError>> = links.urls.iter().map(|url| validate_url(url)).collect();
+    if single {
+        if let Some(Err(error)) = checked.first() {
+            return Err(UtilityError::InvalidInput(error.to_string()));
+        }
+    }
     let dir = prepare_folder(&input.string("folder"))?;
     let quality = ytdlp::Quality::parse(&input.string("quality"));
-
-    // Le téléchargement direct est toujours essayé en premier : il ne demande aucun programme externe.
-    let saved = match direct::download(&url, &dir, progress)? {
-        direct::Outcome::Saved(saved) => saved,
-        direct::Outcome::NotAFile(reason) => match find_ytdlp() {
-            Some(ytdlp) => ytdlp::download(&ytdlp, &url, &dir, quality, progress)?,
-            None => {
-                return Err(UtilityError::Failed(format!(
-                    "{reason} {}",
-                    ytdlp::NOT_INSTALLED
-                )))
-            }
-        },
+    let options = direct::Options {
+        resume: input.string("resume") != "no",
+        retries: (input.number("retries").unwrap_or(2.0).round().max(0.0) as u32).min(MAX_RETRIES),
+        retry_delay,
     };
+    let mut ytdlp = YtdlpLookup { find: find_ytdlp, found: None };
+    // Le journal ne sert qu'aux files de plusieurs liens : un lien seul se retélécharge comme avant.
+    let mut journal = (!single).then(|| queue::Journal::open(&dir));
+
+    let count = links.urls.len();
+    let mut results: Vec<(String, Outcome)> = Vec::with_capacity(count);
+    for (index, (url, valid)) in links.urls.iter().zip(&checked).enumerate() {
+        let scaled = |update: ProgressUpdate| {
+            if single {
+                progress(update);
+            } else {
+                let fraction = (index as f64 + update.fraction.unwrap_or(0.0)) / count as f64;
+                progress(ProgressUpdate::new(fraction, format!("Vidéo {} sur {count} : {}", index + 1, update.message)));
+            }
+        };
+        let outcome = match valid {
+            Err(error) => Outcome::Failed(error.to_string()),
+            Ok(url) => {
+                let known = options.resume.then(|| journal.as_ref().and_then(|j| j.done(url))).flatten();
+                match known {
+                    Some((path, bytes)) => Outcome::AlreadyDone { path, bytes },
+                    None => match fetch(url, &dir, quality, options, &mut ytdlp, &scaled) {
+                        Ok(fetched) => {
+                            if let Some(journal) = journal.as_mut() {
+                                journal.record(url, &fetched.saved.path, fetched.saved.bytes);
+                                // Écrit à chaque vidéo : une coupure ne fait pas perdre ce qui est terminé.
+                                journal.save();
+                            }
+                            Outcome::Downloaded(fetched)
+                        }
+                        Err(error) if single => return Err(error),
+                        Err(error) => Outcome::Failed(error.to_string()),
+                    },
+                }
+            }
+        };
+        results.push((url.clone(), outcome));
+    }
 
     progress(ProgressUpdate::new(1.0, "Téléchargement terminé"));
-    let name = saved
-        .path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let folder = saved
-        .path
-        .parent()
-        .map(|parent| parent.display().to_string())
-        .unwrap_or_default();
-    Ok(Output::table(vec![
-        ("Fichier", name),
-        ("Dossier", folder),
-        ("Taille", format::bytes(saved.bytes)),
-    ]))
+    Ok(if single {
+        let (_, outcome) = results.remove(0);
+        single_report(outcome)
+    } else {
+        queue_report(&dir, &results, links.duplicates)
+    })
+}
+
+fn name_of(path: &Path) -> String {
+    path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// Résultat d'un lien seul : fichier, dossier, taille, et ce qui est arrivé en route.
+fn single_report(outcome: Outcome) -> Output {
+    let (path, bytes, extra) = match outcome {
+        Outcome::Downloaded(fetched) => {
+            let mut extra = Vec::new();
+            if fetched.saved.resumed_from > 0 {
+                extra.push((
+                    "Reprise".to_string(),
+                    format!("à {} : le début était déjà sur le disque (téléchargement interrompu précédemment)", format::bytes(fetched.saved.resumed_from)),
+                ));
+            }
+            if fetched.saved.retries > 0 {
+                extra.push(("Nouvelles tentatives".to_string(), fetched.saved.retries.to_string()));
+            }
+            (fetched.saved.path, fetched.saved.bytes, extra)
+        }
+        Outcome::AlreadyDone { path, bytes } => (path, bytes, Vec::new()),
+        // Un lien seul qui échoue est renvoyé en erreur avant d'arriver ici.
+        Outcome::Failed(_) => unreachable!("un lien seul en échec est une erreur"),
+    };
+    let folder = path.parent().map(|parent| parent.display().to_string()).unwrap_or_default();
+    let mut rows = vec![
+        ("Fichier".to_string(), name_of(&path)),
+        ("Dossier".to_string(), folder),
+        ("Taille".to_string(), format::bytes(bytes)),
+    ];
+    rows.extend(extra);
+    Output::table(rows)
+}
+
+/// Bilan d'une file d'attente : compteurs, puis un tableau lien par lien.
+fn queue_report(dir: &Path, results: &[(String, Outcome)], duplicates: usize) -> Output {
+    let count = |wanted: fn(&Outcome) -> bool| results.iter().filter(|(_, o)| wanted(o)).count();
+    let downloaded = count(|o| matches!(o, Outcome::Downloaded(_)));
+    let skipped = count(|o| matches!(o, Outcome::AlreadyDone { .. }));
+    let interrupted = count(|o| matches!(o, Outcome::Failed(reason) if reason.contains(direct::KEPT_MARK)));
+    let failed = count(|o| matches!(o, Outcome::Failed(_))) - interrupted;
+    let resumed = results
+        .iter()
+        .filter(|(_, o)| matches!(o, Outcome::Downloaded(f) if f.saved.resumed_from > 0))
+        .count();
+    let received: u64 = results
+        .iter()
+        .map(|(_, o)| match o {
+            Outcome::Downloaded(f) => f.saved.bytes,
+            _ => 0,
+        })
+        .sum();
+
+    let mut rows = vec![
+        ("Liens".to_string(), results.len().to_string()),
+        ("Téléchargés".to_string(), format!("{downloaded} sur {}", results.len())),
+    ];
+    if skipped > 0 {
+        rows.push(("Déjà téléchargés (ignorés)".to_string(), skipped.to_string()));
+    }
+    if interrupted > 0 {
+        rows.push(("Interrompus (début conservé)".to_string(), interrupted.to_string()));
+    }
+    if failed > 0 {
+        rows.push(("En échec".to_string(), failed.to_string()));
+    }
+    if resumed > 0 {
+        rows.push(("Repris après une interruption".to_string(), resumed.to_string()));
+    }
+    if duplicates > 0 {
+        rows.push(("Doublons ignorés".to_string(), duplicates.to_string()));
+    }
+    rows.push(("Taille téléchargée".to_string(), format::bytes(received)));
+    rows.push(("Dossier".to_string(), dir.display().to_string()));
+
+    let mut grid = Grid::new(&["Lien", "État", "Fichier", "Taille", "Détail"]);
+    for (url, outcome) in results {
+        grid.push(match outcome {
+            Outcome::Downloaded(f) => {
+                let mut detail = vec![f.engine.to_string()];
+                if f.saved.resumed_from > 0 {
+                    detail.push(format!("repris à {}", format::bytes(f.saved.resumed_from)));
+                }
+                if f.saved.retries > 0 {
+                    detail.push(format!("{} nouvelle(s) tentative(s)", f.saved.retries));
+                }
+                vec![
+                    url.clone(),
+                    if f.saved.resumed_from > 0 { "Repris puis terminé" } else { "Téléchargé" }.to_string(),
+                    name_of(&f.saved.path),
+                    format::bytes(f.saved.bytes),
+                    detail.join(", "),
+                ]
+            }
+            Outcome::AlreadyDone { path, bytes } => vec![
+                url.clone(),
+                "Déjà téléchargé".to_string(),
+                name_of(path),
+                format::bytes(*bytes),
+                "ignoré (« Tout retélécharger » pour le refaire)".to_string(),
+            ],
+            Outcome::Failed(reason) => {
+                let state = if reason.contains(direct::KEPT_MARK) { "Interrompu" } else { "Échec" };
+                vec![url.clone(), state.to_string(), "—".to_string(), "—".to_string(), reason.clone()]
+            }
+        });
+    }
+    let mut note = String::new();
+    if failed + interrupted > 0 {
+        note.push_str("Pour réessayer les liens en échec ou interrompus, relancez la même liste : les vidéos terminées sont sautées et les téléchargements interrompus reprennent là où ils s'étaient arrêtés. ");
+    }
+    note.push_str(&format!(
+        "Le fichier {} du dossier de destination retient les vidéos terminées (liens et noms de fichiers) ; supprimez-le pour tout oublier.",
+        queue::JOURNAL_NAME
+    ));
+    Output::table(rows).with_grid(grid).with_text(note)
 }
 
 /// Vérifie sommairement le lien saisi (non vide, http/https, sans espace, avec un hôte) et le renvoie
@@ -578,6 +829,39 @@ echo "MTFILE|$dir/Ma vidéo [abc].mp4"
         }
 
         #[test]
+        fn a_queue_mixes_direct_links_and_ytdlp_pages_and_passes_the_resume_choice() {
+            let _guard = PROCESS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let dir = temp_dir("fake-queue");
+            let log = dir.join("args.log");
+            let fake = script(&dir, &format!("echo \"$@\" >> '{}'\n{SUCCESS}", log.display()));
+            let server = serve();
+            let target = dir.join("out");
+            let searches = std::cell::Cell::new(0);
+            let find = || {
+                searches.set(searches.get() + 1);
+                Some(fake.clone())
+            };
+            let links = format!("{server}/clip.mp4\n{server}/page");
+            let base = Input::new().with("url", links.as_str()).with("folder", target.to_str().unwrap()).with("quality", "best");
+            let output = execute(&base, &|_| {}, &find).unwrap();
+            let grid = output.grid.unwrap();
+            assert_eq!(grid.rows[0][4], "lien direct");
+            assert_eq!(grid.rows[1][4], "yt-dlp");
+            assert_eq!(grid.rows[1][2], "Ma vidéo [abc].mp4");
+            assert_eq!(searches.get(), 1);
+            let args = std::fs::read_to_string(&log).unwrap();
+            assert!(args.contains("--continue") && !args.contains("--no-continue"), "{args}");
+
+            // « Tout retélécharger » : yt-dlp reçoit --no-continue
+            std::fs::remove_file(&log).unwrap();
+            execute(&base.with("resume", "no"), &|_| {}, &find).unwrap();
+            let args = std::fs::read_to_string(&log).unwrap();
+            assert!(args.contains("--no-continue"), "{args}");
+            assert_eq!(searches.get(), 2, "une recherche par exécution, pas par lien");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[test]
         fn translates_a_ytdlp_failure() {
             let _guard = PROCESS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             let dir = temp_dir("fake-fail");
@@ -624,6 +908,7 @@ echo "MTFILE|$dir/Ma vidéo [abc].mp4"
             &format!("{server}/clip.mp4"),
             &dir,
             ytdlp::Quality::Best,
+            true,
             &|update| updates.borrow_mut().push(update),
         )
         .unwrap();

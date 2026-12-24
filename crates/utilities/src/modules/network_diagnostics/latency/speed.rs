@@ -493,8 +493,10 @@ mod tests {
         assert_eq!(transfer.per_stream_mbit().len(), 3);
         let total = transfer.mbit().unwrap();
         assert!(total > 0.0);
-        // Le débit cumulé n'est jamais inférieur au plus lent des flux.
-        assert!(transfer.per_stream_mbit().iter().all(|m| total >= *m * 0.99));
+        // Le débit cumulé n'est jamais inférieur à celui du plus lent des flux (même quantité de données pour
+        // tous) ; il peut l'être à celui d'un flux bien plus rapide que les autres, d'où ce seul contrôle.
+        let slowest = transfer.per_stream_mbit().into_iter().fold(f64::INFINITY, f64::min);
+        assert!(total >= slowest * 0.99, "cumulé {total}, plus lent {slowest}");
     }
 
     #[test]

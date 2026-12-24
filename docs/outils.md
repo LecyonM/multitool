@@ -21,8 +21,10 @@ Pour chaque outil : ce qu'il fait, ses limites et ce qui a été vérifié (ou n
 
 ## Téléchargeur de vidéo
 
-Formulaire : **lien de la vidéo**, **dossier de destination** (bouton « Parcourir… », dossier Téléchargements proposé la
-première fois, puis le dernier dossier utilisé) et **qualité maximale** (utilisée pour les sites vidéo seulement).
+Formulaire : **lien(s) de la vidéo** (un par ligne), **dossier de destination** (bouton « Parcourir… », dossier Téléchargements proposé la
+première fois, puis le dernier dossier utilisé), **qualité maximale** (utilisée pour les sites vidéo seulement), **reprise**
+(« Reprendre et sauter les vidéos terminées » par défaut, ou « Tout retélécharger ») et **nouvelles tentatives** en cas de coupure
+(de 0 à 5, 2 par défaut).
 
 Le moteur est choisi automatiquement :
 
@@ -41,14 +43,45 @@ Comportement :
 
 - La barre indique le pourcentage, la taille téléchargée, la vitesse et le temps restant. Si le serveur n'annonce pas
   la taille, la barre devient « En cours » sans pourcentage.
-- Le fichier est écrit en `.part` puis renommé à la fin : une vidéo incomplète n'a jamais l'air d'une vidéo valide,
-  et le `.part` est supprimé en cas d'échec.
+- Le fichier est écrit en `.part` puis renommé à la fin : une vidéo incomplète n'a jamais l'air d'une vidéo valide.
 - Un fichier existant n'est jamais écrasé : le nouveau devient `video (1).mp4`, `video (2).mp4`…
 - Les noms de fichiers sont rendus valides sur Windows, macOS et Linux et ne peuvent pas sortir du dossier choisi.
 - Le dossier de destination est créé s'il n'existe pas.
 - Lien introuvable (erreur 404 ou 410) : message « Lien introuvable » sans passer par yt-dlp. Autres erreurs du
   serveur (403, 429…) : yt-dlp prend le relais s'il est installé.
 - Limite connue : il n'y a pas encore de bouton d'annulation.
+
+### File d'attente
+
+Plusieurs liens, un par ligne (les lignes vides et celles qui commencent par `#` sont ignorées, les doublons retirés ; 50 liens au plus),
+sont traités l'un après l'autre. La barre indique « Vidéo 2 sur 5 : … ». **Un échec n'arrête pas les liens suivants** : le bilan donne
+les compteurs (téléchargés, déjà téléchargés, interrompus, en échec, repris, doublons) et un tableau lien par lien (état, fichier, taille, méthode
+et raison d'un échec). Avec un seul lien, le comportement et les messages d'erreur sont ceux d'avant.
+
+Le fichier `.multitool-downloads.json`, dans le dossier de destination, retient pour chaque lien terminé le nom du fichier obtenu
+et sa taille (2 000 entrées au plus). **Relancer la même liste ne télécharge que le reste** : un lien dont le fichier est toujours là,
+avec la même taille, est « déjà téléchargé » et sauté. Supprimez ce fichier pour tout oublier ; « Tout retélécharger » l'ignore sans
+rien écraser. Il n'est écrit que pour une file de plusieurs liens et contient les adresses des vidéos, en clair.
+
+### Reprise après une coupure
+
+- **Liens directs** : si la connexion se coupe en cours de route, le téléchargement reprend là où il s'est arrêté, après une attente
+  croissante (3 s, 6 s, 9 s…), jusqu'au nombre de nouvelles tentatives choisi. La reprise envoie une requête HTTP `Range` accompagnée de
+  `If-Range` avec l'`ETag` (fort) ou la date de modification reçus au départ : si le fichier a changé sur le serveur entre-temps, ou si le
+  serveur ignore les plages, le téléchargement **repart de zéro** au lieu de coller deux versions. Sans `ETag` fort ni date de modification,
+  la reprise est impossible : le début est supprimé et rien n'est réessayé.
+- **Quand les tentatives sont épuisées**, le début du fichier est conservé (`nom.mp4.part` et sa fiche `nom.mp4.part.json`, à côté) et le
+  message le dit : relancer le même lien (ou la même liste) reprend à cet endroit, même après avoir fermé l'application. Avec
+  « Tout retélécharger », un début conservé est supprimé et rien n'est gardé après une coupure.
+- Un début conservé n'écrase jamais un fichier du même nom apparu entre-temps (le résultat devient `video (1).mp4`).
+- **Sites vidéo (yt-dlp)** : yt-dlp reprend lui-même ses fichiers partiels ; Multitool lui passe `--continue` (ou `--no-continue` pour « Tout retélécharger »)
+  et gère ses nouvelles tentatives lui-même.
+- Pour les essais, `MULTITOOL_DOWNLOAD_RETRY_MS` remplace l'attente avant la première nouvelle tentative (en millisecondes).
+- **Tests** : faux serveur HTTP local qui gère `Range`, `If-Range`, `ETag`, `Last-Modified`, les réponses 206 et 416 et coupe des connexions
+  (reprise dans la même exécution et à l'exécution suivante, fichier modifié, serveur qui ignore les plages, `ETag` faible, aucun validateur,
+  début déjà complet, début plus long que le fichier, fichier apparu entre-temps, file d'attente avec échecs, relance de la même liste,
+  « tout retélécharger », progression numérotée, yt-dlp simulé) et essai dans la vraie fenêtre. **Non vérifié** : la reprise avec de vrais serveurs
+  de vidéos et le comportement de yt-dlp lui-même (absent de l'environnement de développement).
 
 Ne téléchargez que des vidéos que vous avez le droit de copier, dans le respect des conditions des sites concernés.
 

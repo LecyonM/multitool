@@ -108,7 +108,7 @@ multitool/
 
 | Identifiant | Nom | Catégorie | Rôle |
 |---|---|---|---|
-| `video_downloader` | Téléchargeur de vidéo | Internet | Télécharge une vidéo depuis un lien, avec barre d'avancement (voir ci-dessous) |
+| `video_downloader` | Téléchargeur de vidéo | Internet | Télécharge une ou plusieurs vidéos depuis des liens, avec barre d'avancement, file d'attente et reprise (voir ci-dessous) |
 | `network_scanner` | Scanner de réseau | Réseau | Liste les machines allumées d'un réseau (`192.168.1.0/24`), avec nom et adresse MAC |
 | `port_scanner` | Scanner de ports | Réseau | Teste les ports TCP d'une machine (de quelques ports aux 65 535) et liste les ports ouverts |
 | `connection_info` | Informations sur ma connexion | Réseau | Cartes réseau, passerelle, serveurs DNS, adresse publique ; type de NAT (STUN), MTU du chemin |
@@ -441,8 +441,9 @@ Le second script s'appuie sur l'icône que le premier vient de produire : toujou
 - que tous les utilitaires déclarent des métadonnées valides (identifiant correct, champs sans doublon) ;
 - la progression (ordre des mises à jour, valeurs bornées, utilitaires sans progression) et le champ dossier ;
 - le téléchargeur de vidéo, contre un serveur HTTP local lancé par les tests (téléchargement et progression,
-  redirection, page web, lien introuvable, serveur injoignable, noms de fichiers dangereux, fichiers déjà présents)
-  et un faux yt-dlp ; un essai avec le vrai yt-dlp est lancé en plus quand il est installé.
+  redirection, page web, lien introuvable, serveur injoignable, noms de fichiers dangereux, fichiers déjà présents),
+  puis contre un serveur qui gère `Range`/`If-Range` et coupe des connexions (reprise, file d'attente, journal : `testserver.rs`,
+  `resume_tests.rs`) et un faux yt-dlp ; un essai avec le vrai yt-dlp est lancé en plus quand il est installé.
   Aucun accès à internet n'est nécessaire ;
 - les scanners : lecture des réseaux (CIDR, plages, listes, limites), des ports et de la table ARP (formats Linux, macOS et Windows),
   détection d'une machine et de ports ouverts / fermés avec bannière contre des serveurs locaux, balayage des 65 535 ports,

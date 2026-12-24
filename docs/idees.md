@@ -22,7 +22,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A14 | Scanner de fichiers : réputation du hash, règles YARA, dossier entier | partiel (v0.56.0) : dossier entier, règles YARA simplifiées et liste d'empreintes connues (version locale de la réputation) faits ; reste l'interrogation d'un service de réputation (externe) |
 | A15 | Désinstalleur/Démarrage : impact au boot, point de restauration, programmes rarement utilisés | à faire |
 | A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | fait : mots de passe, force/entropie et JWT RS/PS/ES/EdDSA faits (v0.39.0), QR code fait (v0.40.0, outil « Générateur de QR codes »), fuseaux horaires faits (v0.41.0) |
-| A17 | Traducteur/Vidéos : traduction par lot, mémoire de traduction, file d'attente avec reprise | partiel (v0.57.0) : traduction par lot (.txt, .md, .srt, .vtt) et mémoire de traduction locale, qui sert aussi de reprise après la limite quotidienne, faites ; reste la file d'attente avec reprise du Téléchargeur de vidéos |
+| A17 | Traducteur/Vidéos : traduction par lot, mémoire de traduction, file d'attente avec reprise | fait : traduction par lot (.txt, .md, .srt, .vtt) et mémoire de traduction locale, qui sert aussi de reprise après la limite quotidienne (v0.57.0) ; file d'attente de liens avec reprise des téléchargements interrompus, nouvelles tentatives et journal des vidéos terminées (v0.58.0) |
 | B1 | Rapport complet de diagnostic en un clic (PDF) | fait (v0.18.0) |
 | B2 | Surveillance en arrière-plan avec icône et notifications | à faire |
 | B3 | Profils / favoris de paramètres | fait (v0.37.0) : étoile + groupe « Favorites », profils nommés par outil |
@@ -79,7 +79,7 @@ est soumis à validation avant d'être écrit (consigne du projet). Les idées m
 | Scanner de fichiers | Réputation du hachage (VirusTotal, MalwareBazaar) en option avec clé d'API ; règles YARA importables ; analyse de dossier entier avec rapport. |
 | Désinstalleur / Démarrage | ⚙ Impact au démarrage estimé (temps de boot) ; restauration d'une désinstallation (point de retour) ; programmes rarement utilisés. |
 | Boîte à outils d'encodage | ⚙ Générateur de mots de passe et de phrases secrètes avec calcul d'entropie ; JWT RS256/ES256 (vérification) ; décodage de QR code ; convertisseur d'horodatages et de fuseaux. |
-| Traducteur / Téléchargeur de vidéos | ⚙ Traduction par lot de fichiers et mémoire de traduction locale (faites, v0.57.0) ; file d'attente et reprise des téléchargements. |
+| Traducteur / Téléchargeur de vidéos | ⚙ Traduction par lot de fichiers et mémoire de traduction locale (faites, v0.57.0) ; file d'attente et reprise des téléchargements (faites, v0.58.0). |
 
 ## 2. Fonctions transversales
 
