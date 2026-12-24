@@ -80,7 +80,7 @@ cargo test      # tests du noyau et des utilitaires
 | Page | Contenu |
 |---|---|
 | [Installation](docs/installation.md) | Télécharger et installer sur Windows, Linux et macOS |
-| [Utilisation](docs/utilisation.md) | Interface, styles, contraste élevé, historique, export PDF |
+| [Utilisation](docs/utilisation.md) | Interface, styles, contraste élevé, historique, export PDF, ligne de commande |
 | [Outils](docs/outils.md) | Description détaillée de chaque outil, limites et vérifications |
 | [Guide du développeur](docs/developpement.md) | Architecture, ajout d'un outil, compilation, CI, tests, logo |
 | [Feuille de route](docs/idees.md) | Idées validées, numérotées, avec leur état d'avancement |

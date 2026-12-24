@@ -51,11 +51,12 @@ ni modification de la configuration de compilation**. Il suffit de déposer un f
 
 ```
 multitool/
-├── Cargo.toml                  Espace de travail Rust (4 crates)
+├── Cargo.toml                  Espace de travail Rust (5 crates)
 ├── package.json                Outil de compilation Tauri (npm run dev / build)
 ├── crates/
 │   ├── core/                   Contrat des utilitaires et registre (sans interface) ; `process.rs` : `hidden_command` / `command_text`,
 │   │                           à utiliser pour lancer toute commande système (pas de console qui clignote sous Windows)
+│   ├── cli/                    `multitool-cli` : tous les outils en ligne de commande (list, info, run ; text, json, csv) ; `execute` est testé avec des flux injectés
 │   ├── export/                 Export d'un résultat en PDF (police DejaVu intégrée, voir plus bas)
 │   └── utilities/
 │       ├── build.rs            Découverte automatique des modules

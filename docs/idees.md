@@ -28,7 +28,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | B3 | Profils / favoris de paramètres | à faire |
 | B4 | Tableau de bord personnalisable | à faire |
 | B5 | Palette de commandes (Ctrl+K) | partiel : Ctrl+K cherche déjà les outils ; reste les actions (thème, export, zoom…) |
-| B6 | Ligne de commande (`multitool run … --json`) | à faire |
+| B6 | Ligne de commande (`multitool run … --json`) | fait (v0.31.0) : exécutable `multitool-cli` |
 | B7 | Historique durable chiffré (optionnel) | à faire |
 | B8 | Mode portable | à faire |
 | B9 | Interface en anglais | à faire |

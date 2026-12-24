@@ -1,12 +1,12 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/utilities", "crates/export", "src-tauri"]
+members = ["crates/core", "crates/utilities", "crates/export", "crates/cli", "src-tauri"]
 # `cargo test` à la racine ne compile que le noyau et les utilitaires :
 # pas besoin des dépendances système de Tauri pour tester la logique.
-default-members = ["crates/core", "crates/utilities", "crates/export"]
+default-members = ["crates/core", "crates/utilities", "crates/export", "crates/cli"]
 
 [workspace.package]
-version = "0.30.0"
+version = "0.31.0"
 edition = "2021"
 
 [workspace.dependencies]

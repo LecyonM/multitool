@@ -1,0 +1,15 @@
+[package]
+name = "multitool-cli"
+description = "Multitool en ligne de commande : lance n'importe quel utilitaire sans l'interface graphique"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "multitool-cli"
+path = "src/main.rs"
+
+[dependencies]
+multitool-core = { path = "../core" }
+multitool-utilities = { path = "../utilities" }
+multitool-export = { path = "../export" }
+serde_json.workspace = true

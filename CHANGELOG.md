@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.31.0)
+
+- **B6 : ligne de commande.** Nouvelle crate `multitool-cli` (exécutable `multitool-cli`) : `list`, `info <outil>`, `run <outil> --champ valeur`, sortie texte, JSON ou CSV, avancement sur stderr, codes de sortie 0/1/2, secret lu sur l'entrée standard. La compilation des versions (`build.yml`) joint désormais `multitool-cli-<système>` aux installateurs. 7 tests ; essais réels sur plusieurs outils. Documenté dans `docs/utilisation.md`.
+
 ## 2026-12-25 (v0.30.0)
 
 - **C12 : nouvel outil « Moniteur de processus »** (famille Système) : les programmes les plus gourmands en mémoire ou processeur, regroupés par nom, lecture seule. Aide « ? » avec capture, README (42 outils) et docs à jour.

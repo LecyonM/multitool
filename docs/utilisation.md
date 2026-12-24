@@ -59,6 +59,24 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
   (scanner de ports, ping, traceroute, Whois, certificat TLS, en-têtes HTTP, requêtes DNS ; fabricant MAC et Wake-on-LAN pour une MAC). L'outil s'ouvre avec le champ rempli ;
   **rien n'est lancé tout seul**.
 
+## Ligne de commande (`multitool-cli`)
+
+Pour les scripts et les tâches planifiées, tous les outils (sauf les outils « en direct » comme la capture de paquets ou le ping continu, qui restent dans l'application) se lancent sans interface avec le petit exécutable `multitool-cli`, joint à chaque version à côté des installateurs
+(`multitool-cli-windows.exe`, `multitool-cli-linux`, `multitool-cli-macos`) ; depuis le code : `cargo run -p multitool-cli -- …`.
+
+```text
+multitool-cli list [--json]                       liste des outils (identifiant, famille, nom)
+multitool-cli info subnet_calc                    champs de l'outil et valeurs par défaut
+multitool-cli run subnet_calc --network 10.0.0.7/24
+multitool-cli run ntp_test --format json --quiet  sortie JSON, sans l'avancement
+multitool-cli run folder_compare --left A --right B --format csv > ecarts.csv
+echo "motdepasse" | multitool-cli run pwned_password --password -
+```
+
+Les champs portent l'identifiant que montre `info` (`--champ valeur` ou `--champ=valeur`) ; une case à cocher s'écrit `--champ` ou `--champ=false` ; les champs omis prennent leur valeur par défaut.
+`--format text|json|csv` (texte aligné par défaut) ; l'avancement s'affiche sur la sortie d'erreur sauf avec `--quiet`. Un champ secret (mot de passe) se donne par `--champ -` pour le lire sur l'entrée standard
+plutôt que sur la ligne de commande (qui reste dans l'historique du terminal). **Codes de sortie** : 0 réussite, 1 l'outil a échoué (ou demande des droits d'administrateur), 2 erreur d'utilisation.
+
 ## Exporter un résultat (PDF, CSV, JSON)
 
 Trois boutons « Exporter en PDF », « Exporter en CSV » et « Exporter en JSON » fonctionnent pour tous les utilitaires.

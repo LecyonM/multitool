@@ -77,6 +77,10 @@ jobs:
       - name: Compilation de l'application
         run: npm run build -- ${{ matrix.args }}
 
+      # La ligne de commande (multitool-cli) : un simple exécutable sans interface, joint à la version à côté des installateurs.
+      - name: Compilation de la ligne de commande
+        run: cargo build --release -p multitool-cli
+
       # Tous les installateurs sont copiés dans un seul dossier à plat : le zip téléchargé
       # contient directement le fichier, sans sous-dossiers (release/bundle/nsis/…).
       - name: Rassembler les installateurs
@@ -84,6 +88,8 @@ jobs:
         run: |
           mkdir dist
           find target -path '*/bundle/*' \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.dmg' \) -exec cp {} dist/ \;
+          if [ -f target/release/multitool-cli.exe ]; then cp target/release/multitool-cli.exe "dist/multitool-cli-${{ matrix.name }}.exe"; fi
+          if [ -f target/release/multitool-cli ]; then cp target/release/multitool-cli "dist/multitool-cli-${{ matrix.name }}"; fi
           ls -l dist
 
       - name: Archivage des fichiers produits
