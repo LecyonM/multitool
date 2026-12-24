@@ -1,6 +1,8 @@
 //! « Géolocalisation d'une adresse IP » : pays, région, ville approximative, fuseau horaire, fournisseur d'accès et réseau (ASN)
 //! d'une adresse IP publique (ou d'un nom de site, ou de votre propre adresse), d'après le service `ipwho.is`.
 
+mod batch;
+
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
 use std::time::Duration;
 
@@ -29,14 +31,21 @@ impl Utility for IpGeolocation {
     fn fields(&self) -> Vec<Field> {
         vec![Field::text("ip", "Adresse IP publique ou nom de site (vide = ma propre adresse)")
             .placeholder("8.8.8.8, 2001:4860:4860::8888 ou wikipedia.org")
+            .optional(),
+        Field::textarea("batch", "Plusieurs adresses, ou un journal à analyser (pare-feu, serveur…) : les adresses IP sont extraites du texte, les 40 plus fréquentes sont localisées (remplace le champ ci-dessus ; envoyées à ipwho.is)")
+            .placeholder("8.8.8.8\n1.1.1.1:443\nou collez des lignes de journal")
             .optional()]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
+        let base = std::env::var("MULTITOOL_GEO_URL").unwrap_or_else(|_| SERVICE.to_string());
+        let list = input.string("batch");
+        if !list.trim().is_empty() {
+            return Ok(batch::render(&batch::run_batch(&base, &list)));
+        }
         let raw = input.string("ip");
         let raw = raw.trim();
         let (target, resolved_from) = resolve_target(raw).map_err(UtilityError::InvalidInput)?;
-        let base = std::env::var("MULTITOOL_GEO_URL").unwrap_or_else(|_| SERVICE.to_string());
         let geo = fetch_geo(&base, target.as_deref()).map_err(UtilityError::Failed)?;
         Ok(render(&geo, resolved_from.as_deref(), raw.is_empty()))
     }
@@ -268,6 +277,14 @@ mod tests {
         assert!(value("Carte").starts_with("https://www.openstreetmap.org/"));
         assert!(!out.table.iter().any(|e| e.label == "Organisation"), "même valeur que le fournisseur : pas répétée");
         assert!(out.text.contains("pas l'adresse d'une personne"));
+    }
+
+    #[test]
+    fn the_batch_field_takes_over_and_needs_no_network_without_public_addresses() {
+        let out = IpGeolocation.run(&Input::new().with("ip", "8.8.8.8").with("batch", "journal : 192.168.1.5 puis 10.0.0.9")).unwrap();
+        assert!(out.text.starts_with("Aucune adresse IP publique trouvée"), "{}", out.text);
+        assert!(out.table.iter().any(|e| e.label == "Adresses trouvées" && e.value.starts_with("2 distincte(s)")));
+        assert!(IpGeolocation.fields().iter().any(|f| f.id == "batch"));
     }
 
     #[test]

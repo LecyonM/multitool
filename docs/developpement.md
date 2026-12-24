@@ -69,6 +69,7 @@ multitool/
 │           ├── security_audit/     Audit de sécurité (lecture seule) : windows / linux (bases), windows_deep / linux_deep (avancés), secrets, network, ports, faux système de test
 │           ├── file_scanner/       Vérificateur de fichiers : kinds (vrai type, nom), binary (PE/ELF), content (scripts, SQL, PDF, OLE…), archive (ZIP, Office)
 │           ├── machine_info/       Fiche de la machine : mod.rs (système, mémoire, disques), health.rs (S.M.A.R.T.), updates.rs (mises à jour en attente)
+│           ├── ip_geolocation/     Géolocalisation d'une adresse IP : mod.rs (une adresse, carte), batch.rs (mode par lot : extraction des adresses d'un journal, 4 requêtes à la fois)
 │           ├── tls_cert/           Certificat TLS d'un serveur : mod.rs (lecture de la chaîne), probe.rs (sondage des versions et des suites, `ClientHello` écrits à la main)
 │           ├── http_headers/       En-têtes HTTP et sécurité : mod.rs (redirections, audit, note), preload.rs (conditions du préchargement HSTS, état sur hstspreload.org)
 │           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
@@ -143,7 +144,7 @@ multitool/
 | `http_headers` | En-têtes HTTP et sécurité | Internet | Redirections pas à pas (ureq), audit des en-têtes de sécurité et des cookies, préchargement HSTS (API `hstspreload.org`, adresse remplaçable pour les essais) |
 | `tls_cert` | Certificat TLS d'un serveur | Sécurité | rustls (vérificateur qui enregistre le verdict sans refuser) + x509-parser ; sondage des suites par `ClientHello` écrits à la main (`probe.rs`) |
 | `whois_rdap` | Whois / RDAP | Internet | RDAP via `rdap.org`, réponses JSON résumées en français |
-| `ip_geolocation` | Géolocalisation d'une adresse IP | Internet | `ipwho.is` (HTTPS, JSON), refuse les adresses non publiques, nom de site résolu en local |
+| `ip_geolocation` | Géolocalisation d'une adresse IP | Internet | `ipwho.is` (HTTPS, JSON), refuse les adresses non publiques, nom de site résolu en local ; mode par lot (extraction des adresses d'un texte, 40 au plus, arrêt si le service limite le débit) ; adresse du service remplaçable par `MULTITOOL_GEO_URL` pour les essais |
 | `dhcp_check` | Détecteur de serveurs DHCP | Réseau | DISCOVER en diffusion (port 68), jamais de REQUEST |
 | `ping_monitor` | Ping continu et route (MTR) | Réseau | En direct, tableau remplacé en bloc ; TCP, `ping` ou traceroute + ping |
 | `syslog_receiver` | Récepteur syslog | Réseau | En direct, UDP + TCP, RFC 3164 / 5424 |

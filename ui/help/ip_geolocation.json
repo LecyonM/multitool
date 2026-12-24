@@ -16,6 +16,7 @@
  "tips": [
   "La position est celle du fournisseur d'accès, pas celle d'une personne : précision de l'ordre de la ville.",
   "Avec un VPN ou un réseau mobile, le résultat peut être très éloigné de la réalité.",
-  "Les adresses privées (192.168.x.x, 10.x.x.x…) n'ont pas de position et sont refusées."
+  "Les adresses privées (192.168.x.x, 10.x.x.x…) n'ont pas de position et sont refusées.",
+  "Mode par lot : collez plusieurs adresses ou des lignes d'un journal (pare-feu, serveur, SSH) dans « Plusieurs adresses… » : l'outil en extrait les adresses IP, ignore les adresses privées, localise les 40 plus fréquentes et affiche un tableau (pays, région, ville, fournisseur, AS) exportable en CSV. Les adresses sont envoyées à ipwho.is : évitez les journaux confidentiels."
  ]
 }
