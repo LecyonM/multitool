@@ -45,7 +45,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C10 | Analyseur de liens/courriels suspects | fait (v0.42.0) : liens (déguisements, homographes, marques) et en-têtes de courriel (SPF/DKIM/DMARC, chemin) ; le suivi des redirections reste dans « En-têtes HTTP » |
 | C11 | Effaceur sécurisé de fichiers | à faire |
 | C12 | Moniteur de processus et ressources | fait (v0.30.0) |
-| C13 | Renommage en masse / rangement de dossier | renommage fait (v0.33.0) ; rangement par type/date à faire |
+| C13 | Renommage en masse / rangement de dossier | fait : renommage (v0.33.0), rangement par type/date/extension (v0.44.0) |
 | C14 | Comparateur de dossiers | fait (v0.28.0) |
 | C15 | Éditeur du fichier hosts | fait (v0.34.0) |
 | C16 | Visionneuse de journaux d'événements | fait (v0.35.0) |

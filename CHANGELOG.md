@@ -2,6 +2,11 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-24 (v0.44.0)
+
+- **C13 terminé : rangement de dossier** (nouvel outil, famille Fichiers, 49 outils). Range les fichiers d'un dossier par type (Images, Documents, Vidéos, Musique, Archives, Programmes, Autres), par année, par mois de modification ou par extension, après un aperçu à cocher. Jamais d'écrasement, fichiers cachés et système laissés en place, racine d'un disque refusée, bouton pour tout remettre en place. Dates à l'heure locale de l'ordinateur : la bibliothèque `jiff` active sa lecture du fuseau système (`tz-system`). 9 tests, vérifié dans l'application réelle (déplacement, retour arrière, fuseau de Paris) sous Linux ; le fuseau système n'est pas testé sous Windows ni macOS.
+- `bulk_rename` : ses fonctions `list_files` et `parse_extensions` sont partagées avec le rangement (aucun changement de comportement).
+
 ## 2026-12-24 (v0.43.0)
 
 - **C17 terminé : convertisseur de formats** (nouvel outil, famille Texte, 48 outils). Convertit entre JSON, YAML, CSV et XML en gardant l'ordre des clés ; détection automatique du format ; CSV RFC 4180 (guillemets, séparateur deviné, BOM) avec nombres et booléens reconnus seulement s'ils se réécrivent à l'identique ; XML avec attributs (`@nom`), texte mêlé (`#text`) et listes ; remarques sous le résultat pour tout ce qui est simplifié (commentaires YAML, cellules CSV imbriquées, cellules pouvant être lues comme formules, noms XML corrigés). Nouvelles dépendances directes `serde_norway` (YAML) et `quick-xml` (déjà présente par ailleurs). 23 tests unitaires, aller-retour CSV→JSON→CSV et XML→JSON→XML identiques, vérifié dans l'application réelle.

@@ -133,12 +133,12 @@ impl Mode {
     }
 }
 
-fn parse_extensions(text: &str) -> HashSet<String> {
+pub(super) fn parse_extensions(text: &str) -> HashSet<String> {
     text.split([',', ';', ' ']).map(|e| e.trim().trim_start_matches('.').to_lowercase()).filter(|e| !e.is_empty()).collect()
 }
 
 /// Fichiers à traiter (jamais de dossier ni de lien), triés par chemin pour une numérotation stable.
-fn list_files(root: &Path, recursive: bool, extensions: &HashSet<String>) -> Result<Vec<PathBuf>, UtilityError> {
+pub(super) fn list_files(root: &Path, recursive: bool, extensions: &HashSet<String>) -> Result<Vec<PathBuf>, UtilityError> {
     let wanted = |path: &Path| {
         extensions.is_empty() || path.extension().is_some_and(|e| extensions.contains(&e.to_string_lossy().to_lowercase()))
     };

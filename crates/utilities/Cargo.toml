@@ -29,7 +29,7 @@ qrcode = { version = "0.14", default-features = false }
 idna = "1"
 serde_norway = "0.9"
 quick-xml = "0.42"
-jiff = { version = "0.2", default-features = false, features = ["std", "tzdb-bundle-always"] }
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-bundle-always"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
 

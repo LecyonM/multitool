@@ -1,0 +1,25 @@
+{
+ "intro": "Range les fichiers d'un dossier encombré (Téléchargements, Bureau…) dans des sous-dossiers : par type (Images, Documents, Vidéos, Musique, Archives, Programmes), par année ou mois de modification, ou par extension. Un aperçu s'affiche toujours avant : rien n'est déplacé tant que vous n'avez pas cliqué sur le bouton, et un second bouton remet tout en place.",
+ "steps": [
+  "Choisissez le dossier à ranger, puis le mode de rangement.",
+  "Facultatif : limitez aux extensions voulues. Laissez « sous-dossiers » décoché pour ne toucher qu'aux fichiers du dossier lui-même.",
+  "Cliquez sur « Exécuter » : l'aperçu indique, pour chaque fichier, le sous-dossier où il sera rangé.",
+  "Décochez les lignes à laisser en place, puis cliquez sur « Ranger les fichiers cochés ». Au besoin, « Remettre les fichiers cochés à leur place » annule le rangement."
+ ],
+ "example": {
+  "title": "Exemple : ranger un dossier de Téléchargements par type.",
+  "values": {
+   "folder": "/tmp/tidydemo",
+   "mode": "type"
+  },
+  "caption": "Chaque fichier reçoit son sous-dossier ; les fichiers cachés sont laissés en place.",
+  "alt": "Capture de l'outil après l'exemple : l'aperçu de sept fichiers avec le sous-dossier de destination de chacun."
+ },
+ "tips": [
+  "Un fichier existant n'est jamais écrasé : si le nom est déjà pris dans le sous-dossier, la ligne est ignorée.",
+  "Les fichiers cachés (nom commençant par un point), desktop.ini et Thumbs.db ne sont jamais déplacés, ni les liens.",
+  "Les années et les mois suivent la date de dernière modification, à l'heure de cet ordinateur.",
+  "Le bouton d'annulation reste disponible tant que le résultat est affiché ; il remet les fichiers en place sans jamais écraser et retire les dossiers créés s'ils sont vides.",
+  "Limite : 5 000 fichiers par aperçu (filtrez par extension au besoin)."
+ ]
+}
