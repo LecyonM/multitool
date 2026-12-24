@@ -106,6 +106,10 @@ Six utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans
   le DNS, la latence (5 mesures, sans test de débit), la fiche de la machine, l'audit de sécurité, les ports en écoute et les voisins du réseau local. Le résultat commence par un **récapitulatif
   d'une ligne par section**, suivi du **détail complet** ; il s'exporte en PDF (ou CSV/JSON) pour le support. Aucune mesure nouvelle : il réutilise les autres outils avec leurs réglages les plus légers
   (ni débit, ni scan). Une section qui échoue (pas d'internet, droits manquants) est signalée « non disponible » et les autres continuent. Les tableaux longs sont tronqués à 25 lignes dans le détail.
+- **Analyseur Wi-Fi** (`wifi_analyzer`, famille Réseau) : liste les réseaux visibles avec **signal** (% et dBm estimés), **qualité**, **canal**, **bande** (2,4 / 5 / 6 GHz), **sécurité**, norme (quand le système la donne) et adresse du point d'accès ;
+  repère le réseau auquel on est connecté (▶), calcule l'**encombrement de son canal** (en 2,4 GHz les canaux distants de moins de 5 numéros se gênent) et **conseille le canal le moins chargé** dans chaque bande
+  (1/6/11 en 2,4 GHz ; 36 à 48 en 5 GHz). Signale les réseaux ouverts. Sources : `nmcli` (Linux), `netsh wlan show networks mode=bssid` (Windows, libellés français ou anglais), `airport -s` (macOS ancien ; absent des macOS récents :
+  l'outil le dit). **Vérifié** : lecture des trois formats et calculs sur des sorties d'exemple, et exécution réelle de bout en bout avec une fausse commande `nmcli`. **Non vérifié** : lecture d'une vraie carte Wi-Fi, et les parties Windows/macOS.
 - **Diagnostic réseau en un clic** (`diagnosis.rs`, ajouté à la demande de l'utilisateur) : teste dans l'ordre six maillons et conclut par le
   premier qui défaille, avec « À faire ». 1) adresse IP de la machine (une adresse 169.254.x.x = DHCP muet) ; 2) passerelle : connexion TCP
   de test sur 443, 80, 53, 22, où **un refus compte comme une réponse** (il prouve que la machine est là) ; sans réponse = « À surveiller », pas une panne,

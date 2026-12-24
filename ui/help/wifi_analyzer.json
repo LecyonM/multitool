@@ -1,0 +1,20 @@
+{
+ "intro": "Montre les réseaux Wi-Fi autour de vous, vérifie la qualité du vôtre et conseille le canal le moins encombré pour votre box.",
+ "steps": [
+  "Cliquez sur « Exécuter » : l'outil interroge la carte Wi-Fi de l'ordinateur.",
+  "Dans le récapitulatif, repérez votre réseau (marqué ▶), son signal et l'encombrement de son canal.",
+  "Lisez le « canal conseillé » : en 2,4 GHz, seuls les canaux 1, 6 et 11 ne se chevauchent pas ; changez de canal dans la configuration de votre box si le vôtre est très chargé."
+ ],
+ "example": {
+  "title": "Exemple : analyse des réseaux visibles.",
+  "values": {},
+  "caption": "Les réseaux triés par force de signal, le vôtre en premier, puis le canal conseillé dans chaque bande. (Capture réalisée avec des réseaux de démonstration.)",
+  "alt": "Capture réelle de l'outil après l'exemple : analyse des réseaux visibles."
+ },
+ "tips": [
+  "Un signal sous 35 % cause des coupures : rapprochez-vous de la box ou ajoutez un répéteur.",
+  "La bande 5 GHz est plus rapide mais porte moins loin que la 2,4 GHz.",
+  "Un réseau « ouvert » n'a pas de mot de passe : évitez d'y saisir des données sensibles.",
+  "Sans carte Wi-Fi (ordinateur fixe en Ethernet), l'outil l'indique au lieu d'afficher un résultat."
+ ]
+}

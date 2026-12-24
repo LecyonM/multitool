@@ -7,7 +7,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | N° | Idée | État |
 |---|---|---|
 | A1 | Fuites DNS/IPv6 avec un VPN, type de NAT, MTU du chemin | à faire |
-| A2 | Wi-Fi dans « Informations de connexion » : canal, bande, signal, canaux voisins | à faire |
+| A2 | Wi-Fi dans « Informations de connexion » : canal, bande, signal, canaux voisins | fait via l'Analyseur Wi-Fi (v0.19.0) |
 | A3 | DNS : DoH, test DNSSEC avec domaine invalide, comparaison avec le DNS de la box | à faire |
 | A4 | Latence : débit multi-flux, gigue par paquet, verdict visioconférence | à faire |
 | A5 | Traceroute : carte du trajet, pays et opérateur par saut, mode MTR | à faire |
@@ -34,7 +34,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | B9 | Interface en anglais | à faire |
 | B10 | Accessibilité (lecteur d'écran, clavier dans les tableaux) | à faire |
 | C1 | Test de fuite DNS/IP (VPN) | à faire |
-| C2 | Analyseur Wi-Fi | à faire |
+| C2 | Analyseur Wi-Fi | fait (v0.19.0) |
 | C3 | Bande passante par application | à faire |
 | C4 | Test de port ouvert depuis Internet | à faire |
 | C5 | Suivi d'expiration de domaines | à faire |

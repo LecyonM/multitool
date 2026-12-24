@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-24 (v0.19.0)
+
+- **C2 + A2 : nouvel outil « Analyseur Wi-Fi »** : réseaux visibles (signal, qualité, canal, bande, sécurité), repérage du vôtre, encombrement de son canal, canal conseillé par bande, alerte sur les réseaux ouverts. Linux (`nmcli`), Windows (`netsh`), macOS (`airport` quand il existe). Aide « ? » avec capture, README (35 outils) et docs à jour.
+
 ## 2026-12-24 (v0.18.0)
 
 - **B1 : nouvel outil « Rapport complet de diagnostic »** (famille Réseau, en tête) : enchaîne 9 contrôles (connexion, adresse publique, position, DNS, latence, machine, audit, ports, voisins) en un rapport unique, récapitulatif + détail, exportable en PDF. Une section en échec n'arrête pas les autres. Aide « ? » avec capture.
