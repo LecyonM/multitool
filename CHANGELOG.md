@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.42.1)
+
+- **Intégration continue** : quand GitHub annule les tests macOS faute de machine disponible, les compilations (installateurs Windows, Linux, macOS) n'étaient plus lancées du tout (« needs: tests » voyait un résultat « annulé »). La compilation démarre désormais sauf échec réel des tests (`if: !cancelled() && needs.tests.result != 'failure'`). Important pour une publication : un tag `vX.Y.Z` ne risque plus de rester sans installateurs à cause d'une file d'attente macOS.
+
 ## 2026-12-25 (v0.42.0)
 
 - **C10 : analyseur de liens et de courriels** (nouvel outil, famille Sécurité, 47 outils). Mode lien : adresse déguisée (« @ », IP en décimal/hexadécimal/octal), punycode et homographes, imitation de marques (une cinquantaine, avec leurs domaines officiels), terminaisons à risque, raccourcisseurs, double extension, redirection ouverte, caractères invisibles, liens neutralisés. Mode courriel : SPF/DKIM/DMARC, De / Répondre à / Return-Path, nom affiché trompeur, chemin des relais et adresse d'origine probable. Verdict en tête, constats triés par gravité. Aucun accès réseau, le lien n'est jamais visité. Nouvelle dépendance directe `idna` (déjà présente via ureq).

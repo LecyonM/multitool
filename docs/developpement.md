@@ -354,6 +354,8 @@ Les fichiers se récupèrent dans l'onglet **Actions** du dépôt GitHub, rubriq
 de l'exécution (`multitool-windows`, `multitool-linux`, `multitool-macos`).
 On peut aussi lancer la compilation à la main (bouton « Run workflow »).
 
+Les tests Windows et macOS sont « en observation » (un échec y est signalé sans bloquer) ; seuls les tests Linux bloquent la compilation. Quand GitHub annule les tests macOS faute de machine disponible, la compilation démarre quand même (`if: !cancelled() && needs.tests.result != 'failure'`) ; il suffit de relancer les jobs annulés (« Re-run failed jobs ») pour obtenir leur résultat.
+
 Pour ne compiler que Windows pour l'instant, supprimer les blocs `linux` et `macos` de la matrice
 dans `.github/workflows/build.yml`.
 

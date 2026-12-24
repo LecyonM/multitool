@@ -29,6 +29,10 @@ jobs:
   build:
     name: Compilation ${{ matrix.name }}
     needs: tests
+    # Les tests macOS sont parfois annulés par GitHub faute de machine disponible (file d'attente de plus de 30 minutes) : ce n'est pas
+    # un échec du code, et cela ne doit pas empêcher de fabriquer les installateurs. Seul un échec réel des tests Linux bloque la
+    # compilation (les tests Windows et macOS sont en « continue-on-error »).
+    if: ${{ !cancelled() && needs.tests.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:
