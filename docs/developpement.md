@@ -67,7 +67,7 @@ multitool/
 │           ├── startup_manager/    Programmes lancés au démarrage (Linux : .desktop ; Windows : registre)
 │           ├── packet_capture/     Capture de paquets en direct : libpcap/Npcap (chargé à l'exécution), décodage, traduction, filtre, mémoire, session, flux TCP (`flow.rs`), anomalies (`anomalies.rs`)
 │           ├── security_audit/     Audit de sécurité (lecture seule) : windows / linux (bases), windows_deep / linux_deep (avancés), secrets, network, ports, faux système de test
-│           ├── file_scanner/       Vérificateur de fichiers : kinds (vrai type, nom), binary (PE/ELF), content (scripts, SQL, PDF, OLE…), archive (ZIP, Office)
+│           ├── file_scanner/       Vérificateur de fichiers : kinds (vrai type, nom), binary (PE/ELF), content (scripts, SQL, PDF, OLE…), archive (ZIP, Office), folder (dossier entier), rules (règles YARA simplifiées, empreintes connues)
 │           ├── machine_info/       Fiche de la machine : mod.rs (système, mémoire, disques), health.rs (S.M.A.R.T.), updates.rs (mises à jour en attente)
 │           ├── ping_monitor/       Ping continu : mod.rs (mesures, tableau, détail), alerts.rs (seuils, hors ligne, journal), sla.rs (disponibilité mensuelle et fichier)
 │           ├── syslog_receiver/    Récepteur syslog : mod.rs (réception UDP/TCP, filtre, synthèse), alerts.rs (règles d'alerte, journal qui tourne)
@@ -152,7 +152,7 @@ multitool/
 | `syslog_receiver` | Récepteur syslog | Réseau | En direct, UDP + TCP, RFC 3164 / 5424 |
 | `packet_capture` | Capture de paquets en direct | Réseau | Écoute une interface comme Wireshark, traduit chaque paquet en français, filtre, synthèse, export .pcap / .csv (voir ci-dessous) |
 | `security_audit` | Audit de sécurité | Sécurité | Contrôle pare-feu, antivirus, chiffrement, persistance, durcissement, comptes et secrets, exposition réseau… et explique comment corriger (lecture seule) |
-| `file_scanner` | Vérificateur de fichiers | Sécurité | Analyse locale d'un fichier téléchargé avant ouverture : vrai type, double extension, macros, scripts, injections SQL, archives, signature (jamais exécuté) |
+| `file_scanner` | Vérificateur de fichiers | Sécurité | Analyse locale d'un fichier ou d'un dossier entier avant ouverture : vrai type, double extension, macros, scripts, injections SQL, archives, signature, règles personnalisées au format YARA simplifié, empreintes connues (jamais exécuté) |
 | `file_hash` | Vérificateur d'intégrité de fichier | Fichiers | SHA-256, SHA-1, MD5 d'un fichier, comparés à l'empreinte publiée |
 | `disk_usage` | Analyseur d'espace disque | Fichiers | Ce qui occupe la place dans un dossier, du plus gros au plus petit |
 | `temp_cleaner` | Nettoyeur de fichiers temporaires | Fichiers | Liste et supprime caches et fichiers temporaires anciens |

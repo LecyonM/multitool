@@ -12,7 +12,7 @@ mod folder_compare;
 mod folder_tidy;
 mod secure_eraser;
 mod temp_cleaner;
-mod walk;
+pub(crate) mod walk;
 
 use multitool_core::Registry;
 

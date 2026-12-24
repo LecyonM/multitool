@@ -8,8 +8,10 @@
 mod archive;
 mod binary;
 mod content;
+mod folder;
 mod kinds;
 mod model;
+mod rules;
 
 use std::fs::File;
 use std::io::Read;
@@ -19,6 +21,7 @@ use crate::util::hex;
 use md5::Md5;
 use multitool_core::{format_size, Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
 use sha1::Sha1;
+use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use model::{entropy, Class, Detected, Finding, Format, Level};
@@ -48,7 +51,19 @@ impl Utility for FileScanner {
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::file("path", "Fichier à analyser")]
+        vec![
+            Field::file("path", "Fichier à analyser").optional(),
+            Field::folder("folder", "…ou un dossier entier à parcourir (remplissez l'un ou l'autre)").default_value(json!("")).optional(),
+            Field::checkbox("recursive", "Dossier : parcourir aussi les sous-dossiers").default_value(json!(true)),
+            Field::number("max_files", "Dossier : nombre maximal de fichiers analysés")
+                .range(1.0, folder::MAX_FILES as f64)
+                .default_value(json!(folder::DEFAULT_FILES)),
+            Field::textarea("rules", "Règles personnalisées, au format YARA simplifié (facultatif)")
+                .placeholder("rule Outil_interdit {\n  strings:\n    $a = \"PsExec\" nocase\n  condition:\n    $a\n}")
+                .optional(),
+            Field::textarea("known_hashes", "Empreintes connues à signaler : SHA-256, SHA-1 ou MD5, une par ligne, nom facultatif ensuite (facultatif)")
+                .optional(),
+        ]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
@@ -56,29 +71,39 @@ impl Utility for FileScanner {
     }
 
     fn run_with_progress(&self, input: &Input, progress: &dyn Fn(ProgressUpdate)) -> Result<Output, UtilityError> {
-        let raw = input.string("path");
-        let text = raw.trim().trim_matches('"');
-        if text.is_empty() {
-            return Err(UtilityError::InvalidInput("Choisissez le fichier à analyser.".into()));
+        let file = input.string("path");
+        let file = file.trim().trim_matches('"');
+        let folder = input.string("folder");
+        let folder = folder.trim().trim_matches('"');
+        if file.is_empty() && folder.is_empty() {
+            return Err(UtilityError::InvalidInput("Choisissez le fichier ou le dossier à analyser.".into()));
         }
+        if !file.is_empty() && !folder.is_empty() {
+            return Err(UtilityError::InvalidInput("Remplissez un seul des deux champs : un fichier ou un dossier.".into()));
+        }
+        let custom = Custom::from_input(input)?;
+        if !folder.is_empty() {
+            let options = folder::Options {
+                recursive: input.bool("recursive"),
+                max_files: (input.number("max_files").unwrap_or(folder::DEFAULT_FILES as f64).round() as usize).clamp(1, folder::MAX_FILES),
+            };
+            return folder::run(Path::new(folder), &options, &custom, progress);
+        }
+        let text = file;
         let path = Path::new(text);
         let meta = std::fs::metadata(path).map_err(|_| UtilityError::InvalidInput("Fichier introuvable : vérifiez le chemin.".into()))?;
         if !meta.is_file() {
-            return Err(UtilityError::InvalidInput("Ce chemin est un dossier : choisissez un fichier.".into()));
+            return Err(UtilityError::InvalidInput("Ce chemin est un dossier : utilisez le champ « dossier entier ».".into()));
         }
         let size = meta.len();
         let name = path.file_name().map_or_else(|| text.to_string(), |n| n.to_string_lossy().into_owned());
 
-        progress(ProgressUpdate::indeterminate("Lecture du fichier…"));
-        let mut head = Vec::new();
-        File::open(path)
-            .and_then(|f| f.take(ANALYZE_LIMIT).read_to_end(&mut head))
-            .map_err(|e| UtilityError::Failed(format!("Impossible de lire le fichier : {e}")))?;
-        let mut analysis = analyze(&name, &head, size);
-        drop(head);
-
-        progress(ProgressUpdate::indeterminate("Calcul des empreintes…"));
-        let hashes = hash_file(path, size, progress)?;
+        progress(ProgressUpdate::indeterminate("Lecture du fichier et calcul des empreintes…"));
+        let inspected = inspect(path, size, ANALYZE_LIMIT, u64::MAX, progress)?;
+        let hashes = inspected.hashes.clone().ok_or_else(|| UtilityError::Failed("Calcul des empreintes impossible.".into()))?;
+        let mut analysis = analyze(&name, &inspected.head, size);
+        analysis.findings.extend(custom.findings(&inspected.head, size, Some(&hashes)));
+        drop(inspected);
 
         if let Some(zone) = read_zone_identifier(path) {
             analysis.findings.extend(parse_zone(&zone));
@@ -91,8 +116,88 @@ impl Utility for FileScanner {
                 analysis.findings.extend(parse_signature(&out));
             }
         }
-        Ok(report(&name, size, &analysis, &hashes))
+        analysis.findings.sort_by_key(|f| f.level);
+        let extra = custom.summary(&analysis.findings);
+        Ok(report(&name, size, &analysis, &hashes, extra))
     }
+}
+
+/// Règles et empreintes fournies par la personne qui lance l'analyse (toutes deux facultatives).
+#[derive(Debug, Default)]
+pub struct Custom {
+    rules: rules::RuleSet,
+    known: rules::KnownHashes,
+}
+
+impl Custom {
+    fn from_input(input: &Input) -> Result<Self, UtilityError> {
+        let rules = rules::parse_rules(&input.string("rules")).map_err(|e| UtilityError::InvalidInput(format!("Règles personnalisées : {e}.")))?;
+        let known = rules::parse_known_hashes(&input.string("known_hashes")).map_err(|e| UtilityError::InvalidInput(format!("{e}.")))?;
+        Ok(Custom { rules, known })
+    }
+
+    /// Constats des règles (sur le contenu lu) et des empreintes connues.
+    fn findings(&self, head: &[u8], size: u64, hashes: Option<&Hashes>) -> Vec<Finding> {
+        let mut findings = self.rules.evaluate(head, size);
+        if let Some(hashes) = hashes {
+            findings.extend(self.known.check(hashes));
+        }
+        findings
+    }
+
+    /// Lignes du résumé d'un fichier : combien de règles et d'empreintes, et ce qui a été déclenché.
+    fn summary(&self, findings: &[Finding]) -> Vec<(&'static str, String)> {
+        let mut rows = Vec::new();
+        if !self.rules.is_empty() {
+            let fired = findings.iter().filter(|f| f.title.starts_with("Règle personnalisée")).count();
+            rows.push(("Règles personnalisées", format!("{} règle(s), {fired} déclenchée(s)", self.rules.len())));
+        }
+        if !self.known.is_empty() {
+            let hit = findings.iter().any(|f| f.title.starts_with("Empreinte connue"));
+            rows.push(("Empreintes connues", format!("{} dans la liste, {}", self.known.len(), if hit { "ce fichier y figure" } else { "ce fichier n'y figure pas" })));
+        }
+        rows
+    }
+}
+
+/// Contenu lu d'un fichier : début (pour l'analyse) et empreintes (`None` si le fichier dépasse la limite de calcul).
+pub struct Inspected {
+    pub head: Vec<u8>,
+    pub hashes: Option<Hashes>,
+}
+
+/// Lit le fichier en une seule passe : garde les `head_limit` premiers octets et calcule les empreintes de tout le fichier,
+/// sauf s'il dépasse `hash_limit` (on ne lit alors que le début).
+fn inspect(path: &Path, size: u64, head_limit: u64, hash_limit: u64, progress: &dyn Fn(ProgressUpdate)) -> Result<Inspected, UtilityError> {
+    let mut file = File::open(path).map_err(|e| UtilityError::Failed(format!("Impossible d'ouvrir le fichier : {e}")))?;
+    let hashing = size <= hash_limit;
+    let (mut s256, mut s1, mut m5) = (Sha256::new(), Sha1::new(), Md5::new());
+    let mut head = Vec::with_capacity(size.min(head_limit) as usize);
+    let mut buf = vec![0u8; 1024 * 1024];
+    let (mut done, mut last) = (0u64, 0u64);
+    loop {
+        if !hashing && done >= head_limit {
+            break;
+        }
+        let n = file.read(&mut buf).map_err(|e| UtilityError::Failed(format!("Lecture interrompue : {e}")))?;
+        if n == 0 {
+            break;
+        }
+        if hashing {
+            s256.update(&buf[..n]);
+            s1.update(&buf[..n]);
+            m5.update(&buf[..n]);
+        }
+        let room = head_limit.saturating_sub(head.len() as u64) as usize;
+        head.extend_from_slice(&buf[..n.min(room)]);
+        done += n as u64;
+        if size > 0 && done - last > 16 * 1024 * 1024 {
+            last = done;
+            progress(ProgressUpdate::new(done as f64 / size as f64, format!("{} lus sur {}", format_size(done), format_size(size))));
+        }
+    }
+    let hashes = hashing.then(|| Hashes { sha256: hex(&s256.finalize()), sha1: hex(&s1.finalize()), md5: hex(&m5.finalize()) });
+    Ok(Inspected { head, hashes })
 }
 
 #[derive(Debug, Clone)]
@@ -177,29 +282,6 @@ pub struct Hashes {
     pub sha256: String,
     pub sha1: String,
     pub md5: String,
-}
-
-/// Calcule SHA-256, SHA-1 et MD5 en une seule lecture du fichier, avec la progression.
-fn hash_file(path: &Path, size: u64, progress: &dyn Fn(ProgressUpdate)) -> Result<Hashes, UtilityError> {
-    let mut file = File::open(path).map_err(|e| UtilityError::Failed(format!("Impossible d'ouvrir le fichier : {e}")))?;
-    let (mut s256, mut s1, mut m5) = (Sha256::new(), Sha1::new(), Md5::new());
-    let mut buf = vec![0u8; 1024 * 1024];
-    let (mut done, mut last) = (0u64, 0u64);
-    loop {
-        let n = file.read(&mut buf).map_err(|e| UtilityError::Failed(format!("Lecture interrompue : {e}")))?;
-        if n == 0 {
-            break;
-        }
-        s256.update(&buf[..n]);
-        s1.update(&buf[..n]);
-        m5.update(&buf[..n]);
-        done += n as u64;
-        if size > 0 && done - last > 16 * 1024 * 1024 {
-            last = done;
-            progress(ProgressUpdate::new(done as f64 / size as f64, format!("{} lus sur {}", format_size(done), format_size(size))));
-        }
-    }
-    Ok(Hashes { sha256: hex(&s256.finalize()), sha1: hex(&s1.finalize()), md5: hex(&m5.finalize()) })
 }
 
 /// Contenu du flux NTFS `Zone.Identifier` (Windows seulement) : où le fichier a été téléchargé.
@@ -291,27 +373,60 @@ pub fn parse_signature(text: &str) -> Vec<Finding> {
     }
 }
 
-/// Note de risque : somme des poids, jamais « sûr ».
-pub fn risk(findings: &[Finding]) -> (u32, &'static str) {
+/// Verdict d'un fichier, du plus grave au plus rassurant (jamais « sûr »).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Verdict {
+    VerySuspicious,
+    Suspicious,
+    Check,
+    Clean,
+}
+
+impl Verdict {
+    /// Libellé court, pour un tableau.
+    pub fn label(self) -> &'static str {
+        match self {
+            Verdict::VerySuspicious => "Très suspect",
+            Verdict::Suspicious => "Suspect",
+            Verdict::Check => "À vérifier",
+            Verdict::Clean => "Aucun signe inquiétant",
+        }
+    }
+}
+
+/// Note de risque (somme des poids) et verdict : un constat critique suffit à tout rendre très suspect.
+pub fn classify(findings: &[Finding]) -> (u32, Verdict) {
     let score: u32 = findings.iter().map(|f| f.level.weight()).sum();
     let worst = findings.iter().map(|f| f.level).min();
     let verdict = if worst == Some(Level::Critical) {
-        "TRÈS SUSPECT : ne l'ouvrez pas et ne le lancez pas"
+        Verdict::VerySuspicious
     } else if score >= 20 {
-        "SUSPECT : plusieurs signes inquiétants, ne l'ouvrez pas sans être sûr de sa source"
+        Verdict::Suspicious
     } else if score >= 6 {
-        "À VÉRIFIER : quelques points d'attention, contrôlez la source avant de l'ouvrir"
+        Verdict::Check
     } else {
-        "Aucun signe inquiétant détecté dans le contenu"
+        Verdict::Clean
     };
     (score, verdict)
 }
 
+/// Note de risque : somme des poids, jamais « sûr ».
+pub fn risk(findings: &[Finding]) -> (u32, &'static str) {
+    let (score, verdict) = classify(findings);
+    let text = match verdict {
+        Verdict::VerySuspicious => "TRÈS SUSPECT : ne l'ouvrez pas et ne le lancez pas",
+        Verdict::Suspicious => "SUSPECT : plusieurs signes inquiétants, ne l'ouvrez pas sans être sûr de sa source",
+        Verdict::Check => "À VÉRIFIER : quelques points d'attention, contrôlez la source avant de l'ouvrir",
+        Verdict::Clean => "Aucun signe inquiétant détecté dans le contenu",
+    };
+    (score, text)
+}
+
 /// Présente le rapport d'analyse : verdict et score de risque, taille, entropie, empreintes, constats détaillés et rappel des limites d'une analyse statique.
-fn report(name: &str, size: u64, a: &Analysis, h: &Hashes) -> Output {
+fn report(name: &str, size: u64, a: &Analysis, h: &Hashes, extra: Vec<(&'static str, String)>) -> Output {
     let (score, verdict) = risk(&a.findings);
     let problems = a.findings.iter().filter(|f| f.level != Level::Info).count();
-    let rows = vec![
+    let mut rows = vec![
         ("Fichier", name.to_string()),
         ("Verdict", verdict.to_string()),
         ("Note de risque", format!("{score} ({problems} point(s) à examiner)")),
@@ -322,6 +437,7 @@ fn report(name: &str, size: u64, a: &Analysis, h: &Hashes) -> Output {
         ("SHA-1", h.sha1.clone()),
         ("MD5", h.md5.clone()),
     ];
+    rows.extend(extra);
     let mut grid = Grid::new(&["Gravité", "Contrôle", "Constat", "Que faire"]);
     for f in &a.findings {
         grid.push(vec![f.level.label().to_string(), f.title.clone(), f.detail.clone(), f.advice.clone()]);

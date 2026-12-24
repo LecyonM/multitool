@@ -19,7 +19,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A11 | ARP/DHCP : appareil inconnu, doublon d'IP, deux serveurs DHCP | fait (v0.36.0) : appareil inconnu, passerelle à MAC partagée ; deux serveurs DHCP déjà couverts ; doublon d'IP non faisable sans sondage ARP actif |
 | A12 | Machine/Audit : S.M.A.R.T., mises à jour en attente, audit en PDF, comparaison avec le précédent | fait (v0.50.0) : S.M.A.R.T. et mises à jour en attente dans la fiche de la machine (deux cases) ; l'audit s'exporte déjà en PDF et se compare au relevé précédent grâce aux boutons communs |
 | A13 | Disque : treemap, images similaires, nettoyage planifié | à faire |
-| A14 | Scanner de fichiers : réputation du hash, règles YARA, dossier entier | à faire |
+| A14 | Scanner de fichiers : réputation du hash, règles YARA, dossier entier | partiel (v0.56.0) : dossier entier, règles YARA simplifiées et liste d'empreintes connues (version locale de la réputation) faits ; reste l'interrogation d'un service de réputation (externe) |
 | A15 | Désinstalleur/Démarrage : impact au boot, point de restauration, programmes rarement utilisés | à faire |
 | A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | fait : mots de passe, force/entropie et JWT RS/PS/ES/EdDSA faits (v0.39.0), QR code fait (v0.40.0, outil « Générateur de QR codes »), fuseaux horaires faits (v0.41.0) |
 | A17 | Traducteur/Vidéos : traduction par lot, mémoire de traduction, file d'attente avec reprise | à faire |

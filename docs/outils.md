@@ -424,6 +424,27 @@ Verdicts : *Très suspect* (au moins un constat critique), *Suspect* (note ≥ 2
   Authenticode (valide, absente, **modifiée après signature** = critique), vérifiées par PowerShell avec le chemin transmis par variable d'environnement.
 - **EICAR** : la chaîne de test antivirus est reconnue (critique, avec la précision qu'elle est inoffensive).
 
+**Dossier entier** (`folder.rs`) : le champ « …ou un dossier entier » (à la place du fichier) analyse tous les fichiers du dossier (avec ou sans sous-dossiers, 500 fichiers par défaut, 5000 au plus ; liens et jonctions jamais suivis). Chaque fichier reçoit la même analyse qu'en mode fichier (16 premiers Mo lus ; empreintes de tout le fichier jusqu'à 512 Mo). Le résultat compte les fichiers par verdict et dresse un tableau classé du plus grave au moins grave (verdict, note, chemin relatif, type, taille, constat principal, SHA-256). La signature numérique et la marque « téléchargé depuis Internet » ne sont lues qu'en mode fichier.
+
+**Règles personnalisées** (`rules.rs`, champ facultatif, valable en mode fichier comme en mode dossier) : un sous-ensemble de YARA écrit à la main. Exemple :
+
+```
+rule Outil_interne {
+  meta:
+    severity = "medium"            // critical, high (défaut), medium, low, info (ou critique, élevée, moyenne, faible)
+    description = "Outil d'administration à ne pas laisser traîner"
+  strings:
+    $a = "PsExec" nocase           // modificateurs : nocase, wide, ascii
+    $b = { 4D 5A ?? 00 }           // octets, « ?? » = joker
+    $c = /https?:\/\/[a-z0-9.]+\.onion/i   // expression régulière sur les octets (options i, s)
+  condition:
+    $a and ($b or $c) and filesize < 5MB
+}
+```
+Conditions : `and` / `or` / `not`, parenthèses, `$a`, `#a > 2` (nombre d'occurrences), `any|all|2 of them`, `any of ($a*)`, `filesize` (suffixes KB, MB), `uint8/16/32(position)` et `uint16be/32be` (par exemple `uint16(0) == 0x5A4D` pour un en-tête « MZ »). Les mots-clés français (`règle`, `chaînes`, `gravité`, `conseil`, `et`, `ou`, `non`) sont aussi acceptés. Une erreur de syntaxe indique la ligne. Non gérés (et refusés clairement) : sauts et alternatives dans les octets, `fullword`, `import`, règles privées ou globales. 50 règles et 64 Ko au plus. Chaque règle déclenchée devient un constat (gravité de la règle, description, chaînes trouvées et leur nombre).
+
+**Empreintes connues** (champ facultatif) : SHA-256, SHA-1 ou MD5, une par ligne, nom facultatif ensuite (le format de `sha256sum` est accepté, `#` commence un commentaire, 10 000 au plus). Un fichier dont l'empreinte figure dans la liste est signalé **critique**. Rien n'est envoyé en ligne : c'est la liste fournie par la personne (bulletin de sécurité, export d'un outil) ; l'interrogation d'un service de réputation reste à faire.
+
 Limites : analyse statique et heuristique ; les contenus chiffrés, compressés ou protégés par mot de passe ne sont pas lisibles ; un logiciel malveillant bien fait peut ne
 rien déclencher ; des faux positifs sont possibles (un texte qui *explique* une injection SQL est signalé, mais seulement à un niveau modéré). Les 64 premiers Mo seuls sont analysés
 (les empreintes couvrent tout le fichier). **Non vérifié ici** : la vérification de signature et la lecture de `Zone.Identifier` sous un vrai Windows (leurs lecteurs de texte sont testés

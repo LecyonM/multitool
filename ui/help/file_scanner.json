@@ -1,9 +1,10 @@
 {
- "intro": "Analyse un fichier téléchargé ou venu d'une clé avant de l'ouvrir : vrai type, double extension, macros, scripts piégés, injections SQL, archives, signature. Rien n'est exécuté ni envoyé.",
+ "intro": "Analyse un fichier, ou un dossier entier, téléchargé ou venu d'une clé avant de l'ouvrir : vrai type, double extension, macros, scripts piégés, injections SQL, archives, signature. Vous pouvez ajouter vos propres règles (format YARA simplifié) et une liste d'empreintes à signaler. Rien n'est exécuté ni envoyé.",
  "steps": [
-  "Choisissez le fichier à analyser avec le bouton « Parcourir ».",
-  "Cliquez sur « Exécuter » : le fichier est examiné sur cette machine.",
-  "Lisez le verdict et le détail des alertes : chaque point explique pourquoi il inquiète."
+  "Choisissez le fichier à analyser avec le bouton « Parcourir », ou, à la place, un dossier entier (un seul des deux champs).",
+  "Facultatif : collez vos règles personnalisées (rule … { strings: … condition: … }) et les empreintes SHA-256, SHA-1 ou MD5 des fichiers à repérer.",
+  "Cliquez sur « Exécuter » : tout est examiné sur cette machine.",
+  "Lisez le verdict (ou le classement des fichiers du dossier) et le détail des alertes : chaque point explique pourquoi il inquiète."
  ],
  "example": {
   "title": "Exemple : un fichier qui se fait passer pour un PDF.",
@@ -15,6 +16,8 @@
  },
  "tips": [
   "Une double extension (facture.pdf.exe) est un classique des programmes déguisés.",
-  "L'analyse ne remplace pas un antivirus : elle repère des signes, pas tous les virus."
+  "L'analyse ne remplace pas un antivirus : elle repère des signes, pas tous les virus.",
+  "En mode dossier, le tableau est classé du plus inquiétant au plus rassurant ; relancez l'analyse sur un seul fichier pour voir le détail de chacun de ses constats.",
+  "Une règle se teste sur un fichier d'essai avant de l'appliquer à tout un dossier ; une erreur de syntaxe indique la ligne en cause."
  ]
 }
