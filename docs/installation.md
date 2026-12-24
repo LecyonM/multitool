@@ -86,7 +86,7 @@ La construction du dépôt (`scripts/build-apt-repo.sh`) est testée en local av
   `/etc/shadow`) affichent « Non vérifié » pour ce point ; le désinstalleur de programmes n'existe pas sous Linux ; le gestionnaire
   de démarrage agit sur `~/.config/autostart`. Pour le traceroute, installer `traceroute` ou `tracepath` (`sudo apt install traceroute`).
   Pour les pages de sites vidéo : `pip install yt-dlp` (voir [Téléchargeur de vidéo](outils.md#téléchargeur-de-vidéo)).
-  Le **détecteur DHCP** écoute le port UDP 68 et le **récepteur syslog** le port 514 : droits administrateur sous Linux et macOS (pour le syslog, le port 5514 n'en demande pas). Le **ping continu** en mode ping ou route utilise les commandes `ping` et `traceroute` du système ; sans elles, la méthode TCP fonctionne toujours.
+  Le **détecteur DHCP** écoute le port UDP 68 et le **récepteur syslog** le port 514 : droits administrateur sous Linux et macOS (pour le syslog, le port 5514 n'en demande pas). Le **ping continu** en mode ping ou route utilise les commandes `ping` et `traceroute` du système ; sans elles, la méthode TCP fonctionne toujours. Les notifications d'alerte du ping continu passent par le système (centre de notifications de Windows et de macOS ; sous Linux, un service de notifications du bureau, ce que fournissent GNOME, KDE et la plupart des environnements) ; sans lui, l'alerte reste affichée dans la fenêtre.
 - **Compiler soi-même** : voir [Compiler et lancer](developpement.md#compiler-et-lancer) ; paquets de développement nécessaires :
   `libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`.
 

@@ -143,6 +143,7 @@ impl Store {
             explain: d.explain,
             sections,
             hex: hex_dump(&data),
+            chart: None,
         })
     }
 

@@ -11,7 +11,9 @@ mod registry;
 mod utility;
 
 pub use elevation::is_elevated;
-pub use live::{LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSection, LiveSession};
+pub use live::{
+    LiveChart, LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSection, LiveSession,
+};
 pub use process::{command_text, hidden_command};
 pub use registry::{Registry, UtilityDescriptor};
 pub use utility::{

@@ -394,6 +394,7 @@ async fn machine_status(
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(AppState {
             registry: Arc::new(multitool_utilities::registry()),
             live: Mutex::new(HashMap::new()),

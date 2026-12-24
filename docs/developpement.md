@@ -69,6 +69,7 @@ multitool/
 │           ├── security_audit/     Audit de sécurité (lecture seule) : windows / linux (bases), windows_deep / linux_deep (avancés), secrets, network, ports, faux système de test
 │           ├── file_scanner/       Vérificateur de fichiers : kinds (vrai type, nom), binary (PE/ELF), content (scripts, SQL, PDF, OLE…), archive (ZIP, Office)
 │           ├── machine_info/       Fiche de la machine : mod.rs (système, mémoire, disques), health.rs (S.M.A.R.T.), updates.rs (mises à jour en attente)
+│           ├── ping_monitor/       Ping continu : mod.rs (mesures, tableau, détail), alerts.rs (seuils, hors ligne, journal), sla.rs (disponibilité mensuelle et fichier)
 │           ├── syslog_receiver/    Récepteur syslog : mod.rs (réception UDP/TCP, filtre, synthèse), alerts.rs (règles d'alerte, journal qui tourne)
 │           ├── ip_geolocation/     Géolocalisation d'une adresse IP : mod.rs (une adresse, carte), batch.rs (mode par lot : extraction des adresses d'un journal, 4 requêtes à la fois)
 │           ├── tls_cert/           Certificat TLS d'un serveur : mod.rs (lecture de la chaîne), probe.rs (sondage des versions et des suites, `ClientHello` écrits à la main)
@@ -147,7 +148,7 @@ multitool/
 | `whois_rdap` | Whois / RDAP | Internet | RDAP via `rdap.org`, réponses JSON résumées en français |
 | `ip_geolocation` | Géolocalisation d'une adresse IP | Internet | `ipwho.is` (HTTPS, JSON), refuse les adresses non publiques, nom de site résolu en local ; mode par lot (extraction des adresses d'un texte, 40 au plus, arrêt si le service limite le débit) ; adresse du service remplaçable par `MULTITOOL_GEO_URL` pour les essais |
 | `dhcp_check` | Détecteur de serveurs DHCP | Réseau | DISCOVER en diffusion (port 68), jamais de REQUEST |
-| `ping_monitor` | Ping continu et route (MTR) | Réseau | En direct, tableau remplacé en bloc ; TCP, `ping` ou traceroute + ping |
+| `ping_monitor` | Ping continu et route (MTR) | Réseau | En direct, tableau remplacé en bloc ; TCP, `ping` ou traceroute + ping ; alertes, courbe de latence, SLA mensuel |
 | `syslog_receiver` | Récepteur syslog | Réseau | En direct, UDP + TCP, RFC 3164 / 5424 |
 | `packet_capture` | Capture de paquets en direct | Réseau | Écoute une interface comme Wireshark, traduit chaque paquet en français, filtre, synthèse, export .pcap / .csv (voir ci-dessous) |
 | `security_audit` | Audit de sécurité | Sécurité | Contrôle pare-feu, antivirus, chiffrement, persistance, durcissement, comptes et secrets, exposition réseau… et explique comment corriger (lecture seule) |

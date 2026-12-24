@@ -22,6 +22,9 @@ pub struct LivePoll {
     /// `true` : `rows` contient le tableau complet, qui remplace l'affichage (tableaux qui changent
     /// sur place, comme des statistiques par machine). `false` : seulement les lignes nouvelles.
     pub snapshot: bool,
+    /// Alertes survenues depuis le curseur donné (l'interface les annonce et, fenêtre au second plan, les
+    /// signale au système). Vide pour les sessions sans alertes.
+    pub alerts: Vec<String>,
 }
 
 /// Un format d'export proposé par la session.
@@ -80,7 +83,7 @@ impl Default for LiveFeatures {
 }
 
 /// Détail d'une ligne : explication en clair, couches décodées, contenu brut.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct LiveDetail {
     /// Titre court de la ligne ouverte (ex. résumé du paquet).
     pub title: String,
@@ -90,6 +93,23 @@ pub struct LiveDetail {
     pub sections: Vec<LiveSection>,
     /// Vue hexadécimale prête à afficher (une ligne de texte par 16 octets).
     pub hex: String,
+    /// Courbe à dessiner au-dessus des sections (ex. latence d'une cible), si la session en propose une.
+    pub chart: Option<LiveChart>,
+}
+
+/// Courbe d'une grandeur mesurée dans le temps : une valeur par mesure, `None` pour une mesure perdue.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct LiveChart {
+    /// Titre au-dessus de la courbe.
+    pub title: String,
+    /// Unité des valeurs, affichée sur l'axe (ex. `ms`).
+    pub unit: String,
+    /// Valeurs de la plus ancienne à la plus récente.
+    pub points: Vec<Option<f64>>,
+    /// Ligne horizontale de référence (ex. seuil d'alerte), si elle existe.
+    pub threshold: Option<f64>,
+    /// Phrase qui résume la courbe pour les lecteurs d'écran (le dessin n'est pas lu).
+    pub summary: String,
 }
 
 /// Un bloc du détail d'une ligne (ex. une couche de protocole) : un titre et des paires nom/valeur.

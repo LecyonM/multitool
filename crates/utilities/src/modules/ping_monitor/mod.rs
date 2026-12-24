@@ -3,9 +3,14 @@
 //! Trois méthodes : connexion TCP (aucun droit nécessaire), ping système (ICMP, la commande `ping` de la machine)
 //! et route (découverte avec `tracert` / `traceroute`, puis ping de chaque saut).
 //! Utilise le mode « tableau remplacé en bloc » de l'afficheur en direct.
+//! Alertes (seuils, hors ligne) : `alerts.rs`. Disponibilité mensuelle (SLA) : `sla.rs`.
+
+mod alerts;
+mod sla;
 
 use std::collections::VecDeque;
 use std::fs;
+use std::path::PathBuf;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,9 +18,11 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use multitool_core::{Field, Input, LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSession, Output, Utility, UtilityError, UtilityInfo};
+use multitool_core::{Field, Grid, Input, LiveChart, LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSection, LiveSession, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
+use self::alerts::{AlertLog, Thresholds};
+use self::sla::Sla;
 use super::network_diagnostics::traceroute;
 
 pub fn register(registry: &mut multitool_core::Registry) {
@@ -25,7 +32,10 @@ pub fn register(registry: &mut multitool_core::Registry) {
 pub struct PingMonitor;
 
 const MAX_TARGETS: usize = 12;
-const HISTORY: usize = 30;
+/// Barres de l'historique affiché dans le tableau.
+const SPARK: usize = 30;
+/// Mesures gardées par cible pour la courbe du détail (10 minutes à une mesure par seconde).
+const TRACE: usize = 600;
 const PROBE_TIMEOUT: Duration = Duration::from_millis(1500);
 
 impl Utility for PingMonitor {
@@ -55,6 +65,9 @@ impl Utility for PingMonitor {
                 .placeholder("192.168.1.1\nwww.exemple.com"),
             Field::number("port", "Port TCP (méthode TCP)").default_value(json!(443)).range(1.0, 65535.0).optional(),
             Field::number("interval", "Intervalle entre deux mesures (secondes)").default_value(json!(1)).range(0.2, 10.0),
+            Field::number("alert_latency", "Alerte si la latence dépasse (ms, trois mesures de suite ; vide = pas d'alerte)").range(1.0, 10000.0).placeholder("150").optional(),
+            Field::number("alert_loss", "Alerte si la perte dépasse (%, sur les 20 dernières mesures ; vide = pas d'alerte)").range(1.0, 100.0).placeholder("10").optional(),
+            Field::folder("sla_folder", "Dossier du SLA mensuel (fichier ping_sla.json repris à chaque session ; vide = en mémoire seulement)").default_value(json!("")).optional(),
         ]
     }
 
@@ -74,7 +87,11 @@ impl Utility for PingMonitor {
         }
         let port = input.number("port").map(|p| p as u16).unwrap_or(443);
         let interval = Duration::from_millis((input.number("interval").unwrap_or(1.0).clamp(0.2, 10.0) * 1000.0) as u64);
-        Monitor::start(method, targets, port, interval).map(|m| m as Arc<dyn LiveSession>).map_err(UtilityError::Failed)
+        let thresholds = Thresholds { latency_ms: input.number("alert_latency").filter(|v| *v > 0.0), loss_percent: input.number("alert_loss").filter(|v| *v > 0.0) };
+        let folder = input.string("sla_folder");
+        let sla_dir = (!folder.trim().is_empty()).then(|| PathBuf::from(folder.trim()));
+        let sla = Sla::open(sla_dir.as_deref()).map_err(UtilityError::InvalidInput)?;
+        Monitor::start_with(method, targets, port, interval, Options { thresholds, sla }).map(|m| m as Arc<dyn LiveSession>).map_err(UtilityError::Failed)
     }
 }
 
@@ -174,12 +191,23 @@ pub struct Entry {
     /// Pertes consécutives en cours et nombre de pannes (3 pertes d'affilée ou plus) déjà vues.
     lost_in_a_row: u64,
     outages: u64,
-    history: VecDeque<Option<f64>>,
+    /// Dernières mesures (`None` = perdue), la plus récente en dernier : historique en barres et courbe du détail.
+    trace: VecDeque<Option<f64>>,
+    /// Nom sous lequel la cible est comptée dans le SLA (son libellé, sauf pour les sauts d'une route).
+    key: String,
+    /// Épisodes d'alerte en cours.
+    flags: alerts::Flags,
 }
 
 impl Entry {
     pub fn new(label: &str, address: &str) -> Self {
-        Entry { label: label.into(), address: address.into(), min: f64::MAX, ..Entry::default() }
+        Entry { label: label.into(), address: address.into(), min: f64::MAX, key: label.into(), ..Entry::default() }
+    }
+
+    /// Même cible, comptée dans le SLA sous un autre nom (les sauts d'une route : numéro et adresse).
+    fn keyed(mut self, key: String) -> Self {
+        self.key = key;
+        self
     }
 
     /// Enregistre une mesure (`None` = perdue) : compteurs, minimum, maximum, gigue (écart avec la mesure précédente), pertes d'affilée, pannes et historique.
@@ -205,10 +233,10 @@ impl Entry {
             }
             self.prev = Some(v);
         }
-        if self.history.len() == HISTORY {
-            self.history.pop_front();
+        if self.trace.len() == TRACE {
+            self.trace.pop_front();
         }
-        self.history.push_back(sample);
+        self.trace.push_back(sample);
     }
 
     /// « En ligne », « Instable » (pertes ≥ 5 % ou gigue forte) ou « Hors ligne » (3 pertes d'affilée ou plus en ce moment).
@@ -242,9 +270,9 @@ impl Entry {
     /// Barres proportionnelles à la latence ; « ✕ » pour une mesure perdue.
     pub fn sparkline(&self) -> String {
         const BARS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
-        let top = self.history.iter().flatten().copied().fold(0.0, f64::max).max(1.0);
-        self.history
-            .iter()
+        let recent = || self.trace.iter().skip(self.trace.len().saturating_sub(SPARK));
+        let top = recent().flatten().copied().fold(0.0, f64::max).max(1.0);
+        recent()
             .map(|s| match s {
                 None => '✕',
                 Some(v) => BARS[(((v / top) * 7.0).round() as usize).min(7)],
@@ -282,17 +310,35 @@ pub struct Monitor {
     status: Arc<Mutex<String>>,
     workers: Arc<Mutex<Vec<JoinHandle<()>>>>,
     interval: Duration,
+    thresholds: Thresholds,
+    alerts: Arc<Mutex<AlertLog>>,
+    sla: Arc<Mutex<Sla>>,
+}
+
+/// Réglages facultatifs d'une surveillance : seuils d'alerte et suivi du SLA mensuel.
+pub struct Options {
+    thresholds: Thresholds,
+    sla: Sla,
 }
 
 impl Monitor {
     /// Démarre la surveillance : une tâche par cible, selon la méthode (TCP, ICMP ou chaque saut d'un chemin découvert). Erreur si la méthode est inutilisable.
+    #[cfg(test)]
     pub fn start(method: Method, targets: Vec<String>, port: u16, interval: Duration) -> Result<Arc<Self>, String> {
+        Self::start_with(method, targets, port, interval, Options { thresholds: Thresholds::default(), sla: Sla::open(None)? })
+    }
+
+    /// Comme [`Monitor::start`], avec des seuils d'alerte et un suivi du SLA mensuel.
+    pub fn start_with(method: Method, targets: Vec<String>, port: u16, interval: Duration, options: Options) -> Result<Arc<Self>, String> {
         let monitor = Arc::new(Monitor {
             entries: Arc::new(Mutex::new(Vec::new())),
             running: Arc::new(AtomicBool::new(true)),
             status: Arc::new(Mutex::new(String::new())),
             workers: Arc::new(Mutex::new(Vec::new())),
             interval,
+            thresholds: options.thresholds,
+            alerts: Arc::new(Mutex::new(AlertLog::default())),
+            sla: Arc::new(Mutex::new(options.sla)),
         });
         match method {
             Method::Tcp => {
@@ -328,7 +374,7 @@ impl Monitor {
                         match address {
                             Some(a) => {
                                 let host = a.clone();
-                                m.add_target(Entry::new(&format!("Saut {number}"), &a), Arc::new(move || icmp_probe(&host)));
+                                m.add_target(Entry::new(&format!("Saut {number}"), &a).keyed(format!("Saut {number} · {a}")), Arc::new(move || icmp_probe(&host)));
                             }
                             None => m.add_target(Entry::new(&format!("Saut {number}"), "pas de réponse"), Arc::new(|| None)),
                         }
@@ -349,12 +395,24 @@ impl Monitor {
             e.len() - 1
         };
         let (entries, running, interval) = (Arc::clone(&self.entries), Arc::clone(&self.running), self.interval);
+        let (alerts, sla, thresholds) = (Arc::clone(&self.alerts), Arc::clone(&self.sla), self.thresholds);
         let handle = thread::spawn(move || {
             while running.load(Ordering::Relaxed) {
                 let began = Instant::now();
                 let sample = probe();
-                if let Some(e) = entries.lock().unwrap().get_mut(index) {
+                let recorded = entries.lock().unwrap().get_mut(index).map(|e| {
                     e.record(sample);
+                    (e.key.clone(), alerts::evaluate(e, &thresholds))
+                });
+                if let Some((key, news)) = recorded {
+                    sla.lock().unwrap().record(&key, &sla::current_month(), sample);
+                    if !news.is_empty() {
+                        let time = local_time();
+                        let mut log = alerts.lock().unwrap();
+                        for text in &news {
+                            log.push(&time, text);
+                        }
+                    }
                 }
                 while began.elapsed() < interval && running.load(Ordering::Relaxed) {
                     thread::sleep(Duration::from_millis(25));
@@ -413,11 +471,11 @@ impl LiveSession for Monitor {
     fn features(&self) -> LiveFeatures {
         LiveFeatures {
             filter_hint: None,
-            exports: vec![LiveExport::new("csv", "Exporter .csv", "csv")],
-            summary: false,
+            exports: vec![LiveExport::new("csv", "Exporter .csv", "csv"), LiveExport::new("sla", "Exporter le SLA mensuel .csv", "csv")],
+            summary: true,
             clear: true,
             follow: false,
-            detail: false,
+            detail: true,
             empty: "Démarrage des mesures…".into(),
         }
     }
@@ -427,9 +485,9 @@ impl LiveSession for Monitor {
         std::iter::once("N°").chain(COLUMNS).map(str::to_string).collect()
     }
 
-    fn poll(&self, _cursor: u64, _filter: &str) -> Result<LivePoll, String> {
+    fn poll(&self, cursor: u64, _filter: &str) -> Result<LivePoll, String> {
         let entries = self.snapshot();
-        let rows: Vec<Vec<String>> = entries.iter().enumerate().map(|(i, e)| e.row(i)).collect();
+        let rows: Vec<Vec<String>> = entries.iter().enumerate().map(|(i, e)| e.row(i + 1)).collect();
         let lossy = entries.iter().filter(|e| e.sent >= 3 && e.loss() >= 5.0).count();
         let offline = entries.iter().filter(|e| e.state() == "Hors ligne").count();
         let mut status = self.status.lock().unwrap().clone();
@@ -442,37 +500,71 @@ impl LiveSession for Monitor {
             if lossy > 0 {
                 status.push_str(&format!(" · {lossy} avec perte de paquets"));
             }
+            let active: usize = entries.iter().map(|e| e.flags.active()).sum();
+            if active > 0 {
+                status.push_str(&format!(" · ⚠ {active} alerte(s) en cours"));
+            }
+            if let Some(error) = lock(&self.sla).error() {
+                status.push_str(&format!(" · {error}"));
+            }
         }
+        // Le curseur numérote les alertes (le tableau, lui, est remplacé en entier à chaque fois).
+        let (alerts, cursor) = lock(&self.alerts).since(cursor);
         let total = rows.len() as u64;
-        Ok(LivePoll { rows, cursor: total, running: self.running.load(Ordering::Relaxed), status, total, snapshot: true })
+        Ok(LivePoll { rows, cursor, running: self.running.load(Ordering::Relaxed), status, total, snapshot: true, alerts })
     }
 
-    fn detail(&self, _id: u64) -> Option<LiveDetail> {
-        None
+    fn detail(&self, id: u64) -> Option<LiveDetail> {
+        let entry = self.snapshot().into_iter().nth((id as usize).checked_sub(1)?)?; // les lignes sont numérotées à partir de 1
+        let months = lock(&self.sla).months_of(&entry.key);
+        Some(self.describe(&entry, &months))
     }
 
     fn summary(&self, _filter: &str) -> Output {
-        Output::text("Pas de synthèse pour cet outil : le tableau est déjà un récapitulatif.")
+        let (sla_rows, file, error) = {
+            let sla = lock(&self.sla);
+            (sla.rows(), sla.file().map(|f| f.display().to_string()), sla.error().map(str::to_string))
+        };
+        let log = lock(&self.alerts).lines();
+        let mut rows = vec![("Alertes déclenchées".to_string(), log.len().to_string())];
+        rows.push(("Seuil de latence".into(), self.thresholds.latency_ms.map(|v| format!("{v:.0} ms (trois mesures de suite)")).unwrap_or_else(|| "aucun".into())));
+        rows.push(("Seuil de perte".into(), self.thresholds.loss_percent.map(|v| format!("{v:.0} % (20 dernières mesures)")).unwrap_or_else(|| "aucun".into())));
+        rows.push(("Suivi du SLA".into(), file.map(|f| format!("enregistré dans {f}")).unwrap_or_else(|| "en mémoire : perdu à la fermeture (choisissez un dossier pour le garder)".into())));
+        if let Some(error) = error {
+            rows.push(("Problème d'enregistrement".into(), error));
+        }
+        let mut grid = Grid::new(&sla::Sla::COLUMNS);
+        for row in sla_rows {
+            grid.push(row);
+        }
+        let text = if log.is_empty() { "Aucune alerte depuis le début de la surveillance.".to_string() } else { format!("Alertes (heure locale, la plus ancienne en premier) :\n{}", log.join("\n")) };
+        Output::table(rows).with_grid(grid).with_text(text)
     }
 
     fn export(&self, format: &str, _filter: &str, path: &str) -> Result<String, String> {
-        if format != "csv" {
-            return Err(format!("Format inconnu : {format}"));
-        }
-        let mut text = COLUMNS.iter().map(|c| csv_field(c)).collect::<Vec<_>>().join(",") + "\n";
-        for (i, e) in self.snapshot().iter().enumerate() {
-            text.push_str(&e.row(i)[1..].iter().map(|c| csv_field(c)).collect::<Vec<_>>().join(","));
-            text.push('\n');
-        }
+        let text = match format {
+            "csv" => {
+                let mut text = COLUMNS.iter().map(|c| csv_field(c)).collect::<Vec<_>>().join(",") + "\n";
+                for (i, e) in self.snapshot().iter().enumerate() {
+                    text.push_str(&e.row(i)[1..].iter().map(|c| csv_field(c)).collect::<Vec<_>>().join(","));
+                    text.push('\n');
+                }
+                text
+            }
+            "sla" => lock(&self.sla).csv(),
+            other => return Err(format!("Format inconnu : {other}")),
+        };
         fs::write(path, text).map_err(|e| format!("Écriture impossible : {e}"))?;
         Ok(path.to_string())
     }
 
+    /// Remet à zéro le tableau, les courbes et les alertes ; le SLA mensuel n'est pas touché (supprimez son fichier pour le remettre à zéro).
     fn clear(&self) {
         for e in self.entries.lock().unwrap().iter_mut() {
-            let (label, address) = (e.label.clone(), e.address.clone());
-            *e = Entry::new(&label, &address);
+            let (label, address, key) = (e.label.clone(), e.address.clone(), e.key.clone());
+            *e = Entry::new(&label, &address).keyed(key);
         }
+        lock(&self.alerts).clear();
     }
 
     fn stop(&self) {
@@ -481,13 +573,71 @@ impl LiveSession for Monitor {
         for h in handles {
             let _ = h.join();
         }
+        lock(&self.sla).save();
     }
 }
 
 impl Drop for Monitor {
     fn drop(&mut self) {
         self.running.store(false, Ordering::Relaxed);
+        lock(&self.sla).save();
     }
+}
+
+impl Monitor {
+    /// Détail d'une cible : état, statistiques, disponibilité par mois et courbe de latence.
+    fn describe(&self, e: &Entry, months: &[(String, sla::Counters)]) -> LiveDetail {
+        let ms = |v: Option<f64>| v.map(|v| format!("{v:.1} ms")).unwrap_or_else(|| "—".into());
+        let mut sections = vec![LiveSection {
+            title: "Mesures de la session".into(),
+            rows: vec![
+                ("État".into(), e.state().to_string()),
+                ("Envoyées / reçues".into(), format!("{} / {}", e.sent, e.received)),
+                ("Perte".into(), format!("{:.1} %", e.loss())),
+                ("Dernière".into(), ms(e.last)),
+                ("Moyenne".into(), ms(e.mean())),
+                ("Minimum / maximum".into(), if e.received > 0 { format!("{:.1} / {:.1} ms", e.min, e.max) } else { "—".into() }),
+                ("Gigue".into(), ms(e.jitter())),
+                ("Pannes (3 pertes de suite ou plus)".into(), e.outages.to_string()),
+            ],
+        }];
+        if !months.is_empty() {
+            sections.push(LiveSection {
+                title: "Disponibilité par mois (UTC, toutes sessions du dossier choisi)".into(),
+                rows: months.iter().map(|(month, c)| (month.clone(), format!("{:.3} % · {} mesures · {} panne(s)", c.availability(), c.sent, c.outages))).collect(),
+            });
+        }
+        let known: Vec<f64> = e.trace.iter().flatten().copied().collect();
+        let lost = e.trace.len() - known.len();
+        let summary = if known.is_empty() {
+            format!("Courbe de latence de {} : aucune réponse sur les {} dernières mesures.", e.label, e.trace.len())
+        } else {
+            let (low, high) = known.iter().fold((f64::MAX, 0.0_f64), |(lo, hi), v| (lo.min(*v), hi.max(*v)));
+            format!("Courbe de latence de {} sur les {} dernières mesures : de {low:.0} à {high:.0} ms, {lost} perdue(s).", e.label, e.trace.len())
+        };
+        LiveDetail {
+            title: format!("{} ({})", e.label, e.address),
+            explain: match e.state() {
+                "Hors ligne" => format!("{} ne répond plus depuis au moins {OUTAGE_AFTER} mesures.", e.label),
+                "Instable" => format!("{} répond, mais avec des pertes ou une latence irrégulière.", e.label),
+                "…" => "Aucune mesure pour l'instant.".to_string(),
+                _ => format!("{} répond normalement.", e.label),
+            },
+            sections,
+            hex: String::new(),
+            chart: Some(LiveChart { title: format!("Latence des {} dernières mesures", e.trace.len()), unit: "ms".into(), points: e.trace.iter().copied().collect(), threshold: self.thresholds.latency_ms, summary }),
+        }
+    }
+}
+
+/// Verrou d'un `Mutex` même si un autre fil a paniqué en le tenant (les compteurs restent lisibles).
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Heure locale `HH:MM:SS`, pour le journal des alertes.
+fn local_time() -> String {
+    jiff::Timestamp::now().to_zoned(jiff::tz::TimeZone::system()).strftime("%H:%M:%S").to_string()
 }
 
 #[cfg(test)]
@@ -557,7 +707,7 @@ mod tests {
         for i in 0..100 {
             e.record(Some(i as f64));
         }
-        assert_eq!(e.sparkline().chars().count(), HISTORY);
+        assert_eq!(e.sparkline().chars().count(), SPARK);
         assert_eq!(e.sent, 100);
     }
 
@@ -652,6 +802,146 @@ mod tests {
         let monitor = Monitor::start(Method::Tcp, vec!["127.0.0.1:9".into()], 443, Duration::from_millis(200)).unwrap();
         let poll = monitor.poll(0, "").unwrap();
         assert_eq!(monitor.columns().len(), poll.rows[0].len(), "titres et cellules alignés");
+    }
+
+    /// Surveillance dont la cible rend, mesure après mesure, les valeurs du scénario (puis 5 ms indéfiniment).
+    fn scripted(script: Vec<Option<f64>>, options: Options) -> Arc<Monitor> {
+        let monitor = Monitor::start_with(Method::Tcp, Vec::new(), 443, Duration::from_millis(5), options).unwrap();
+        let next = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        monitor.add_target(Entry::new("cible", "10.0.0.1"), Arc::new(move || script.get(next.fetch_add(1, Ordering::Relaxed)).copied().unwrap_or(Some(5.0))));
+        monitor
+    }
+
+    fn options(latency: Option<f64>, loss: Option<f64>, dir: Option<&std::path::Path>) -> Options {
+        Options { thresholds: Thresholds { latency_ms: latency, loss_percent: loss }, sla: Sla::open(dir).unwrap() }
+    }
+
+    fn wait_alerts(monitor: &Monitor, count: usize) {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(10) {
+            if lock(&monitor.alerts).len() >= count {
+                return;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        panic!("alertes trop lentes : {:?}", lock(&monitor.alerts).lines());
+    }
+
+    #[test]
+    fn alerts_reach_the_poll_once_and_the_status_counts_the_active_ones() {
+        let mut script = vec![Some(10.0), Some(10.0), None, None, None, Some(10.0)];
+        script.extend([Some(500.0); 3]);
+        let monitor = scripted(script, options(Some(100.0), None, None));
+        wait_alerts(&monitor, 3);
+        let first = monitor.poll(0, "").unwrap();
+        assert_eq!(first.alerts.len(), 3, "{:?}", first.alerts);
+        assert!(first.alerts[0].starts_with("⚠ cible est hors ligne"), "{:?}", first.alerts);
+        assert_eq!(first.alerts[1], "✔ cible répond de nouveau.");
+        assert!(first.alerts[2].starts_with("⚠ cible : latence au-dessus de 100 ms depuis 3 mesures"), "{:?}", first.alerts);
+        assert!(first.cursor >= 3);
+        assert!(first.snapshot && first.rows.len() == 1);
+        assert!(monitor.poll(first.cursor, "").unwrap().alerts.is_empty(), "chaque alerte n'est remise qu'une fois");
+        // La cible revient ensuite à 5 ms : l'alerte de latence se termine d'elle-même.
+        wait_alerts(&monitor, 4);
+        let later = monitor.poll(first.cursor, "").unwrap();
+        assert_eq!(later.alerts, vec!["✔ cible : latence revenue sous 100 ms."]);
+        assert!(!later.status.contains("alerte(s) en cours"), "{}", later.status);
+        monitor.stop();
+    }
+
+    #[test]
+    fn the_status_shows_alerts_that_are_still_active() {
+        // La cible reste muette (400 mesures de 5 ms, soit 2 s) : l'alerte est encore en cours quand on lit l'état.
+        let mut script = vec![Some(10.0)];
+        script.extend(vec![None; 400]);
+        let monitor = scripted(script, options(None, None, None));
+        wait_alerts(&monitor, 1);
+        let poll = monitor.poll(0, "").unwrap();
+        assert!(poll.status.contains("1 hors ligne") && poll.status.contains("⚠ 1 alerte(s) en cours"), "{}", poll.status);
+        monitor.stop();
+    }
+
+    #[test]
+    fn detail_shows_the_chart_the_statistics_and_the_monthly_availability() {
+        let monitor = scripted(vec![Some(10.0), Some(20.0), None, Some(40.0)], options(Some(150.0), None, None));
+        wait_for(&monitor, 6);
+        monitor.stop();
+        let detail = monitor.detail(1).expect("détail de la première cible");
+        assert_eq!(detail.title, "cible (10.0.0.1)");
+        assert!(detail.hex.is_empty());
+        let chart = detail.chart.expect("courbe");
+        assert_eq!(chart.unit, "ms");
+        assert_eq!(chart.threshold, Some(150.0));
+        assert_eq!(&chart.points[..4], &[Some(10.0), Some(20.0), None, Some(40.0)]);
+        assert!(chart.summary.contains("de 5 à 40 ms") && chart.summary.contains("1 perdue(s)"), "{}", chart.summary);
+        let stats = &detail.sections[0];
+        assert_eq!(stats.title, "Mesures de la session");
+        assert!(stats.rows.iter().any(|(k, v)| k == "Minimum / maximum" && v == "5.0 / 40.0 ms"), "{:?}", stats.rows);
+        let months = detail.sections.iter().find(|s| s.title.starts_with("Disponibilité par mois")).expect("section SLA");
+        assert_eq!(months.rows[0].0, sla::current_month());
+        assert!(months.rows[0].1.contains("mesures") && months.rows[0].1.contains("0 panne(s)"), "{:?}", months.rows);
+        assert!(monitor.detail(7).is_none() && monitor.detail(0).is_none(), "cible inconnue");
+    }
+
+    #[test]
+    fn summary_and_sla_export_list_availability_and_alerts() {
+        let dir = std::env::temp_dir().join(format!("mt-ping-sla-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let monitor = scripted(vec![Some(10.0), None, None, None, Some(10.0)], options(None, None, Some(&dir)));
+        wait_for(&monitor, 8);
+        wait_alerts(&monitor, 2);
+        monitor.stop();
+        let summary = monitor.summary("");
+        let value = |label: &str| summary.table.iter().find(|e| e.label == label).map(|e| e.value.clone());
+        assert_eq!(value("Alertes déclenchées").as_deref(), Some("2"));
+        assert_eq!(value("Seuil de latence").as_deref(), Some("aucun"));
+        assert!(value("Suivi du SLA").unwrap().starts_with("enregistré dans "), "{:?}", value("Suivi du SLA"));
+        let grid = summary.grid.expect("tableau SLA");
+        assert_eq!(grid.columns[4], "Disponibilité (%)");
+        assert_eq!((grid.rows[0][0].as_str(), grid.rows[0][1].as_str()), (sla::current_month().as_str(), "cible"));
+        assert!(grid.rows[0][5] == "1", "une panne : {:?}", grid.rows[0]);
+        assert!(summary.text.starts_with("Alertes (heure locale") && summary.text.contains("est hors ligne") && summary.text.contains("répond de nouveau"), "{}", summary.text);
+
+        let csv = dir.join("sla.csv");
+        monitor.export("sla", "", csv.to_str().unwrap()).unwrap();
+        let text = fs::read_to_string(&csv).unwrap();
+        assert!(text.starts_with("Mois (UTC),Cible,Mesures,Réponses,Disponibilité (%),Pannes,Latence moyenne (ms)\n"), "{text}");
+        assert_eq!(text.lines().count(), 2);
+        // L'arrêt a écrit le fichier du SLA, qu'une nouvelle session reprend.
+        let reopened = Sla::open(Some(&dir)).unwrap();
+        assert_eq!(reopened.months_of("cible")[0].1.outages, 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn clearing_forgets_alerts_and_curves_but_keeps_the_sla() {
+        let monitor = scripted(vec![None, None, None], options(None, None, None));
+        wait_alerts(&monitor, 1);
+        monitor.stop();
+        monitor.clear();
+        let poll = monitor.poll(0, "").unwrap();
+        assert!(poll.alerts.is_empty() && poll.cursor == 0, "{poll:?}");
+        assert_eq!(monitor.snapshot()[0].sent, 0);
+        assert!(monitor.detail(1).unwrap().chart.unwrap().points.is_empty());
+        assert!(!lock(&monitor.sla).rows().is_empty(), "le SLA mensuel survit à « Vider »");
+        assert_eq!(monitor.snapshot()[0].key, "cible");
+    }
+
+    #[test]
+    fn start_live_reads_thresholds_and_checks_the_sla_folder() {
+        let fields: Vec<String> = PingMonitor.fields().into_iter().map(|f| f.id).collect();
+        assert!(["alert_latency", "alert_loss", "sla_folder"].iter().all(|id| fields.iter().any(|f| f == id)), "{fields:?}");
+        let blocker = std::env::temp_dir().join(format!("mt-ping-blocker-{}", std::process::id()));
+        fs::write(&blocker, "x").unwrap();
+        let input = Input::new().with("method", "tcp").with("targets", "127.0.0.1:9").with("sla_folder", blocker.join("sous").to_str().unwrap());
+        assert!(matches!(PingMonitor.start_live(&input), Err(UtilityError::InvalidInput(m)) if m.contains("Dossier du SLA")));
+        let _ = fs::remove_file(&blocker);
+        let ok = Input::new().with("method", "tcp").with("targets", "127.0.0.1:9").with("alert_latency", 0.0).with("alert_loss", 20.0);
+        let session = PingMonitor.start_live(&ok).expect("démarre sans dossier de SLA");
+        let summary = session.summary("");
+        assert_eq!(summary.table.iter().find(|e| e.label == "Seuil de latence").map(|e| e.value.as_str()), Some("aucun"), "0 = pas de seuil");
+        assert_eq!(summary.table.iter().find(|e| e.label == "Seuil de perte").map(|e| e.value.as_str()), Some("20 % (20 dernières mesures)"));
+        session.stop();
     }
 
     #[test]

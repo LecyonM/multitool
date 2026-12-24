@@ -668,6 +668,7 @@ impl LiveSession for Receiver {
                 LiveSection { title: "Contenu".into(), rows: rows(vec![("Message", p.text.clone())]) },
             ],
             hex: hexdump(m.raw.as_bytes()),
+            chart: None,
         })
     }
 

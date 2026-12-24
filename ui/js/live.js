@@ -22,6 +22,72 @@
     return node;
   }
 
+  /** Plus petit « chiffre rond » (1, 2, 5 × puissance de 10) qui contient `v` : sert de sommet à l'axe vertical. */
+  function niceCeil(v) {
+    const power = 10 ** Math.floor(Math.log10(v));
+    for (const m of [1, 2, 5, 10]) if (v <= m * power) return m * power;
+    return 10 * power;
+  }
+
+  /** Courbe d'une grandeur mesurée dans le temps (ex. latence d'une cible) : trait, mesures perdues en rouge, seuil en pointillés. */
+  function renderChart(chart) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = (name, attrs, text) => {
+      const node = document.createElementNS(NS, name);
+      for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, value);
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+    const figure = h('figure', { class: 'live-chart' }, h('figcaption', { text: chart.title }));
+    const count = chart.points.length;
+    if (count === 0) {
+      figure.append(h('p', { class: 'readout-idle', text: 'Pas encore de mesure.' }));
+      return figure;
+    }
+    const W = 640;
+    const H = 200;
+    const left = 58;
+    const right = 10;
+    const top = 12;
+    const bottom = 26;
+    const values = chart.points.filter((v) => v !== null);
+    const ceiling = niceCeil(Math.max(1, ...values, chart.threshold || 0));
+    const x = (i) => left + (count <= 1 ? (W - left - right) / 2 : (i * (W - left - right)) / (count - 1));
+    const y = (v) => top + (H - top - bottom) * (1 - v / ceiling);
+    const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': chart.summary, class: 'chart-svg' });
+    for (const v of [0, ceiling / 2, ceiling]) {
+      root.append(svg('line', { x1: left, x2: W - right, y1: y(v), y2: y(v), class: 'chart-grid' }));
+      root.append(svg('text', { x: left - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'chart-text' }, `${v} ${chart.unit}`));
+    }
+    chart.points.forEach((v, i) => {
+      if (v === null) root.append(svg('line', { x1: x(i), x2: x(i), y1: top, y2: H - bottom, class: 'chart-loss' }));
+    });
+    if (chart.threshold !== null && chart.threshold !== undefined) {
+      root.append(svg('line', { x1: left, x2: W - right, y1: y(chart.threshold), y2: y(chart.threshold), class: 'chart-threshold' }));
+      root.append(svg('text', { x: W - right, y: y(chart.threshold) - 4, 'text-anchor': 'end', class: 'chart-text chart-text-alert' }, `seuil ${chart.threshold} ${chart.unit}`));
+    }
+    let path = '';
+    let pen = false;
+    chart.points.forEach((v, i) => {
+      if (v === null) {
+        pen = false;
+        return;
+      }
+      path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)} `;
+      pen = true;
+    });
+    root.append(svg('path', { d: path.trim(), class: 'chart-line' }));
+    if (count <= 120) {
+      chart.points.forEach((v, i) => {
+        if (v !== null) root.append(svg('circle', { cx: x(i), cy: y(v), r: 2.5, class: 'chart-dot' }));
+      });
+    }
+    root.append(svg('text', { x: left, y: H - 6, class: 'chart-text' }, `il y a ${count} mesure${count > 1 ? 's' : ''}`));
+    root.append(svg('text', { x: W - right, y: H - 6, 'text-anchor': 'end', class: 'chart-text' }, 'maintenant'));
+    figure.append(root, h('p', { class: 'live-chart-legend', text: 'Trait : valeur mesurée · barre rouge : mesure perdue · pointillés : seuil d’alerte' }));
+    return figure;
+  }
+
   const live = new Map(); // id d'utilitaire → vue en cours
 
   /** Crée la vue d'une session déjà démarrée côté Rust. */
@@ -41,9 +107,12 @@
       attached: false,
       closed: false,
       shown: 0,
+      detailKey: null,
     };
 
     const status = h('p', { class: 'live-status', role: 'status', text: 'Démarrage…' });
+    const alertList = h('ul', { class: 'live-alert-list' });
+    const alertBox = h('section', { class: 'live-alerts', hidden: true, 'aria-label': 'Alertes' }, h('h3', { text: 'Alertes' }), alertList);
     const filterError = h('p', { class: 'live-filter-error', role: 'alert', hidden: true });
     const filterInput = h('input', {
       type: 'text',
@@ -57,8 +126,13 @@
     const clearButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Vider' });
     const followBox = h('input', { type: 'checkbox', id: 'live-follow', checked: true });
     const summaryButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Synthèse' });
+    // Deux exports de même extension (ex. tableau et SLA en .csv) se distinguent par leur libellé.
     const exportButtons = (features.exports || []).map((e) =>
-      h('button', { type: 'button', class: 'btn btn-ghost', text: `Exporter .${e.extension}` }),
+      h('button', {
+        type: 'button',
+        class: 'btn btn-ghost',
+        text: features.exports.filter((x) => x.extension === e.extension).length > 1 ? e.label : `Exporter .${e.extension}`,
+      }),
     );
     const closeButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Fermer la capture' });
 
@@ -91,6 +165,7 @@
         closeButton,
       ),
       status,
+      alertBox,
       scroller,
       empty,
       detail,
@@ -113,6 +188,7 @@
       row.setAttribute('aria-selected', 'true');
       row.tabIndex = 0;
       view.selected = Number(row.dataset.no);
+      view.detailKey = null;
       showDetail(view.selected);
     }
 
@@ -129,9 +205,14 @@
         detail.replaceChildren(h('p', { class: 'readout-idle', text: 'Ce paquet n’est plus en mémoire (trop ancien).' }));
         return;
       }
+      // Un détail rafraîchi à chaque lecture (tableaux en bloc) n'est redessiné que s'il a changé.
+      const key = JSON.stringify(info);
+      if (key === view.detailKey) return;
+      view.detailKey = key;
       detail.replaceChildren(
         h('h3', { class: 'live-detail-title', text: info.title }),
         h('p', { class: 'live-explain', text: info.explain }),
+        info.chart ? renderChart(info.chart) : null,
         ...info.sections.map((s) =>
           h(
             'section',
@@ -146,8 +227,32 @@
             ),
           ),
         ),
-        h('details', { class: 'live-hex' }, h('summary', { text: 'Octets bruts (hexadécimal)' }), h('pre', { class: 'readout-text', text: info.hex })),
+        info.hex ? h('details', { class: 'live-hex' }, h('summary', { text: 'Octets bruts (hexadécimal)' }), h('pre', { class: 'readout-text', text: info.hex })) : null,
       );
+    }
+
+    /** Signale une alerte au système (fenêtre au second plan seulement : au premier plan, la liste suffit). */
+    async function notify(text) {
+      const notification = tauri && tauri.notification;
+      if (!notification || document.hasFocus()) return;
+      try {
+        let allowed = await notification.isPermissionGranted();
+        if (!allowed) allowed = (await notification.requestPermission()) === 'granted';
+        if (allowed) notification.sendNotification({ title: 'Multitool', body: text.replace(/^[⚠✔]\s*/u, '') });
+      } catch {
+        /* pas de service de notifications sur cette machine : la liste à l'écran reste */
+      }
+    }
+
+    function showAlerts(texts) {
+      const time = new Date().toLocaleTimeString('fr-FR');
+      for (const text of texts) {
+        alertList.prepend(h('li', { class: text.startsWith('✔') ? 'is-good' : 'is-bad', text: `${time}  ${text}` }));
+        notify(text);
+      }
+      while (alertList.children.length > 50) alertList.lastElementChild.remove();
+      alertBox.hidden = false;
+      hooks.announce(texts.join(' '));
     }
 
     function addRows(rows) {
@@ -187,6 +292,7 @@
         view.cursor = result.cursor;
         view.running = result.running;
         status.textContent = result.status;
+        if (result.alerts && result.alerts.length) showAlerts(result.alerts);
         if (result.snapshot) {
           const keep = view.selected;
           scroller.classList.add('is-snapshot');
@@ -198,6 +304,7 @@
             if (again) {
               again.setAttribute('aria-selected', 'true');
               again.tabIndex = 0;
+              if (features.detail !== false) showDetail(keep); // le détail suit les mesures (courbe, compteurs)
             }
           }
         } else if (result.rows.length) addRows(result.rows);
@@ -303,10 +410,13 @@
       await invoke('live_clear', { session: view.session });
       view.cursor = 0;
       view.selected = null;
+      view.detailKey = null;
       body.replaceChildren();
       empty.hidden = false;
       detail.replaceChildren();
       summaryBox.hidden = true;
+      alertList.replaceChildren();
+      alertBox.hidden = true;
       await poll();
     });
     summaryButton.addEventListener('click', async () => {
@@ -332,7 +442,7 @@
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
       const path = await dialog.save({
         title: label,
-        defaultPath: `capture-${stamp}.${extension}`,
+        defaultPath: `${format === extension ? 'capture' : format}-${stamp}.${extension}`,
         filters: [{ name: label, extensions: [extension] }],
       });
       if (!path) return;

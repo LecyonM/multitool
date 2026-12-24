@@ -291,6 +291,14 @@ Six outils ajoutés en 0.7.0, chacun dans un fichier de `crates/utilities/src/mo
   Trois méthodes : connexion TCP (sans droits), ping système (la commande `ping` de la machine) et **route** : découverte des sauts avec `tracert` / `traceroute` puis ping de chaque saut, pour voir où la
   liaison se dégrade (un saut qui ne répond pas à l'ICMP mais dont les suivants répondent est normal). Export `.csv`.
   Colonnes **État** (En ligne / Instable / Hors ligne) et **Pannes** (nombre de séries d'au moins 3 pertes consécutives) ; la ligne d'état annonce les cibles hors ligne.
+  **Alertes** : une cible qui passe hors ligne (3 pertes de suite) puis qui répond de nouveau déclenche toujours une alerte ; deux seuils facultatifs s'y ajoutent, « latence au-dessus de N ms » (trois mesures de suite
+  au-dessus du seuil ; retour quand les trois suivantes repassent dessous, un mélange ne change rien) et « perte au-dessus de N % » (sur les 20 dernières mesures, au moins 10 pour juger). Une alerte n'est donnée qu'une fois
+  par épisode, pas à chaque mesure. Chaque alerte s'ajoute à la liste « Alertes » au-dessus du tableau (annoncée aux lecteurs d'écran), compte dans la ligne d'état (« ⚠ N alerte(s) en cours ») et, **fenêtre au second plan**,
+  est envoyée au système comme notification (Windows, macOS ; Linux avec un service de notifications actif ; la permission est demandée à la première alerte). La « Synthèse » donne les seuils, le journal des alertes et le SLA.
+  **Courbe de latence** : un clic sur une cible ouvre son détail avec les 600 dernières mesures dessinées en courbe (mesures perdues en barres rouges, seuil en pointillés), les statistiques et la disponibilité par mois.
+  **SLA mensuel** : pour chaque mois (UTC) et chaque cible, mesures, réponses, disponibilité (en %, trois décimales), pannes et latence moyenne ; bouton « Exporter le SLA mensuel .csv ». Avec un **dossier du SLA** choisi,
+  les compteurs sont gardés dans `ping_sla.json` (écriture toutes les 30 s et à l'arrêt, un fichier illisible est refusé et jamais écrasé) et les mois s'additionnent d'une session à l'autre ; sans dossier, le SLA vit en mémoire
+  jusqu'à la fermeture. « Vider » remet à zéro le tableau, les courbes et les alertes mais pas le SLA (supprimez le fichier pour le remettre à zéro).
 - **Récepteur syslog** (`syslog_receiver`, famille Réseau, en direct) : écoute UDP **et** TCP (messages séparés par un saut de ligne ou précédés de leur longueur), comprend RFC 3164 et RFC 5424, et affiche
   gravité, facilité, hôte, programme et message ; le détail explique le message en français. Filtre : texte libre, `gravite:erreur` (erreur et plus grave), `hote:`, `programme:`, `source:`. Synthèse par
   gravité et par source, export `.csv` et `.log`. Le port 514 demande les droits administrateur sous Linux et macOS (prendre 5514 sinon). Mémoire limitée à 50 000 messages. Heures affichées en UTC.

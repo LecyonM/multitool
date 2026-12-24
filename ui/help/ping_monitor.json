@@ -3,8 +3,8 @@
  "steps": [
   "Choisissez la méthode : « Connexion TCP » (sans droits particuliers), « Ping système (ICMP) » ou « Route » pour voir chaque saut.",
   "Saisissez une ou plusieurs cibles (une par ligne ou séparées par des virgules ; une seule en mode route).",
-  "Réglez le port (méthode TCP) et l'intervalle entre deux mesures.",
-  "Cliquez sur « Démarrer l'écoute » ; « Arrêter » met la surveillance en pause et « Exporter .csv » enregistre les mesures."
+  "Réglez le port (méthode TCP) et l'intervalle entre deux mesures ; ajoutez au besoin des seuils d'alerte (latence, perte) et un dossier pour garder le SLA mensuel.",
+  "Cliquez sur « Démarrer l'écoute » ; cliquez sur une cible pour voir sa courbe de latence ; « Arrêter » met la surveillance en pause, « Exporter .csv » enregistre les mesures et « Exporter le SLA mensuel .csv » la disponibilité par mois."
  ],
  "example": {
   "title": "Exemple : surveiller la machine locale en TCP.",
@@ -20,6 +20,8 @@
  "tips": [
   "Les colonnes « État » et « Pannes » comptent les coupures : 3 pertes d'affilée ou plus = une panne.",
   "Pour un dépannage, mettez d'abord votre passerelle, puis un site internet : la perte apparaît au premier saut qui la subit.",
-  "Le mode ICMP peut demander des droits administrateur selon le système."
+  "Le mode ICMP peut demander des droits administrateur selon le système.",
+  "Les alertes s'affichent au-dessus du tableau et, fenêtre au second plan, arrivent en notification du système. Hors ligne et retour sont toujours signalés, même sans seuil.",
+  "Choisissez un dossier pour le SLA : les compteurs mensuels sont repris à chaque session dans le fichier ping_sla.json."
  ]
 }
