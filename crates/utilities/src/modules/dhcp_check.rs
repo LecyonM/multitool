@@ -211,7 +211,17 @@ pub fn probe(local: SocketAddr, dest: SocketAddr, wait: Duration) -> Result<Vec<
                     }
                 }
             }
-            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+            // Sous Windows, l'ICMP « port inaccessible » d'un envoi précédent (ex. le renvoi du DISCOVER vers une
+            // adresse qui n'écoute pas) fait échouer la lecture suivante avec « connexion réinitialisée » (10054) :
+            // ce n'est pas une panne, on continue d'écouter.
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::ConnectionReset
+                        | std::io::ErrorKind::ConnectionRefused
+                ) => {}
             Err(e) => return Err(format!("Lecture impossible : {e}")),
         }
     }

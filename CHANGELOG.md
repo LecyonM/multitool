@@ -2,6 +2,13 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.33.1)
+
+- **Correction des tests Windows de la compilation GitHub** (5 tests rouges sous Windows, verts sous Linux ; les anciens « échecs » macOS étaient seulement des runners macOS non obtenus par GitHub, sans rapport avec le code).
+  - `dhcp_check` : sous Windows, l'ICMP « port inaccessible » d'un envoi précédent faisait échouer la lecture suivante (« connexion réinitialisée », erreur 10054). La sonde l'ignore désormais et continue d'écouter (correction réelle, pas seulement du test).
+  - `port_scan` : sous Windows un port fermé met jusqu'à ~2 s à refuser (le système réessaie le SYN) ; avec un délai court il est compté « sans réponse ». Les deux tests concernés utilisent un délai adapté ; comportement documenté dans `docs/outils.md`.
+  - `startup_manager` : le test utilisait `/bin/sh`, inexistant sous Windows ; il utilise maintenant l'exécutable du test lui-même.
+
 ## 2026-12-25 (v0.33.0)
 
 - **C13 (première partie) : nouvel outil « Renommage en masse »** (famille Fichiers) : sept transformations, aperçu obligatoire, jamais d'écrasement ni de nom invalide, vérification de chaque fichier au moment du clic. Aide « ? » avec capture, README (43 outils) et docs à jour.

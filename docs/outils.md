@@ -86,6 +86,8 @@ Ils n'envoient donc pas de paquets bruts comme `nmap -sS` ; ils détectent moins
 - Durée : un scan complet des 65 535 ports est instantané sur sa propre machine, mais peut durer plusieurs minutes sur une machine
   qui ne répond pas (délai × ports ÷ 128 connexions simultanées) ; la barre d'avancement montre où l'on en est.
   Il n'y a pas encore de bouton pour annuler un traitement en cours.
+- Windows : un port fermé y met jusqu'à ~2 s à refuser (le système réessaie la connexion). Avec un délai inférieur à 2 s, un port fermé
+  apparaît donc « sans réponse » ; pour distinguer fermé et filtré, laissez un délai d'au moins 2 500 ms.
 
 **Autorisation** : scanner un réseau ou une machine qui ne vous appartient pas peut être illégal. Pour toute adresse hors réseau privé
 (hors 10.x, 172.16-31.x, 192.168.x, 127.x, 169.254.x), la case « J'ai l'autorisation… » doit être cochée, sinon le scan est refusé.

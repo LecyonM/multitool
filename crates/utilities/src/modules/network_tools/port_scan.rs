@@ -277,6 +277,16 @@ mod tests {
         port
     }
 
+    /// Sous Windows, un port fermé met jusqu'à ~2 s à refuser la connexion (le système réessaie le SYN) :
+    /// avec un délai plus court il serait compté « sans réponse » et non « fermé ».
+    fn closed_port_timeout() -> u64 {
+        if cfg!(windows) {
+            4000
+        } else {
+            500
+        }
+    }
+
     fn unused_port() -> u16 {
         TcpListener::bind("127.0.0.1:0")
             .unwrap()
@@ -292,7 +302,7 @@ mod tests {
         let input = Input::new()
             .with("host", "127.0.0.1")
             .with("ports", format!("{open},{closed}"))
-            .with("timeout", 500);
+            .with("timeout", closed_port_timeout());
         let output = NetworkScannerless::run(&input);
         let value = |label: &str| {
             output
@@ -354,7 +364,8 @@ mod tests {
         let closed = unused_port();
         let input = Input::new()
             .with("host", "localhost")
-            .with("ports", closed.to_string());
+            .with("ports", closed.to_string())
+            .with("timeout", closed_port_timeout());
         let output = NetworkScannerless::run(&input);
         assert!(output.grid.is_none());
         assert!(output.text.contains("Aucun port ouvert"));

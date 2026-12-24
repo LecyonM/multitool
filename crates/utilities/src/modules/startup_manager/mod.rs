@@ -261,7 +261,9 @@ mod tests {
         assert_eq!(advice("Realtek Audio", "RtkNGUI64.exe"), "À conserver : sécurité ou matériel");
         assert_eq!(advice("Mon outil", "mon-outil"), "");
         assert!(advice("Absent", "/chemin/qui/nexiste/pas --x").starts_with("Fichier introuvable"));
-        assert_eq!(advice("Shell", "/bin/sh -c x"), "");
+        // Un programme qui existe vraiment (le test lui-même), entre guillemets : « /bin/sh » n'existe pas sous Windows.
+        let exe = std::env::current_exe().unwrap();
+        assert_eq!(advice("Shell", &format!("\"{}\" -c x", exe.display())), "");
         assert_eq!(first_path("\"C:\\A B\\x.exe\" -a").as_deref(), Some("C:\\A B\\x.exe"));
         assert_eq!(first_path("C:\\Prog\\y.exe /s").as_deref(), Some("C:\\Prog\\y.exe"));
         assert_eq!(first_path("firefox"), None);

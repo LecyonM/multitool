@@ -2356,7 +2356,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-app"
-version = "0.33.0"
+version = "0.33.1"
 dependencies = [
  "multitool-core",
  "multitool-export",
@@ -2373,7 +2373,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-cli"
-version = "0.33.0"
+version = "0.33.1"
 dependencies = [
  "multitool-core",
  "multitool-export",
@@ -2383,7 +2383,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-core"
-version = "0.33.0"
+version = "0.33.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2391,7 +2391,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-export"
-version = "0.33.0"
+version = "0.33.1"
 dependencies = [
  "genpdf",
  "multitool-core",
@@ -2401,7 +2401,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-utilities"
-version = "0.33.0"
+version = "0.33.1"
 dependencies = [
  "dns-lookup",
  "filetime",
