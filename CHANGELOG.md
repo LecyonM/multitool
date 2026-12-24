@@ -2,6 +2,11 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-24 (v0.18.0)
+
+- **B1 : nouvel outil « Rapport complet de diagnostic »** (famille Réseau, en tête) : enchaîne 9 contrôles (connexion, adresse publique, position, DNS, latence, machine, audit, ports, voisins) en un rapport unique, récapitulatif + détail, exportable en PDF. Une section en échec n'arrête pas les autres. Aide « ? » avec capture.
+- Dans le code : les modules `diagnosis`, `dns_test` et `latency` sont visibles des autres modules ; `security_audit::default_report`.
+
 ## 2026-12-24 (v0.17.3)
 
 - **D1 : tests sur les trois systèmes** : le job de tests tourne désormais sur Ubuntu, Windows et macOS (Windows et macOS en observation : un échec y est signalé sans bloquer, le temps de corriger ce que ces tests révèlent).

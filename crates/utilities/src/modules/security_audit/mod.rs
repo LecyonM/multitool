@@ -141,6 +141,11 @@ fn grade(score: u32) -> &'static str {
     }
 }
 
+/// Rapport d'audit de cette machine, sans les contrôles réussis (utilisé aussi par le rapport complet).
+pub(crate) fn default_report() -> Output {
+    report(&RealHost, false)
+}
+
 fn report(host: &dyn Host, show_ok: bool) -> Output {
     let findings = audit(host);
     let count = |levels: &[Level]| findings.iter().filter(|f| levels.contains(&f.level)).count();

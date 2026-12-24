@@ -1,0 +1,22 @@
+{
+ "intro": "Lance d'un seul clic tous les contrôles de la machine et du réseau et les réunit dans un seul rapport, à envoyer au support ou à garder.",
+ "steps": [
+  "Laissez le site de référence par défaut, ou saisissez celui que vous voulez tester.",
+  "Cliquez sur « Exécuter » et patientez : chaque section s'affiche dans la barre de progression.",
+  "Lisez le récapitulatif en haut (une ligne par section), puis le détail en dessous.",
+  "Cliquez sur « Exporter en PDF » pour obtenir le rapport complet."
+ ],
+ "example": {
+  "title": "Exemple : rapport avec le site de référence par défaut.",
+  "values": {
+   "site": "www.wikipedia.org"
+  },
+  "caption": "Le récapitulatif de chaque section, suivi du détail complet. Une section impossible à réaliser (pas d'internet, droits manquants) est signalée sans bloquer les autres.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : rapport avec le site de référence par défaut."
+ },
+ "tips": [
+  "Le rapport n'effectue ni test de débit ni scan de ports : il reste rapide et sans danger.",
+  "Pour un test plus poussé d'un point précis, ouvrez directement l'outil correspondant.",
+  "L'export PDF contient le récapitulatif et le détail : pratique à joindre à une demande d'aide."
+ ]
+}

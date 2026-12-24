@@ -23,7 +23,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A15 | Désinstalleur/Démarrage : impact au boot, point de restauration, programmes rarement utilisés | à faire |
 | A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | à faire |
 | A17 | Traducteur/Vidéos : traduction par lot, mémoire de traduction, file d'attente avec reprise | à faire |
-| B1 | Rapport complet de diagnostic en un clic (PDF) | à faire |
+| B1 | Rapport complet de diagnostic en un clic (PDF) | fait (v0.18.0) |
 | B2 | Surveillance en arrière-plan avec icône et notifications | à faire |
 | B3 | Profils / favoris de paramètres | à faire |
 | B4 | Tableau de bord personnalisable | à faire |

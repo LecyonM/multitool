@@ -9,9 +9,9 @@
 //! - `wake_on_lan.rs` : paquet magique.
 
 pub(crate) mod connection_info;
-mod diagnosis;
-mod dns_test;
-mod latency;
+pub(crate) mod diagnosis;
+pub(crate) mod dns_test;
+pub(crate) mod latency;
 pub(crate) mod traceroute;
 mod wake_on_lan;
 

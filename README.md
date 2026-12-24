@@ -5,7 +5,7 @@
 <h1 align="center">Multitool</h1>
 
 <p align="center">
-  Trente-trois utilitaires du quotidien dans une seule application de bureau :<br>
+  Trente-quatre utilitaires du quotidien dans une seule application de bureau :<br>
   réseau, fichiers, système, sécurité, texte et vidéo.
 </p>
 
@@ -30,7 +30,7 @@
 
 ## Fonctionnalités
 
-- **Trente-trois outils** regroupés par famille, avec recherche rapide (`Ctrl+K`), une aide illustrée (« ? ») sur chaque page, et un **tableau de bord** d'accueil (état de la machine en direct, alertes, derniers résultats).
+- **Trente-quatre outils** regroupés par famille, avec recherche rapide (`Ctrl+K`), une aide illustrée (« ? ») sur chaque page, et un **tableau de bord** d'accueil (état de la machine en direct, alertes, derniers résultats).
 - **Capture réseau en direct**, façon Wireshark, avec traduction de chaque paquet en français (qui parle à qui, pour faire quoi).
 - **Mise à jour en un clic** : au lancement, le logiciel compare sa version à la dernière publiée sur GitHub ; « Mettre à jour maintenant » télécharge l'installateur, vérifie son intégrité, l'installe et relance le logiciel (gratuit, rien ne se fait sans votre clic).
 - **Interface accessible** : 18 styles au choix en clair et en sombre, mode contraste élevé, navigation complète au clavier.
@@ -42,7 +42,7 @@
 
 | Famille | Outils |
 |---|---|
-| **Réseau** | **Diagnostic réseau en un clic** · Scanner de réseau · Scanner de ports · Informations sur ma connexion · Test DNS · Test de latence et de débit · Traceroute · Wake-on-LAN · Capture de paquets en direct · **Calculateur de sous-réseaux · Fabricant d'une adresse MAC · Requêtes DNS détaillées · Ports en écoute · Voisins réseau (ARP) · Boîte à outils d'encodage · Détecteur de serveurs DHCP · Ping continu et route (MTR) · Récepteur syslog** |
+| **Réseau** | **Rapport complet de diagnostic · Diagnostic réseau en un clic** · Scanner de réseau · Scanner de ports · Informations sur ma connexion · Test DNS · Test de latence et de débit · Traceroute · Wake-on-LAN · Capture de paquets en direct · **Calculateur de sous-réseaux · Fabricant d'une adresse MAC · Requêtes DNS détaillées · Ports en écoute · Voisins réseau (ARP) · Boîte à outils d'encodage · Détecteur de serveurs DHCP · Ping continu et route (MTR) · Récepteur syslog** |
 | **Fichiers** | Vérificateur d'intégrité · Analyseur d'espace disque · Nettoyeur de fichiers temporaires · Détecteur de doublons |
 | **Système** | Fiche de la machine · Gestionnaire de démarrage · Désinstalleur de programmes |
 | **Sécurité** | Audit de sécurité (étendu : persistance, durcissement, comptes et secrets, réseau) · **Vérificateur de fichiers** · Certificat TLS d'un serveur |

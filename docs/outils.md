@@ -102,6 +102,10 @@ Six utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans
   `route print -4` (Windows) ou `route -n get default` (macOS) ; DNS dans `/etc/resolv.conf` ou par PowerShell
   (`Get-DnsClientServerAddress`). Le tableau indique la nature de chaque carte (Wi-Fi, filaire, VPN/tunnel, virtuelle, devinée d'après son nom), l'état de l'IPv6 et la présence probable d'un VPN. L'adresse publique interroge `api.ipify.org`, puis `ipwho.is` donne le fournisseur d'accès, l'ASN et la localisation approximative (celle de l'abonnement, pas de votre domicile) : la case est cochée par défaut, décochez-la pour ne
   contacter aucun site.
+- **Rapport complet de diagnostic** (`full_report`, famille Réseau, en tête de liste) : un clic enchaîne le diagnostic de connexion, les cartes et l'adresse publique, la position de cette adresse,
+  le DNS, la latence (5 mesures, sans test de débit), la fiche de la machine, l'audit de sécurité, les ports en écoute et les voisins du réseau local. Le résultat commence par un **récapitulatif
+  d'une ligne par section**, suivi du **détail complet** ; il s'exporte en PDF (ou CSV/JSON) pour le support. Aucune mesure nouvelle : il réutilise les autres outils avec leurs réglages les plus légers
+  (ni débit, ni scan). Une section qui échoue (pas d'internet, droits manquants) est signalée « non disponible » et les autres continuent. Les tableaux longs sont tronqués à 25 lignes dans le détail.
 - **Diagnostic réseau en un clic** (`diagnosis.rs`, ajouté à la demande de l'utilisateur) : teste dans l'ordre six maillons et conclut par le
   premier qui défaille, avec « À faire ». 1) adresse IP de la machine (une adresse 169.254.x.x = DHCP muet) ; 2) passerelle : connexion TCP
   de test sur 443, 80, 53, 22, où **un refus compte comme une réponse** (il prouve que la machine est là) ; sans réponse = « À surveiller », pas une panne,
