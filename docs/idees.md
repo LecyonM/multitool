@@ -10,7 +10,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A2 | Wi-Fi dans « Informations de connexion » : canal, bande, signal, canaux voisins | fait via l'Analyseur Wi-Fi (v0.19.0) |
 | A3 | DNS : DoH, test DNSSEC avec domaine invalide, comparaison avec le DNS de la box | à faire |
 | A4 | Latence : débit multi-flux, gigue par paquet, verdict visioconférence | à faire |
-| A5 | Traceroute : carte du trajet, pays et opérateur par saut, mode MTR | partiel : le mode MTR existe déjà (Ping continu et route) ; reste la carte et les pays/opérateurs |
+| A5 | Traceroute : carte du trajet, pays et opérateur par saut, mode MTR | partiel : MTR existant ; pays et opérateur par saut faits (v0.21.0) ; reste la carte du trajet |
 | A6 | Ports : versions de services vs versions vulnérables, export Nmap XML, comparaison avec le scan précédent | à faire |
 | A7 | DNS/TLS/en-têtes : historique, versions TLS acceptées, suites de chiffrement, HSTS preload | à faire |
 | A8 | Géolocalisation : plusieurs sources, détection VPN/proxy/Tor, réputation, mode par lot | à faire |

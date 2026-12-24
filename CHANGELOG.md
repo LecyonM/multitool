@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.21.0)
+
+- **A5 : Traceroute avec pays et opérateur par saut.** Deux colonnes « Pays » et « Opérateur » (fournisseur et numéro d'AS, via ipwho.is, requêtes en parallèle, 6 s maximum) et une ligne « Pays traversés » dans le résumé. Les sauts locaux ne sont pas envoyés au service. Si le service ne répond pas, les colonnes affichent « — » sans bloquer le résultat. La carte du trajet reste à faire.
+
 ## 2026-12-25 (v0.20.0)
 
 - **C1 + A1 (fuites) : nouvel outil « Test de fuite DNS et IP »** (famille Internet) : IPv4 et IPv6 publiques, résolveurs DNS vus d'internet, verdict « fuite DNS / fuite IPv6 probable » avec un VPN actif. Aide « ? », README (36 outils) et docs à jour. Appels réels non testables hors ligne (voir `docs/outils.md`).

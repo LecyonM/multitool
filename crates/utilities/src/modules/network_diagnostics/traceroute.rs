@@ -9,6 +9,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::modules::ip_geolocation::{fetch_geo, Geo};
 use multitool_core::{Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -67,11 +68,13 @@ impl Utility for Traceroute {
             }
         }
         let _ = child.wait();
-        build_output(&host, &hops)
+        let public: Vec<String> =
+            hops.iter().filter_map(|h| h.address.clone()).filter(|a| zone(a) == "Internet").collect();
+        build_output(&host, &hops, &locate(&public, Duration::from_secs(6)))
     }
 }
 
-fn build_output(host: &str, hops: &[Hop]) -> Result<Output, UtilityError> {
+fn build_output(host: &str, hops: &[Hop], places: &HashMap<String, Geo>) -> Result<Output, UtilityError> {
     if hops.is_empty() {
         return Err(UtilityError::Failed(format!(
             "Aucun saut lu : « {host} » est introuvable ou le réseau est coupé."
@@ -79,7 +82,7 @@ fn build_output(host: &str, hops: &[Hop]) -> Result<Output, UtilityError> {
     }
     let addresses: Vec<String> = hops.iter().filter_map(|h| h.address.clone()).collect();
     let names = reverse_names(&addresses, Duration::from_secs(3));
-    let mut grid = Grid::new(&["Saut", "Adresse", "Temps", "Nom", "Zone", "Écart"]);
+    let mut grid = Grid::new(&["Saut", "Adresse", "Temps", "Nom", "Zone", "Pays", "Opérateur", "Écart"]);
     let mut previous: Option<f64> = None;
     let mut biggest: Option<(usize, f64)> = None;
     for hop in hops {
@@ -99,23 +102,91 @@ fn build_output(host: &str, hops: &[Hop]) -> Result<Output, UtilityError> {
             hop.time_ms.map_or("—".into(), |t| format!("{t:.1} ms").replace('.', ",")),
             hop.address.as_ref().and_then(|a| names.get(a).cloned()).unwrap_or_else(|| "—".into()),
             hop.address.as_deref().map_or("—", zone).to_string(),
+            hop.address.as_ref().and_then(|a| places.get(a)).map_or("—".into(), country_label),
+            hop.address.as_ref().and_then(|a| places.get(a)).map_or("—".into(), operator_label),
             gap.map_or("—".into(), |g| format!("{g:+.1} ms").replace('.', ",")),
         ]);
     }
     let silent = hops.iter().filter(|h| h.address.is_none()).count();
     let last = hops.last().filter(|h| h.address.is_some());
+    let countries = countries_crossed(hops, places);
     let mut rows = vec![
         ("Destination", host.to_string()),
         ("Sauts", hops.len().to_string()),
         ("Sauts sans réponse", silent.to_string()),
         ("Arrivée", if last.is_some() { "oui, dernier saut joint" } else { "non confirmée (pare-feu ou 30 sauts dépassés)" }.into()),
     ];
+    if !countries.is_empty() {
+        rows.push(("Pays traversés", countries.join(" → ")));
+    }
     if let Some((number, gap)) = biggest.filter(|(_, g)| *g >= 5.0) {
         rows.push(("Plus gros saut de temps", format!("au saut {number} (+{gap:.0} ms) : liaison longue ou saturée à cet endroit").replace('.', ",")));
     }
     Ok(Output::table(rows)
     .with_grid(grid)
     .with_text("Un saut « pas de réponse » est fréquent : beaucoup de routeurs ignorent ces tests sans que le chemin soit coupé. Le premier saut est votre box ou routeur."))
+}
+
+/// « 🇫🇷 France » (ou « France » sans drapeau) ; « — » si le pays est inconnu.
+fn country_label(geo: &Geo) -> String {
+    match (geo.flag.is_empty(), geo.country.is_empty()) {
+        (_, true) => "—".into(),
+        (true, false) => geo.country.clone(),
+        (false, false) => format!("{} {}", geo.flag, geo.country),
+    }
+}
+
+/// Opérateur du saut : le fournisseur d'accès, à défaut l'organisation, avec le numéro d'AS.
+fn operator_label(geo: &Geo) -> String {
+    let name = if geo.isp.is_empty() { &geo.org } else { &geo.isp };
+    match (name.is_empty(), geo.asn) {
+        (true, None) => "—".into(),
+        (true, Some(asn)) => format!("AS{asn}"),
+        (false, None) => name.clone(),
+        (false, Some(asn)) => format!("{name} (AS{asn})"),
+    }
+}
+
+/// Pays dans l'ordre où le chemin les traverse, sans répétition consécutive.
+fn countries_crossed(hops: &[Hop], places: &HashMap<String, Geo>) -> Vec<String> {
+    let mut list: Vec<String> = Vec::new();
+    for geo in hops.iter().filter_map(|h| h.address.as_ref()).filter_map(|a| places.get(a)) {
+        let label = country_label(geo);
+        if label != "—" && list.last() != Some(&label) {
+            list.push(label);
+        }
+    }
+    list
+}
+
+/// Géolocalise les adresses publiques du chemin, en parallèle ; ce qui n'arrive pas avant `max`
+/// (ou que le service refuse) est simplement absent du résultat : le tableau affiche « — ».
+pub fn locate(addresses: &[String], max: Duration) -> HashMap<String, Geo> {
+    let base = std::env::var("MULTITOOL_GEO_URL").unwrap_or_else(|_| "https://ipwho.is".to_string());
+    let mut unique: Vec<&String> = addresses.iter().collect();
+    unique.sort();
+    unique.dedup();
+    let (sender, receiver) = mpsc::channel();
+    for address in unique {
+        let (sender, base, address) = (sender.clone(), base.clone(), address.clone());
+        thread::spawn(move || {
+            if let Ok(geo) = fetch_geo(&base, Some(&address)) {
+                let _ = sender.send((address, geo));
+            }
+        });
+    }
+    drop(sender);
+    let deadline = Instant::now() + max;
+    let mut found = HashMap::new();
+    while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+        match receiver.recv_timeout(left) {
+            Ok((address, geo)) => {
+                found.insert(address, geo);
+            }
+            Err(_) => break,
+        }
+    }
+    found
 }
 
 /// Où se situe une adresse du chemin : réseau local, opérateur (CGNAT) ou internet.
@@ -304,16 +375,50 @@ mod tests {
             Hop { number: 2, address: None, time_ms: None },
             Hop { number: 3, address: Some("1.1.1.1".into()), time_ms: Some(12.0) },
         ];
-        let output = build_output("1.1.1.1", &hops).unwrap();
+        let mut places = HashMap::new();
+        places.insert(
+            "1.1.1.1".to_string(),
+            Geo { country: "Australia".into(), flag: "🇦🇺".into(), isp: "Cloudflare".into(), asn: Some(13335), ..Geo::default() },
+        );
+        let output = build_output("1.1.1.1", &hops, &places).unwrap();
         assert_eq!(output.table[2].value, "1");
         assert!(output.table[3].value.starts_with("oui"));
         let grid = output.grid.unwrap();
         assert_eq!(grid.rows[1][..3], ["2", "pas de réponse", "—"]);
         assert_eq!(grid.rows[0][4], "Réseau local (box / entreprise)");
         assert_eq!(grid.rows[2][4], "Internet");
-        assert_eq!(grid.rows[2][5], "+11,2 ms");
+        assert_eq!(grid.rows[2][5], "🇦🇺 Australia");
+        assert_eq!(grid.rows[2][6], "Cloudflare (AS13335)");
+        assert_eq!(grid.rows[0][5], "—");
+        assert_eq!(grid.rows[2][7], "+11,2 ms");
+        assert!(output.table.iter().any(|e| e.label == "Pays traversés" && e.value == "🇦🇺 Australia"));
         assert!(output.table.iter().any(|e| e.label == "Plus gros saut de temps"));
-        assert!(build_output("x.fr", &[]).is_err());
+        assert!(build_output("x.fr", &[], &HashMap::new()).is_err());
+    }
+
+    #[test]
+    fn operators_and_countries_are_labelled_and_deduplicated() {
+        let fr = Geo { country: "France".into(), org: "Orange".into(), ..Geo::default() };
+        assert_eq!(country_label(&fr), "France");
+        assert_eq!(operator_label(&fr), "Orange");
+        assert_eq!(operator_label(&Geo { asn: Some(5), ..Geo::default() }), "AS5");
+        assert_eq!(country_label(&Geo::default()), "—");
+        assert_eq!(operator_label(&Geo::default()), "—");
+        let hops: Vec<Hop> = ["1.1.1.1", "1.1.1.2", "2.2.2.2", "1.1.1.1"]
+            .iter()
+            .enumerate()
+            .map(|(i, a)| Hop { number: i + 1, address: Some(a.to_string()), time_ms: Some(1.0) })
+            .collect();
+        let de = Geo { country: "Germany".into(), ..Geo::default() };
+        let places = HashMap::from([("1.1.1.1".into(), fr.clone()), ("1.1.1.2".into(), fr), ("2.2.2.2".into(), de)]);
+        assert_eq!(countries_crossed(&hops, &places), ["France", "Germany", "France"]);
+    }
+
+    #[test]
+    fn unreachable_geolocation_leaves_the_hops_unlocated() {
+        std::env::set_var("MULTITOOL_GEO_URL", "http://127.0.0.1:1");
+        assert!(locate(&["8.8.8.8".to_string()], Duration::from_secs(2)).is_empty());
+        std::env::remove_var("MULTITOOL_GEO_URL");
     }
 
     #[test]
