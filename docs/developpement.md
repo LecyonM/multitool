@@ -130,7 +130,7 @@ multitool/
 | `ntp_test` | Test de l'heure (NTP) | Réseau | Client SNTP écrit à la main (UDP 123), écart = ((T2−T1)+(T3−T4))/2, 4 serveurs publics en parallèle |
 | `network_diagnosis` | Diagnostic réseau en un clic | Réseau | Enchaîne carte, passerelle, DNS, internet, web et qualité, puis conclut |
 | `dns_test` | Test DNS | Réseau | Compare réponse et vitesse de plusieurs serveurs DNS (détecte un blocage Pi-hole) |
-| `latency_test` | Test de latence et de débit | Réseau | Latence TCP (min, moyenne, max, instabilité, pertes) et débit descendant |
+| `latency_test` | Test de latence et de débit | Réseau | Latence TCP (min, moyenne, max, instabilité, pertes), débits descendant et montant avec 1 à 8 flux en parallèle (dossier `latency/` : `mod.rs` latence, `speed.rs` débits) ; adresses de mesure remplaçables par `MULTITOOL_SPEED_DOWN`, `MULTITOOL_SPEED_UP`, `MULTITOOL_SPEED_PROBE` |
 | `traceroute` | Traceroute | Réseau | Chemin jusqu'à un site, saut par saut |
 | `wake_on_lan` | Wake-on-LAN | Réseau | Allume un PC du réseau avec son adresse MAC |
 | `program_uninstaller` | Désinstalleur de programmes | Système | Désinstalle un programme puis cherche et supprime ses restes (Windows uniquement, voir ci-dessous) |

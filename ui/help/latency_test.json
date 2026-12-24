@@ -1,9 +1,10 @@
 {
- "intro": "Mesure le temps de réponse (latence) vers plusieurs serveurs : minimum, médiane, moyenne, maximum, instabilité (gigue), pertes et profil. Peut aussi mesurer les débits descendant et montant, et la latence sous charge (bufferbloat).",
+ "intro": "Mesure le temps de réponse (latence) vers plusieurs serveurs : minimum, médiane, moyenne, maximum, instabilité (gigue), pertes et profil. Peut aussi mesurer les débits descendant et montant (avec un ou plusieurs flux en parallèle) et la latence sous charge (bufferbloat).",
  "steps": [
   "Indiquez éventuellement un serveur supplémentaire à tester.",
   "Choisissez le nombre de mesures par serveur (10 par défaut ; plus il y en a, plus le résultat est fiable).",
-  "Cochez la mesure du débit seulement si vous acceptez de télécharger environ 25 Mo (elle donne aussi la note de bufferbloat) ; le débit montant envoie environ 8 Mo.",
+  "Cochez la mesure du débit seulement si vous acceptez de télécharger environ 25 Mo par flux (elle donne aussi la note de bufferbloat) ; le débit montant envoie environ 8 Mo par flux.",
+  "Pour une ligne rapide, choisissez plusieurs flux en parallèle ; cochez « Comparer avec un seul flux » pour savoir si un seul téléchargement suffit à remplir la ligne.",
   "Cliquez sur « Exécuter » et comparez les serveurs entre eux."
  ],
  "example": {
@@ -18,6 +19,7 @@
  "tips": [
   "La colonne « Profil » montre les mesures dans l'ordre : des pics isolés (█) trahissent une ligne irrégulière.",
   "Une gigue élevée gêne surtout la voix et la visioconférence, même si la moyenne est bonne : la ligne « Visioconférence » du résumé dit si la connexion convient à Teams, Zoom ou Meet (latence, gigue et pertes jugées ensemble).",
-  "Des pertes, même faibles, indiquent un problème de liaison : utilisez ensuite « Ping continu et route (MTR) »."
+  "Des pertes, même faibles, indiquent un problème de liaison : utilisez ensuite « Ping continu et route (MTR) ».",
+  "« Gain du multi-flux » proche de × 1 : la bande passante de la ligne est le facteur limitant. Beaucoup plus : un seul flux ne remplit pas la ligne (latence élevée ou fenêtre TCP), ce qui explique des téléchargements uniques plus lents que les débits annoncés."
  ]
 }

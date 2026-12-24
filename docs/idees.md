@@ -9,7 +9,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A1 | Fuites DNS/IPv6 avec un VPN, type de NAT, MTU du chemin | fait : fuites (v0.20.0), type de NAT par STUN et MTU du chemin (v0.54.0), deux cases de « Informations sur ma connexion » |
 | A2 | Wi-Fi dans « Informations de connexion » : canal, bande, signal, canaux voisins | fait via l'Analyseur Wi-Fi (v0.19.0) |
 | A3 | DNS : DoH, test DNSSEC avec domaine invalide, comparaison avec le DNS de la box | fait (v0.23.0) |
-| A4 | Latence : débit multi-flux, gigue par paquet, verdict visioconférence | partiel : gigue et verdict faits (v0.24.0) ; reste le débit multi-flux |
+| A4 | Latence : débit multi-flux, gigue par paquet, verdict visioconférence | fait (v0.55.0) : gigue et verdict (v0.24.0), puis débit multi-flux (1 à 8 flux, répartition, comparaison avec un seul flux) |
 | A5 | Traceroute : carte du trajet, pays et opérateur par saut, mode MTR | fait (v0.22.0) ; détail : MTR existant ; pays et opérateur par saut faits (v0.21.0) ; carte du trajet faite (v0.22.0) |
 | A6 | Ports : versions de services vs versions vulnérables, export Nmap XML, comparaison avec le scan précédent | fait (v0.46.0) : liste prudente de 7 cas documentés, export XML Nmap (bouton générique `with_download`), comparaison via le bouton commun |
 | A7 | DNS/TLS/en-têtes : historique, versions TLS acceptées, suites de chiffrement, HSTS preload | fait : versions TLS et suites de chiffrement (v0.47.0), HSTS preload (v0.48.0) ; l'historique est couvert par le bouton commun de comparaison |
