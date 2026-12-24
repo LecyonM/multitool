@@ -2,6 +2,8 @@
 //! français si elle est de confiance, quand elle expire, pour quels noms elle est valable et par qui elle a été émise.
 //! Le certificat est lu même quand il est invalide (expiré, auto-signé…) : c'est justement ce qu'on veut diagnostiquer.
 
+mod probe;
+
 use std::io::Write;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
@@ -39,12 +41,19 @@ impl Utility for TlsCert {
                 .placeholder("exemple.com\nmail.exemple.com:993")
                 .optional(),
             Field::number("port", "Port").default_value(json!(443)).range(1.0, 65535.0).optional(),
+            Field::checkbox("probe", "Tester aussi les versions de TLS et les suites de chiffrement acceptées (une soixantaine de connexions courtes, quelques secondes ; un seul serveur)"),
         ]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let (host, port) = parse_target(&input.string("host"), input.number("port").map(|n| n as u16)).map_err(UtilityError::InvalidInput)?;
         let more = input.string("more");
+        let probe = input.bool("probe");
+        if probe && !more.trim().is_empty() {
+            return Err(UtilityError::InvalidInput(
+                "Le test des versions et des suites ne se fait que pour un seul serveur : décochez la case ou videz la liste des autres serveurs.".into(),
+            ));
+        }
         if !more.trim().is_empty() {
             let mut targets = vec![(host, port)];
             for line in more.lines().map(str::trim).filter(|l| !l.is_empty()) {
@@ -60,7 +69,14 @@ impl Utility for TlsCert {
             return Ok(render_watch(&targets, &results, now_secs()));
         }
         let found = inspect(&host, port, Duration::from_secs(8)).map_err(UtilityError::Failed)?;
-        Ok(render(&host, port, &found, now_secs()))
+        let mut output = render(&host, port, &found, now_secs());
+        if probe {
+            let report = probe::scan(&host, port, Duration::from_secs(5)).map_err(UtilityError::Failed)?;
+            let (rows, text) = report.describe();
+            output.table.extend(rows.into_iter().map(|(label, value)| multitool_core::Entry { label, value }));
+            output.text = if output.text.is_empty() { text } else { format!("{}\n\n{text}", output.text) };
+        }
+        Ok(output)
     }
 }
 
@@ -514,6 +530,23 @@ mod tests {
             }
         });
         port
+    }
+
+    #[test]
+    fn the_probe_option_adds_versions_and_suites_to_the_result() {
+        let (cert, key) = make_cert(&["localhost"], 2090);
+        let port = serve_tls(cert, key);
+        let base = Input::new().with("host", format!("127.0.0.1:{port}"));
+        let plain = TlsCert.run(&base).unwrap();
+        assert!(!plain.table.iter().any(|e| e.label == "Évaluation TLS"), "pas de test sans la case");
+        let probed = TlsCert.run(&base.clone().with("probe", true)).unwrap();
+        let value = |label: &str| probed.table.iter().find(|e| e.label == label).map(|e| e.value.clone());
+        assert_eq!(value("Versions de TLS acceptées").as_deref(), Some("TLS 1.3, TLS 1.2"));
+        assert_eq!(value("Évaluation TLS").as_deref(), Some("Bonne"));
+        assert!(probed.text.contains("Suites acceptées"), "{}", probed.text);
+        assert!(probed.table.len() > plain.table.len() && probed.grid.is_some(), "le certificat et la chaîne restent affichés");
+        let both = TlsCert.run(&base.with("probe", true).with("more", "exemple.com"));
+        assert!(matches!(both, Err(UtilityError::InvalidInput(m)) if m.contains("un seul serveur")));
     }
 
     #[test]

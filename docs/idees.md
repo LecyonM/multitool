@@ -12,7 +12,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A4 | Latence : débit multi-flux, gigue par paquet, verdict visioconférence | partiel : gigue et verdict faits (v0.24.0) ; reste le débit multi-flux |
 | A5 | Traceroute : carte du trajet, pays et opérateur par saut, mode MTR | fait (v0.22.0) ; détail : MTR existant ; pays et opérateur par saut faits (v0.21.0) ; carte du trajet faite (v0.22.0) |
 | A6 | Ports : versions de services vs versions vulnérables, export Nmap XML, comparaison avec le scan précédent | fait (v0.46.0) : liste prudente de 7 cas documentés, export XML Nmap (bouton générique `with_download`), comparaison via le bouton commun |
-| A7 | DNS/TLS/en-têtes : historique, versions TLS acceptées, suites de chiffrement, HSTS preload | à faire |
+| A7 | DNS/TLS/en-têtes : historique, versions TLS acceptées, suites de chiffrement, HSTS preload | partiel : versions TLS et suites de chiffrement faites (v0.47.0) ; l'historique est couvert par le bouton commun de comparaison ; reste HSTS preload |
 | A8 | Géolocalisation : plusieurs sources, détection VPN/proxy/Tor, réputation, mode par lot | à faire |
 | A9 | Capture : suivre le flux TCP, statistiques par conversation, détection d'anomalies | à faire |
 | A10 | Syslog : règles d'alerte, export tournant ; Ping : alertes, SLA mensuel, graphique | à faire |
@@ -68,7 +68,7 @@ est soumis à validation avant d'être écrit (consigne du projet). Les idées m
 | Latence / débit | Test de débit multi-flux ; stabilité sur 24 h avec courbe ; gigue (jitter) par paquet ; vérification du chemin IPv4 contre IPv6 ; comparaison avec un seuil de visioconférence (« Teams/Zoom OK ? »). |
 | Traceroute | Carte du trajet (réutiliser la carte zoomable de la géolocalisation) ; pays et opérateur de chaque saut ; détection du saut où la latence explose ; mode MTR (statistiques continues par saut). |
 | Scanner de ports | ✅ (v0.46.0) Détection de version des services (bannières déjà lues) rapprochée d'une liste de versions vulnérables connues ; export au format Nmap XML ; comparaison avec le scan précédent (« nouveau port ouvert depuis hier »). |
-| DNS / Whois / TLS / en-têtes | Historique des changements d'enregistrements ; alerte d'expiration de certificat par courriel/notification ; versions TLS acceptées (1.0 à 1.3) et suites de chiffrement ; HSTS preload ; transparence des certificats. |
+| DNS / Whois / TLS / en-têtes | Historique des changements d'enregistrements ; alerte d'expiration de certificat par courriel/notification ; ✅ (v0.47.0) versions TLS acceptées (SSL 3.0 à 1.3) et suites de chiffrement ; HSTS preload ; transparence des certificats. |
 | Géolocalisation d'IP | Plusieurs sources comparées (la position diffère-t-elle ?) ; détection VPN/proxy/Tor ; réputation de l'adresse (listes noires) ; géolocalisation par lot (liste d'IP, journal de pare-feu). |
 | Capture de paquets | ⚙ Reconstruction de flux TCP (« suivre le flux ») ; statistiques par conversation et carte des destinations ; décodage TLS (SNI, version) ; détection d'anomalies (scan de ports, ARP spoofing). |
 | Journaux Syslog | Règles d'alerte (mot-clé, gravité) ; export vers fichier tournant ; géolocalisation des IP citées. |
