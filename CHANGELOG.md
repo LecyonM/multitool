@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.38.0)
+
+- **B10 : accessibilité des tableaux.** Légende pour lecteur d'écran sur chaque tableau (nombre de lignes et de colonnes), flèches ↑ ↓ / Début / Fin entre les cases à cocher des tableaux sélectionnables, libellés de cases plus précis (« Sélectionner 5, 0.0.0.0, publicite.exemple.com »). Vérifié dans l'application réelle au clavier ; pas essayé avec un vrai lecteur d'écran.
+
 ## 2026-12-25 (v0.37.0)
 
 - **B3 : favoris et profils de réglages.** Étoile à côté du titre de chaque outil (groupe « Favorites » en tête de la liste), et profils nommés par outil : « Enregistrer… », menu « Profil », « Supprimer » avec confirmation ; jamais de champ confidentiel enregistré ; boîte de saisie accessible. Deux actions dans la palette de commandes. Nouveau fichier `ui/js/profiles.js`. Vérifié dans l'application réelle (ajout/retrait de favori, enregistrement, remplacement signalé, application, suppression, outil sans champ).

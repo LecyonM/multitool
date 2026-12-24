@@ -46,6 +46,8 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
     - L'élément sélectionné est plein et l'interrupteur change de position : l'état ne dépend jamais de la seule couleur.
     - Au premier lancement, le contraste suit le réglage du système (`prefers-contrast`) ; le choix est ensuite mémorisé.
 - Navigation complète au clavier, focus toujours visible, lien « Aller au contenu », annonces pour lecteurs d'écran.
+- **Tableaux** : chaque tableau a une légende lue par les lecteurs d'écran (« 12 lignes, 5 colonnes »), des en-têtes de colonne associés aux cellules et une zone de défilement accessible au clavier. Dans un tableau à cases à cocher, `↑` / `↓` passent d'une case à l'autre (`Début` / `Fin` : première et dernière, la case d'en-tête cochant ou décochant tout) et `Espace` coche ; chaque case annonce sa ligne (« Sélectionner 5, 0.0.0.0, publicite.exemple.com »). Le nombre de lignes cochées est annoncé.
+- Limite : testé au clavier et par le code de l'interface, **pas avec un vrai lecteur d'écran** (NVDA, VoiceOver, Orca) faute d'y avoir accès ici.
 - Compatible avec le mode « Contraste » de Windows (couleurs forcées).
 
 ## Historique, comparaison et liens entre outils

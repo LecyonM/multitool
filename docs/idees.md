@@ -32,7 +32,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | B7 | Historique durable chiffré (optionnel) | à faire |
 | B8 | Mode portable | à faire |
 | B9 | Interface en anglais | à faire |
-| B10 | Accessibilité (lecteur d'écran, clavier dans les tableaux) | à faire |
+| B10 | Accessibilité (lecteur d'écran, clavier dans les tableaux) | fait (v0.38.0) : légendes de tableaux, flèches entre cases, libellés ; non essayé avec un vrai lecteur d'écran |
 | C1 | Test de fuite DNS/IP (VPN) | fait (v0.20.0) |
 | C2 | Analyseur Wi-Fi | fait (v0.19.0) |
 | C3 | Bande passante par application | à faire |

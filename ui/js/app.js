@@ -941,6 +941,7 @@
           h(
             'table',
             {},
+            tableCaption(grid.rows.length, grid.columns.length),
             h('thead', {}, h('tr', {}, ...grid.columns.map((name) => h('th', { scope: 'col', text: name })))),
             h(
               'tbody',
@@ -1069,6 +1070,22 @@
     if (!silent) announce('Résultat disponible.');
   }
 
+  /** Légende lue par les lecteurs d'écran (invisible) : « 12 lignes, 5 colonnes ». */
+  function tableCaption(rows, columns, selectable = false) {
+    const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+    return h('caption', { class: 'sr-only', text: `${plural(rows, 'ligne')}, ${plural(columns, 'colonne')}${selectable ? '. Flèches haut et bas : passer d’une case à cocher à l’autre.' : ''}` });
+  }
+
+  /** Flèches haut et bas, début et fin : passer d'une case à cocher à une autre sans repasser par Tab. */
+  function arrowBetweenBoxes(event, boxes) {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
+    const at = boxes.indexOf(event.target);
+    if (at < 0) return;
+    const target = { ArrowDown: boxes[at + 1], ArrowUp: boxes[at - 1], Home: boxes[0], End: boxes[boxes.length - 1] }[event.key];
+    event.preventDefault();
+    if (target) target.focus();
+  }
+
   /** Tableau à cases à cocher et boutons d'action (ex. liste de programmes, restes à supprimer). */
   function buildSelection(selection) {
     const utility = current();
@@ -1089,7 +1106,7 @@
     };
 
     for (const row of selection.rows) {
-      const box = h('input', { type: 'checkbox', 'aria-label': `Sélectionner ${row.cells[1] && row.cells[0].length < 18 ? row.cells[1] : row.cells[0]}` });
+      const box = h('input', { type: 'checkbox', 'aria-label': `Sélectionner ${row.cells.filter(Boolean).slice(0, 3).join(', ')}` });
       box.checked = row.checked;
       box.addEventListener('change', () => {
         row.checked = box.checked; // l'état reste dans le résultat gardé en mémoire
@@ -1112,6 +1129,7 @@
           h(
             'table',
             {},
+            tableCaption(selection.rows.length, selection.columns.length + 1, true),
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', class: 'check-col' }, master), ...selection.columns.map((name) => h('th', { scope: 'col', text: name })))),
             h(
               'tbody',
@@ -1123,6 +1141,11 @@
           ),
         )
       : h('p', { class: 'readout-idle', text: selection.empty_message });
+
+    if (selection.rows.length) {
+      const order = [master, ...boxes.map(({ box }) => box)];
+      table.addEventListener('keydown', (event) => arrowBetweenBoxes(event, order));
+    }
 
     const bar = h('div', { class: 'selection-actions' });
     for (const action of selection.actions) {
