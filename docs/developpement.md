@@ -252,6 +252,7 @@ Exemple : `temp_cleaner` (dossier `Windows\Temp`).
 
 - `Output::text("…")` : texte affiché dans l'afficheur (police à chasse fixe).
 - `output.with_copy("…")` : texte que le bouton « Copier le résultat » place dans le presse-papiers à la place de tout le résultat (utile quand le résultat est un contenu à réutiliser, comme dans « Convertisseur de formats »).
+- `output.with_download("Exporter en XML Nmap", "xml", "Fichier XML au format Nmap", contenu)` : fichier que l'utilisateur peut enregistrer tel quel. L'interface ajoute un bouton portant ce libellé à côté des exports PDF, CSV et JSON ; il ouvre « Enregistrer sous » avec l'extension donnée (voir « Scanner de ports »).
 - `Output::table(vec![("libellé", "valeur"), …])` : lignes libellé / valeur.
 - `Grid::new(&["Colonne A", "Colonne B"])` puis `grid.push(vec![…])` et `output.with_grid(grid)` : tableau à colonnes (liste de machines, de ports…). Les lignes restent toujours rectangulaires. Se combine avec `Output::table(…)` et `.with_text(…)`.
 - En cas de problème de saisie : `Err(UtilityError::InvalidInput("message clair"))`. Le message est affiché tel quel.

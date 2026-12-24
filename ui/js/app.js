@@ -31,6 +31,7 @@
     csv: $('#export-csv'),
     json: $('#export-json'),
     svg: $('#export-svg'),
+    download: $('#export-download'),
     compare: $('#compare-result'),
     history: $('#history'),
     themeSelect: $('#theme-select'),
@@ -823,6 +824,10 @@
     els.csv.hidden = !visible;
     els.json.hidden = !visible;
     els.svg.hidden = !(visible && state.lastOutput && state.lastOutput.matrix);
+    // Fichier propre à l'outil (XML Nmap…) : le bouton porte le libellé choisi par l'outil.
+    const file = visible && state.lastOutput && state.lastOutput.download;
+    els.download.hidden = !file;
+    if (file) els.download.textContent = file.label;
     if (!visible) els.compare.hidden = true;
     els.copy.textContent = COPY_LABEL;
   }
@@ -1560,11 +1565,16 @@
     }
     const { name, at } = state.lastRun;
     const label = button.textContent;
+    // CSV, JSON et SVG ont leur extension ; « download » prend celle que l'outil a choisie.
+    const file = format === 'download' ? state.lastOutput.download : null;
+    if (format === 'download' && !file) return;
+    const extension = file ? file.extension : format;
+    const kind = file ? file.kind : { csv: 'Tableur CSV', json: 'Données JSON', svg: 'Image SVG' }[format];
     try {
       const path = await dialog.save({
-        title: { csv: 'Enregistrer le CSV', json: 'Enregistrer le JSON', svg: "Enregistrer l'image" }[format],
-        defaultPath: `${pdfFileName(name, at)}.${format}`,
-        filters: [{ name: { csv: 'Tableur CSV', json: 'Données JSON', svg: 'Image SVG' }[format], extensions: [format] }],
+        title: { csv: 'Enregistrer le CSV', json: 'Enregistrer le JSON', svg: "Enregistrer l'image", download: 'Enregistrer le fichier' }[format],
+        defaultPath: `${pdfFileName(name, at)}.${extension}`,
+        filters: [{ name: kind, extensions: [extension] }],
       });
       if (!path) return;
       const generatedAt = at.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
@@ -1785,6 +1795,7 @@
     els.csv.addEventListener('click', () => onExportData('csv', els.csv));
     els.json.addEventListener('click', () => onExportData('json', els.json));
     els.svg.addEventListener('click', () => onExportData('svg', els.svg));
+    els.download.addEventListener('click', () => onExportData('download', els.download));
     els.history.addEventListener('change', onHistoryChange);
 
     document.addEventListener('keydown', (event) => {

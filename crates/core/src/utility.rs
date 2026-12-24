@@ -369,6 +369,23 @@ pub struct Output {
     /// (le contenu converti, sans le récapitulatif qui l'accompagne).
     #[serde(default)]
     pub copy: Option<String>,
+    /// Fichier que l'utilisateur peut enregistrer tel quel, en plus des exports habituels (voir [`Download`]).
+    #[serde(default)]
+    pub download: Option<Download>,
+}
+
+/// Fichier proposé en téléchargement avec un résultat (par exemple un XML au format Nmap) : l'interface affiche un bouton
+/// libellé `label`, puis écrit `content` à l'endroit choisi, avec l'extension `extension`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Download {
+    /// Texte du bouton (« Exporter en XML Nmap »).
+    pub label: String,
+    /// Extension du fichier, sans point (`xml`).
+    pub extension: String,
+    /// Nom du type de fichier dans la boîte « Enregistrer sous » (« Fichier XML Nmap »).
+    pub kind: String,
+    /// Contenu du fichier.
+    pub content: String,
 }
 
 /// Image en modules noirs et blancs (code QR) : l'interface la dessine, l'export SVG et la ligne de commande la reproduisent.
@@ -622,6 +639,23 @@ impl Output {
         self.copy = Some(text.into());
         self
     }
+
+    /// Propose un fichier à enregistrer (bouton `label`, extension `extension` sans point, type `kind` dans la boîte d'enregistrement).
+    pub fn with_download(
+        mut self,
+        label: impl Into<String>,
+        extension: impl Into<String>,
+        kind: impl Into<String>,
+        content: impl Into<String>,
+    ) -> Self {
+        self.download = Some(Download {
+            label: label.into(),
+            extension: extension.into().trim_start_matches('.').to_string(),
+            kind: kind.into(),
+            content: content.into(),
+        });
+        self
+    }
 }
 
 /// Erreur d'un utilitaire. Le texte (`Display`) est destiné à l'utilisateur : pas de jargon technique brut.
@@ -748,6 +782,21 @@ mod tests {
         // Un résultat enregistré avant l'ajout du champ doit toujours se relire.
         let old = r#"{"text":"x","table":[]}"#;
         assert_eq!(serde_json::from_str::<Output>(old).unwrap().copy, None);
+    }
+
+    #[test]
+    fn a_download_is_optional_and_survives_serialisation() {
+        assert_eq!(Output::text("x").download, None);
+        let with =
+            Output::text("x").with_download("Exporter en XML", ".xml", "Fichier XML", "<a/>");
+        let download = with.download.as_ref().unwrap();
+        assert_eq!(download.extension, "xml", "le point initial est retiré");
+        assert_eq!(download.content, "<a/>");
+        let json = serde_json::to_string(&with).unwrap();
+        assert_eq!(serde_json::from_str::<Output>(&json).unwrap(), with);
+        // Un résultat enregistré avant l'ajout du champ doit toujours se relire.
+        let old = r#"{"text":"x","table":[]}"#;
+        assert_eq!(serde_json::from_str::<Output>(old).unwrap().download, None);
     }
 
     #[test]

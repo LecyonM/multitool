@@ -9,7 +9,7 @@ use std::io::{ErrorKind, Read};
 use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use multitool_core::{
     Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo,
@@ -17,9 +17,11 @@ use multitool_core::{
 use serde_json::json;
 
 use super::format_duration;
+use super::nmap_xml;
 use super::pool::run_parallel;
 use super::services::{risk, service_name};
 use super::targets::{is_private, parse_ports, resolve};
+use super::versions;
 
 /// Reste sous la limite de 256 fichiers ouverts par défaut de macOS.
 const WORKERS: usize = 128;
@@ -98,6 +100,7 @@ impl Utility for PortScanner {
 
         let total = ports.len();
         let started = Instant::now();
+        let started_at = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let open: Mutex<Vec<(u16, String)>> = Mutex::new(Vec::new());
         let closed = AtomicUsize::new(0);
         let no_answer = AtomicUsize::new(0);
@@ -130,12 +133,13 @@ impl Utility for PortScanner {
         let mut open = open.into_inner().unwrap();
         open.sort_by_key(|(port, _)| *port);
         let no_answer = no_answer.into_inner();
+        let closed = closed.into_inner();
 
         let mut output = Output::table(vec![
             ("Machine".to_string(), address.to_string()),
             ("Ports testés".to_string(), total.to_string()),
             ("Ports ouverts".to_string(), open.len().to_string()),
-            ("Ports fermés".to_string(), closed.into_inner().to_string()),
+            ("Ports fermés".to_string(), closed.to_string()),
             ("Sans réponse".to_string(), no_answer.to_string()),
             ("Durée".to_string(), format_duration(started.elapsed().as_secs_f64())),
         ]);
@@ -149,8 +153,14 @@ impl Utility for PortScanner {
         } else {
             let mut grid = Grid::new(&["Port", "Service", "Aperçu", "Risque", "Conseil"]);
             let mut risky = 0;
+            let mut outdated = 0;
             for (port, banner) in &open {
                 let (level, advice) = risk(*port).unwrap_or(("—", ""));
+                let alert = versions::parse_banner(banner).and_then(|p| versions::check(&p));
+                let (level, advice) = merge_risk(level, advice, alert.as_ref());
+                if alert.is_some() {
+                    outdated += 1;
+                }
                 if matches!(level, "Élevé" | "Moyen") {
                     risky += 1;
                 }
@@ -159,7 +169,7 @@ impl Utility for PortScanner {
                     service_name(*port).to_string(),
                     describe_banner(banner),
                     level.to_string(),
-                    advice.to_string(),
+                    advice,
                 ]);
             }
             output = output.with_grid(grid);
@@ -168,14 +178,59 @@ impl Utility for PortScanner {
                     "{risky} port(s) ouvert(s) méritent attention (risque moyen ou élevé) : voir la colonne « Conseil ». Un service utile reste acceptable sur un réseau local fermé ; il ne doit pas être joignable depuis internet."
                 ));
             }
+            if outdated > 0 {
+                output = output.with_text(format!(
+                    "{outdated} service(s) annoncent une version connue pour une faille ou qui n'est plus maintenue. Une bannière ne montre pas les correctifs que votre distribution a pu rapporter : vérifiez la version réellement installée avant de conclure."
+                ));
+            }
             if no_answer > 0 {
                 output = output.with_text(
                     "Les ports « sans réponse » sont probablement filtrés par un pare-feu : ils ne sont pas forcément fermés.",
                 );
             }
         }
+        let hostname = (host.parse::<IpAddr>().is_err()).then_some(host);
+        let xml = nmap_xml::render(
+            &nmap_xml::Scan {
+                address,
+                hostname,
+                spec: input.string("ports").trim(),
+                tested: total,
+                open: &open,
+                closed,
+                filtered: no_answer,
+                started: started_at,
+                elapsed_secs: started.elapsed().as_secs_f64(),
+                version: env!("CARGO_PKG_VERSION"),
+            },
+            &jiff::tz::TimeZone::system(),
+        );
+        output = output.with_download("Exporter en XML Nmap", "xml", "Fichier XML au format Nmap", xml);
         progress(ProgressUpdate::new(1.0, "Scan terminé"));
         Ok(output)
+    }
+}
+
+/// Rang d'un niveau de risque, pour garder le plus élevé quand le port et la version en annoncent un chacun.
+fn rank(level: &str) -> u8 {
+    match level {
+        "Élevé" => 3,
+        "Moyen" => 2,
+        "Faible" => 1,
+        _ => 0,
+    }
+}
+
+/// Réunit le risque lié au port et l'avertissement lié à la version : niveau le plus haut, conseils mis bout à bout.
+fn merge_risk(level: &'static str, advice: &str, alert: Option<&versions::Alert>) -> (&'static str, String) {
+    match alert {
+        None => (level, advice.to_string()),
+        Some(alert) => {
+            let kept = if rank(alert.level) > rank(level) { alert.level } else { level };
+            let version = format!("Version : {}", alert.text);
+            let text = if advice.is_empty() { version } else { format!("{advice}. {version}") };
+            (kept, text)
+        }
     }
 }
 
@@ -341,11 +396,43 @@ mod tests {
         assert!(parse_ports("web").unwrap().contains(&8080));
         let mixed = parse_ports("web, 22").unwrap();
         assert!(mixed.contains(&22) && mixed.contains(&443));
-        let open = spawn_server("SSH-2.0-OpenSSH_9.6\r\n");
+        let open = spawn_server("SSH-2.0-OpenSSH_9.9\r\n");
         let output = NetworkScannerless::run(&Input::new().with("host", "127.0.0.1").with("ports", open.to_string()));
         let grid = output.grid.unwrap();
-        assert_eq!(grid.rows[0][2], "OpenSSH 9.6 (SSH 2.0)");
+        assert_eq!(grid.rows[0][2], "OpenSSH 9.9 (SSH 2.0)");
         assert_eq!(grid.rows[0][3], "—");
+        assert!(!grid.rows[0][4].contains("Version"));
+    }
+
+    #[test]
+    fn a_vulnerable_version_raises_the_risk_and_adds_advice() {
+        let open = spawn_server("220 (vsFTPd 2.3.4)\r\n");
+        let output = NetworkScannerless::run(&Input::new().with("host", "127.0.0.1").with("ports", open.to_string()));
+        let grid = output.grid.as_ref().unwrap();
+        assert_eq!(grid.rows[0][3], "Élevé");
+        assert!(grid.rows[0][4].contains("Version : vsftpd 2.3.4") && grid.rows[0][4].contains("CVE-2011-2523"));
+        assert!(output.text.contains("1 service(s) annoncent une version connue"), "{}", output.text);
+    }
+
+    #[test]
+    fn the_port_risk_and_the_version_alert_are_merged_by_highest_level() {
+        let alert = versions::Alert { level: "Moyen", text: "x".into() };
+        assert_eq!(merge_risk("Faible", "SSH : clés", Some(&alert)), ("Moyen", "SSH : clés. Version : x".to_string()));
+        assert_eq!(merge_risk("Élevé", "Telnet", Some(&alert)).0, "Élevé", "le niveau du port reste s'il est plus haut");
+        assert_eq!(merge_risk("—", "", Some(&alert)), ("Moyen", "Version : x".to_string()));
+        assert_eq!(merge_risk("Faible", "SSH", None), ("Faible", "SSH".to_string()));
+    }
+
+    #[test]
+    fn the_result_offers_an_nmap_xml_file() {
+        let open = spawn_server("SSH-2.0-OpenSSH_8.2p1 Ubuntu-4\r\n");
+        let output = NetworkScannerless::run(&Input::new().with("host", "127.0.0.1").with("ports", open.to_string()));
+        let file = output.download.expect("un fichier à enregistrer");
+        assert_eq!((file.extension.as_str(), file.label.as_str()), ("xml", "Exporter en XML Nmap"));
+        assert!(file.content.contains("<nmaprun scanner=\"multitool\""));
+        assert!(file.content.contains(&format!("<port protocol=\"tcp\" portid=\"{open}\">")));
+        assert!(file.content.contains("product=\"OpenSSH\" version=\"8.2p1\""));
+        assert!(file.content.contains("<address addr=\"127.0.0.1\" addrtype=\"ipv4\"/>"));
     }
 
     #[test]

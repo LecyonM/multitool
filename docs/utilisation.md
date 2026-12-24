@@ -94,6 +94,7 @@ Trois boutons « Exporter en PDF », « Exporter en CSV » et « Exporter en JSO
 - **CSV** : séparateur « ; » et BOM UTF-8 (s'ouvre directement dans Excel en français). Un résultat à plusieurs parties (récapitulatif, tableau) donne plusieurs
   blocs séparés par une ligne vide. Les cellules qui commenceraient par `=`, `+`, `-` ou `@` reçoivent une apostrophe pour qu'un tableur ne les exécute pas comme une formule.
 - **JSON** : outil, date, version de Multitool et résultat ; chaque ligne d'un tableau est un objet « colonne : valeur », prêt pour un script.
+- **Fichier propre à l'outil** : quelques outils proposent un quatrième bouton pour enregistrer un fichier dans un format d'échange (« Exporter en XML Nmap » pour le scanner de ports). Le bouton n'apparaît que pour ces outils, et ne sert que dans l'application.
 - **Image (SVG)** : les outils qui produisent une image (« Générateur de QR codes ») ajoutent un bouton « Enregistrer l'image (SVG) » ; l'image est vectorielle, donc nette à toute taille. Le PDF d'un tel résultat passe par la fenêtre d'impression (le PDF direct ne dessine pas les images).
 
 ## Exporter un résultat en PDF

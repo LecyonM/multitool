@@ -2,6 +2,12 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-24 (v0.46.0)
+
+- **A6 : scanner de ports, versions et export Nmap**. (1) Les bannières lues (SSH, en-tête `Server` des serveurs web, accueil FTP) sont rapprochées d'une courte liste de cas documentés (OpenSSH « regreSSHion », Apache 2.4.49/2.4.50, nginx avant 1.20.1, IIS avant 10, vsftpd 2.3.4, ProFTPD 1.3.5 et antérieur, versions fin de vie) : le niveau de la colonne Risque est relevé et le Conseil précise « Version : … » (nouveau fichier `network_tools/versions.rs`) ; le texte rappelle qu'une bannière ne montre pas les correctifs rapportés par une distribution. (2) Nouveau bouton « Exporter en XML Nmap » : le résultat est écrit au format `nmaprun` 1.05 (hôte, ports ouverts avec service, produit, version et bannière, ports fermés ou sans réponse) lisible par Zenmap, Metasploit ou les outils d'inventaire (nouveau fichier `network_tools/nmap_xml.rs`, `scanner="multitool"`). (3) La comparaison avec le scan précédent est celle, commune à tous les outils, du bouton « Comparer avec le relevé précédent ».
+- **Cœur** : nouveau type `Download` et `Output::with_download(label, extension, kind, content)` : fichier à enregistrer tel quel, avec un bouton dédié dans l'interface (`#export-download`) et la commande `export_data` (format `download`). Un résultat enregistré avant l'ajout du champ se relit sans erreur.
+- Tests : 7 pour les versions, 6 pour le XML Nmap (structure, services, dates, échappement avec relecture par un lecteur XML, IPv6), 3 pour le scanner et 1 pour le cœur. Un test existant utilisait OpenSSH 9.6, désormais signalé : il passe à 9.9.
+
 ## 2026-12-24 (v0.45.2)
 
 - **Passe de commentaires terminée (2/2)** : les 245 dernières fonctions sans commentaire sont documentées en français (audits Windows et Linux, diagnostic réseau, RDAP, TLS, DNS, ports d'écoute, captures de paquets, décodeurs d'applications, mises à jour, ligne de commande, fichiers hosts, doublons, traducteur…). Plus aucune fonction publique ou privée de premier niveau n'est sans commentaire (hors méthodes de traits et tests). Commentaires uniquement : aucun changement de comportement (vérifié automatiquement par comparaison avec la version précédente). Au passage, deux avertissements de `cargo doc` (une adresse web nue et un lien vers un élément privé) sont corrigés.

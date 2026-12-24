@@ -15,7 +15,7 @@ pub use live::{LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSection, Live
 pub use process::{command_text, hidden_command};
 pub use registry::{Registry, UtilityDescriptor};
 pub use utility::{
-    default_downloads_dir, format_size, ActionOutcome, Entry, Field, FieldAction, FieldKind, Grid,
-    Input, Matrix, Output, ProgressUpdate, ResultAction, SelectOption, SelectableRow, Selection,
-    Utility, UtilityError, UtilityInfo,
+    default_downloads_dir, format_size, ActionOutcome, Download, Entry, Field, FieldAction,
+    FieldKind, Grid, Input, Matrix, Output, ProgressUpdate, ResultAction, SelectOption,
+    SelectableRow, Selection, Utility, UtilityError, UtilityInfo,
 };

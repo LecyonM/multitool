@@ -82,6 +82,17 @@ Ils n'envoient donc pas de paquets bruts comme `nmap -sS` ; ils détectent moins
   Résultat : récapitulatif (testés, ouverts, fermés, sans réponse, durée) et tableau Port, Service, Aperçu
   (première ligne annoncée par le service, traduite en « logiciel version » : `OpenSSH 8.9p1 (SSH 2.0)` ; sur les ports web 80/3000/5000/8000/8080/8888, une requête `HEAD` lit l'en-tête `Server`),
   Risque (Élevé / Moyen / Faible pour Telnet, RDP, VNC, bases de données, SMB…) et Conseil.
+- Versions : quand la bannière annonce un logiciel et sa version, elle est comparée à une courte liste de cas documentés
+  (OpenSSH 8.5 à 9.7 : « regreSSHion » CVE-2024-6387 ; OpenSSH avant 7.4 ; Apache 2.4.49/2.4.50 : CVE-2021-41773 et CVE-2021-42013 ;
+  Apache 2.2 et antérieur ; nginx avant 1.20.1 : CVE-2021-23017 ; IIS avant 10.0 ; vsftpd 2.3.4 : porte dérobée CVE-2011-2523 ;
+  ProFTPD 1.3.5 et antérieur : CVE-2015-3306). Un cas reconnu relève le niveau de la colonne Risque et ajoute « Version : … » au Conseil.
+  C'est un « à vérifier », pas une preuve : une bannière ne montre pas les correctifs qu'une distribution a rapportés sur une ancienne
+  version, et les logiciels absents de la liste ne sont jamais signalés.
+- Export : le bouton « Exporter en XML Nmap » enregistre le résultat au format XML de Nmap (`nmaprun`, version 1.05) : hôte, ports ouverts
+  avec service, produit et version, bannière, et nombre de ports fermés ou sans réponse. Le fichier porte `scanner="multitool"` (il n'a pas
+  été produit par Nmap) ; Zenmap, Metasploit (`db_import`) ou les outils d'inventaire sachant lire ce format peuvent l'importer.
+- Comparaison : « Comparer avec le relevé précédent » (valable pour tous les outils) montre les ports apparus ou disparus depuis le
+  scan précédent avec les mêmes réglages.
 - Profils : à la place des numéros, `courants` (les ~45 services connus), `web`, `bases`, `admin`, combinables (`web, 22`).
 - Durée : un scan complet des 65 535 ports est instantané sur sa propre machine, mais peut durer plusieurs minutes sur une machine
   qui ne répond pas (délai × ports ÷ 128 connexions simultanées) ; la barre d'avancement montre où l'on en est.

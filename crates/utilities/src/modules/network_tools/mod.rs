@@ -8,16 +8,20 @@
 //! - `local_networks.rs` : réseaux des cartes réseau de la machine (bouton « Ajouter mes réseaux ») ;
 //! - `pool.rs`      : exécution en parallèle avec suivi d'avancement ;
 //! - `services.rs`  : noms des services courants (22 → SSH…) ;
+//! - `versions.rs`  : logiciel et version lus dans les bannières, avec avertissement si la version est connue pour une faille ;
+//! - `nmap_xml.rs`  : résultat d'un scan de ports au format XML de Nmap ;
 //! - `host_scan.rs` : l'utilitaire « Scanner de réseau » ;
 //! - `port_scan.rs` : l'utilitaire « Scanner de ports ».
 
 pub(crate) mod arp;
 mod host_scan;
 mod local_networks;
+mod nmap_xml;
 mod pool;
 mod port_scan;
 pub(crate) mod services;
 mod targets;
+mod versions;
 
 use multitool_core::Registry;
 

@@ -18,6 +18,8 @@
  },
  "tips": [
   "Les colonnes Risque et Conseil signalent les services à ne pas laisser joignables depuis internet (Telnet, RDP, bases de données…).",
+  "Quand un service annonce sa version, les colonnes Risque et Conseil signalent aussi les versions connues pour une faille ou qui ne sont plus maintenues (à vérifier : votre distribution a pu corriger la faille sans changer le numéro).",
+  "« Exporter en XML Nmap » enregistre le résultat au format XML de Nmap, que lisent Zenmap, Metasploit ou les outils d'inventaire. Comparez deux scans avec « Comparer avec le relevé précédent ».",
   "N'analysez que des machines qui vous appartiennent ou pour lesquelles vous avez une autorisation écrite.",
   "Comparez avec « Ports en écoute » : il montre le programme qui utilise chaque port."
  ]
