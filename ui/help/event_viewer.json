@@ -1,0 +1,24 @@
+{
+ "intro": "Relit les journaux de l'ordinateur (Observateur d'événements sous Windows, journal systemd sous Linux) et ne garde que l'utile : les erreurs et avertissements des dernières heures. Les messages identiques sont regroupés avec leur nombre d'occurrences, pour repérer ce qui se répète : un disque qui échoue, une tentative de connexion insistante, un service qui plante.",
+ "steps": [
+  "Choisissez le journal (sous Windows : Système, Application ou Sécurité) et la gravité minimale.",
+  "Réglez la période en heures (24 par défaut, jusqu'à 30 jours) et, si besoin, un mot à chercher.",
+  "Cliquez sur « Exécuter » : les messages les plus fréquents sont en haut du tableau.",
+  "Décochez « Regrouper » pour voir chaque événement, du plus récent au plus ancien."
+ ],
+ "example": {
+  "title": "Exemple : avertissements et erreurs des dernières 24 heures.",
+  "values": {
+    "level": "warnings",
+    "hours": "24"
+  },
+  "caption": "Une erreur disque répétée 7 fois et des échecs de connexion SSH ressortent en tête.",
+  "alt": "Capture de l'outil après l'exemple : tableau des événements regroupés avec leur nombre d'occurrences."
+ },
+ "tips": [
+  "Une erreur isolée n'est pas forcément grave ; regardez surtout celles qui se répètent.",
+  "L'outil ne fait que lire : il ne modifie ni n'efface aucun journal.",
+  "Le journal Sécurité de Windows demande de lancer Multitool en administrateur. Sous Linux, il faut être dans le groupe « systemd-journal » (ou « adm ») pour tout lire.",
+  "Les heures sont affichées en UTC ; le décalage avec l'heure de votre pays est de 1 h en hiver et 2 h en été pour la France."
+ ]
+}

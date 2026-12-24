@@ -48,7 +48,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C13 | Renommage en masse / rangement de dossier | renommage fait (v0.33.0) ; rangement par type/date à faire |
 | C14 | Comparateur de dossiers | fait (v0.28.0) |
 | C15 | Éditeur du fichier hosts | fait (v0.34.0) |
-| C16 | Visionneuse de journaux d'événements | à faire |
+| C16 | Visionneuse de journaux d'événements | fait (v0.35.0) |
 | C17 | Convertisseur de formats, comparateur de textes, testeur de regex, générateur de QR codes | partiel : testeur de regex (v0.26.0) et comparateur de textes (v0.27.0) faits ; reste le convertisseur de formats et le QR code |
 | D1 | Tests CI sur Windows et macOS | fait (en observation, v0.17.3) |
 | D2 | Signature Windows et notarisation macOS | à faire |

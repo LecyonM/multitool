@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.35.0)
+
+- **C16 : nouvel outil « Journaux d'événements »** (famille Système) : erreurs et avertissements récents du journal Windows (PowerShell) ou systemd (`journalctl`), regroupés par message avec nombre d'occurrences, sources les plus bavardes, lecture seule, absent sous macOS. Aide « ? » avec capture, README (45 outils) et docs à jour. Lecture des vrais journaux non vérifiée ici (pas de Windows ni de journal systemd).
+
 ## 2026-12-25 (v0.34.0)
 
 - **C15 : nouvel outil « Éditeur du fichier hosts »** (famille Réseau) : liste, ajoute, désactive, réactive et supprime des lignes sans toucher au reste (commentaires, BOM, fins de ligne), copies de sécurité (`.multitool-original` et `.multitool-precedent`), refus si le fichier a changé entre-temps, alertes sur les sites connus détournés et les noms en double. Aide « ? » avec capture, README (44 outils) et docs à jour.
