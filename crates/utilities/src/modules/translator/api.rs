@@ -52,11 +52,19 @@ impl Client {
     }
 }
 
+/// Début du message de la limite quotidienne : sert à reconnaître cette erreur-là parmi les autres.
+const QUOTA_MARK: &str = "La limite gratuite de traduction est atteinte";
+
 /// Erreur « limite gratuite atteinte » : explique comment obtenir une limite plus haute avec une adresse e-mail.
 fn quota_error() -> UtilityError {
-    UtilityError::Failed(
-        "La limite gratuite de traduction est atteinte pour aujourd'hui. Indiquez une adresse e-mail dans le champ prévu pour obtenir une limite plus élevée, ou réessayez demain.".into(),
-    )
+    UtilityError::Failed(format!(
+        "{QUOTA_MARK} pour aujourd'hui. Indiquez une adresse e-mail dans le champ prévu pour obtenir une limite plus élevée, ou réessayez demain."
+    ))
+}
+
+/// Vrai si l'erreur est la limite quotidienne du service (une traduction par lot s'arrête alors proprement).
+pub fn is_quota_error(error: &UtilityError) -> bool {
+    error.to_string().contains(QUOTA_MARK)
 }
 
 /// Erreur réseau expliquée en français (service injoignable, délai dépassé…).

@@ -533,14 +533,52 @@ Dossier `crates/utilities/src/modules/translator/`. Traduit un texte entre **65 
 
 Lorsque la langue d'origine est « détection automatique », une **estimation locale** de la langue (écriture dominante puis mots courants : fr, en, es, de, it, pt, nl, russe, arabe, hindi, thaï, japonais, coréen, chinois, grec) s'affiche avec un indice de confiance, et signale un texte déjà dans la langue demandée.
 
-- Champs : texte, langue d'origine (« Détecter la langue » par défaut), langue de destination (français par défaut),
-  adresse e-mail facultative.
+- Champs : **un seul** de « texte », « fichier » ou « dossier » (en remplir deux donne une erreur claire), dossier d'enregistrement
+  des traductions (facultatif), langue d'origine (« Détecter la langue » par défaut), langue de destination (français par défaut),
+  adresse e-mail facultative, mémoire de traduction (utiliser et enrichir par défaut, ne pas l'utiliser, ou la vider puis l'utiliser)
+  et case « écraser les traductions déjà enregistrées ».
 - **Service utilisé** : [MyMemory](https://mymemory.translated.net), gratuit, sans compte ni clé. **Internet est nécessaire** et le texte
   saisi est envoyé à ce service. D'après sa documentation, la limite gratuite est de l'ordre de quelques milliers de caractères par jour
   sans adresse e-mail, et nettement plus haute en en indiquant une (champ facultatif) ; quand elle est atteinte, un message l'explique.
   La qualité est correcte pour des phrases courantes, moins bonne que les grands services payants.
-- Les textes jusqu'à 10 000 caractères sont découpés en morceaux de 450 octets (limite du service), coupés entre les phrases ;
+- Les textes saisis vont jusqu'à 10 000 caractères. Ils sont découpés en morceaux de 450 octets (limite du service), coupés entre les phrases ;
   la mise en page (sauts de ligne, espaces) est conservée et la barre de progression indique « partie N sur M ».
+
+### Mémoire de traduction
+
+Chaque ligne traduite est gardée **sur cet ordinateur** (fichier `translation_memory.json` dans `%LOCALAPPDATA%\Multitool` sous Windows,
+`~/Library/Application Support/Multitool` sous macOS, `~/.local/share/multitool` sous Linux), avec la paire de langues. Quand une ligne
+revient (une phrase répétée dans un texte, un sous-titre identique, une nouvelle version d'un document), elle vient de la mémoire : **rien
+n'est renvoyé au service**, ce qui ménage la limite quotidienne. Le récapitulatif indique combien de phrases ont été reprises, combien
+ont été envoyées et la taille de la mémoire.
+
+- Une phrase est retrouvée seulement si le texte, la langue d'origine choisie (y compris « détection automatique ») et la langue de destination sont les mêmes.
+- La mémoire garde au plus 20 000 phrases (les plus anciennes sont oubliées d'abord). Les phrases de plus de 450 octets sont découpées et chaque morceau est gardé.
+- **Elle sert de reprise** : quand la limite quotidienne du service est atteinte au milieu d'un texte ou d'un lot, tout ce qui était
+  déjà traduit est gardé ; relancez la même traduction plus tard (ou avec une adresse e-mail), seul le reste est envoyé.
+- **Confidentialité** : la mémoire contient **en clair** les phrases que vous avez traduites, et elles ne quittent pas l'ordinateur autrement que pour être traduites.
+  Choisissez « La vider, puis l'utiliser » pour l'effacer, ou « Ne pas l'utiliser » pour ne rien garder. Un fichier de mémoire abîmé est mis de côté (`.corrupt`), jamais écrasé.
+
+### Fichiers et dossiers
+
+Formats : `.txt`, `.md` (Markdown), `.srt` et `.vtt` (sous-titres). Les originaux ne sont **jamais modifiés** : la traduction est écrite à
+côté, sous le nom `nom.<langue>.<extension>` (`film.srt` → `film.fr.srt`), ou dans le dossier d'enregistrement choisi (créé au besoin).
+
+- **Structure conservée** : textes bruts (indentation, fins de ligne Windows ou Unix, lignes sans lettres comme `---` ou `12.50`) ;
+  Markdown (marqueurs de titres, puces, numéros, citations, cases à cocher ; **les blocs de code** ``` et ~~~ ne sont pas envoyés) ;
+  sous-titres (numéros, horaires, `WEBVTT`, `NOTE`, `STYLE`, `REGION`, identifiants de repères et balises `<i>`, `{\an8}`).
+  Seules les lignes de texte vont au service, **une ligne à la fois** (les lignes de plus de 450 octets sont coupées entre les phrases).
+- **Dossier** : seul le premier niveau est parcouru ; 50 fichiers au plus par traduction (relancez pour les suivants). Les fichiers déjà
+  nommés comme une traduction vers la langue demandée (`film.fr.srt` quand on traduit vers le français) sont laissés de côté et comptés.
+  Un fichier dont la traduction existe déjà est ignoré, sauf si la case « écraser » est cochée.
+- **Codage** : UTF-8 (avec ou sans BOM) ; un ancien fichier Windows-1252 est reconnu, converti et enregistré en UTF-8 (le tableau le signale). UTF-16 et fichiers binaires sont refusés avec un message.
+  Fichiers de 2 Mo et 200 000 caractères au plus.
+- **Limite atteinte en cours de lot** : le fichier en cours n'est pas écrit à moitié, les suivants sont marqués « non traité » et le rapport
+  explique comment reprendre. Les fichiers déjà terminés sont conservés.
+- Le rapport donne le nombre de fichiers traduits, ignorés ou en erreur, les lignes reprises de la mémoire et envoyées au service, et un tableau
+  fichier par fichier (format, lignes, mémoire, service, état, destination), exportable en CSV, JSON ou PDF.
+
 - Pour les essais, la variable d'environnement `MULTITOOL_TRANSLATE_URL` remplace l'adresse du service.
+- **Tests** : faux serveur MyMemory local (phrases répétées, nouvelle exécution avec une mémoire relue sur disque, autre paire de langues, vidage, reprise après limite atteinte, lots de `.txt`/`.md`/`.srt`, dossier d'enregistrement, écrasement, ancien codage, contrôles avant tout envoi) et essai dans la vraie fenêtre.
 - **Non vérifié** : un appel réel au service MyMemory (le poste de développement n'a pas accès à internet en dehors de quelques sites) ;
   le format des réponses est celui de sa documentation et testé contre un faux serveur local.

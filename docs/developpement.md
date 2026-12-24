@@ -157,7 +157,7 @@ multitool/
 | `disk_usage` | Analyseur d'espace disque | Fichiers | Ce qui occupe la place dans un dossier, du plus gros au plus petit |
 | `temp_cleaner` | Nettoyeur de fichiers temporaires | Fichiers | Liste et supprime caches et fichiers temporaires anciens |
 | `duplicates` | Détecteur de doublons | Fichiers | Trouve les fichiers identiques et supprime les copies en trop |
-| `translator` | Traducteur | Texte | Traduit un texte entre plus de 60 langues, avec détection de la langue d'origine (internet requis) |
+| `translator` | Traducteur | Texte | Traduit un texte, un fichier ou un dossier (.txt, .md, .srt, .vtt) entre plus de 60 langues, avec mémoire de traduction locale (internet requis) |
 
 **Règle de travail** : aucun utilitaire n'est ajouté sans l'accord préalable de l'utilisateur (voir `CLAUDE.md`).
 

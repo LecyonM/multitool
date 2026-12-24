@@ -1,8 +1,9 @@
 {
- "intro": "Traduit un texte entre plus de 60 langues (anglais, chinois, hindi, espagnol, arabe…). Nécessite internet.",
+ "intro": "Traduit un texte, un fichier (.txt, .md, .srt, .vtt) ou tout un dossier entre plus de 60 langues, avec une mémoire de traduction locale. Nécessite internet.",
  "steps": [
-  "Collez ou saisissez le texte à traduire.",
+  "Collez ou saisissez le texte à traduire, ou choisissez un fichier, ou un dossier de fichiers (un seul des trois).",
   "Choisissez la langue d'origine (ou « Détecter la langue ») et la langue de destination.",
+  "Pour des fichiers : les traductions sont écrites à côté des originaux (ou dans le dossier d'enregistrement choisi), sous le nom « fichier.fr.srt ».",
   "Facultatif : saisissez une adresse e-mail pour relever la limite quotidienne gratuite.",
   "Cliquez sur « Exécuter »."
  ],
@@ -13,12 +14,14 @@
    "from": "fr",
    "to": "en"
   },
-  "caption": "Capture du formulaire prêt à lancer. La traduction apparaît ensuite sous le formulaire, avec la langue détectée.",
+  "caption": "Capture du formulaire prêt à lancer. La traduction apparaît ensuite à côté du formulaire, avec la langue détectée et l'état de la mémoire de traduction.",
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : du français vers l'anglais."
  },
  "tips": [
   "Avec la détection automatique, la langue estimée du texte s'affiche dans le récapitulatif (calcul local, sans internet).",
-  "Le texte est envoyé à un service de traduction en ligne : évitez les informations confidentielles.",
-  "Le résultat peut être exporté en PDF."
+  "La mémoire de traduction garde sur votre ordinateur les phrases déjà traduites : elles ne sont jamais renvoyées au service. Si la limite quotidienne est atteinte, relancez plus tard : seul le reste est traduit.",
+  "Les fichiers originaux ne sont jamais modifiés. Les numéros, horaires et balises des sous-titres, et le code des fichiers Markdown, sont conservés.",
+  "Le texte est envoyé à un service de traduction en ligne : évitez les informations confidentielles. La mémoire contient en clair ce que vous avez traduit ; « La vider » l'efface.",
+  "Le résultat peut être exporté en PDF, CSV ou JSON."
  ]
 }
