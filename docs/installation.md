@@ -143,6 +143,10 @@ Au lancement, Multitool demande à GitHub quelle est la dernière version publi�
 plus récente existe, un bandeau propose de **mettre à jour maintenant** ou de repousser (« Plus tard », valable jusqu'à la prochaine ouverture). Rien n'est
 téléchargé ni installé sans votre clic.
 
+**Quand une mise à jour est proposée** : uniquement après la publication d'une version (étiquette `vX.Y.Z`). Le logiciel interroge la dernière *version GitHub* ;
+les envois sur `main` ne créent pas de version (la compilation ne produit alors que des fichiers de test dans l'onglet Actions), et le dépôt APT n'est mis à jour
+qu'à la fin de la compilation d'une étiquette `v*`. Tant qu'aucune nouvelle étiquette n'est créée, ni la mise à jour du logiciel ni `apt upgrade` ne voient de nouveauté.
+
 **Mise à jour automatique** (Windows, et Linux quand le logiciel est lancé en AppImage) : un clic sur « Mettre à jour maintenant » télécharge le nouvel
 installateur depuis la page *Releases* du dépôt, **vérifie son empreinte SHA-256** (publiée par GitHub : un fichier corrompu ou modifié est refusé et supprimé),
 lance l'installation, ferme Multitool puis le relance à la fin. Sous Windows l'installateur s'exécute en mode « passif » (barre de progression, aucune

@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (documentation)
+
+- **Mises à jour liées aux étiquettes uniquement** : vérification des workflows. La publication des installateurs (`build.yml`) et la mise à jour du dépôt APT (`apt.yml`) ne se déclenchent que sur une étiquette `v*` ; le logiciel lit la dernière version GitHub. Rien à changer, comportement documenté dans `docs/installation.md`.
+
 ## 2026-12-25 (v0.22.0)
 
 - **A5 (suite) : carte du trajet dans le Traceroute.** La carte zoomable de la géolocalisation affiche maintenant le trajet : ligne rouge et points numérotés (un par saut localisé), bouton « Zoom sur le trajet ». Nouvelle colonne « Position » (latitude, longitude) dans le tableau. Aide « ? » et capture mises à jour (capture faite avec un faux traceroute et un faux service de localisation).
