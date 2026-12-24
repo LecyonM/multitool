@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.30.0)
+
+- **C12 : nouvel outil « Moniteur de processus »** (famille Système) : les programmes les plus gourmands en mémoire ou processeur, regroupés par nom, lecture seule. Aide « ? » avec capture, README (42 outils) et docs à jour.
+
 ## 2026-12-25 (v0.29.0)
 
 - **C9 : nouvel outil « Mot de passe compromis »** (famille Sécurité) : vérification dans la base Have I Been Pwned par k-anonymat (le mot de passe ne quitte jamais l'ordinateur). Nouveau type de champ `Secret` (saisie masquée, non mémorisée, absente de l'historique et des rapports). Aide « ? » avec capture, README (41 outils) et docs à jour.

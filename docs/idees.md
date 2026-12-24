@@ -44,7 +44,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C9 | Vérificateur de mot de passe compromis | fait (v0.29.0) |
 | C10 | Analyseur de liens/courriels suspects | à faire |
 | C11 | Effaceur sécurisé de fichiers | à faire |
-| C12 | Moniteur de processus et ressources | à faire |
+| C12 | Moniteur de processus et ressources | fait (v0.30.0) |
 | C13 | Renommage en masse / rangement de dossier | à faire |
 | C14 | Comparateur de dossiers | fait (v0.28.0) |
 | C15 | Éditeur du fichier hosts | à faire |

@@ -1,0 +1,23 @@
+{
+ "intro": "Montre quels programmes consomment le plus de mémoire ou de processeur en ce moment. Les processus de même nom (un navigateur en lance des dizaines) sont regroupés pour donner le vrai poids de chaque programme.",
+ "steps": [
+  "Choisissez le classement : mémoire utilisée ou processeur.",
+  "Facultatif : indiquez le nombre de lignes et un nom à filtrer (ex. chrome).",
+  "Cliquez sur « Exécuter » : le processeur est mesuré pendant 1 seconde, puis la liste s'affiche."
+ ],
+ "example": {
+  "title": "Exemple : les 10 programmes qui utilisent le plus de mémoire.",
+  "values": {
+   "sort": "memory",
+   "count": 10,
+   "filter": ""
+  },
+  "caption": "Chaque ligne regroupe tous les processus du même programme.",
+  "alt": "Capture de l'outil après l'exemple : les dix programmes les plus gourmands en mémoire."
+ },
+ "tips": [
+  "Le pourcentage de processeur est rapporté à toute la machine : 100 % = tous les cœurs saturés.",
+  "L'outil est en lecture seule : pour arrêter un programme, utilisez le gestionnaire des tâches (Windows : Ctrl+Maj+Échap).",
+  "Un programme à plusieurs dizaines de processus (navigateur) pèse souvent plus que sa ligne principale ne le laisse croire : c'est le total qui compte."
+ ]
+}
