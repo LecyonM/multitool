@@ -46,7 +46,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C11 | Effaceur sécurisé de fichiers | à faire |
 | C12 | Moniteur de processus et ressources | à faire |
 | C13 | Renommage en masse / rangement de dossier | à faire |
-| C14 | Comparateur de dossiers | à faire |
+| C14 | Comparateur de dossiers | fait (v0.28.0) |
 | C15 | Éditeur du fichier hosts | à faire |
 | C16 | Visionneuse de journaux d'événements | à faire |
 | C17 | Convertisseur de formats, comparateur de textes, testeur de regex, générateur de QR codes | partiel : testeur de regex (v0.26.0) et comparateur de textes (v0.27.0) faits ; reste le convertisseur de formats et le QR code |

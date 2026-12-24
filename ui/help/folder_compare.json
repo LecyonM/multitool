@@ -1,0 +1,24 @@
+{
+ "intro": "Compare deux dossiers fichier par fichier : ce qui n'existe que d'un côté, ce qui a changé, ce qui est identique. Idéal pour vérifier qu'une sauvegarde est complète ou pour repérer les différences entre deux versions d'un projet.",
+ "steps": [
+  "Choisissez le premier dossier (l'original).",
+  "Choisissez le second dossier (la copie ou la sauvegarde).",
+  "Laissez coché « Comparer le contenu » pour une vérification fiable (plus lente que taille et date).",
+  "Cliquez sur « Exécuter » : seules les différences sont listées."
+ ],
+ "example": {
+  "title": "Exemple : comparer un dossier « original » à sa « sauvegarde ».",
+  "values": {
+   "left": "/tmp/cmpdemo/original",
+   "right": "/tmp/cmpdemo/sauvegarde",
+   "content": true
+  },
+  "caption": "Le rapport a changé, notes.txt manque dans la sauvegarde et ancien.txt n'existe que là.",
+  "alt": "Capture de l'outil après l'exemple : un fichier différent et deux fichiers présents d'un seul côté."
+ },
+ "tips": [
+  "L'outil ne modifie ni ne supprime jamais rien : il se contente de lire.",
+  "Sans la comparaison du contenu, deux fichiers sont jugés identiques s'ils ont la même taille et la même date (à 2 secondes près).",
+  "Pour supprimer les copies en trop dans un seul dossier, utilisez « Détecteur de doublons »."
+ ]
+}

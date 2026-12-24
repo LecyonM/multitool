@@ -182,7 +182,7 @@ fn modified(path: &str) -> Option<SystemTime> {
     fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
-fn date_of(time: Option<SystemTime>) -> String {
+pub(super) fn date_of(time: Option<SystemTime>) -> String {
     let Some(time) = time else { return String::new() };
     let seconds = time.duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let z = (seconds / 86_400) as i64 + 719_468;
