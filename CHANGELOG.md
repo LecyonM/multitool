@@ -5,6 +5,7 @@ Une entrée par tâche ou modification, la plus récente en premier.
 ## 2026-12-25 (v0.42.1)
 
 - **Intégration continue** : quand GitHub annule les tests macOS faute de machine disponible, les compilations (installateurs Windows, Linux, macOS) n'étaient plus lancées du tout (« needs: tests » voyait un résultat « annulé »). La compilation démarre désormais sauf échec réel des tests (`if: !cancelled() && needs.tests.result != 'failure'`). Important pour une publication : un tag `vX.Y.Z` ne risque plus de rester sans installateurs à cause d'une file d'attente macOS.
+- Correctif immédiat : la ligne de version de `Cargo.toml` avait été abîmée par une substitution ratée dans le premier envoi de la 0.42.1 (la compilation échouait) ; elle est rétablie.
 
 ## 2026-12-25 (v0.42.0)
 
