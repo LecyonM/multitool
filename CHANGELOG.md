@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.26.0)
+
+- **C17 (partie 1) : nouvel outil « Testeur d'expressions régulières »** (famille Texte) : correspondances, groupes, positions et remplacement. Dépendance ajoutée : `regex`. Aide « ? » avec capture, README (38 outils) et docs à jour.
+
 ## 2026-12-25 (v0.25.0)
 
 - **C8 : nouvel outil « Test de l'heure (NTP) »** (famille Réseau) : écart de l'horloge de la machine face à quatre serveurs de temps publics (et un serveur au choix), écart médian et verdict. Aide « ? » avec capture, README (37 outils) et docs à jour.

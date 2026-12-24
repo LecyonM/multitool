@@ -49,7 +49,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C14 | Comparateur de dossiers | à faire |
 | C15 | Éditeur du fichier hosts | à faire |
 | C16 | Visionneuse de journaux d'événements | à faire |
-| C17 | Convertisseur de formats, comparateur de textes, testeur de regex, générateur de QR codes | à faire |
+| C17 | Convertisseur de formats, comparateur de textes, testeur de regex, générateur de QR codes | partiel : testeur de regex fait (v0.26.0) |
 | D1 | Tests CI sur Windows et macOS | fait (en observation, v0.17.3) |
 | D2 | Signature Windows et notarisation macOS | à faire |
 | D3 | Découper les 4 dernières fonctions longues | à faire |

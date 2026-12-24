@@ -1,0 +1,26 @@
+{
+ "intro": "Teste une expression régulière (regex) sur un texte : chaque correspondance est listée avec sa ligne, sa position et ses groupes, et vous pouvez vérifier un remplacement avant de l'utiliser ailleurs.",
+ "steps": [
+  "Saisissez le motif (par exemple \\d{4}-\\d{2}-\\d{2} pour une date).",
+  "Collez le texte à analyser.",
+  "Facultatif : saisissez un remplacement ($1, $2… désignent les groupes entre parenthèses).",
+  "Cliquez sur « Exécuter » : le tableau montre les correspondances et les groupes."
+ ],
+ "example": {
+  "title": "Exemple : extraire l'identifiant et le domaine des adresses en .fr.",
+  "values": {
+   "pattern": "(\\w+)@(\\w+)\\.fr",
+   "text": "contact: marie@exemple.fr, paul@test.fr\nautre: jean@site.com",
+   "replace": "$2 : $1",
+   "ignore_case": false,
+   "multiline": true
+  },
+  "caption": "Deux correspondances sur trois adresses : jean@site.com n'est pas en .fr.",
+  "alt": "Capture de l'outil après l'exemple : deux adresses trouvées avec leurs groupes et le texte après remplacement."
+ },
+ "tips": [
+  "Pour chercher un point, une parenthèse ou un crochet tels quels, faites-les précéder d'une barre oblique inverse : \\. \\( \\[",
+  "Ce moteur ne gère pas les références arrière (\\1) ni les « lookaround » ; en échange, un motif ne peut jamais bloquer l'outil.",
+  "Un groupe affiché « — » n'a pas participé à la correspondance."
+ ]
+}
