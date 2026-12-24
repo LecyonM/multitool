@@ -17,7 +17,7 @@
  },
  "tips": [
   "La colonne « Profil » montre les mesures dans l'ordre : des pics isolés (█) trahissent une ligne irrégulière.",
-  "Une gigue élevée gêne surtout la voix et la visioconférence, même si la moyenne est bonne.",
+  "Une gigue élevée gêne surtout la voix et la visioconférence, même si la moyenne est bonne : la ligne « Visioconférence » du résumé dit si la connexion convient à Teams, Zoom ou Meet (latence, gigue et pertes jugées ensemble).",
   "Des pertes, même faibles, indiquent un problème de liaison : utilisez ensuite « Ping continu et route (MTR) »."
  ]
 }

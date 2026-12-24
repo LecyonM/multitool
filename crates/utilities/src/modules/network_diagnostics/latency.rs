@@ -506,7 +506,7 @@ mod tests {
         let output = LatencyTest.run(&Input::new().with("custom", address.as_str()).with("count", 3)).unwrap();
         let grid = output.grid.unwrap();
         assert_eq!(grid.rows[0][0], "Votre serveur");
-        assert_eq!(grid.rows[0][6], "0 %");
+        assert_eq!(grid.rows[0][7], "0 %");
         assert!(output.table.iter().any(|e| e.label == "Verdict"));
         assert_eq!(with_default_port("example.com").unwrap(), "example.com:443");
         assert_eq!(with_default_port("https://10.0.0.1:8080/x").unwrap(), "10.0.0.1:8080");

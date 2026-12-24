@@ -132,7 +132,7 @@ Six utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans
   répond « échec serveur » protège, un serveur qui donne une adresse ne vérifie rien) et **DNS sur HTTPS (DoH)** (requête RFC 8484 en GET, faite
   seulement pour Cloudflare, Google, Quad9 et OpenDNS, dont l'adresse DoH est connue). Les appels HTTPS réels ne sont pas testables hors
   ligne : la requête et la lecture de la réponse sont testées contre un faux serveur HTTP local.
-- **Test de latence et de débit** : connexions TCP (port 443) vers Cloudflare, Google DNS, Google, Wikipédia et un serveur de votre
+- **Test de latence et de débit** (colonne « Gigue » = écart moyen entre deux mesures successives, ligne « Visioconférence » : latence < 100 ms, gigue < 30 ms et pertes < 1 % = oui ; jusqu'à 200 ms / 50 ms / 5 % = correct ; au-delà = difficile, avec le critère en cause) : connexions TCP (port 443) vers Cloudflare, Google DNS, Google, Wikipédia et un serveur de votre
   choix ; min, médiane, moyenne, max, instabilité, pertes, verdict et un « profil » (petit graphique en blocs des mesures successives, `·` = mesure perdue). Ce n'est pas un `ping` (qui demanderait des droits ou l'analyse d'une
   sortie traduite). Case facultative « débit descendant » : télécharge jusqu'à 25 Mo (15 s au plus) depuis Cloudflare et mesure en même temps la
   latence vers 1.1.1.1 : l'écart avec la latence au repos donne la note de **bufferbloat** (A à D). Case « débit montant » : envoie 8 Mo à

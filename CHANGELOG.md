@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.24.0)
+
+- **A4 (partie) : Test de latence, gigue et verdict visioconférence.** Nouvelle colonne « Gigue » (écart moyen entre deux mesures successives) et ligne « Visioconférence (Teams, Zoom, Meet) » : latence, gigue et pertes sont jugées ensemble, le pire critère décide et il est nommé. Correction : le commit v0.23.0 contenait ce code à moitié fini avec un test à ajuster, corrigé ici. Reste de A4 : débit multi-flux.
+
 ## 2026-12-25 (v0.23.0)
 
 - **A3 : Test DNS approfondi.** Colonne « DNSSEC (signature invalide) » (un DNS qui valide refuse `dnssec-failed.org`) et colonne « DNS sur HTTPS (DoH) » pour les quatre grands DNS publics. La comparaison avec le DNS de la box existait déjà (ligne « Cette machine » face aux DNS publics). Lecture de la réponse testée sur des paquets écrits à la main et sur un faux serveur HTTP.
