@@ -9,8 +9,17 @@ on:
 
 jobs:
   tests:
-    name: Tests du noyau et des utilitaires
-    runs-on: ubuntu-22.04
+    # Les tests tournent sur les trois systèmes : le code propre à Windows (PowerShell, registre, `netstat`)
+    # et à macOS (`route`, `arp`) n'était auparavant vérifié que sous Linux.
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # Windows et macOS sont en observation : un échec y est signalé sans bloquer le reste, le temps de corriger
+    # ce que ces tests révèlent. Linux reste bloquant.
+    continue-on-error: ${{ matrix.os != 'ubuntu-22.04' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

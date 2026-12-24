@@ -83,7 +83,7 @@ cargo test      # tests du noyau et des utilitaires
 | [Utilisation](docs/utilisation.md) | Interface, styles, contraste élevé, historique, export PDF |
 | [Outils](docs/outils.md) | Description détaillée de chaque outil, limites et vérifications |
 | [Guide du développeur](docs/developpement.md) | Architecture, ajout d'un outil, compilation, CI, tests, logo |
-| [Idées d'évolution](docs/idees.md) | Pistes d'amélioration par outil et nouveaux outils envisagés |
+| [Feuille de route](docs/idees.md) | Idées validées, numérotées, avec leur état d'avancement |
 | [Journal des modifications](CHANGELOG.md) | Historique daté de chaque changement |
 
 ## Licence

@@ -2,6 +2,12 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-24 (v0.17.3)
+
+- **D1 : tests sur les trois systèmes** : le job de tests tourne désormais sur Ubuntu, Windows et macOS (Windows et macOS en observation : un échec y est signalé sans bloquer, le temps de corriger ce que ces tests révèlent).
+- Passe de documentation : 27 fichiers commentés (noyau, désinstalleur, scanner de fichiers, vidéo, ping, ARP, DHCP…), aucune ligne de code modifiée.
+- `docs/idees.md` devient la **feuille de route** : 44 idées numérotées, validées, avec leur état.
+
 ## 2026-12-23 (v0.17.2)
 
 - **Revue du code** : lancement de commandes système regroupé dans le noyau (`hidden_command`, `command_text` : 14 copies supprimées ; la vérification de signature Authenticode ne fait plus clignoter de console sous Windows), fonction `hex` partagée, clones inutiles retirés, analyse des archives ZIP découpée en fonctions courtes (`scan_entries`, `report`…), en-têtes de documentation ajoutés aux trois fichiers qui en manquaient.

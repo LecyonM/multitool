@@ -1,4 +1,60 @@
-# Idées d'évolution
+# Feuille de route
+
+Toutes les idées ci-dessous ont été **validées par l'utilisateur le 23/12/2026** (100 %). Elles sont traitées par petites versions,
+dans l'ordre de valeur : B1, A1, C1, C2, A5, D1 d'abord, puis le reste. La colonne « État » est tenue à jour à chaque version.
+Les idées marquées « externe » dépendent d'un service tiers (non testable sans internet depuis l'environnement de développement).
+
+| N° | Idée | État |
+|---|---|---|
+| A1 | Fuites DNS/IPv6 avec un VPN, type de NAT, MTU du chemin | à faire |
+| A2 | Wi-Fi dans « Informations de connexion » : canal, bande, signal, canaux voisins | à faire |
+| A3 | DNS : DoH, test DNSSEC avec domaine invalide, comparaison avec le DNS de la box | à faire |
+| A4 | Latence : débit multi-flux, gigue par paquet, verdict visioconférence | à faire |
+| A5 | Traceroute : carte du trajet, pays et opérateur par saut, mode MTR | à faire |
+| A6 | Ports : versions de services vs versions vulnérables, export Nmap XML, comparaison avec le scan précédent | à faire |
+| A7 | DNS/TLS/en-têtes : historique, versions TLS acceptées, suites de chiffrement, HSTS preload | à faire |
+| A8 | Géolocalisation : plusieurs sources, détection VPN/proxy/Tor, réputation, mode par lot | à faire |
+| A9 | Capture : suivre le flux TCP, statistiques par conversation, détection d'anomalies | à faire |
+| A10 | Syslog : règles d'alerte, export tournant ; Ping : alertes, SLA mensuel, graphique | à faire |
+| A11 | ARP/DHCP : appareil inconnu, doublon d'IP, deux serveurs DHCP | à faire |
+| A12 | Machine/Audit : S.M.A.R.T., mises à jour en attente, audit en PDF, comparaison avec le précédent | à faire |
+| A13 | Disque : treemap, images similaires, nettoyage planifié | à faire |
+| A14 | Scanner de fichiers : réputation du hash, règles YARA, dossier entier | à faire |
+| A15 | Désinstalleur/Démarrage : impact au boot, point de restauration, programmes rarement utilisés | à faire |
+| A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | à faire |
+| A17 | Traducteur/Vidéos : traduction par lot, mémoire de traduction, file d'attente avec reprise | à faire |
+| B1 | Rapport complet de diagnostic en un clic (PDF) | à faire |
+| B2 | Surveillance en arrière-plan avec icône et notifications | à faire |
+| B3 | Profils / favoris de paramètres | à faire |
+| B4 | Tableau de bord personnalisable | à faire |
+| B5 | Palette de commandes (Ctrl+K) | à faire |
+| B6 | Ligne de commande (`multitool run … --json`) | à faire |
+| B7 | Historique durable chiffré (optionnel) | à faire |
+| B8 | Mode portable | à faire |
+| B9 | Interface en anglais | à faire |
+| B10 | Accessibilité (lecteur d'écran, clavier dans les tableaux) | à faire |
+| C1 | Test de fuite DNS/IP (VPN) | à faire |
+| C2 | Analyseur Wi-Fi | à faire |
+| C3 | Bande passante par application | à faire |
+| C4 | Test de port ouvert depuis Internet | à faire |
+| C5 | Suivi d'expiration de domaines | à faire |
+| C6 | Testeur d'e-mail (SMTP, SPF/DKIM/DMARC) | à faire |
+| C7 | Client SNMP + découverte mDNS/UPnP | à faire |
+| C8 | Test NTP (dérive de l'horloge) | à faire |
+| C9 | Vérificateur de mot de passe compromis | à faire |
+| C10 | Analyseur de liens/courriels suspects | à faire |
+| C11 | Effaceur sécurisé de fichiers | à faire |
+| C12 | Moniteur de processus et ressources | à faire |
+| C13 | Renommage en masse / rangement de dossier | à faire |
+| C14 | Comparateur de dossiers | à faire |
+| C15 | Éditeur du fichier hosts | à faire |
+| C16 | Visionneuse de journaux d'événements | à faire |
+| C17 | Convertisseur de formats, comparateur de textes, testeur de regex, générateur de QR codes | à faire |
+| D1 | Tests CI sur Windows et macOS | fait (en observation, v0.17.3) |
+| D2 | Signature Windows et notarisation macOS | à faire |
+| D3 | Découper les 4 dernières fonctions longues | à faire |
+
+## Annexe : détail des idées (revue de code, décembre 2026)
 
 Pistes classées par intérêt, issues de la revue complète du code (décembre 2026). **Rien ici n'est implémenté** : chaque nouvel outil
 est soumis à validation avant d'être écrit (consigne du projet). Les idées marquées ⚙ ne demandent aucun service externe.
