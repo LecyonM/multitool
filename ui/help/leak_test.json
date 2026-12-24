@@ -1,0 +1,19 @@
+{
+ "intro": "Vérifie, avec ou sans VPN, qui voit votre adresse IP et vos requêtes DNS, et détecte les fuites qui contournent le tunnel du VPN.",
+ "steps": [
+  "Si vous utilisez un VPN, activez-le d'abord.",
+  "Cliquez sur « Exécuter » : l'outil relève votre adresse IPv4 et IPv6 publiques et le réseau qui vous les fournit, puis identifie le résolveur DNS réellement vu d'internet.",
+  "Lisez le verdict en tête. Une ligne « FUITE » indique ce qui sort en dehors du VPN et comment le corriger."
+ ],
+ "example": {
+  "title": "Exemple : test de la connexion actuelle.",
+  "values": {},
+  "caption": "Le verdict, puis un contrôle par ligne (adresse IPv4, IPv6, résolveur DNS). (Capture réalisée avec un service de localisation de démonstration.)",
+  "alt": "Capture réelle de l'outil après l'exemple : test de la connexion actuelle."
+ },
+ "tips": [
+  "Sans VPN, le test indique simplement qui voit vos requêtes DNS (votre opérateur ou un DNS public).",
+  "Une fuite IPv6 est fréquente : beaucoup de VPN ne gèrent que l'IPv4. Désactiver l'IPv6 règle le problème.",
+  "Les adresses testées sont transmises au service ipwho.is pour être localisées."
+ ]
+}

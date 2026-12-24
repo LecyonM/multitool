@@ -124,7 +124,7 @@ fn ipv6_summary(interfaces: &[if_addrs::Interface]) -> String {
     }
 }
 
-fn vpn_summary(interfaces: &[if_addrs::Interface]) -> Option<String> {
+pub(crate) fn vpn_summary(interfaces: &[if_addrs::Interface]) -> Option<String> {
     let mut names: Vec<&str> = interfaces
         .iter()
         .filter(|i| nature_of(&i.name) == "VPN / tunnel")

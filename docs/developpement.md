@@ -106,6 +106,7 @@ multitool/
 | `connection_info` | Informations sur ma connexion | Réseau | Cartes réseau, passerelle, serveurs DNS, adresse publique |
 | `full_report` | Rapport complet de diagnostic | Réseau | Appelle 9 autres utilitaires (réglages légers) et réunit récapitulatif + détail ; une section en échec n'arrête pas les autres |
 | `wifi_analyzer` | Analyseur Wi-Fi | Réseau | `nmcli` (Linux), `netsh wlan` (Windows), `airport` (macOS ancien) ; analyse indépendante du système |
+| `leak_test` | Test de fuite DNS et IP | Internet | Résolveur vu d'internet via `whoami.akamai.net`, localisé par `ipwho.is` ; verdict séparé de la collecte |
 | `network_diagnosis` | Diagnostic réseau en un clic | Réseau | Enchaîne carte, passerelle, DNS, internet, web et qualité, puis conclut |
 | `dns_test` | Test DNS | Réseau | Compare réponse et vitesse de plusieurs serveurs DNS (détecte un blocage Pi-hole) |
 | `latency_test` | Test de latence et de débit | Réseau | Latence TCP (min, moyenne, max, instabilité, pertes) et débit descendant |

@@ -107,7 +107,7 @@ pub fn is_public(ip: IpAddr) -> bool {
 }
 
 /// Résultat lu dans la réponse du service.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Geo {
     pub ip: String,
     pub kind: String,

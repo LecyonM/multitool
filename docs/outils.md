@@ -110,6 +110,11 @@ Six utilitaires dans `crates/utilities/src/modules/network_diagnostics/`, **sans
   repère le réseau auquel on est connecté (▶), calcule l'**encombrement de son canal** (en 2,4 GHz les canaux distants de moins de 5 numéros se gênent) et **conseille le canal le moins chargé** dans chaque bande
   (1/6/11 en 2,4 GHz ; 36 à 48 en 5 GHz). Signale les réseaux ouverts. Sources : `nmcli` (Linux), `netsh wlan show networks mode=bssid` (Windows, libellés français ou anglais), `airport -s` (macOS ancien ; absent des macOS récents :
   l'outil le dit). **Vérifié** : lecture des trois formats et calculs sur des sorties d'exemple, et exécution réelle de bout en bout avec une fausse commande `nmcli`. **Non vérifié** : lecture d'une vraie carte Wi-Fi, et les parties Windows/macOS.
+- **Test de fuite DNS et IP** (`leak_test`, famille Internet) : relève l'**adresse publique IPv4** et son réseau, l'**IPv6** publique s'il y en a une, et le **résolveur DNS réellement vu d'internet** pour chaque serveur DNS configuré
+  (en l'interrogeant sur `whoami.akamai.net`, dont la réponse est l'adresse du résolveur), puis localise ces adresses (`ipwho.is`). Avec un **VPN** (carte tunnel détectée) : un résolveur sur un autre réseau que l'adresse publique
+  est signalé « **Fuite DNS probable** », une IPv6 sortant par un autre réseau que l'IPv4 « **Fuite IPv6 probable** », avec la correction à faire. Sans VPN, il indique simplement qui voit vos requêtes DNS.
+  **Vérifié** : le verdict sur des cas écrits à la main (fuite DNS, fuite IPv6, même réseau, sans internet). **Non vérifié** : les appels réels (`whoami.akamai.net`, `api6.ipify.org`, `ipwho.is`), impossibles depuis l'environnement de développement.
+  Limite : la détection d'un VPN repose sur le nom des cartes réseau (tun, wg, ppp…).
 - **Diagnostic réseau en un clic** (`diagnosis.rs`, ajouté à la demande de l'utilisateur) : teste dans l'ordre six maillons et conclut par le
   premier qui défaille, avec « À faire ». 1) adresse IP de la machine (une adresse 169.254.x.x = DHCP muet) ; 2) passerelle : connexion TCP
   de test sur 443, 80, 53, 22, où **un refus compte comme une réponse** (il prouve que la machine est là) ; sans réponse = « À surveiller », pas une panne,

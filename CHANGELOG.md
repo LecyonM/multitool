@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.20.0)
+
+- **C1 + A1 (fuites) : nouvel outil « Test de fuite DNS et IP »** (famille Internet) : IPv4 et IPv6 publiques, résolveurs DNS vus d'internet, verdict « fuite DNS / fuite IPv6 probable » avec un VPN actif. Aide « ? », README (36 outils) et docs à jour. Appels réels non testables hors ligne (voir `docs/outils.md`).
+
 ## 2026-12-24 (v0.19.0)
 
 - **C2 + A2 : nouvel outil « Analyseur Wi-Fi »** : réseaux visibles (signal, qualité, canal, bande, sécurité), repérage du vôtre, encombrement de son canal, canal conseillé par bande, alerte sur les réseaux ouverts. Linux (`nmcli`), Windows (`netsh`), macOS (`airport` quand il existe). Aide « ? » avec capture, README (35 outils) et docs à jour.
