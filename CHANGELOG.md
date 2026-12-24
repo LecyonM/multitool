@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.32.0)
+
+- **B5 : palette de commandes (`Ctrl+Maj+P`).** Outils, thème clair/sombre/automatique, contraste élevé, 18 styles (noms lus dans les réglages), taille de l'interface, et actions de l'outil affiché (exécuter, copier, exports, aide, comparer). Nouveau fichier `ui/js/palette.js` ; accessible (rôles combobox / listbox, navigation au clavier). Vérifiée dans l'application réelle.
+
 ## 2026-12-25 (v0.31.0)
 
 - **B6 : ligne de commande.** Nouvelle crate `multitool-cli` (exécutable `multitool-cli`) : `list`, `info <outil>`, `run <outil> --champ valeur`, sortie texte, JSON ou CSV, avancement sur stderr, codes de sortie 0/1/2, secret lu sur l'entrée standard. La compilation des versions (`build.yml`) joint désormais `multitool-cli-<système>` aux installateurs. 7 tests ; essais réels sur plusieurs outils. Documenté dans `docs/utilisation.md`.

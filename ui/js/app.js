@@ -1576,6 +1576,8 @@
         event.preventDefault();
         els.search.focus();
         els.search.select();
+      } else if (mod && event.shiftKey && event.key.toLowerCase() === 'p') {
+        // Ctrl+Maj+P : palette de commandes (gérée par palette.js).
       } else if (mod && (event.key === '+' || event.key === '=' || event.key === '-' || event.key === '0')) {
         // Ctrl + / Ctrl - / Ctrl 0 : taille de l'interface, comme dans un navigateur.
         event.preventDefault();
@@ -1584,6 +1586,12 @@
         event.preventDefault();
         els.form.requestSubmit();
       }
+    });
+
+    window.MultitoolPalette.configure({
+      tools: () => state.utilities,
+      open: (id) => selectUtility(id),
+      home: () => showHome(),
     });
 
     window.MultitoolDashboard.configure({

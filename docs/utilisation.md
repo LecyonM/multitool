@@ -8,6 +8,8 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
 
 - **Tableau de bord** (écran d'accueil, aussi via « Tableau de bord » en haut du menu, le logo ou le fil d'Ariane d'un outil) : tuiles processeur, mémoire, réseau, activité et disques mises à jour toutes les 2 secondes ; **Alertes** (disque ou mémoire presque pleins, audit avec points graves, certificat non fiable, fichier suspect, mise à jour) ; **Derniers résultats** des outils lancés depuis l'ouverture ; raccourcis. Les résultats et alertes d'outils sont gardés pour la session en cours seulement.
 - **Liste à gauche**, regroupée par catégorie, avec recherche (`Ctrl+K`, `Échap` pour vider).
+- **Palette de commandes** (`Ctrl+Maj+P`) : tapez quelques lettres (sans accents) pour ouvrir un outil, changer de thème, de style ou de taille, activer le contraste élevé, ou agir sur l'outil affiché
+  (exécuter, copier, exporter en PDF/CSV/JSON, aide, comparer). Flèches pour choisir, `Entrée` pour valider, `Échap` pour fermer.
 - **Formulaire à gauche du contenu, afficheur de résultat à droite**, avec un bouton « Copier le résultat ».
   `Ctrl+Entrée` lance l'utilitaire depuis n'importe quel champ.
 - **Barre d'avancement** : pendant l'exécution d'un utilitaire qui signale sa progression, l'afficheur montre le
