@@ -1,0 +1,25 @@
+{
+ "intro": "Compare deux textes ligne par ligne et montre ce qui a été ajouté, supprimé ou modifié, avec quelques lignes de contexte autour de chaque différence. Pratique pour deux versions d'un fichier de configuration ou d'un document.",
+ "steps": [
+  "Collez le texte d'origine dans la première zone.",
+  "Collez le texte modifié dans la seconde.",
+  "Facultatif : cochez les options pour ignorer les espaces ou les majuscules.",
+  "Cliquez sur « Exécuter » : les différences sont listées avec leur numéro de ligne."
+ ],
+ "example": {
+  "title": "Exemple : deux versions d'une configuration (un port changé, une ligne ajoutée).",
+  "values": {
+   "a": "serveur = alpha\nport = 80\nmode = test\nlog = oui",
+   "b": "serveur = alpha\nport = 8080\nmode = test\nlog = oui\ncache = 5",
+   "ignore_space": false,
+   "ignore_case": false
+  },
+  "caption": "Une ligne modifiée apparaît comme une suppression suivie d'une addition.",
+  "alt": "Capture de l'outil après l'exemple : le port modifié et la ligne cache ajoutée sont signalés."
+ },
+ "tips": [
+  "Cochez « Ignorer les espaces » si seule l'indentation a changé.",
+  "Les passages identiques trop longs sont résumés par une ligne « … non affichée(s) ».",
+  "Limite : 4 000 lignes par texte."
+ ]
+}

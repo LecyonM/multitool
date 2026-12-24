@@ -107,6 +107,7 @@ multitool/
 | `full_report` | Rapport complet de diagnostic | Réseau | Appelle 9 autres utilitaires (réglages légers) et réunit récapitulatif + détail ; une section en échec n'arrête pas les autres |
 | `wifi_analyzer` | Analyseur Wi-Fi | Réseau | `nmcli` (Linux), `netsh wlan` (Windows), `airport` (macOS ancien) ; analyse indépendante du système |
 | `leak_test` | Test de fuite DNS et IP | Internet | Résolveur vu d'internet via `whoami.akamai.net`, localisé par `ipwho.is` ; verdict séparé de la collecte |
+| `text_diff` | Comparateur de textes | Texte | Plus longue sous-suite commune (programmation dynamique), contexte de 2 lignes, 4 000 lignes au plus |
 | `regex_tester` | Testeur d'expressions régulières | Texte | Crate `regex` (sans références arrière ni lookaround, temps garanti) ; correspondances, groupes, remplacement |
 | `ntp_test` | Test de l'heure (NTP) | Réseau | Client SNTP écrit à la main (UDP 123), écart = ((T2−T1)+(T3−T4))/2, 4 serveurs publics en parallèle |
 | `network_diagnosis` | Diagnostic réseau en un clic | Réseau | Enchaîne carte, passerelle, DNS, internet, web et qualité, puis conclut |

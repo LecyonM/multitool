@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.27.0)
+
+- **C17 (partie 2) : nouvel outil « Comparateur de textes »** (famille Texte) : différences ligne par ligne, contexte, options espaces et majuscules. Aide « ? » avec capture, README (39 outils) et docs à jour.
+
 ## 2026-12-25 (v0.26.0)
 
 - **C17 (partie 1) : nouvel outil « Testeur d'expressions régulières »** (famille Texte) : correspondances, groupes, positions et remplacement. Dépendance ajoutée : `regex`. Aide « ? » avec capture, README (38 outils) et docs à jour.
