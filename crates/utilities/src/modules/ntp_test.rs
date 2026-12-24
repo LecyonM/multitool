@@ -149,7 +149,7 @@ pub fn format_offset(seconds: f64) -> String {
     let sign = if seconds < 0.0 { "−" } else { "+" };
     let abs = seconds.abs();
     if abs < 1.0 {
-        format!("{sign}{} ms", format!("{:.0}", abs * 1000.0))
+        format!("{sign}{:.0} ms", abs * 1000.0)
     } else if abs < 120.0 {
         format!("{sign}{:.2} s", abs).replace('.', ",")
     } else {
