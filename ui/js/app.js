@@ -424,6 +424,17 @@
         wrapper = h('div', { class: 'field-row' }, control, browse);
         break;
       }
+      case 'secret':
+        // Saisie masquée, sans aide du navigateur (pas de mémorisation ni de correction orthographique).
+        control = h('input', {
+          ...common,
+          type: 'password',
+          autocomplete: 'off',
+          spellcheck: 'false',
+          placeholder: field.placeholder,
+          required: field.required,
+        });
+        break;
       case 'text_area':
         control = h('textarea', {
           ...common,
@@ -531,7 +542,12 @@
   /** Garde en mémoire ce qui est saisi, pour le retrouver au retour sur l'utilitaire. */
   function saveValues() {
     const utility = current();
-    if (utility && els.form.elements[utility.fields[0]?.id]) sessionOf(utility.id).values = readValues(utility);
+    if (utility && els.form.elements[utility.fields[0]?.id]) {
+      const values = readValues(utility);
+      // Un champ confidentiel n'est jamais gardé en mémoire d'une page à l'autre.
+      for (const field of utility.fields) if (field.kind.type === 'secret') delete values[field.id];
+      sessionOf(utility.id).values = values;
+    }
   }
 
   function restoreValues(utility) {
@@ -1230,7 +1246,7 @@
       const value = values[field.id];
       const kind = field.kind.type;
       // Le texte à traiter (souvent long) et l'adresse e-mail n'ont rien à faire dans un rapport.
-      if (kind === 'text_area' || field.id === 'email') continue;
+      if (kind === 'text_area' || kind === 'secret' || field.id === 'email') continue;
       if (kind === 'checkbox') {
         if (value) lines.push(`${field.label} : oui`);
       } else if (kind === 'select') {

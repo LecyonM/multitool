@@ -41,7 +41,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C6 | Testeur d'e-mail (SMTP, SPF/DKIM/DMARC) | à faire |
 | C7 | Client SNMP + découverte mDNS/UPnP | à faire |
 | C8 | Test NTP (dérive de l'horloge) | fait (v0.25.0) |
-| C9 | Vérificateur de mot de passe compromis | à faire |
+| C9 | Vérificateur de mot de passe compromis | fait (v0.29.0) |
 | C10 | Analyseur de liens/courriels suspects | à faire |
 | C11 | Effaceur sécurisé de fichiers | à faire |
 | C12 | Moniteur de processus et ressources | à faire |

@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.29.0)
+
+- **C9 : nouvel outil « Mot de passe compromis »** (famille Sécurité) : vérification dans la base Have I Been Pwned par k-anonymat (le mot de passe ne quitte jamais l'ordinateur). Nouveau type de champ `Secret` (saisie masquée, non mémorisée, absente de l'historique et des rapports). Aide « ? » avec capture, README (41 outils) et docs à jour.
+
 ## 2026-12-25 (v0.28.0)
 
 - **C14 : nouvel outil « Comparateur de dossiers »** (famille Fichiers) : fichiers manquants, en trop ou différents entre deux dossiers, comparaison du contenu octet par octet, lecture seule. Aide « ? » avec capture, README (40 outils) et docs à jour.

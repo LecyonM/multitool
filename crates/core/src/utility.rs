@@ -104,6 +104,9 @@ pub enum FieldKind {
     Folder,
     /// Chemin d'un fichier : l'interface ajoute un bouton « Parcourir ».
     File,
+    /// Saisie confidentielle (mot de passe) : affichée masquée, jamais mémorisée par l'interface ni recopiée dans
+    /// l'historique ou les rapports.
+    Secret,
 }
 
 /// Description d'un champ de saisie d'un utilitaire.
@@ -198,6 +201,11 @@ impl Field {
         let mut field = Self::new(id, label, FieldKind::Checkbox);
         field.required = false;
         field
+    }
+
+    /// Champ de saisie masquée (mot de passe, clé) ; voir [`FieldKind::Secret`].
+    pub fn secret(id: &str, label: &str) -> Self {
+        Self::new(id, label, FieldKind::Secret)
     }
 
     /// Champ de choix d'un dossier, prérempli avec le dossier Téléchargements.
