@@ -997,6 +997,13 @@ textarea {
   border-top: 1px dashed var(--read-line);
 }
 
+/* Cellule de phrase (plus de 48 caractères) : elle passe à la ligne au lieu de forcer un défilement horizontal. */
+.readout-grid td.wrap {
+  min-width: 28ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .readout-grid th:last-child,
 .readout-grid td:last-child {
   padding-right: 4px;

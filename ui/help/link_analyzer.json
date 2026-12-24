@@ -1,0 +1,24 @@
+{
+ "intro": "Repère les signes d'hameçonnage (phishing) dans un lien ou dans les en-têtes d'un courriel : adresse déguisée, nom de site qui imite une marque, alphabets mélangés, expéditeur non authentifié (SPF, DKIM, DMARC), nom affiché trompeur. Le lien n'est jamais visité et rien n'est envoyé : tout se déduit du texte collé.",
+ "steps": [
+  "Choisissez « Un lien » ou « Les en-têtes d'un courriel ».",
+  "Collez le lien (sans cliquer dessus), ou les en-têtes complets du message (« Afficher l'original » dans la messagerie).",
+  "Cliquez sur « Exécuter » : le verdict s'affiche en premier, puis le détail de chaque signal, du plus grave au plus anodin."
+ ],
+ "example": {
+  "title": "Exemple : un lien qui se fait passer pour PayPal.",
+  "values": {
+   "mode": "link",
+   "text": "https://www.paypal.com@paypa1-secure.top/login?next=https%3A%2F%2Fexemple.org"
+  },
+  "caption": "Le verdict classe le lien en « très suspect » et chaque ligne du tableau explique le signal repéré.",
+  "alt": "Capture réelle de l'outil après l'exemple : verdict très suspect et tableau des signaux d'un faux lien PayPal."
+ },
+ "tips": [
+  "Un lien sans signal ne prouve pas qu'il soit sûr : l'analyse ne regarde que son écriture, pas la page. Dans le doute, tapez vous-même l'adresse du site officiel.",
+  "Pour savoir où mène un lien raccourci, utilisez l'outil « En-têtes HTTP » (il suit les redirections) ; pour un mot de passe déjà saisi sur un site douteux, « Mot de passe compromis ».",
+  "Courriel : copiez les en-têtes depuis la boîte du destinataire. Dans Gmail : « Afficher l'original » ; dans Outlook : Propriétés du message ; dans Thunderbird : « Afficher la source ».",
+  "Les liens « neutralisés » des rapports de sécurité (hxxps://exemple[.]com) sont remis en forme pour l'analyse.",
+  "La liste des marques surveillées est un échantillon (banques et services français, grands services en ligne) ; les terminaisons « à risque » sont un indice statistique, jamais une preuve."
+ ]
+}

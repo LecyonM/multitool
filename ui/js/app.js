@@ -949,7 +949,7 @@
             h(
               'tbody',
               {},
-              ...grid.rows.map((row) => h('tr', {}, ...row.map((cell) => h('td', {}, ...linkable(cell))))),
+              ...grid.rows.map((row) => h('tr', {}, ...row.map((cell) => h('td', cell.length > 48 ? { class: 'wrap' } : {}, ...linkable(cell))))),
             ),
           ),
         ),

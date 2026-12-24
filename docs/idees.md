@@ -42,7 +42,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C7 | Client SNMP + découverte mDNS/UPnP | à faire |
 | C8 | Test NTP (dérive de l'horloge) | fait (v0.25.0) |
 | C9 | Vérificateur de mot de passe compromis | fait (v0.29.0) |
-| C10 | Analyseur de liens/courriels suspects | à faire |
+| C10 | Analyseur de liens/courriels suspects | fait (v0.42.0) : liens (déguisements, homographes, marques) et en-têtes de courriel (SPF/DKIM/DMARC, chemin) ; le suivi des redirections reste dans « En-têtes HTTP » |
 | C11 | Effaceur sécurisé de fichiers | à faire |
 | C12 | Moniteur de processus et ressources | fait (v0.30.0) |
 | C13 | Renommage en masse / rangement de dossier | renommage fait (v0.33.0) ; rangement par type/date à faire |

@@ -112,6 +112,7 @@ multitool/
 | `leak_test` | Test de fuite DNS et IP | Internet | Résolveur vu d'internet via `whoami.akamai.net`, localisé par `ipwho.is` ; verdict séparé de la collecte |
 | `process_monitor` | Moniteur de processus | Système | `sysinfo` : deux relevés à 1 s d'écart pour le processeur, regroupement par nom, lecture seule |
 | `event_viewer` | Journaux d'événements | Système | PowerShell (`Get-WinEvent`) sous Windows, `journalctl -o json` sous Linux, absent sous macOS ; analyseurs testés sur des exemples, fichier d'essai via `MULTITOOL_EVENTS_JOURNAL` |
+| `link_analyzer` | Analyseur de liens et de courriels | Sécurité | Dossier `link_analyzer/` : `url_check.rs` (analyse d'un lien, crate `idna` pour le punycode), `mail_check.rs` (en-têtes), `brands.rs` (marques et domaines officiels) ; aucun accès réseau |
 | `pwned_password` | Mot de passe compromis | Sécurité | Empreinte SHA-1, k-anonymat (5 caractères envoyés) ; premier champ `FieldKind::Secret` (masqué, jamais mémorisé) |
 | `folder_compare` | Comparateur de dossiers | Fichiers | Parcours sûr (`walk.rs`), comparaison octet par octet, lecture seule |
 | `bulk_rename` | Renommage en masse | Fichiers | Aperçu puis action `rename` (sélection), jamais d'écrasement |
