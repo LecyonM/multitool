@@ -1,6 +1,6 @@
 {
   "name": "multitool",
-  "version": "0.72.0",
+  "version": "0.73.0",
   "private": true,
   "description": "Logiciel regroupant plusieurs utilitaires",
   "scripts": {

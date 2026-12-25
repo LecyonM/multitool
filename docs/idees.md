@@ -36,7 +36,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C1 | Test de fuite DNS/IP (VPN) | fait (v0.20.0) |
 | C2 | Analyseur Wi-Fi | fait (v0.19.0) |
 | C3 | Bande passante par application | fait (v0.70.0) : outil « Bande passante par application » (capture de 3 à 120 s, paquets rattachés aux programmes, carte proportionnelle, tableau des débits) |
-| C4 | Test de port ouvert depuis Internet | à faire |
+| C4 | Test de port ouvert depuis Internet | fait (v0.73.0) : outil « Port ouvert depuis Internet » (portchecker.io, sans clé), croisé avec les ports en écoute ; essayé sur un faux service seulement |
 | C5 | Suivi d'expiration de domaines | fait (v0.15.0) : champ « Surveiller plusieurs domaines » de Whois / RDAP, tableau d'échéances trié |
 | C6 | Testeur d'e-mail (SMTP, SPF/DKIM/DMARC) | fait (v0.63.0) : `mail_tester`, DNS du domaine (MX, SPF, DKIM, DMARC, MTA-STS, TLS-RPT) puis dialogue SMTP avec chaque MX (STARTTLS, certificat, AUTH, DNS inverse) ; n'envoie aucun message ; non essayé sur un vrai serveur public |
 | C7 | Client SNMP + découverte mDNS/UPnP | fait : client SNMP (v0.64.0, `snmp_client`) et découverte d'appareils (v0.66.0, `service_discovery`, mDNS + UPnP, essayés avec des appareils factices écrits à part) |

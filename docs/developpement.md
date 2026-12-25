@@ -156,6 +156,7 @@ multitool/
 | `dns_lookup` | Requêtes DNS détaillées | Réseau | Client DNS UDP/TCP écrit à la main, comparaison de serveurs |
 | `hosts_editor` | Éditeur du fichier hosts | Réseau | Sélection + actions `add`/`disable`/`enable`/`delete`, copies de sécurité, empreinte anti-modification concurrente ; chemin forçable par `MULTITOOL_HOSTS_FILE` |
 | `listening_ports` | Ports en écoute | Réseau | `/proc`, `netstat -ano`, `lsof` |
+| `internet_port_check` | Port ouvert depuis Internet | Réseau | `POST` JSON vers portchecker.io (`ureq`, adresse remplaçable par `MULTITOOL_PORTCHECK_URL`), adresse publique par ipify (`MULTITOOL_PUBLIC_IP_URL`), croisement avec `listening_ports::read_sockets` ; adresses non publiques refusées, 20 ports au plus |
 | `arp_neighbors` | Voisins réseau (ARP) | Réseau | Table ARP + fabricant + doublons |
 | `encoding_toolbox` | Boîte à outils d'encodage | Réseau | Empreintes, Base64, JWT (signature HS/RS/PS/ES/EdDSA), clé SSH, dates Unix, fuseaux horaires (`jiff`, base IANA intégrée), mots de passe et force d'un mot de passe |
 | `http_headers` | En-têtes HTTP et sécurité | Internet | Redirections pas à pas (ureq), audit des en-têtes de sécurité et des cookies, préchargement HSTS (API `hstspreload.org`, adresse remplaçable pour les essais) |

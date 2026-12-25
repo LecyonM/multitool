@@ -20,7 +20,7 @@ mod nmap_xml;
 mod pool;
 mod port_scan;
 pub(crate) mod services;
-mod targets;
+pub(crate) mod targets;
 mod versions;
 
 use multitool_core::Registry;

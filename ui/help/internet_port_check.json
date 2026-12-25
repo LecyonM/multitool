@@ -1,0 +1,25 @@
+{
+ "intro": "Vérifie, depuis un serveur situé sur Internet, quels ports de votre connexion répondent à un inconnu, puis les rapproche des programmes qui écoutent sur cette machine. Ce que « Ports en écoute » ne peut pas dire : la box et le pare-feu comptent.",
+ "steps": [
+  "Laissez « Adresse à tester » vide pour tester votre propre connexion, ou saisissez l'adresse ou le nom d'une machine à vous (un serveur loué, par exemple).",
+  "Indiquez les ports (22, 80, 443 ou 8000-8010, 20 au plus). Avec la case cochée (adresse vide), les ports qui écoutent sur le réseau sur cette machine sont ajoutés tout seuls ; sans elle, vos ports sont quand même rapprochés des programmes d'ici.",
+  "Cliquez sur « Exécuter » : chaque port est dit « OUVERT » ou « fermé ou filtré », avec un avis qui tient compte de ce qui écoute ici."
+ ],
+ "example": {
+  "title": "Exemple : tester ma connexion sur quatre ports.",
+  "values": {
+   "host": "",
+   "ports": "22, 443, 3389, 8080",
+   "listening": false
+  },
+  "caption": "Exemple illustratif (adresse et réponses du service simulées) : le bureau à distance (3389) est joignable depuis Internet, le serveur web (8080) est protégé par la box, et le port 22 est ouvert alors que rien n'écoute ici.",
+  "alt": "Capture de l'outil après l'exemple : le port 3389 est signalé comme exposé à Internet, le port 8080 comme protégé."
+ },
+ "tips": [
+  "« Ouvert » ne veut pas dire « mauvais » : c'est normal pour un serveur que vous avez voulu publier. C'est un problème quand vous ne le saviez pas.",
+  "Un port ouvert alors que rien n'écoute sur cette machine vient souvent d'une redirection de port de la box vers un autre appareil : vérifiez la configuration de la box.",
+  "Tout est fermé alors que vous attendiez un serveur joignable ? Vérifiez la redirection de port, le pare-feu et que votre opérateur ne partage pas une même adresse entre abonnés (CGNAT).",
+  "Seul TCP est testé. Le service (portchecker.io) reçoit l'adresse testée et la liste des ports, rien d'autre. Ne testez que vos propres machines.",
+  "Les adresses privées (192.168.x.x…) sont refusées : Internet ne peut pas les atteindre. Pour votre réseau local, utilisez « Scanner de ports »."
+ ]
+}
