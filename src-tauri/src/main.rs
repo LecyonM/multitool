@@ -455,7 +455,10 @@ fn main() {
             monitor::watch_enable,
             monitor::watch_run_now,
             monitor::watch_clear_alerts,
-            monitor::watch_set_background
+            monitor::watch_set_background,
+            monitor::watch_set_cleanup,
+            monitor::watch_cleanup_preview,
+            monitor::watch_cleanup_now
         ])
         .on_window_event(|window, event| {
             // Avec une surveillance active et l'icône de la zone de notification, fermer la fenêtre la cache seulement.

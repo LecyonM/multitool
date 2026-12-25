@@ -11,7 +11,7 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use multitool_core::watch::{Alert, Rule, Store, Watch};
+use multitool_core::watch::{Alert, Cleanup, Rule, Store, Watch};
 use multitool_core::{Input, Output, Registry};
 use serde::Serialize;
 use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder};
@@ -32,6 +32,8 @@ pub struct Monitor {
     minute: i64,
     status_item: Mutex<Option<MenuItem<Wry>>>,
     hidden_notice_sent: AtomicBool,
+    /// Un nettoyage est en cours (planifié ou à la main) : un second ne démarre pas en même temps.
+    cleaning: AtomicBool,
 }
 
 /// Une surveillance telle que l'interface la voit.
@@ -57,6 +59,10 @@ pub struct WatchView {
     tray: bool,
     watches: Vec<WatchRow>,
     alerts: Vec<Alert>,
+    /// Nettoyage planifié des fichiers temporaires (réglages et dernier résultat), s'il a été réglé un jour.
+    cleanup: Option<Cleanup>,
+    /// Un nettoyage est en cours.
+    cleaning: bool,
 }
 
 fn now() -> i64 {
@@ -134,6 +140,7 @@ impl Monitor {
             minute: minute_seconds(),
             status_item: Mutex::new(None),
             hidden_notice_sent: AtomicBool::new(false),
+            cleaning: AtomicBool::new(false),
         });
         if lock(&monitor.store).background && monitor.build_tray(app).is_err() {
             // Pas de zone de notification (certains bureaux Linux) : on revient au réglage prudent.
@@ -145,6 +152,7 @@ impl Monitor {
         let tick = Duration::from_secs((monitor.minute / 12).clamp(1, 5) as u64);
         std::thread::spawn(move || loop {
             worker.run_due(&handle);
+            worker.run_cleanup_if_due(&handle);
             match receiver.recv_timeout(tick) {
                 Ok(()) | Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
@@ -184,6 +192,74 @@ impl Monitor {
         }
     }
 
+    /// Nettoyage planifié : si l'heure est venue, vide les emplacements autorisés des fichiers assez anciens.
+    fn run_cleanup_if_due(&self, app: &AppHandle) {
+        let hours = {
+            let store = lock(&self.store);
+            if !store.cleanup_due(now()) {
+                return;
+            }
+            store.cleanup.as_ref().map_or(0, |c| c.older_than_hours)
+        };
+        self.run_cleanup(app, hours);
+    }
+
+    /// Nettoie (outil « Nettoyeur de fichiers temporaires », action `clean_scheduled`) et garde le résultat. Un nettoyage
+    /// déjà en cours n'est pas doublé.
+    fn run_cleanup(&self, app: &AppHandle, hours: u32) {
+        if self.cleaning.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let _ = app.emit("watch-update", ());
+        let outcome = std::panic::catch_unwind(AssertUnwindSafe(|| {
+            self.registry.result_action(
+                "temp_cleaner",
+                "clean_scheduled",
+                &[],
+                &hours.to_string(),
+                &Input::new(),
+                &|_| {},
+            )
+        }))
+        .map_err(|_| "l'outil s'est arrêté de façon inattendue".to_string())
+        .and_then(|result| result.map_err(|error| error.to_string()));
+        let (ok, message, deleted) = match outcome {
+            Ok(output) => {
+                let value = |label: &str| {
+                    output
+                        .table
+                        .iter()
+                        .find(|e| e.label == label)
+                        .map(|e| e.value.clone())
+                        .unwrap_or_default()
+                };
+                let deleted: u64 = value("Fichiers supprimés").parse().unwrap_or(0);
+                let message = match deleted {
+                    0 => "Rien d'assez ancien à supprimer.".to_string(),
+                    1 => format!("1 fichier supprimé, {} libéré.", value("Espace libéré")),
+                    n => format!(
+                        "{n} fichiers supprimés, {} libérés.",
+                        value("Espace libéré")
+                    ),
+                };
+                (true, message, deleted)
+            }
+            Err(error) => (false, format!("Nettoyage impossible : {error}"), 0),
+        };
+        {
+            let mut store = lock(&self.store);
+            store.record_manual_cleanup(now(), self.minute, hours, ok, message.clone());
+            if deleted > 0 || !ok {
+                let alert = store.add_alert("Nettoyage des fichiers temporaires", &message, now());
+                drop(store);
+                // Dans l'application seulement : un message par jour sur le bureau serait pesant.
+                let _ = app.emit("watch-alert", alert);
+            }
+        }
+        self.cleaning.store(false, Ordering::SeqCst);
+        self.changed(app);
+    }
+
     /// Lance l'outil ; un plantage de l'outil devient une erreur ordinaire (il ne doit jamais arrêter la surveillance).
     fn execute(&self, tool: &str, input: &Input) -> Result<Output, String> {
         std::panic::catch_unwind(AssertUnwindSafe(|| self.registry.run(tool, input)))
@@ -211,12 +287,24 @@ impl Monitor {
     }
 
     fn refresh_tray_status(&self) {
-        let active = lock(&self.store).active();
+        let (active, cleanup) = {
+            let store = lock(&self.store);
+            (
+                store.active(),
+                store.cleanup.as_ref().is_some_and(|c| c.enabled),
+            )
+        };
         if let Some(item) = self.status_item.lock().ok().and_then(|g| g.clone()) {
-            let _ = item.set_text(match active {
-                0 => "Aucune surveillance active".to_string(),
+            let watches = match active {
+                0 => String::new(),
                 1 => "1 surveillance active".to_string(),
                 n => format!("{n} surveillances actives"),
+            };
+            let _ = item.set_text(match (watches.is_empty(), cleanup) {
+                (true, false) => "Aucune surveillance active".to_string(),
+                (true, true) => "Nettoyage planifié actif".to_string(),
+                (false, false) => watches,
+                (false, true) => format!("{watches} · nettoyage planifié"),
             });
         }
     }
@@ -276,7 +364,7 @@ impl Monitor {
     /// le réglage est actif **et** que l'icône existe (sinon l'application deviendrait introuvable).
     pub fn hide_on_close(&self, app: &AppHandle) -> bool {
         let store = lock(&self.store);
-        store.background && store.active() > 0 && app.tray_by_id(TRAY_ID).is_some()
+        store.background && store.busy() && app.tray_by_id(TRAY_ID).is_some()
     }
 
     /// Première fois que la fenêtre est cachée : une notification explique comment la retrouver et quitter.
@@ -316,6 +404,8 @@ pub fn watch_list(app: AppHandle, monitor: tauri::State<'_, Arc<Monitor>>) -> Wa
             })
             .collect(),
         alerts: store.alerts.clone(),
+        cleanup: store.cleanup.clone(),
+        cleaning: monitor.cleaning.load(Ordering::SeqCst),
     }
 }
 
@@ -416,5 +506,67 @@ pub fn watch_set_background(
     }
     lock(&monitor.store).background = enabled;
     monitor.changed(&app);
+    Ok(())
+}
+
+/// Règle le nettoyage planifié des fichiers temporaires (désactivé : les réglages et le dernier résultat sont gardés).
+#[tauri::command]
+pub fn watch_set_cleanup(
+    app: AppHandle,
+    monitor: tauri::State<'_, Arc<Monitor>>,
+    enabled: bool,
+    every_minutes: u32,
+    older_than_hours: u32,
+) -> Result<(), String> {
+    lock(&monitor.store).set_cleanup(
+        enabled,
+        every_minutes,
+        older_than_hours,
+        now(),
+        monitor.minute,
+    )?;
+    monitor.changed(&app);
+    Ok(())
+}
+
+/// Ce que le nettoyage planifié supprimerait maintenant (aperçu : rien n'est supprimé).
+#[tauri::command]
+pub async fn watch_cleanup_preview(
+    monitor: tauri::State<'_, Arc<Monitor>>,
+    older_than_hours: u32,
+) -> Result<Output, String> {
+    let monitor = Arc::clone(&monitor);
+    tauri::async_runtime::spawn_blocking(move || {
+        monitor
+            .registry
+            .result_action(
+                "temp_cleaner",
+                "preview_scheduled",
+                &[],
+                &older_than_hours.clamp(1, 720).to_string(),
+                &Input::new(),
+                &|_| {},
+            )
+            .map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| format!("Tâche interrompue : {error}"))?
+}
+
+/// Lance le nettoyage tout de suite, en tâche de fond (l'interface suit l'état par `watch_list`).
+#[tauri::command]
+pub fn watch_cleanup_now(
+    app: AppHandle,
+    monitor: tauri::State<'_, Arc<Monitor>>,
+    older_than_hours: u32,
+) -> Result<(), String> {
+    if !(1..=720).contains(&older_than_hours) {
+        return Err("L'ancienneté des fichiers doit être de 1 à 720 heures.".into());
+    }
+    if monitor.cleaning.load(Ordering::SeqCst) {
+        return Err("Un nettoyage est déjà en cours.".into());
+    }
+    let monitor = Arc::clone(&monitor);
+    std::thread::spawn(move || monitor.run_cleanup(&app, older_than_hours));
     Ok(())
 }

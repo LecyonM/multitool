@@ -18,6 +18,11 @@ pub const MIN_INTERVAL_MINUTES: u32 = 1;
 pub const MAX_INTERVAL_MINUTES: u32 = 7 * 24 * 60;
 /// Nombre de surveillances et d'alertes gardées.
 pub const MAX_WATCHES: usize = 20;
+/// Nettoyage planifié : fréquence (au plus une fois par heure, au moins une fois par mois) et âge minimal des fichiers.
+pub const MIN_CLEANUP_MINUTES: u32 = 60;
+pub const MAX_CLEANUP_MINUTES: u32 = 30 * 24 * 60;
+pub const MIN_CLEANUP_AGE_HOURS: u32 = 1;
+pub const MAX_CLEANUP_AGE_HOURS: u32 = 720;
 pub const MAX_ALERTS: usize = 50;
 /// Lignes d'un tableau prises en compte (au-delà, les suivantes sont ignorées).
 const MAX_ROWS: usize = 5000;
@@ -286,6 +291,23 @@ pub struct Alert {
     pub message: String,
 }
 
+/// Nettoyage planifié des fichiers temporaires (Multitool doit tourner : fenêtre ouverte ou zone de notification).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Cleanup {
+    pub enabled: bool,
+    pub every_minutes: u32,
+    /// Seuls les fichiers non modifiés depuis ce nombre d'heures sont supprimés.
+    pub older_than_hours: u32,
+    /// Prochain nettoyage (secondes depuis 1970).
+    pub next_run: i64,
+    #[serde(default)]
+    pub last_run: Option<i64>,
+    #[serde(default)]
+    pub last_ok: bool,
+    #[serde(default)]
+    pub last_message: String,
+}
+
 /// Contenu du fichier des surveillances.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Store {
@@ -297,6 +319,8 @@ pub struct Store {
     pub watches: Vec<Watch>,
     #[serde(default)]
     pub alerts: Vec<Alert>,
+    #[serde(default)]
+    pub cleanup: Option<Cleanup>,
 }
 
 impl Default for Store {
@@ -306,6 +330,7 @@ impl Default for Store {
             background: false,
             watches: Vec::new(),
             alerts: Vec::new(),
+            cleanup: None,
         }
     }
 }
@@ -406,6 +431,111 @@ impl Store {
 
     pub fn active(&self) -> usize {
         self.watches.iter().filter(|w| w.enabled).count()
+    }
+
+    /// Quelque chose tourne en tâche de fond : une surveillance active ou le nettoyage planifié.
+    pub fn busy(&self) -> bool {
+        self.active() > 0 || self.cleanup.as_ref().is_some_and(|c| c.enabled)
+    }
+
+    /// Règle le nettoyage planifié. Activé, le premier nettoyage a lieu après un intervalle complet (jamais tout de suite :
+    /// l'utilisateur peut lancer « Nettoyer maintenant »).
+    pub fn set_cleanup(
+        &mut self,
+        enabled: bool,
+        every_minutes: u32,
+        older_than_hours: u32,
+        now: i64,
+        minute_seconds: i64,
+    ) -> Result<(), String> {
+        if enabled {
+            if !(MIN_CLEANUP_MINUTES..=MAX_CLEANUP_MINUTES).contains(&every_minutes) {
+                return Err("Le nettoyage se fait au plus une fois par heure et au moins une fois par mois.".into());
+            }
+            if !(MIN_CLEANUP_AGE_HOURS..=MAX_CLEANUP_AGE_HOURS).contains(&older_than_hours) {
+                return Err(format!("Les fichiers supprimés doivent avoir au moins {MIN_CLEANUP_AGE_HOURS} heure et au plus {MAX_CLEANUP_AGE_HOURS} heures d'ancienneté."));
+            }
+        }
+        if !enabled && self.cleanup.is_none() {
+            return Ok(());
+        }
+        let previous = self.cleanup.take();
+        let unchanged = previous.as_ref().is_some_and(|c| {
+            c.enabled
+                && enabled
+                && c.every_minutes == every_minutes
+                && c.older_than_hours == older_than_hours
+        });
+        let mut cleanup = previous.unwrap_or(Cleanup {
+            enabled: false,
+            every_minutes,
+            older_than_hours,
+            next_run: 0,
+            last_run: None,
+            last_ok: false,
+            last_message: String::new(),
+        });
+        if enabled {
+            if !unchanged {
+                cleanup.next_run = now + i64::from(every_minutes) * minute_seconds;
+            }
+            cleanup.every_minutes = every_minutes;
+            cleanup.older_than_hours = older_than_hours;
+        }
+        cleanup.enabled = enabled;
+        self.cleanup = Some(cleanup);
+        Ok(())
+    }
+
+    /// Un nettoyage lancé à la main : garde son résultat, même si le nettoyage planifié n'a jamais été réglé.
+    pub fn record_manual_cleanup(
+        &mut self,
+        now: i64,
+        minute_seconds: i64,
+        older_than_hours: u32,
+        ok: bool,
+        message: String,
+    ) {
+        self.cleanup.get_or_insert(Cleanup {
+            enabled: false,
+            every_minutes: 1440,
+            older_than_hours,
+            next_run: 0,
+            last_run: None,
+            last_ok: false,
+            last_message: String::new(),
+        });
+        self.record_cleanup(now, minute_seconds, ok, message);
+    }
+
+    /// Le nettoyage planifié est-il à faire ?
+    pub fn cleanup_due(&self, now: i64) -> bool {
+        self.cleanup
+            .as_ref()
+            .is_some_and(|c| c.enabled && now >= c.next_run)
+    }
+
+    /// Enregistre un nettoyage (planifié ou lancé à la main) et programme le suivant.
+    pub fn record_cleanup(&mut self, now: i64, minute_seconds: i64, ok: bool, message: String) {
+        if let Some(cleanup) = self.cleanup.as_mut() {
+            cleanup.last_run = Some(now);
+            cleanup.last_ok = ok;
+            cleanup.last_message = message;
+            cleanup.next_run = now + i64::from(cleanup.every_minutes) * minute_seconds;
+        }
+    }
+
+    /// Ajoute une alerte qui ne vient pas d'une surveillance (nettoyage planifié).
+    pub fn add_alert(&mut self, title: &str, message: &str, now: i64) -> Alert {
+        let alert = Alert {
+            at: now,
+            watch: String::new(),
+            title: title.into(),
+            message: message.into(),
+        };
+        self.alerts.insert(0, alert.clone());
+        self.alerts.truncate(MAX_ALERTS);
+        alert
     }
 
     /// Enregistre le résultat d'une exécution ; renvoie l'alerte si quelque chose est à signaler. La première
@@ -807,6 +937,66 @@ mod tests {
             Rule::Values
         );
         assert!(serde_json::from_str::<Rule>(r#"{"kind":"inconnue"}"#).is_err());
+    }
+
+    #[test]
+    fn the_cleanup_is_checked_scheduled_and_rescheduled() {
+        let mut store = Store::default();
+        assert!(!store.busy() && !store.cleanup_due(0));
+        assert!(
+            store.set_cleanup(true, 30, 24, 1000, 60).is_err(),
+            "pas plus d'une fois par heure"
+        );
+        assert!(
+            store.set_cleanup(true, 60 * 24, 0, 1000, 60).is_err(),
+            "au moins une heure d'ancienneté"
+        );
+        assert!(store.set_cleanup(true, 60 * 24, 721, 1000, 60).is_err());
+        assert!(
+            store.set_cleanup(true, 31 * 24 * 60, 24, 1000, 60).is_err(),
+            "au moins une fois par mois"
+        );
+        assert!(store.cleanup.is_none(), "un refus ne change rien");
+        store.set_cleanup(true, 1440, 72, 1000, 60).unwrap();
+        assert!(store.busy());
+        assert!(!store.cleanup_due(1000), "jamais tout de suite");
+        assert!(!store.cleanup_due(1000 + 1440 * 60 - 1));
+        assert!(store.cleanup_due(1000 + 1440 * 60));
+        // Réenregistrer les mêmes réglages ne repousse pas l'échéance ; les changer la repousse.
+        store.set_cleanup(true, 1440, 72, 50_000, 60).unwrap();
+        assert!(store.cleanup_due(1000 + 1440 * 60));
+        store.set_cleanup(true, 1440, 168, 50_000, 60).unwrap();
+        assert!(!store.cleanup_due(1000 + 1440 * 60));
+        // Après un nettoyage : message gardé et échéance suivante.
+        store.record_cleanup(200_000, 60, true, "3 fichiers supprimés".into());
+        let c = store.cleanup.clone().unwrap();
+        assert_eq!(
+            (c.last_run, c.last_ok, c.last_message.as_str(), c.next_run),
+            (
+                Some(200_000),
+                true,
+                "3 fichiers supprimés",
+                200_000 + 1440 * 60
+            )
+        );
+        // Désactivé : plus rien ne tourne, les réglages et le dernier résultat restent.
+        store.set_cleanup(false, 0, 0, 300_000, 60).unwrap();
+        assert!(!store.busy() && !store.cleanup_due(i64::MAX));
+        assert_eq!(store.cleanup.as_ref().unwrap().older_than_hours, 168);
+        // Le fichier d'un ancien format (sans nettoyage) se relit.
+        let old: Store = serde_json::from_str(r#"{"version":1,"background":true}"#).unwrap();
+        assert!(old.cleanup.is_none() && old.background);
+    }
+
+    #[test]
+    fn a_free_alert_is_kept_at_the_top_and_bounded() {
+        let mut store = Store::default();
+        for n in 0..(MAX_ALERTS + 5) {
+            store.add_alert("Nettoyage planifié", &format!("n°{n}"), n as i64);
+        }
+        assert_eq!(store.alerts.len(), MAX_ALERTS);
+        assert_eq!(store.alerts[0].message, format!("n°{}", MAX_ALERTS + 4));
+        assert!(store.alerts[0].watch.is_empty());
     }
 
     #[test]

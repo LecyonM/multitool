@@ -3234,6 +3234,37 @@ button.treemap-tile:hover,
   max-width: min(480px, calc(100vw - 32px));
 }
 
+.clean-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 24px;
+  margin: 12px 0;
+}
+
+.clean-fields > div {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+
+.clean-fields select {
+  width: 100%;
+}
+
+.clean-preview {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+
+.clean-state {
+  margin: 0 0 12px;
+}
+
+.clean-state.is-failed .watch-state:last-child {
+  color: var(--danger);
+}
+
 .watch-dialog select,
 .watch-dialog input[type="text"] {
   width: 100%;

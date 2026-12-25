@@ -32,6 +32,9 @@ pub struct Location {
     pub always_listed: bool,
     /// Dossier protégé : sans droits administrateur, une partie des fichiers ne peut pas être supprimée.
     pub needs_admin: bool,
+    /// Nettoyé aussi par le nettoyage planifié (sans personne devant l'écran) : seulement les emplacements cochés
+    /// d'office dont la suppression ne retire rien que l'utilisateur voudrait garder (pas la liste des fichiers récents).
+    pub scheduled: bool,
 }
 
 pub struct TempCleaner {
@@ -41,6 +44,13 @@ pub struct TempCleaner {
 impl TempCleaner {
     /// Nettoyeur réel : les emplacements temporaires du système et de l'utilisateur.
     pub fn real() -> Self {
+        // Essais de bout en bout seulement (jamais dans un installateur) : un seul dossier, choisi par l'essai, pour ne
+        // pas nettoyer le vrai dossier temporaire de la machine de test.
+        #[cfg(feature = "uninstaller-fixture")]
+        if let Some(dir) = std::env::var_os("MULTITOOL_FIXTURE_TEMP").filter(|v| !v.is_empty()) {
+            let fixture = location("fixture_temp", "Dossier temporaire d'essai", "", vec![PathBuf::from(dir)], true).warned("Dossier d'essai.");
+            return Self { locations: vec![fixture] };
+        }
         Self { locations: system_locations() }
     }
 
@@ -106,6 +116,8 @@ impl Utility for TempCleaner {
         let hours: f64 = context.parse().unwrap_or(24.0);
         match action {
             "rescan" => Ok(self.scan_output(hours, progress)),
+            "preview_scheduled" => Ok(self.scheduled_preview(hours, progress)),
+            "clean_scheduled" => Ok(self.clean_output(&self.scheduled_keys(), hours, progress)),
             "clean" => {
                 if keys.is_empty() {
                     return Err(UtilityError::InvalidInput("Cochez au moins un emplacement.".into()));
@@ -179,6 +191,31 @@ impl TempCleaner {
         ])
         .with_selection(selection)
         .with_text(text)
+    }
+
+    /// Identifiants des emplacements que le nettoyage planifié a le droit de vider.
+    fn scheduled_keys(&self) -> Vec<String> {
+        self.locations.iter().filter(|l| l.scheduled).map(|l| l.id.clone()).collect()
+    }
+
+    /// Ce que le nettoyage planifié supprimerait maintenant : les emplacements autorisés et ce qu'ils contiennent d'assez ancien.
+    fn scheduled_preview(&self, hours: f64, progress: &dyn Fn(ProgressUpdate)) -> Output {
+        let mut grid = Grid::new(&["Emplacement", "Fichiers", "Taille"]);
+        let (mut files, mut size) = (0u64, 0u64);
+        let scheduled: Vec<&Location> = self.locations.iter().filter(|l| l.scheduled).collect();
+        for (index, location) in scheduled.iter().enumerate() {
+            progress(ProgressUpdate::new(index as f64 / scheduled.len().max(1) as f64, format!("Analyse : {}", location.label)));
+            let found = measure(location, hours);
+            files += found.files;
+            size += found.size;
+            grid.push(vec![location.label.clone(), found.files.to_string(), format_size(found.size)]);
+        }
+        Output::table(vec![
+            ("Emplacements nettoyés", scheduled.len().to_string()),
+            ("Fichiers concernés maintenant", files.to_string()),
+            ("Espace récupérable", format_size(size)),
+        ])
+        .with_grid(grid)
     }
 
     fn clean_output(&self, keys: &[String], hours: f64, progress: &dyn Fn(ProgressUpdate)) -> Output {
@@ -309,6 +346,7 @@ fn location(id: &str, label: &str, note: &str, paths: Vec<PathBuf>, checked: boo
         warning: String::new(),
         always_listed: false,
         needs_admin: false,
+        scheduled: checked,
     }
 }
 
@@ -322,6 +360,12 @@ impl Location {
 
     fn admin_only(mut self) -> Self {
         self.needs_admin = true;
+        self
+    }
+
+    /// Jamais nettoyé sans que l'utilisateur le demande (il efface une trace, pas un fichier temporaire).
+    fn manual_only(mut self) -> Self {
+        self.scheduled = false;
         self
     }
 }
@@ -365,7 +409,8 @@ fn system_locations() -> Vec<Location> {
         );
         list.push(
             location("recent", "Éléments récents (Recent)", "raccourcis seulement, vos fichiers restent en place", env_path("APPDATA").map(|p| p.join(r"Microsoft\Windows\Recent")).into_iter().collect(), true)
-                .warned("Éléments récents : la liste « Fichiers récents » de l'Explorateur et des listes de raccourcis sera vidée. Vos fichiers d'origine ne sont pas touchés."),
+                .warned("Éléments récents : la liste « Fichiers récents » de l'Explorateur et des listes de raccourcis sera vidée. Vos fichiers d'origine ne sont pas touchés.")
+                .manual_only(),
         );
         list.push(location("thumbnails", "Cache des miniatures", "se reconstruit tout seul", under(r"Microsoft\Windows\Explorer"), true));
         list.push(location("inet_cache", "Cache internet de Windows", "", under(r"Microsoft\Windows\INetCache"), true));
@@ -447,6 +492,33 @@ mod tests {
         assert!(base.join("cache/c.bin").exists(), "emplacement non coché intact");
         assert!(base.join("documents/precieux.docx").exists());
         assert!(tool.result_action("clean", &[], &sel.context, &Input::new(), &|_| {}).is_err());
+    }
+
+    #[test]
+    fn scheduled_cleaning_only_empties_the_scheduled_locations() {
+        let base = scratch("cleaner-scheduled");
+        put(&base.join("temp/vieux.tmp"), &[0; 1000]);
+        put(&base.join("temp/recent.tmp"), &[0; 7]);
+        put(&base.join("cache/c.bin"), &[0; 2000]);
+        put(&base.join("trace/liste.lnk"), &[0; 30]);
+        for old in ["temp/vieux.tmp", "cache/c.bin", "trace/liste.lnk"] {
+            age(&base.join(old), 100);
+        }
+        let tool = TempCleaner::with_locations(vec![
+            location("temp", "Temp", "", vec![base.join("temp")], true),
+            location("cache", "Cache", "", vec![base.join("cache")], false),
+            location("trace", "Trace", "", vec![base.join("trace")], true).manual_only(),
+        ]);
+        assert_eq!(tool.scheduled_keys(), vec!["temp".to_string()], "ni ce qui n'est pas coché d'office, ni une trace");
+        let preview = tool.result_action("preview_scheduled", &[], "24", &Input::new(), &|_| {}).unwrap();
+        assert_eq!(preview.table[1].value, "1");
+        assert_eq!(preview.grid.unwrap().rows.len(), 1);
+        assert!(base.join("temp/vieux.tmp").exists(), "l'aperçu ne supprime rien");
+        let done = tool.result_action("clean_scheduled", &[], "24", &Input::new(), &|_| {}).unwrap();
+        assert_eq!(done.table[0].value, "1");
+        assert!(!base.join("temp/vieux.tmp").exists());
+        assert!(base.join("temp/recent.tmp").exists(), "trop récent pour le délai");
+        assert!(base.join("cache/c.bin").exists() && base.join("trace/liste.lnk").exists());
     }
 
     #[test]

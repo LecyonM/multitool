@@ -13,6 +13,18 @@
     [360, '6 heures'],
     [1440, '24 heures'],
   ];
+  /* Nettoyage planifié des fichiers temporaires : fréquences et ancienneté proposées (le Rust accepte 1 h à 30 jours / 1 h à 720 h). */
+  const CLEAN_EVERY = [
+    [1440, 'tous les jours'],
+    [10080, 'toutes les semaines'],
+    [43200, 'tous les mois'],
+  ];
+  const CLEAN_AGE = [
+    [24, '1 jour'],
+    [72, '3 jours'],
+    [168, '7 jours'],
+    [720, '30 jours'],
+  ];
   const RULES = {
     rows: {
       label: 'Une ligne apparaît ou disparaît du tableau',
@@ -33,7 +45,9 @@
   };
 
   let cfg = { invoke: null, listen: null, announce: () => {}, notify: () => {}, utilities: () => [] };
-  let view = { background: false, tray: false, watches: [], alerts: [] };
+  let view = { background: false, tray: false, watches: [], alerts: [], cleanup: null, cleaning: false };
+  /** Choix en cours dans la section « Nettoyage planifié » (gardés quand la vue se redessine). */
+  let cleanDraft = null;
   let root = null;
   let visible = false;
   let timer = null;
@@ -71,6 +85,24 @@
     if (gap < 86400) return `il y a ${Math.round(gap / 3600)} h`;
     return `le ${new Date(seconds * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
   }
+
+  /** « dans 3 h », « demain », « le 28/12 à 14:05 » : l'échéance d'un nettoyage. */
+  function until(seconds) {
+    const gap = Math.round(seconds - Date.now() / 1000);
+    if (gap <= 60) return 'dans un instant';
+    if (gap < 3600) return `dans ${Math.round(gap / 60)} min`;
+    if (gap < 86400) return `dans ${Math.round(gap / 3600)} h`;
+    return `le ${new Date(seconds * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
+  }
+
+  const cleanChoice = () => {
+    const c = view.cleanup;
+    return {
+      every: (cleanDraft && cleanDraft.every) || (c && c.every_minutes) || 1440,
+      age: (cleanDraft && cleanDraft.age) || (c && c.older_than_hours) || 72,
+    };
+  };
+  const labelOf = (list, value) => (list.find(([v]) => v === value) || [0, `${value}`])[1];
 
   /* ---------- Vue « Surveillances » ---------- */
 
@@ -144,6 +176,162 @@
     await reload();
   }
 
+  /** Ce que le nettoyage supprimerait maintenant : lignes « Emplacement : n fichiers, taille » et résumé. */
+  function previewLines(output) {
+    const grid = output.grid || { rows: [] };
+    return grid.rows.map(([name, files, size]) => `${name} : ${files} fichier${files === '1' ? '' : 's'}, ${size}`);
+  }
+  const previewSummary = (output) => {
+    const find = (label) => ((output.table || []).find((e) => e.label === label) || {}).value || '0';
+    const files = find('Fichiers concernés maintenant');
+    if (files === '0') return 'Maintenant : aucun fichier assez ancien.';
+    return `Maintenant : ${files} fichier${files === '1' ? '' : 's'} à supprimer, ${find('Espace récupérable')} à récupérer.`;
+  };
+
+  async function toggleCleanup(input) {
+    const wanted = input.checked;
+    const { every, age } = cleanChoice();
+    if (wanted) {
+      let preview;
+      try {
+        preview = await cfg.invoke('watch_cleanup_preview', { olderThanHours: age });
+      } catch (error) {
+        input.checked = false;
+        cfg.notify(String(error));
+        return;
+      }
+      const message = `${labelOf(CLEAN_EVERY, every).replace(/^./, (c) => c.toUpperCase())}, Multitool supprimera définitivement (sans passer par la corbeille) les fichiers temporaires non modifiés depuis ${labelOf(CLEAN_AGE, age)}, dans les emplacements ci-dessous. Cela n’a lieu que tant que Multitool tourne : cochez « Continuer dans la zone de notification » pour que ça continue fenêtre fermée. ${previewSummary(preview)}`;
+      if (!(cfg.confirm ? await cfg.confirm(message, previewLines(preview)) : true)) {
+        input.checked = false;
+        return;
+      }
+    }
+    try {
+      await cfg.invoke('watch_set_cleanup', { enabled: wanted, everyMinutes: every, olderThanHours: age });
+      cfg.announce(wanted ? 'Nettoyage planifié activé.' : 'Nettoyage planifié désactivé.');
+    } catch (error) {
+      input.checked = !wanted;
+      cfg.notify(String(error));
+    }
+    await reload();
+  }
+
+  /** Changement de fréquence ou d'ancienneté : appliqué tout de suite si le nettoyage est actif (confirmé si on supprime plus). */
+  async function changeCleanup(field, value) {
+    const before = cleanChoice();
+    cleanDraft = { ...before, [field]: value };
+    const active = view.cleanup && view.cleanup.enabled;
+    if (!active) return;
+    if (field === 'age' && value < before.age && cfg.confirm) {
+      let preview = null;
+      try {
+        preview = await cfg.invoke('watch_cleanup_preview', { olderThanHours: value });
+      } catch {
+        /* l'aperçu est un plus : on demande quand même */
+      }
+      const text = `Les fichiers non modifiés depuis ${labelOf(CLEAN_AGE, value)} seront supprimés aussi, définitivement.${preview ? ` ${previewSummary(preview)}` : ''}`;
+      if (!(await cfg.confirm(text, preview ? previewLines(preview) : []))) {
+        cleanDraft = before;
+        render();
+        return;
+      }
+    }
+    try {
+      await cfg.invoke('watch_set_cleanup', { enabled: true, everyMinutes: cleanDraft.every, olderThanHours: cleanDraft.age });
+      cfg.announce('Réglage du nettoyage enregistré.');
+    } catch (error) {
+      cleanDraft = before;
+      cfg.notify(String(error));
+    }
+    await reload();
+  }
+
+  async function cleanNow() {
+    const { age } = cleanChoice();
+    let preview;
+    try {
+      preview = await cfg.invoke('watch_cleanup_preview', { olderThanHours: age });
+    } catch (error) {
+      cfg.notify(String(error));
+      return;
+    }
+    const message = `Supprimer maintenant, définitivement (sans corbeille), les fichiers temporaires non modifiés depuis ${labelOf(CLEAN_AGE, age)} ? ${previewSummary(preview)}`;
+    if (cfg.confirm && !(await cfg.confirm(message, previewLines(preview)))) return;
+    await act('watch_cleanup_now', { olderThanHours: age }, 'Nettoyage lancé.');
+  }
+
+  async function showCleanupPreview() {
+    const { age } = cleanChoice();
+    let preview;
+    try {
+      preview = await cfg.invoke('watch_cleanup_preview', { olderThanHours: age });
+    } catch (error) {
+      cfg.notify(String(error));
+      return;
+    }
+    const dialog = el('dialog', { class: 'confirm-dialog watch-dialog', 'aria-labelledby': 'clean-preview-title' });
+    const close = () => {
+      dialog.close();
+      dialog.remove();
+    };
+    dialog.append(
+      el('h3', { id: 'clean-preview-title', text: `Fichiers temporaires non modifiés depuis ${labelOf(CLEAN_AGE, age)}` }),
+      el('ul', { class: 'clean-preview', id: 'clean-preview' }, ...previewLines(preview).map((line) => el('li', { text: line }))),
+      el('p', { class: 'confirm-hint', text: `${previewSummary(preview)} Rien n’est supprimé : c’est un aperçu.` }),
+      el('div', { class: 'confirm-buttons' }, el('button', { type: 'button', class: 'btn btn-primary', id: 'clean-preview-close', text: 'Fermer', onclick: close })),
+    );
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      close();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.querySelector('#clean-preview-close').focus();
+  }
+
+  function cleanupTile() {
+    const c = view.cleanup;
+    const enabled = Boolean(c && c.enabled);
+    const choice = cleanChoice();
+    const check = el('input', { type: 'checkbox', id: 'cleanup-enabled', onchange: (event) => toggleCleanup(event.target) });
+    check.checked = enabled;
+    const every = el(
+      'select',
+      { id: 'cleanup-every', class: 'prompt-input', onchange: (event) => changeCleanup('every', Number(event.target.value)) },
+      ...CLEAN_EVERY.map(([m, text]) => el('option', { value: String(m), text, selected: m === choice.every })),
+    );
+    const age = el(
+      'select',
+      { id: 'cleanup-age', class: 'prompt-input', onchange: (event) => changeCleanup('age', Number(event.target.value)) },
+      ...CLEAN_AGE.map(([h, text]) => el('option', { value: String(h), text, selected: h === choice.age })),
+    );
+    const lines = [];
+    if (view.cleaning) lines.push('Nettoyage en cours…');
+    else if (enabled) lines.push(`Prochain nettoyage : ${until(c.next_run)}.`);
+    else lines.push('Désactivé : rien n’est supprimé tout seul.');
+    if (c && c.last_run) lines.push(`Dernier nettoyage ${ago(c.last_run)} : ${c.last_message}`);
+    return el(
+      'section',
+      { class: 'tile watch-options', 'aria-labelledby': 'watch-clean-title' },
+      el('h2', { class: 'tile-title', id: 'watch-clean-title', text: 'Nettoyage planifié' }),
+      el('label', { class: 'watch-check', for: 'cleanup-enabled' }, check, el('span', { text: 'Nettoyer automatiquement les fichiers temporaires' })),
+      el(
+        'div',
+        { class: 'clean-fields' },
+        el('div', {}, el('label', { for: 'cleanup-every', class: 'password-label', text: 'Fréquence' }), every),
+        el('div', {}, el('label', { for: 'cleanup-age', class: 'password-label', text: 'Fichiers non modifiés depuis' }), age),
+      ),
+      el('div', { class: `clean-state${c && c.last_run && !c.last_ok ? ' is-failed' : ''}`, id: 'cleanup-state' }, ...lines.map((line) => el('p', { class: 'watch-state', text: line }))),
+      el(
+        'div',
+        { class: 'watch-buttons' },
+        el('button', { type: 'button', class: 'btn btn-ghost', id: 'cleanup-preview', text: 'Voir ce qui serait nettoyé', onclick: showCleanupPreview }),
+        el('button', { type: 'button', class: 'btn btn-ghost btn-danger', id: 'cleanup-now', text: 'Nettoyer maintenant', disabled: view.cleaning, onclick: cleanNow }),
+      ),
+      el('p', { class: 'tile-note', text: 'Les fichiers sont supprimés définitivement, sans passer par la corbeille. Seuls les dossiers de fichiers temporaires et de caches de l’outil « Nettoyeur de fichiers temporaires » sont concernés (le dossier des fichiers récents n’en fait jamais partie). Le nettoyage ne tourne que tant que Multitool est ouvert.' }),
+    );
+  }
+
   function render() {
     if (!root) return;
     const background = el('input', { type: 'checkbox', id: 'watch-background', onchange: (event) => toggleBackground(event.target) });
@@ -151,9 +339,9 @@
     const active = view.watches.filter((w) => w.enabled).length;
     const note = view.background
       ? view.tray
-        ? 'Fermer la fenêtre la cache : les surveillances actives continuent. Pour rouvrir ou quitter : icône de Multitool dans la zone de notification.'
+        ? 'Fermer la fenêtre la cache : les surveillances actives et le nettoyage planifié continuent. Pour rouvrir ou quitter : icône de Multitool dans la zone de notification.'
         : 'Réglage actif, mais l’icône de la zone de notification n’a pas pu être créée : la fenêtre se ferme normalement.'
-      : 'Désactivé : les surveillances tournent tant que Multitool est ouvert (fenêtre réduite comprise) ; fermer la fenêtre les arrête.';
+      : 'Désactivé : les surveillances et le nettoyage planifié tournent tant que Multitool est ouvert (fenêtre réduite comprise) ; fermer la fenêtre les arrête.';
 
     root.replaceChildren(
       el(
@@ -173,6 +361,7 @@
         el('label', { class: 'watch-check', for: 'watch-background' }, background, el('span', { text: 'Continuer dans la zone de notification quand je ferme la fenêtre' })),
         el('p', { class: 'tile-note', id: 'watch-background-note', text: note }),
       ),
+      cleanupTile(),
       el(
         'section',
         { class: 'tile', 'aria-labelledby': 'watch-list-title' },
@@ -305,7 +494,7 @@
       cfg.listen('watch-update', () => reload());
       cfg.listen('watch-alert', (event) => {
         const alert = event.payload || {};
-        cfg.notify(`Surveillance « ${alert.title} » : ${alert.message}`);
+        cfg.notify(alert.watch ? `Surveillance « ${alert.title} » : ${alert.message}` : `${alert.title} : ${alert.message}`);
         reload();
       });
     }

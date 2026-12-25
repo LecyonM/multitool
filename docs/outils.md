@@ -431,6 +431,7 @@ de dossiers qui **ne suit jamais les liens symboliques ni les jonctions** (pas d
   Le nom des emplacements vient d'une liste fermée, jamais de la saisie. `%TEMP%`, `Windows\Temp`, `Recent` et `/tmp` restent **toujours listés** (à 0 fichier s'ils sont trop récents). **Avant l'analyse**, si un dossier protégé
   (`Windows\Temp`) est présent et que Multitool n'est pas administrateur, une fenêtre propose « Relancer en administrateur » (demande UAC), « Continuer sans »
   ou « Annuler ». **À la suppression**, la confirmation rappelle l'avertissement de chaque dossier sensible coché. Bilan en octets libérés.
+  **Nettoyage planifié** : la vue « Surveillances » peut lancer ce nettoyage toute seule (tous les jours, semaines ou mois ; seulement les emplacements cochés d'office, hors « Éléments récents », et les fichiers plus anciens que 1, 3, 7 ou 30 jours). Détail : [Utilisation](utilisation.md#nettoyage-planifié-des-fichiers-temporaires).
 - **Détecteur de doublons** : regroupe par taille, puis par empreinte des 64 premiers Kio, puis par empreinte complète (SHA-256).
   Vous cochez les copies à supprimer ; **la dernière copie d'un contenu n'est jamais supprimée** : à la suppression, chaque fichier
   est recalculé et il doit exister un autre fichier identique non supprimé, sinon il est épargné et signalé.

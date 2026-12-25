@@ -2145,7 +2145,7 @@
       listen: tauri && tauri.event ? (name, callback) => tauri.event.listen(name, callback) : null,
       announce,
       notify: notifyBanner,
-      confirm: (message) => confirmDialog(message, true),
+      confirm: (message, warnings) => confirmDialog(message, true, warnings || []),
     });
 
     window.MultitoolDashboard.configure({
