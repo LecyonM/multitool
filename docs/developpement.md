@@ -74,6 +74,7 @@ multitool/
 │           ├── ip_geolocation/     Géolocalisation d'une adresse IP : mod.rs (une adresse, carte), batch.rs (mode par lot : extraction des adresses d'un journal, 4 requêtes à la fois)
 │           ├── tls_cert/           Certificat TLS d'un serveur : mod.rs (lecture de la chaîne), probe.rs (sondage des versions et des suites, `ClientHello` écrits à la main)
 │           ├── snmp_client/        Client SNMP (lecture seule, v1/v2c) : mod.rs (fiche, interfaces, parcours, lecture), ber.rs (encodage des messages), session.rs (UDP, tentatives, walk, faux agent d'essai), mib.rs (noms et lecture des valeurs)
+│           ├── service_discovery/  Découverte d'appareils (mDNS / UPnP) : mod.rs (assemblage, tableau), dns.rs (messages mDNS), mdns.rs (types, instances, compléments), ssdp.rs (`M-SEARCH`, fiches XML), net.rs (prises UDP par carte), names.rs (libellés français)
 │           ├── mail_tester/        Testeur de messagerie : mod.rs (DNS du domaine, MTA-STS, assemblage et rapport), smtp.rs (dialogue SMTP, STARTTLS, TLS direct, faux serveur d'essai), judge.rs (règles de jugement, sans réseau)
 │           ├── http_headers/       En-têtes HTTP et sécurité : mod.rs (redirections, audit, note), preload.rs (conditions du préchargement HSTS, état sur hstspreload.org)
 │           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
@@ -152,6 +153,7 @@ multitool/
 | `encoding_toolbox` | Boîte à outils d'encodage | Réseau | Empreintes, Base64, JWT (signature HS/RS/PS/ES/EdDSA), clé SSH, dates Unix, fuseaux horaires (`jiff`, base IANA intégrée), mots de passe et force d'un mot de passe |
 | `http_headers` | En-têtes HTTP et sécurité | Internet | Redirections pas à pas (ureq), audit des en-têtes de sécurité et des cookies, préchargement HSTS (API `hstspreload.org`, adresse remplaçable pour les essais) |
 | `snmp_client` | Client SNMP | Réseau | SNMP v1/v2c en lecture seule, BER écrit à la main (`GET`, `GETNEXT`, `GETBULK`), noms de MIB-II, interfaces, Host Resources et Printer-MIB |
+| `service_discovery` | Découverte d'appareils (mDNS / UPnP) | Réseau | mDNS (RFC 6762, réponses directes) et SSDP en multicast sur chaque carte (`socket2`), messages DNS lus à la main, fiches UPnP limitées à l'émetteur local (`ureq`) |
 | `mail_tester` | Testeur de messagerie | Réseau | Client SMTP écrit à la main (EHLO, STARTTLS, TLS direct) sur le vérificateur de `tls_cert` ; contrôles DNS de `dns_lookup` ; politique MTA-STS par `ureq` |
 | `tls_cert` | Certificat TLS d'un serveur | Sécurité | rustls (vérificateur qui enregistre le verdict sans refuser) + x509-parser ; sondage des suites par `ClientHello` écrits à la main (`probe.rs`) |
 | `whois_rdap` | Whois / RDAP | Internet | RDAP via `rdap.org`, réponses JSON résumées en français |

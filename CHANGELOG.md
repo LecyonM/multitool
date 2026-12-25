@@ -2,6 +2,18 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.66.0)
+
+- **Nouvel outil : Découverte d'appareils (mDNS / UPnP)** (`service_discovery`, famille Réseau, seconde moitié de l'idée C7 validée). Liste ce qui s'annonce sur le réseau local : imprimantes, TV, enceintes, box, NAS, ordinateurs, objets connectés.
+  - **mDNS / DNS-SD** (Bonjour, Avahi) : l'outil demande les types de service du réseau, puis les appareils de chaque type, puis leur port, leur texte et leur adresse quand la première réponse ne les contenait pas. Une soixantaine de types ont un nom français (« Imprimante (IPP) », « AirPlay », « Chromecast / Google Cast », « Partage de fichiers Windows (SMB) », « HomeKit »…). Modèle, fabricant, version et page d'administration sont tirés du texte annoncé.
+  - **UPnP / SSDP** : appel `M-SEARCH`, réponses réunies par appareil, puis lecture de la fiche XML (nom, fabricant, modèle, type). La fiche n'est lue que si elle est en `http://`, sur la machine qui a répondu et à une adresse locale : un paquet reçu ne peut pas faire contacter un autre hôte.
+  - Envoi sur **chaque carte réseau** (une prise par adresse IPv4), écoute de 1 à 15 secondes (4 par défaut) qui s'arrête d'elle-même quand plus rien n'arrive, un seul protocole au choix si l'on veut. Un tableau trié par adresse (adresse, nom, type, détails, port, protocole) et un résumé ; sans résultat, le texte explique les causes probables (autre réseau, VLAN, VPN, isolation du Wi-Fi, pare-feu, appareils en veille).
+  - Aucune connexion n'est ouverte vers les services trouvés (dit dans l'outil et dans l'aide). Les boutons « ↗ » à côté des adresses proposent le scan de ports, le ping, etc.
+  - Code : `service_discovery/dns.rs` (messages mDNS lus et écrits à la main : pointeurs de compression, sections de compléments, noms dont une étiquette contient un point), `mdns.rs`, `ssdp.rs`, `net.rs` (prises par carte, boucle d'écoute), `names.rs` (libellés), `mod.rs` (tableau et résumé).
+  - Aide « ? » avec capture réelle (réalisée avec de faux appareils sur cette machine).
+- Vérifications : 29 tests du nouvel outil (messages mDNS avec compression, paquets tronqués ou altérés octet par octet, boucle de pointeurs, déroulement complet contre de faux appareils en Rust, règles de sécurité sur l'adresse des fiches, XML malformé, rapport trié) ; essai dans la vraie fenêtre contre **de faux appareils écrits à part en Python** (autre code, paquets compressés différemment) : imprimante, Apple TV, Chromecast, NAS, lampe HomeKit, box, télévision, serveur multimédia ; une vraie écoute sur la carte réseau du bac à sable ne trouve rien, sans erreur. **Non vérifié** : de vrais appareils ; Windows et macOS.
+- L'idée C7 (client SNMP + découverte mDNS / UPnP) est terminée.
+
 ## 2026-12-25 (v0.65.0)
 
 - **Carte beaucoup plus détaillée** (géolocalisation d'une adresse IP et traceroute) : en zoomant, on voit maintenant les villes.

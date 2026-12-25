@@ -1,0 +1,27 @@
+{
+ "intro": "Liste les appareils qui s'annoncent sur votre réseau local : imprimantes, TV, enceintes, box, NAS, ordinateurs, objets connectés. L'outil écoute deux protocoles d'annonce courants, mDNS (Bonjour, Avahi) et UPnP, sans ouvrir de connexion vers les appareils trouvés.",
+ "steps": [
+  "Laissez « mDNS et UPnP » pour tout voir, ou choisissez un seul protocole : mDNS pour les produits Apple, Google Cast et les imprimantes, UPnP pour les box, TV et serveurs multimédias.",
+  "Cliquez sur « Exécuter » : l'outil écoute quelques secondes (4 par défaut) et s'arrête de lui-même quand plus rien n'arrive.",
+  "Lisez le tableau, trié par adresse : le protocole, le nom de l'appareil, son type, son adresse, son port et des détails (modèle, fabricant, page d'administration).",
+  "Allongez la durée d'écoute (jusqu'à 15 secondes) si un appareil lent manque à l'appel."
+ ],
+ "example": {
+  "title": "Exemple : écouter le réseau avec les deux protocoles.",
+  "values": {
+   "method": "both",
+   "duration": 4,
+   "describe": true
+  },
+  "caption": "Capture réalisée avec de faux appareils fabriqués sur cette machine (imprimante, Apple TV, Chromecast, NAS, box, télévision) : les appareils UPnP portent donc des adresses de boucle locale (127.0.0.x) ; sur un vrai réseau ce sont leurs adresses habituelles (192.168.…).",
+  "alt": "Capture réelle de l'outil après l'exemple : un tableau de onze services et appareils trouvés avec leur type, leur adresse et leur modèle."
+ },
+ "tips": [
+  "Le résultat dépend du réseau : seuls les appareils du même réseau local répondent, car ces annonces ne traversent pas les routeurs. Un réseau invité, un autre VLAN, un VPN actif ou l'« isolation des clients » du Wi-Fi les cachent.",
+  "Un appareil éteint ou en veille profonde ne répond pas. Une imprimante ou une enceinte en veille réseau répond en général quand même.",
+  "mDNS interroge d'abord la liste des types de service du réseau (« _ipp._tcp » devient « Imprimante (IPP) »), puis les appareils de chaque type, puis leur adresse et leur port. Un type que l'outil ne connaît pas est montré avec son nom technique.",
+  "Pour UPnP, la fiche de chaque appareil (nom, fabricant, modèle) est lue sur l'appareil lui-même, uniquement s'il se trouve à une adresse du réseau local et qu'il en est bien l'émetteur. Décochez « Lire la fiche » pour ne rien télécharger : le tableau montre alors le nom du logiciel de l'appareil.",
+  "Une box ou un routeur UPnP actif peut ouvrir des ports vers Internet à la demande des appareils : si vous n'en avez pas besoin, désactivez UPnP dans la box. Les appareils trouvés ici sont ceux qui s'y annoncent.",
+  "Pour aller plus loin sur un appareil trouvé : « Scan de ports » pour ses services ouverts, « Client SNMP » pour une imprimante ou un commutateur, « Ping » pour sa disponibilité."
+ ]
+}

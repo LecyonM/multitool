@@ -377,6 +377,23 @@ Six outils ajoutés en 0.7.0, chacun dans un fichier de `crates/utilities/src/mo
   - **Vérifié** : tests unitaires (encodage BER comparé à un message connu, paquets tronqués ou altérés, faux agent avec `GET`/`GETNEXT`/`GETBULK`, nouvelles tentatives, réponses parasites, `tooBig`), puis essai dans
     la vraie fenêtre contre **un agent écrit à part en Python** (code différent de celui de l'outil, ce qui contrôle l'encodage dans les deux sens) : imprimante, commutateur, v1 et v2c. **Non vérifié** : un vrai équipement
     (pas de réseau local ici, ni `snmpd`) ; Windows et macOS (aucune partie propre à un système).
+- **Découverte d'appareils (mDNS / UPnP)** (`service_discovery`, famille Réseau, depuis 0.66.0) : liste ce qui s'annonce sur le réseau local (imprimantes, TV, enceintes, box, NAS, ordinateurs, objets connectés).
+  Saisie : les protocoles (mDNS et UPnP, ou un seul), la durée d'écoute (4 s par défaut, 1 à 15 ; l'écoute s'arrête d'elle-même quand plus rien n'arrive) et la lecture de la fiche des appareils UPnP.
+  - **mDNS / DNS-SD** (Bonjour, Avahi) : question multicast `224.0.0.251:5353` envoyée depuis un port quelconque sur **chaque carte réseau** (les appareils répondent alors en direct, RFC 6762 §6.7). L'outil demande d'abord la
+    liste des types de service du réseau, puis les appareils de chaque type, puis, si la réponse ne les contenait pas, leur port, leur texte (`TXT`) et leur adresse. Les types connus ont un nom français
+    (`_ipp._tcp` → « Imprimante (IPP) », `_airplay._tcp`, `_googlecast._tcp`, `_smb._tcp`, `_hap._tcp`, `_ssh._tcp`… une soixantaine) ; les autres gardent leur nom technique. Détails tirés du texte :
+    modèle, fabricant, nom, version, page d'administration.
+  - **UPnP / SSDP** : appel `M-SEARCH` (`ssdp:all` et `upnp:rootdevice`) vers `239.255.255.250:1900`. Les réponses sont réunies par appareil, puis la fiche XML de chacun (nom, fabricant, modèle, type, page de présentation)
+    est lue — **uniquement** si son adresse est en `http://`, sur la machine qui a répondu et à une adresse locale (privée, locale au lien ou boucle locale) : un paquet reçu ne peut pas faire contacter un autre hôte ou
+    Internet. Aucun proxy, 2 s et 128 Kio au plus par fiche.
+  - **Tableau** : adresse, nom, type, détails, port, protocole, trié par adresse ; résumé (services, appareils, machines distinctes, cartes interrogées). Sans résultat, le texte explique les causes (autre réseau, VLAN,
+    VPN, isolation des clients Wi-Fi, pare-feu, appareils en veille). Aucune connexion n'est ouverte vers les services trouvés.
+  - Limites : seules les machines du **même réseau local** répondent (le multicast ne traverse pas les routeurs) ; IPv4 seulement (les adresses IPv6 annoncées sont lues, mais l'appel part en IPv4) ; l'outil n'écoute pas les
+    annonces spontanées (port 5353 partagé), il interroge.
+  - **Vérifié** : tests unitaires (lecture des messages avec pointeurs de compression, paquets tronqués ou altérés, boucles de pointeurs, déroulement par types / instances / compléments, règles de sécurité sur l'adresse des
+    fiches, XML tronqué), essai de bout en bout avec de faux appareils en Rust puis dans la vraie fenêtre contre **des faux appareils écrits à part en Python** (autre code, paquets compressés autrement) : imprimante, Apple TV,
+    Chromecast, NAS, lampe HomeKit, box, télévision, serveur multimédia. Dans le bac à sable, une vraie écoute n'a rien trouvé (aucun appareil réel). **Non vérifié** : de vrais appareils, Windows et macOS (le choix de la carte
+    d'envoi du multicast y est fait par `IP_MULTICAST_IF`, comme sous Linux).
 
 **Vérifié** : tests unitaires (faux serveurs HTTP, TLS avec certificats générés, RDAP, DHCP et syslog sur la boucle locale) et essai de bout en bout dans la vraie fenêtre pour les six outils
 (l'empreinte du certificat est identique à celle d'`openssl`). **Non vérifié** : Windows et macOS pour DHCP (port 68), `ping`, `tracert` et `traceroute` (seules leurs sorties écrites à la main sont testées,
