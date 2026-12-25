@@ -3,6 +3,9 @@
 
 use std::fmt;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Identifiant d'objet (« 1.3.6.1.2.1.1.1.0 »).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Oid(pub Vec<u32>);
@@ -10,7 +13,7 @@ pub struct Oid(pub Vec<u32>);
 impl Oid {
     /// Lit des nombres séparés par des points (le point initial est toléré).
     pub fn parse(text: &str) -> Result<Oid, String> {
-        let bad = || format!("OID invalide : « {} » (attendu : des nombres séparés par des points, ex. 1.3.6.1.2.1.1.1.0)", text.trim());
+        let bad = || tf!("OID invalide : « {} » (attendu : des nombres séparés par des points, ex. 1.3.6.1.2.1.1.1.0)", "invalid OID: “{}” (expected: numbers separated by dots, e.g. 1.3.6.1.2.1.1.1.0)", text.trim());
         let body = text.trim().trim_start_matches('.');
         let arcs = body.split('.').map(|part| part.trim().parse::<u32>().map_err(|_| bad())).collect::<Result<Vec<u32>, String>>()?;
         if arcs.len() < 2 || arcs[0] > 2 || (arcs[0] < 2 && arcs[1] >= 40) {
@@ -254,7 +257,7 @@ impl Message {
         let version = reader.integer()?;
         let community = reader.expect(OCTET_STRING)?.to_vec();
         let (tag, content) = reader.next()?;
-        let kind = Kind::from_tag(tag).ok_or_else(|| format!("type de message inconnu (0x{tag:02x})"))?;
+        let kind = Kind::from_tag(tag).ok_or_else(|| tf!("type de message inconnu (0x{tag:02x})", "unknown message type (0x{tag:02x})"))?;
         Ok(Message { version, community, pdu: decode_pdu(kind, content)? })
     }
 }
@@ -276,7 +279,7 @@ impl<'a> Reader<'a> {
 
     /// Lit le prochain élément : son type et son contenu.
     fn next(&mut self) -> Result<(u8, &'a [u8]), String> {
-        let short = || "message tronqué".to_string();
+        let short = || tr("message tronqué", "truncated message").to_string();
         let (&tag, rest) = self.data.split_first().ok_or_else(short)?;
         let (&first, rest) = rest.split_first().ok_or_else(short)?;
         let (len, rest) = if first < 0x80 {
@@ -284,7 +287,7 @@ impl<'a> Reader<'a> {
         } else {
             let count = usize::from(first & 0x7f);
             if count == 0 || count > 4 || rest.len() < count {
-                return Err("longueur invalide".into());
+                return Err(tr("longueur invalide", "invalid length").into());
             }
             (rest[..count].iter().fold(0usize, |acc, b| (acc << 8) | usize::from(*b)), &rest[count..])
         };
@@ -300,7 +303,7 @@ impl<'a> Reader<'a> {
         if found == tag {
             Ok(content)
         } else {
-            Err(format!("élément inattendu (0x{found:02x} au lieu de 0x{tag:02x})"))
+            Err(tf!("élément inattendu (0x{found:02x} au lieu de 0x{tag:02x})", "unexpected element (0x{found:02x} instead of 0x{tag:02x})"))
         }
     }
 
@@ -311,7 +314,7 @@ impl<'a> Reader<'a> {
 
 fn signed_value(bytes: &[u8]) -> Result<i64, String> {
     if bytes.is_empty() || bytes.len() > 8 {
-        return Err("entier invalide".into());
+        return Err(tr("entier invalide", "invalid integer").into());
     }
     let mut value: i64 = if bytes[0] & 0x80 != 0 { -1 } else { 0 };
     for b in bytes {
@@ -326,27 +329,27 @@ fn unsigned_value(bytes: &[u8], max_bytes: usize) -> Result<u64, String> {
         other => other,
     };
     if trimmed.is_empty() || trimmed.len() > max_bytes {
-        return Err("compteur invalide".into());
+        return Err(tr("compteur invalide", "invalid counter").into());
     }
     Ok(trimmed.iter().fold(0u64, |acc, b| (acc << 8) | u64::from(*b)))
 }
 
 fn oid_value(bytes: &[u8]) -> Result<Oid, String> {
     if bytes.is_empty() {
-        return Err("OID vide".into());
+        return Err(tr("OID vide", "empty OID").into());
     }
     let mut subs: Vec<u32> = Vec::new();
     let mut current: u64 = 0;
     for (i, b) in bytes.iter().enumerate() {
         current = (current << 7) | u64::from(b & 0x7f);
         if current > u64::from(u32::MAX) {
-            return Err("OID trop grand".into());
+            return Err(tr("OID trop grand", "OID too large").into());
         }
         if b & 0x80 == 0 {
             subs.push(current as u32);
             current = 0;
         } else if i == bytes.len() - 1 {
-            return Err("OID tronqué".into());
+            return Err(tr("OID tronqué", "truncated OID").into());
         }
     }
     let first = subs[0];
@@ -367,7 +370,7 @@ fn decode_value(tag: u8, content: &[u8]) -> Result<Value, String> {
         OCTET_STRING => Value::Text(content.to_vec()),
         NULL => Value::Null,
         OBJECT_ID => Value::Oid(oid_value(content)?),
-        0x40 => Value::Ip(<[u8; 4]>::try_from(content).map_err(|_| "adresse IP invalide".to_string())?),
+        0x40 => Value::Ip(<[u8; 4]>::try_from(content).map_err(|_| tr("adresse IP invalide", "invalid IP address").to_string())?),
         0x41 => Value::Counter32(unsigned_value(content, 4)? as u32),
         0x42 => Value::Gauge32(unsigned_value(content, 4)? as u32),
         0x43 => Value::TimeTicks(unsigned_value(content, 4)? as u32),
@@ -376,13 +379,13 @@ fn decode_value(tag: u8, content: &[u8]) -> Result<Value, String> {
         0x80 => Value::NoSuchObject,
         0x81 => Value::NoSuchInstance,
         0x82 => Value::EndOfMibView,
-        other => return Err(format!("type de valeur inconnu (0x{other:02x})")),
+        other => return Err(tf!("type de valeur inconnu (0x{other:02x})", "unknown value type (0x{other:02x})")),
     })
 }
 
 fn decode_pdu(kind: Kind, content: &[u8]) -> Result<Pdu, String> {
     let mut reader = Reader::new(content);
-    let request_id = i32::try_from(reader.integer()?).map_err(|_| "identifiant de requête hors limites".to_string())?;
+    let request_id = i32::try_from(reader.integer()?).map_err(|_| tr("identifiant de requête hors limites", "request identifier out of range").to_string())?;
     let error_status = reader.integer()?;
     let error_index = reader.integer()?;
     let mut list = Reader::new(reader.expect(SEQUENCE)?);

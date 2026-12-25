@@ -8,6 +8,9 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 const MAGIC: u32 = 0x2112_A442;
 /// Serveurs publics interrogés par défaut ; la variable `MULTITOOL_STUN` (liste séparée par des virgules) les remplace (essais).
 const DEFAULT_SERVERS: [&str; 2] = ["stun.l.google.com:19302", "stun.cloudflare.com:3478"];
@@ -198,31 +201,31 @@ pub fn describe(report: &Report, public_ip: Option<&str>) -> (Vec<(String, Strin
     let kind = classify(report);
     let mut rows: Vec<(String, String)> = Vec::new();
     let verdict = match kind {
-        Kind::Blocked => "indéterminé : aucun serveur STUN n'a répondu (UDP sortant bloqué par un pare-feu, ou pas d'accès à internet)".to_string(),
-        Kind::None => "aucun : la machine est joignable directement, avec son adresse publique".to_string(),
-        Kind::Unknown => "indéterminé : un seul serveur a répondu, il en faut deux pour comparer".to_string(),
-        Kind::Cone => "à cône (adresse et port identiques pour tous les serveurs) : le pair-à-pair, les jeux et la visioconférence passent en général sans relais".to_string(),
-        Kind::Symmetric => "symétrique (le port ou l'adresse change selon le serveur contacté) : le pair-à-pair direct échoue souvent, jeux et visioconférences passent par un serveur relais".to_string(),
+        Kind::Blocked => tr("indéterminé : aucun serveur STUN n'a répondu (UDP sortant bloqué par un pare-feu, ou pas d'accès à internet)", "undetermined: no STUN server answered (outgoing UDP blocked by a firewall, or no internet access)").to_string(),
+        Kind::None => tr("aucun : la machine est joignable directement, avec son adresse publique", "none: the machine is directly reachable, with its public address").to_string(),
+        Kind::Unknown => tr("indéterminé : un seul serveur a répondu, il en faut deux pour comparer", "undetermined: only one server answered, two are needed to compare").to_string(),
+        Kind::Cone => tr("à cône (adresse et port identiques pour tous les serveurs) : le pair-à-pair, les jeux et la visioconférence passent en général sans relais", "cone (same address and port for all servers): peer-to-peer, games and video calls usually work without a relay").to_string(),
+        Kind::Symmetric => tr("symétrique (le port ou l'adresse change selon le serveur contacté) : le pair-à-pair direct échoue souvent, jeux et visioconférences passent par un serveur relais", "symmetric (the port or address changes depending on the server contacted): direct peer-to-peer often fails, games and video calls go through a relay server").to_string(),
     };
-    rows.push(("Type de NAT".into(), verdict));
+    rows.push((tr("Type de NAT", "NAT type").into(), verdict));
     if let Some(first) = report.observations.first() {
-        let seen: Vec<String> = report.observations.iter().map(|o| format!("{} (vu par {})", o.mapped, o.server)).collect();
-        rows.push(("Adresse vue de l'extérieur (STUN)".into(), if kind == Kind::Cone || report.observations.len() == 1 { first.mapped.to_string() } else { seen.join(" ; ") }));
+        let seen: Vec<String> = report.observations.iter().map(|o| tf!("{} (vu par {})", "{} (seen by {})", o.mapped, o.server)).collect();
+        rows.push((tr("Adresse vue de l'extérieur (STUN)", "Address seen from outside (STUN)").into(), if kind == Kind::Cone || report.observations.len() == 1 { first.mapped.to_string() } else { seen.join(" ; ") }));
         if let Some(local) = report.local.filter(|l| l.ip() != first.mapped.ip() || l.port() != first.mapped.port()) {
             let kept = report.observations.iter().all(|o| o.mapped.port() == local.port());
-            rows.push(("Port conservé par le routeur".into(), if kept { format!("oui (port {})", local.port()) } else { format!("non (port local {}, vu de l'extérieur : {})", local.port(), report.observations.iter().map(|o| o.mapped.port().to_string()).collect::<Vec<_>>().join(", ")) }));
+            rows.push((tr("Port conservé par le routeur", "Port preserved by the router").into(), if kept { tf!("oui (port {})", "yes (port {})", local.port()) } else { tf!("non (port local {}, vu de l'extérieur : {})", "no (local port {}, seen from outside: {})", local.port(), report.observations.iter().map(|o| o.mapped.port().to_string()).collect::<Vec<_>>().join(", ")) }));
         }
         if is_carrier_grade(first.mapped.ip()) {
-            rows.push(("Partage d'adresse (CG-NAT)".into(), "probable : l'adresse vue de l'extérieur est dans le bloc 100.64.0.0/10 réservé aux opérateurs ; l'accès depuis internet vers cette connexion (hébergement, redirection de port) n'est pas possible".into()));
+            rows.push((tr("Partage d'adresse (CG-NAT)", "Address sharing (CG-NAT)").into(), tr("probable : l'adresse vue de l'extérieur est dans le bloc 100.64.0.0/10 réservé aux opérateurs ; l'accès depuis internet vers cette connexion (hébergement, redirection de port) n'est pas possible", "probable: the address seen from outside is in the 100.64.0.0/10 block reserved for providers; access from the internet to this connection (hosting, port forwarding) is not possible").into()));
         }
         if let Some(web) = public_ip.and_then(|p| p.parse::<IpAddr>().ok()).filter(|w| w.is_ipv4() && *w != first.mapped.ip()) {
-            rows.push(("Adresse publique différente".into(), format!("le service web voit {web}, les serveurs STUN {} : un VPN, un proxy ou plusieurs sorties vers internet sont probables", first.mapped.ip())));
+            rows.push((tr("Adresse publique différente", "Different public address").into(), tf!("le service web voit {web}, les serveurs STUN {} : un VPN, un proxy ou plusieurs sorties vers internet sont probables", "the web service sees {web}, the STUN servers {}: a VPN, a proxy or several exits to the internet are likely", first.mapped.ip())));
         }
     }
     if !report.failed.is_empty() && kind != Kind::Blocked {
-        rows.push(("Serveurs STUN sans réponse".into(), report.failed.join(", ")));
+        rows.push((tr("Serveurs STUN sans réponse", "STUN servers with no answer").into(), report.failed.join(", ")));
     }
-    let note = "Type de NAT : mesure faite avec des requêtes STUN envoyées depuis un même port UDP à deux serveurs publics. Elle distingue « à cône » et « symétrique » ; les nuances cône complet, restreint ou à port restreint demandent un serveur STUN spécial et ne sont pas testées.".to_string();
+    let note = tr("Type de NAT : mesure faite avec des requêtes STUN envoyées depuis un même port UDP à deux serveurs publics. Elle distingue « à cône » et « symétrique » ; les nuances cône complet, restreint ou à port restreint demandent un serveur STUN spécial et ne sont pas testées.", "NAT type: measured with STUN requests sent from the same UDP port to two public servers. It tells “cone” from “symmetric”; the variants full cone, restricted and port-restricted need a special STUN server and are not tested.").to_string();
     (rows, note)
 }
 

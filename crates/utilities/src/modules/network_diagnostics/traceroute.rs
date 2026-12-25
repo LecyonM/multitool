@@ -10,6 +10,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::modules::ip_geolocation::{fetch_geo, Geo};
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::i18n::LocalDecimal;
 use multitool_core::{Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
@@ -22,16 +24,16 @@ impl Utility for Traceroute {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "traceroute",
-            "Traceroute",
-            "Affiche le chemin suivi par vos données jusqu'à un site ou une machine, saut par saut, avec les temps de réponse.",
+            tr("Traceroute", "Traceroute"),
+            tr("Affiche le chemin suivi par vos données jusqu'à un site ou une machine, saut par saut, avec les temps de réponse.", "Shows the path your data takes to a site or machine, hop by hop, with the response times."),
             "Réseau",
         ).order(50)
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::text("host", "Site ou adresse à joindre")
+        vec![Field::text("host", tr("Site ou adresse à joindre", "Site or address to reach"))
             .default_value(json!("www.wikipedia.org"))
-            .placeholder("exemple.com ou 8.8.8.8")]
+            .placeholder(tr("exemple.com ou 8.8.8.8", "example.com or 8.8.8.8"))]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
@@ -46,22 +48,22 @@ impl Utility for Traceroute {
         let host = clean_host(&input.string("host"))?;
         let (program, args) = command_for(&host).ok_or_else(|| {
             UtilityError::Failed(
-                "Aucune commande de traceroute trouvée sur cette machine (`traceroute` ou `tracepath` à installer).".into(),
+                tr("Aucune commande de traceroute trouvée sur cette machine (`traceroute` ou `tracepath` à installer).", "No traceroute command found on this machine (`traceroute` or `tracepath` must be installed).").into(),
             )
         })?;
         let mut command = multitool_core::hidden_command(program);
         command.args(&args).stdout(Stdio::piped()).stderr(Stdio::null());
         let mut child = command
             .spawn()
-            .map_err(|e| UtilityError::Failed(format!("Impossible de lancer {program} : {e}")))?;
-        let stdout = child.stdout.take().ok_or_else(|| UtilityError::Failed("Sortie illisible.".into()))?;
+            .map_err(|e| UtilityError::Failed(tf!("Impossible de lancer {program} : {e}", "Cannot start {program}: {e}")))?;
+        let stdout = child.stdout.take().ok_or_else(|| UtilityError::Failed(tr("Sortie illisible.", "Unreadable output.").into()))?;
         let mut hops: Vec<Hop> = Vec::new();
         for line in BufReader::new(stdout).split(b'\n').map_while(Result::ok) {
             let line = String::from_utf8_lossy(&line).into_owned();
             if let Some(hop) = parse_hop(&line) {
                 progress(ProgressUpdate::new(
                     hop.number as f64 / MAX_HOPS as f64,
-                    format!("Saut {} : {}", hop.number, hop.address.as_deref().unwrap_or("pas de réponse")),
+                    tf!("Saut {} : {}", "Hop {}: {}", hop.number, hop.address.as_deref().unwrap_or(tr("pas de réponse", "no reply"))),
                 ));
                 if !hops.iter().any(|h| h.number == hop.number) {
                     hops.push(hop);
@@ -78,13 +80,13 @@ impl Utility for Traceroute {
 /// Présente le chemin saut par saut (adresse, temps, lieu) ; erreur claire si aucun saut n'a pu être lu.
 fn build_output(host: &str, hops: &[Hop], places: &HashMap<String, Geo>) -> Result<Output, UtilityError> {
     if hops.is_empty() {
-        return Err(UtilityError::Failed(format!(
-            "Aucun saut lu : « {host} » est introuvable ou le réseau est coupé."
+        return Err(UtilityError::Failed(tf!(
+            "Aucun saut lu : « {host} » est introuvable ou le réseau est coupé.", "No hop read: “{host}” cannot be found or the network is down."
         )));
     }
     let addresses: Vec<String> = hops.iter().filter_map(|h| h.address.clone()).collect();
     let names = reverse_names(&addresses, Duration::from_secs(3));
-    let mut grid = Grid::new(&["Saut", "Adresse", "Temps", "Nom", "Zone", "Pays", "Opérateur", "Position", "Écart"]);
+    let mut grid = Grid::new(&[tr("Saut", "Hop"), tr("Adresse", "Address"), tr("Temps", "Time"), tr("Nom", "Name"), tr("Zone", "Zone"), tr("Pays", "Country"), tr("Opérateur", "Operator"), tr("Position", "Position"), tr("Écart", "Gap")]);
     let mut previous: Option<f64> = None;
     let mut biggest: Option<(usize, f64)> = None;
     for hop in hops {
@@ -100,7 +102,7 @@ fn build_output(host: &str, hops: &[Hop], places: &HashMap<String, Geo>) -> Resu
         }
         grid.push(vec![
             hop.number.to_string(),
-            hop.address.clone().unwrap_or_else(|| "pas de réponse".into()),
+            hop.address.clone().unwrap_or_else(|| tr("pas de réponse", "no reply").into()),
             hop.time_ms.map_or("—".into(), |t| format!("{t:.1} ms").local_decimal()),
             hop.address.as_ref().and_then(|a| names.get(a).cloned()).unwrap_or_else(|| "—".into()),
             hop.address.as_deref().map_or("—", zone).to_string(),
@@ -114,20 +116,20 @@ fn build_output(host: &str, hops: &[Hop], places: &HashMap<String, Geo>) -> Resu
     let last = hops.last().filter(|h| h.address.is_some());
     let countries = countries_crossed(hops, places);
     let mut rows = vec![
-        ("Destination", host.to_string()),
-        ("Sauts", hops.len().to_string()),
-        ("Sauts sans réponse", silent.to_string()),
-        ("Arrivée", if last.is_some() { "oui, dernier saut joint" } else { "non confirmée (pare-feu ou 30 sauts dépassés)" }.into()),
+        (tr("Destination", "Destination"), host.to_string()),
+        (tr("Sauts", "Hops"), hops.len().to_string()),
+        (tr("Sauts sans réponse", "Hops with no reply"), silent.to_string()),
+        (tr("Arrivée", "Arrival"), if last.is_some() { tr("oui, dernier saut joint", "yes, last hop reached") } else { tr("non confirmée (pare-feu ou 30 sauts dépassés)", "not confirmed (firewall or 30 hops exceeded)") }.into()),
     ];
     if !countries.is_empty() {
-        rows.push(("Pays traversés", countries.join(" → ")));
+        rows.push((tr("Pays traversés", "Countries crossed"), countries.join(" → ")));
     }
     if let Some((number, gap)) = biggest.filter(|(_, g)| *g >= 5.0) {
-        rows.push(("Plus gros saut de temps", format!("au saut {number} (+{gap:.0} ms) : liaison longue ou saturée à cet endroit").replace('.', ",")));
+        rows.push((tr("Plus gros saut de temps", "Biggest time jump"), tf!("au saut {number} (+{gap:.0} ms) : liaison longue ou saturée à cet endroit", "at hop {number} (+{gap:.0} ms): long or saturated link at this point").local_decimal()));
     }
     Ok(Output::table(rows)
     .with_grid(grid)
-    .with_text("Un saut « pas de réponse » est fréquent : beaucoup de routeurs ignorent ces tests sans que le chemin soit coupé. Le premier saut est votre box ou routeur."))
+    .with_text(tr("Un saut « pas de réponse » est fréquent : beaucoup de routeurs ignorent ces tests sans que le chemin soit coupé. Le premier saut est votre box ou routeur.", "A “no reply” hop is common: many routers ignore these tests without the path being cut. The first hop is your router.")))
 }
 
 /// « 🇫🇷 France » (ou « France » sans drapeau) ; « — » si le pays est inconnu.
@@ -206,23 +208,23 @@ pub fn zone(address: &str) -> &'static str {
         Ok(std::net::IpAddr::V4(ip)) => {
             let o = ip.octets();
             if ip.is_loopback() {
-                "Cette machine"
+                tr("Cette machine", "This machine")
             } else if ip.is_private() || ip.is_link_local() {
-                "Réseau local (box / entreprise)"
+                tr("Réseau local (box / entreprise)", "Local network (router / company)")
             } else if o[0] == 100 && (64..128).contains(&o[1]) {
-                "Réseau de l'opérateur (CGNAT)"
+                tr("Réseau de l'opérateur (CGNAT)", "Operator network (CGNAT)")
             } else {
-                "Internet"
+                tr("Internet", "Internet")
             }
         }
         Ok(std::net::IpAddr::V6(ip)) => {
             let s = ip.segments();
             if ip.is_loopback() {
-                "Cette machine"
+                tr("Cette machine", "This machine")
             } else if s[0] & 0xffc0 == 0xfe80 || s[0] & 0xfe00 == 0xfc00 {
-                "Réseau local (box / entreprise)"
+                tr("Réseau local (box / entreprise)", "Local network (router / company)")
             } else {
-                "Internet"
+                tr("Internet", "Internet")
             }
         }
         Err(_) => "—",
@@ -280,7 +282,7 @@ fn clean_host(text: &str) -> Result<String, UtilityError> {
         Ok(host)
     } else {
         Err(UtilityError::InvalidInput(
-            "Saisissez un nom de site ou une adresse valide, par exemple www.wikipedia.org.".into(),
+            tr("Saisissez un nom de site ou une adresse valide, par exemple www.wikipedia.org.", "Enter a valid site name or address, for example www.wikipedia.org.").into(),
         ))
     }
 }
@@ -433,6 +435,24 @@ mod tests {
         std::env::set_var("MULTITOOL_GEO_URL", "http://127.0.0.1:1");
         assert!(locate(&["8.8.8.8".to_string()], Duration::from_secs(2)).is_empty());
         std::env::remove_var("MULTITOOL_GEO_URL");
+    }
+
+    #[test]
+    fn the_english_result_keeps_the_column_names_the_map_relies_on() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let hops = vec![
+            Hop { number: 1, address: Some("192.168.1.1".into()), time_ms: Some(1.0) },
+            Hop { number: 2, address: None, time_ms: None },
+            Hop { number: 3, address: Some("8.8.8.8".into()), time_ms: Some(12.5) },
+        ];
+        let output = with_lang(Lang::En, || build_output("example.com", &hops, &HashMap::new()).unwrap());
+        let grid = output.grid.expect("grid");
+        assert_eq!(grid.columns[0], "Hop");
+        assert!(grid.columns.iter().any(|c| c == "Position"));
+        assert_eq!(grid.rows[1][1], "no reply");
+        assert!(output.table.iter().any(|row| row.label == "Hops with no reply"));
+        let french = with_lang(Lang::Fr, || build_output("example.com", &hops, &HashMap::new()).unwrap());
+        assert_eq!(french.grid.expect("grid").columns[0], "Saut");
     }
 
     #[test]

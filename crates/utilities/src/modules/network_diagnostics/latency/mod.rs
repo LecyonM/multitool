@@ -8,6 +8,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::i18n::LocalDecimal;
 use multitool_core::{
     Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo,
@@ -29,26 +31,26 @@ impl Utility for LatencyTest {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "latency_test",
-            "Test de latence et de débit",
-            "Mesure le temps de réponse vers plusieurs serveurs (min, médiane, moyenne, max, instabilité, pertes, profil) et, au choix, les débits descendant et montant et la latence en charge (bufferbloat).",
+            tr("Test de latence et de débit", "Latency and speed test"),
+            tr("Mesure le temps de réponse vers plusieurs serveurs (min, médiane, moyenne, max, instabilité, pertes, profil) et, au choix, les débits descendant et montant et la latence en charge (bufferbloat).", "Measures the response time to several servers (min, median, mean, max, instability, loss, profile) and, optionally, the download and upload speeds and the latency under load (bufferbloat)."),
             "Réseau",
         ).order(30)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("custom", "Autre serveur à tester")
-                .placeholder("Adresse ou nom, avec un port si besoin : 192.168.1.1:80")
+            Field::text("custom", tr("Autre serveur à tester", "Another server to test"))
+                .placeholder(tr("Adresse ou nom, avec un port si besoin : 192.168.1.1:80", "Address or name, with a port if needed: 192.168.1.1:80"))
                 .optional(),
-            Field::number("count", "Nombre de mesures par serveur")
+            Field::number("count", tr("Nombre de mesures par serveur", "Number of measurements per server"))
                 .range(3.0, 50.0)
                 .default_value(json!(10)),
-            Field::checkbox("speed", "Mesurer aussi le débit descendant (télécharge environ 25 Mo par flux) et la latence en charge (bufferbloat)"),
-            Field::checkbox("upload", "Mesurer aussi le débit montant (envoie environ 8 Mo par flux)"),
-            Field::number("streams", "Flux en parallèle pour les débits")
+            Field::checkbox("speed", tr("Mesurer aussi le débit descendant (télécharge environ 25 Mo par flux) et la latence en charge (bufferbloat)", "Also measure the download speed (downloads about 25 MB per stream) and the latency under load (bufferbloat)")),
+            Field::checkbox("upload", tr("Mesurer aussi le débit montant (envoie environ 8 Mo par flux)", "Also measure the upload speed (sends about 8 MB per stream)")),
+            Field::number("streams", tr("Flux en parallèle pour les débits", "Parallel streams for the speeds"))
                 .range(1.0, speed::MAX_STREAMS as f64)
                 .default_value(json!(1)),
-            Field::checkbox("compare_streams", "Comparer avec un seul flux d'abord (donne le gain du multi-flux ; télécharge davantage)"),
+            Field::checkbox("compare_streams", tr("Comparer avec un seul flux d'abord (donne le gain du multi-flux ; télécharge davantage)", "Compare with a single stream first (gives the multi-stream gain; downloads more)")),
         ]
     }
 
@@ -64,11 +66,11 @@ impl Utility for LatencyTest {
         let count = input.number("count").unwrap_or(10.0).clamp(3.0, 50.0) as usize;
         let mut targets: Vec<(String, String)> = HOSTS
             .iter()
-            .map(|(label, address)| ((*label).to_string(), (*address).to_string()))
+            .map(|(label, address)| ((if *label == "Wikipédia" { tr("Wikipédia", "Wikipedia") } else { label }).to_string(), (*address).to_string()))
             .collect();
         let custom = input.string("custom");
         if !custom.trim().is_empty() {
-            targets.insert(0, ("Votre serveur".into(), with_default_port(custom.trim())?));
+            targets.insert(0, (tr("Votre serveur", "Your server").into(), with_default_port(custom.trim())?));
         }
         let want_speed = input.bool("speed");
         let streams = (input.number("streams").unwrap_or(1.0).round() as usize).clamp(1, speed::MAX_STREAMS);
@@ -93,14 +95,14 @@ impl Utility for LatencyTest {
                 let finished = done.load(Ordering::Relaxed);
                 progress(ProgressUpdate::new(
                     finished as f64 / (total as f64 * if want_speed { 1.5 } else { 1.0 }),
-                    format!("Mesure de la latence : {finished} sur {total}"),
+                    tf!("Mesure de la latence : {finished} sur {total}", "Latency measurement: {finished} of {total}"),
                 ));
                 thread::sleep(Duration::from_millis(100));
             }
             handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
         });
 
-        let mut grid = Grid::new(&["Serveur", "Adresse", "Min", "Moyenne", "Max", "Instabilité", "Gigue", "Pertes", "Médiane", "Profil"]);
+        let mut grid = Grid::new(&[tr("Serveur", "Server"), tr("Adresse", "Address"), tr("Min", "Min"), tr("Moyenne", "Mean"), tr("Max", "Max"), tr("Instabilité", "Instability"), tr("Gigue", "Jitter"), tr("Pertes", "Loss"), tr("Médiane", "Median"), tr("Profil", "Profile")]);
         for ((label, address), s) in targets.iter().zip(&stats) {
             grid.push(if s.received == 0 {
                 vec![label.clone(), address.clone(), "—".into(), "—".into(), "—".into(), "—".into(), "—".into(), format!("{} %", s.loss_percent()), "—".into(), s.profile.clone()]
@@ -121,15 +123,15 @@ impl Utility for LatencyTest {
         }
 
         let reachable: Vec<&Stats> = stats.iter().filter(|s| s.received > 0).collect();
-        let mut rows = vec![("Mesures par serveur".to_string(), count.to_string())];
+        let mut rows = vec![(tr("Mesures par serveur", "Measurements per server").to_string(), count.to_string())];
         if reachable.is_empty() {
-            rows.push(("Verdict".into(), "aucun serveur n'a répondu : pas d'accès à internet ?".into()));
+            rows.push((tr("Verdict", "Verdict").into(), tr("aucun serveur n'a répondu : pas d'accès à internet ?", "no server answered: no internet access?").into()));
         } else {
             let best = reachable.iter().map(|s| s.mean).fold(f64::MAX, f64::min);
-            rows.push(("Meilleure latence moyenne".into(), ms(best)));
-            rows.push(("Verdict".into(), verdict(best, &reachable).into()));
+            rows.push((tr("Meilleure latence moyenne", "Best mean latency").into(), ms(best)));
+            rows.push((tr("Verdict", "Verdict").into(), verdict(best, &reachable).into()));
             if let Some(calls) = reachable.iter().min_by(|a, b| a.mean.total_cmp(&b.mean)).map(|s| video_call_verdict(s)) {
-                rows.push(("Visioconférence (Teams, Zoom, Meet)".into(), calls));
+                rows.push((tr("Visioconférence (Teams, Zoom, Meet)", "Video call (Teams, Zoom, Meet)").into(), calls));
             }
         }
 
@@ -141,7 +143,7 @@ impl Utility for LatencyTest {
         }
         Ok(Output::table(rows)
             .with_grid(grid)
-            .with_text("La latence est mesurée par des connexions TCP (port 443 par défaut) : elle est proche d'un ping mais n'en est pas un. « Instabilité » = écart entre les mesures ; plus il est faible, plus la connexion est régulière. « Gigue » = écart moyen entre deux mesures qui se suivent : c'est elle qui hache le son et l'image d'un appel. « Profil » dessine les mesures successives (▁ = rapide, █ = lent). « Bufferbloat » : de combien la latence grimpe quand la ligne est saturée ; une forte hausse gêne les jeux et les appels vidéo."))
+            .with_text(tr("La latence est mesurée par des connexions TCP (port 443 par défaut) : elle est proche d'un ping mais n'en est pas un. « Instabilité » = écart entre les mesures ; plus il est faible, plus la connexion est régulière. « Gigue » = écart moyen entre deux mesures qui se suivent : c'est elle qui hache le son et l'image d'un appel. « Profil » dessine les mesures successives (▁ = rapide, █ = lent). « Bufferbloat » : de combien la latence grimpe quand la ligne est saturée ; une forte hausse gêne les jeux et les appels vidéo.", "Latency is measured with TCP connections (port 443 by default): it is close to a ping but is not one. “Instability” = spread between the measurements; the lower it is, the steadier the connection. “Jitter” = average gap between two consecutive measurements: it is what makes the sound and picture of a call choppy. “Profile” draws the successive measurements (▁ = fast, █ = slow). “Bufferbloat”: how much the latency climbs when the line is saturated; a large rise hurts games and video calls.")))
     }
 }
 
@@ -150,9 +152,9 @@ impl Utility for LatencyTest {
 pub fn video_call_verdict(best: &Stats) -> String {
     let loss = best.loss_percent() as f64;
     let checks = [
-        ("latence", best.mean, 100.0, 200.0, "ms"),
-        ("gigue", best.step_jitter, 30.0, 50.0, "ms"),
-        ("pertes", loss, 1.0, 5.0, "%"),
+        (tr("latence", "latency"), best.mean, 100.0, 200.0, "ms"),
+        (tr("gigue", "jitter"), best.step_jitter, 30.0, 50.0, "ms"),
+        (tr("pertes", "loss"), loss, 1.0, 5.0, "%"),
     ];
     let mut level = 0; // 0 bon, 1 correct, 2 mauvais
     let mut cause = "";
@@ -164,9 +166,9 @@ pub fn video_call_verdict(best: &Stats) -> String {
         }
     }
     match level {
-        0 => "oui : latence, gigue et pertes sont dans les seuils d'une bonne visioconférence".into(),
-        1 => format!("correct, avec des à-coups possibles ({cause} limite)"),
-        _ => format!("difficile : {cause} trop élevée pour une visioconférence fluide"),
+        0 => tr("oui : latence, gigue et pertes sont dans les seuils d'une bonne visioconférence", "yes: latency, jitter and loss are within the limits of a good video call").into(),
+        1 => tf!("correct, avec des à-coups possibles ({cause} limite)", "acceptable, with possible stutters ({cause} borderline)"),
+        _ => tf!("difficile : {cause} trop élevée pour une visioconférence fluide", "difficult: {cause} too high for a smooth video call"),
     }
 }
 
@@ -174,15 +176,15 @@ pub fn video_call_verdict(best: &Stats) -> String {
 fn verdict(best_mean: f64, reachable: &[&Stats]) -> &'static str {
     let lossy = reachable.iter().any(|s| s.loss_percent() >= 10);
     if lossy {
-        "connexion instable : des mesures se perdent"
+        tr("connexion instable : des mesures se perdent", "unstable connection: some measurements are lost")
     } else if best_mean < 30.0 {
-        "excellente latence"
+        tr("excellente latence", "excellent latency")
     } else if best_mean < 80.0 {
-        "bonne latence"
+        tr("bonne latence", "good latency")
     } else if best_mean < 150.0 {
-        "latence moyenne"
+        tr("latence moyenne", "average latency")
     } else {
-        "latence élevée"
+        tr("latence élevée", "high latency")
     }
 }
 
@@ -208,7 +210,7 @@ fn with_default_port(text: &str) -> Result<String, UtilityError> {
         Ok(with_port)
     } else {
         Err(UtilityError::InvalidInput(
-            "Serveur invalide : saisissez une adresse ou un nom, avec éventuellement un port (192.168.1.1:80).".into(),
+            tr("Serveur invalide : saisissez une adresse ou un nom, avec éventuellement un port (192.168.1.1:80).", "Invalid server: enter an address or a name, with an optional port (192.168.1.1:80).").into(),
         ))
     }
 }
@@ -217,13 +219,13 @@ fn with_default_port(text: &str) -> Result<String, UtilityError> {
 pub fn bufferbloat_grade(idle_ms: f64, loaded_ms: f64) -> &'static str {
     let extra = (loaded_ms - idle_ms).max(0.0);
     if extra < 30.0 {
-        "aucun (A) : la latence reste stable sous charge"
+        tr("aucun (A) : la latence reste stable sous charge", "none (A): latency stays steady under load")
     } else if extra < 60.0 {
-        "léger (B)"
+        tr("léger (B)", "slight (B)")
     } else if extra < 200.0 {
-        "notable (C) : visioconférences et jeux peuvent saccader pendant un gros transfert"
+        tr("notable (C) : visioconférences et jeux peuvent saccader pendant un gros transfert", "noticeable (C): video calls and games may stutter during a big transfer")
     } else {
-        "fort (D) : la ligne sature ; activer le SQM / la gestion de file de la box aiderait"
+        tr("fort (D) : la ligne sature ; activer le SQM / la gestion de file de la box aiderait", "strong (D): the line saturates; enabling SQM / the router's queue management would help")
     }
 }
 
@@ -340,6 +342,18 @@ mod tests {
         assert!(video_call_verdict(&stats(120.0, 3.0, 100)).contains("latence limite"));
         assert!(video_call_verdict(&stats(25.0, 3.0, 96)).contains("pertes limite"));
         assert!(video_call_verdict(&stats(25.0, 80.0, 100)).starts_with("difficile : gigue"));
+    }
+
+    #[test]
+    fn verdicts_follow_the_language() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let stats = |mean: f64, jitter: f64, received: usize| Stats { mean, step_jitter: jitter, sent: 100, received, ..Stats::default() };
+        with_lang(Lang::En, || {
+            assert!(video_call_verdict(&stats(25.0, 3.0, 100)).starts_with("yes"));
+            assert!(video_call_verdict(&stats(120.0, 3.0, 100)).contains("latency borderline"));
+            assert!(video_call_verdict(&stats(25.0, 80.0, 100)).starts_with("difficult: jitter"));
+            assert_eq!(verdict(10.0, &[&stats(10.0, 1.0, 100)]), "excellent latency");
+        });
     }
 
     #[test]

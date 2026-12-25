@@ -17,6 +17,8 @@ use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, ProgressUpdate, Registry, Utility, UtilityError, UtilityInfo};
 use rustls::RootCertStore;
 use serde_json::json;
@@ -49,8 +51,8 @@ impl Utility for MailTester {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "mail_tester",
-            "Testeur de messagerie",
-            "Contrôle la messagerie d'un domaine : MX, SPF, DKIM, DMARC, MTA-STS, puis dialogue avec chaque serveur (bannière, STARTTLS, certificat, DNS inverse). N'envoie aucun message.",
+            tr("Testeur de messagerie", "Mail tester"),
+            tr("Contrôle la messagerie d'un domaine : MX, SPF, DKIM, DMARC, MTA-STS, puis dialogue avec chaque serveur (bannière, STARTTLS, certificat, DNS inverse). N'envoie aucun message.", "Checks a domain's mail setup: MX, SPF, DKIM, DMARC, MTA-STS, then talks to each server (banner, STARTTLS, certificate, reverse DNS). Sends no message."),
             "Réseau",
         ).watchable()
         .order(125)
@@ -58,18 +60,18 @@ impl Utility for MailTester {
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("domain", "Domaine à tester (ou une adresse e-mail)").placeholder("exemple.com").optional(),
-            Field::text("server", "Serveur de messagerie précis à tester (facultatif : sinon, les serveurs MX du domaine)")
-                .placeholder("mail.exemple.com, mail.exemple.com:587 ou 192.168.1.5")
+            Field::text("domain", tr("Domaine à tester (ou une adresse e-mail)", "Domain to test (or an email address)")).placeholder("exemple.com").optional(),
+            Field::text("server", tr("Serveur de messagerie précis à tester (facultatif : sinon, les serveurs MX du domaine)", "Specific mail server to test (optional: otherwise, the domain's MX servers)"))
+                .placeholder(tr("mail.exemple.com, mail.exemple.com:587 ou 192.168.1.5", "mail.example.com, mail.example.com:587 or 192.168.1.5"))
                 .optional(),
             Field::select(
                 "port",
-                "Port à tester",
-                &[("25", "25 : réception de courrier entre serveurs"), ("587", "587 : envoi par les utilisateurs (STARTTLS)"), ("465", "465 : envoi par les utilisateurs (TLS direct)")],
+                tr("Port à tester", "Port to test"),
+                &[("25", tr("25 : réception de courrier entre serveurs", "25: mail reception between servers")), ("587", tr("587 : envoi par les utilisateurs (STARTTLS)", "587: sending by users (STARTTLS)")), ("465", tr("465 : envoi par les utilisateurs (TLS direct)", "465: sending by users (direct TLS)"))],
             )
             .default_value(json!("25")),
-            Field::text("selector", "Sélecteur DKIM (facultatif)").placeholder("ex. default, google, selector1").optional(),
-            Field::text("dns", "Serveur DNS à interroger (facultatif)").placeholder("vide = serveur de cette machine ; ex. 192.168.1.20").optional(),
+            Field::text("selector", tr("Sélecteur DKIM (facultatif)", "DKIM selector (optional)")).placeholder(tr("ex. default, google, selector1", "e.g. default, google, selector1")).optional(),
+            Field::text("dns", tr("Serveur DNS à interroger (facultatif)", "DNS server to query (optional)")).placeholder(tr("vide = serveur de cette machine ; ex. 192.168.1.20", "empty = this machine's server; e.g. 192.168.1.20")).optional(),
         ]
     }
 
@@ -80,7 +82,7 @@ impl Utility for MailTester {
     fn run_with_progress(&self, input: &Input, progress: &dyn Fn(ProgressUpdate)) -> Result<Output, UtilityError> {
         let dns = match input.string("dns").trim() {
             "" => dns_lookup::default_server(),
-            text => dns_lookup::parse_dns_server(text).ok_or_else(|| UtilityError::InvalidInput("Le serveur DNS doit être une adresse IPv4, par exemple 192.168.1.20.".into()))?,
+            text => dns_lookup::parse_dns_server(text).ok_or_else(|| UtilityError::InvalidInput(tr("Le serveur DNS doit être une adresse IPv4, par exemple 192.168.1.20.", "The DNS server must be an IPv4 address, for example 192.168.1.20.").into()))?,
         };
         let settings = Settings { dns, mta_sts_url: std::env::var("MULTITOOL_MTA_STS_URL").ok(), roots: tls_cert::builtin_roots(), smtp_timeout: SMTP_TIMEOUT };
         run_with(input, &settings, progress)
@@ -99,14 +101,14 @@ fn run_with(input: &Input, settings: &Settings, progress: &dyn Fn(ProgressUpdate
     let server = input.string("server");
     let server = server.trim();
     if domain.is_empty() && server.is_empty() {
-        return Err(UtilityError::InvalidInput("Indiquez un domaine à tester, ou un serveur de messagerie précis.".into()));
+        return Err(UtilityError::InvalidInput(tr("Indiquez un domaine à tester, ou un serveur de messagerie précis.", "Enter a domain to test, or a specific mail server.").into()));
     }
     let direct = if server.is_empty() { None } else { Some(parse_server(server, default_port).map_err(UtilityError::InvalidInput)?) };
 
     let mut rows: Vec<Row> = Vec::new();
     let mut mx_hosts: Vec<String> = Vec::new();
     if !domain.is_empty() {
-        progress(ProgressUpdate::indeterminate("Lecture des enregistrements DNS du domaine…"));
+        progress(ProgressUpdate::indeterminate(tr("Lecture des enregistrements DNS du domaine…", "Reading the domain's DNS records…")));
         mx_hosts = domain_checks(&domain, input.string("selector").trim(), settings, &mut rows);
     }
 
@@ -116,19 +118,19 @@ fn run_with(input: &Input, settings: &Settings, progress: &dyn Fn(ProgressUpdate
     };
     let skipped = if direct.is_some() { 0 } else { mx_hosts.len().saturating_sub(MAX_SERVERS) };
     if !targets.is_empty() {
-        progress(ProgressUpdate::indeterminate(format!("Dialogue avec {} serveur(s) de messagerie…", targets.len())));
+        progress(ProgressUpdate::indeterminate(tf!("Dialogue avec {} serveur(s) de messagerie…", "Talking to {} mail server(s)…", targets.len())));
     }
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     let results: Vec<(String, u16, Vec<Check>)> = thread::scope(|scope| {
         let handles: Vec<_> = targets.iter().map(|(host, port)| scope.spawn(move || (host.clone(), *port, test_server(host, *port, settings, now)))).collect();
-        handles.into_iter().zip(&targets).map(|(h, (host, port))| h.join().unwrap_or_else(|_| (host.clone(), *port, vec![Check::new("Test", Verdict::Problem, "erreur interne")]))).collect()
+        handles.into_iter().zip(&targets).map(|(h, (host, port))| h.join().unwrap_or_else(|_| (host.clone(), *port, vec![Check::new(tr("Test", "Test"), Verdict::Problem, tr("erreur interne", "internal error"))]))).collect()
     });
-    let blocked_port_25 = results.iter().any(|(_, port, checks)| *port == 25 && checks.iter().any(|c| c.name == "Connexion" && c.verdict == Verdict::Problem && c.detail.contains("délai dépassé")));
+    let blocked_port_25 = results.iter().any(|(_, port, checks)| *port == 25 && checks.iter().any(|c| c.name == tr("Connexion", "Connection") && c.verdict == Verdict::Problem && c.detail.contains("délai dépassé")));
     for (host, port, checks) in results {
         let element = if targets.len() > 1 || !domain.is_empty() { format!("{host}:{port}") } else { host };
         rows.extend(checks.into_iter().map(|check| Row { element: element.clone(), check }));
     }
-    progress(ProgressUpdate::new(1.0, "Test terminé"));
+    progress(ProgressUpdate::new(1.0, tr("Test terminé", "Test finished")));
     Ok(report(&domain, &targets, skipped, &rows, blocked_port_25))
 }
 
@@ -138,12 +140,12 @@ fn domain_checks(domain: &str, selector: &str, settings: &Settings, rows: &mut V
     let mx_records = dns_lookup::values(dns, domain, 15, DNS_TIMEOUT);
     let mut add = |name: &str, check: Check| rows.push(Row { element: domain.to_string(), check: Check { name: name.to_string(), ..check } });
 
-    add("MX (réception du courrier)", Check::from_score("", dns_lookup::analyze_mx(&mx_records)));
-    add("SPF (expéditeurs autorisés)", Check::from_score("", dns_lookup::analyze_spf(&dns_lookup::values(dns, domain, 16, DNS_TIMEOUT))));
-    add("DMARC (que faire des faux courriers)", Check::from_score("", dns_lookup::analyze_dmarc(&dns_lookup::values(dns, &format!("_dmarc.{domain}"), 16, DNS_TIMEOUT))));
+    add(tr("MX (réception du courrier)", "MX (mail reception)"), Check::from_score("", dns_lookup::analyze_mx(&mx_records)));
+    add(tr("SPF (expéditeurs autorisés)", "SPF (authorized senders)"), Check::from_score("", dns_lookup::analyze_spf(&dns_lookup::values(dns, domain, 16, DNS_TIMEOUT))));
+    add(tr("DMARC (que faire des faux courriers)", "DMARC (what to do with forged mail)"), Check::from_score("", dns_lookup::analyze_dmarc(&dns_lookup::values(dns, &format!("_dmarc.{domain}"), 16, DNS_TIMEOUT))));
     if !selector.is_empty() {
         let key = dns_lookup::values(dns, &format!("{selector}._domainkey.{domain}"), 16, DNS_TIMEOUT);
-        add(&format!("DKIM (signature, sélecteur « {selector} »)"), Check::from_score("", dns_lookup::analyze_dkim(&key)));
+        add(&tf!("DKIM (signature, sélecteur « {selector} »)", "DKIM (signature, selector “{selector}”)"), Check::from_score("", dns_lookup::analyze_dkim(&key)));
     }
 
     let hosts = mx_hosts(&mx_records);
@@ -153,8 +155,8 @@ fn domain_checks(domain: &str, selector: &str, settings: &Settings, rows: &mut V
         let url = settings.mta_sts_url.clone().unwrap_or_else(|| format!("https://mta-sts.{domain}/.well-known/mta-sts.txt"));
         fetch_policy(&url)
     });
-    add("MTA-STS (chiffrement exigé)", judge::judge_mta_sts(&sts_txt, policy, &hosts));
-    add("TLS-RPT (rapports de chiffrement)", judge::judge_tls_rpt(&dns_lookup::values(dns, &format!("_smtp._tls.{domain}"), 16, DNS_TIMEOUT), has_sts));
+    add(tr("MTA-STS (chiffrement exigé)", "MTA-STS (encryption required)"), judge::judge_mta_sts(&sts_txt, policy, &hosts));
+    add(tr("TLS-RPT (rapports de chiffrement)", "TLS-RPT (encryption reports)"), judge::judge_tls_rpt(&dns_lookup::values(dns, &format!("_smtp._tls.{domain}"), 16, DNS_TIMEOUT), has_sts));
     hosts
 }
 
@@ -176,30 +178,30 @@ fn mx_hosts(records: &[String]) -> Vec<String> {
 /// Télécharge la politique MTA-STS (8 s au plus, redirections refusées comme l'exige la norme).
 fn fetch_policy(url: &str) -> Result<String, String> {
     let config = ureq::Agent::config_builder()
-        .user_agent("Multitool (test de messagerie)")
+        .user_agent(tr("Multitool (test de messagerie)", "Multitool (mail test)"))
         .timeout_global(Some(Duration::from_secs(8)))
         .max_redirects(0)
         .http_status_as_error(true)
         .build();
     let agent = ureq::Agent::new_with_config(config);
     let mut response = agent.get(url).call().map_err(|e| match e {
-        ureq::Error::StatusCode(code) => format!("erreur HTTP {code} sur {url}"),
-        ureq::Error::HostNotFound => format!("le site mta-sts de ce domaine est introuvable ({url})"),
-        ureq::Error::Timeout(_) => format!("{url} ne répond pas (délai dépassé)"),
+        ureq::Error::StatusCode(code) => tf!("erreur HTTP {code} sur {url}", "HTTP error {code} on {url}"),
+        ureq::Error::HostNotFound => tf!("le site mta-sts de ce domaine est introuvable ({url})", "this domain's mta-sts site cannot be found ({url})"),
+        ureq::Error::Timeout(_) => tf!("{url} ne répond pas (délai dépassé)", "{url} is not responding (timed out)"),
         other => format!("{other}"),
     })?;
-    response.body_mut().with_config().limit(64 * 1024).read_to_string().map_err(|e| format!("lecture impossible : {e}"))
+    response.body_mut().with_config().limit(64 * 1024).read_to_string().map_err(|e| tf!("lecture impossible : {e}", "unreadable: {e}"))
 }
 
 /// Dialogue avec un serveur et jugement ; une connexion impossible devient un constat, pas une erreur.
 fn test_server(host: &str, port: u16, settings: &Settings, now: i64) -> Vec<Check> {
     let addrs: Vec<SocketAddr> = match (host, port).to_socket_addrs() {
         Ok(list) => list.collect(),
-        Err(_) => return vec![Check::new("Connexion", Verdict::Problem, format!("« {host} » est introuvable (nom inconnu du DNS)"))],
+        Err(_) => return vec![Check::new(tr("Connexion", "Connection"), Verdict::Problem, tf!("« {host} » est introuvable (nom inconnu du DNS)", "“{host}” was not found (name unknown to DNS)"))],
     };
     let mode = if port == 465 { Mode::Implicit } else { Mode::Starttls };
     match smtp::probe(&addrs, host, mode, settings.roots.clone(), settings.smtp_timeout) {
-        Err(why) => vec![Check::new("Connexion", Verdict::Problem, why)],
+        Err(why) => vec![Check::new(tr("Connexion", "Connection"), Verdict::Problem, why)],
         Ok(probe) => {
             let mut checks = judge::judge_server(&probe, mode, port, now);
             checks.push(reverse_check(probe.address.ip(), settings));
@@ -226,31 +228,31 @@ fn report(domain: &str, targets: &[(String, u16)], skipped: usize, rows: &[Row],
     let checks: Vec<Check> = rows.iter().map(|r| r.check.clone()).collect();
     let (percent, [good, improve, problems]) = judge::score(&checks);
     let verdict = match percent {
-        90..=100 => "solide",
-        60..=89 => "correct, quelques points à renforcer",
+        90..=100 => tr("solide", "solid"),
+        60..=89 => tr("correct, quelques points à renforcer", "fair, a few points to strengthen"),
         _ => "insuffisant",
     };
     let mut table: Vec<(String, String)> = Vec::new();
     if !domain.is_empty() {
-        table.push(("Domaine".into(), domain.to_string()));
+        table.push((tr("Domaine", "Domain").into(), domain.to_string()));
     }
     if !targets.is_empty() {
         let list: Vec<String> = targets.iter().map(|(h, p)| format!("{h}:{p}")).collect();
-        table.push(("Serveurs testés".into(), list.join(", ")));
+        table.push((tr("Serveurs testés", "Servers tested").into(), list.join(", ")));
     }
-    table.push(("Score".into(), format!("{percent} % ({verdict})")));
-    table.push(("Contrôles".into(), format!("{good} bon(s), {improve} à améliorer, {problems} problème(s)")));
+    table.push((tr("Score", "Score").into(), format!("{percent} % ({verdict})")));
+    table.push((tr("Contrôles", "Checks").into(), tf!("{good} bon(s), {improve} à améliorer, {problems} problème(s)", "{good} good, {improve} to improve, {problems} problem(s)")));
 
-    let mut grid = Grid::new(&["Élément", "Contrôle", "Verdict", "Détail"]);
+    let mut grid = Grid::new(&[tr("Élément", "Item"), tr("Contrôle", "Check"), tr("Verdict", "Verdict"), tr("Détail", "Detail")]);
     for row in rows {
         grid.push(vec![row.element.clone(), row.check.name.clone(), row.check.verdict.label().to_string(), row.check.detail.clone()]);
     }
-    let mut notes = vec!["Aucun message n'a été envoyé : le dialogue s'arrête avant MAIL FROM, donc ni relais ouvert ni boîte aux lettres n'ont été testés.".to_string()];
+    let mut notes = vec![tr("Aucun message n'a été envoyé : le dialogue s'arrête avant MAIL FROM, donc ni relais ouvert ni boîte aux lettres n'ont été testés.", "No message was sent: the dialogue stops before MAIL FROM, so neither open relay nor mailbox were tested.").to_string()];
     if skipped > 0 {
-        notes.push(format!("{skipped} autre(s) serveur(s) MX n'ont pas été testés ({MAX_SERVERS} au plus) : indiquez-en un dans « Serveur de messagerie précis » pour le contrôler."));
+        notes.push(tf!("{skipped} autre(s) serveur(s) MX n'ont pas été testés ({MAX_SERVERS} au plus) : indiquez-en un dans « Serveur de messagerie précis » pour le contrôler.", "{skipped} other MX server(s) were not tested ({MAX_SERVERS} at most): enter one in “Specific mail server” to check it."));
     }
     if blocked_port_25 {
-        notes.push("Le port 25 ne répond pas : la plupart des fournisseurs d'accès et des hébergeurs le bloquent en sortie pour limiter les spams. Essayez depuis un réseau professionnel, ou testez le port 587 ou 465 d'un serveur d'envoi.".to_string());
+        notes.push(tr("Le port 25 ne répond pas : la plupart des fournisseurs d'accès et des hébergeurs le bloquent en sortie pour limiter les spams. Essayez depuis un réseau professionnel, ou testez le port 587 ou 465 d'un serveur d'envoi.", "Port 25 is not responding: most internet providers and hosting companies block it outbound to limit spam. Try from a business network, or test port 587 or 465 of a sending server.").to_string());
     }
     Output::table(table).with_grid(grid).with_text(notes.join("\n\n"))
 }
@@ -269,13 +271,13 @@ fn clean_domain(text: &str) -> Result<String, String> {
     if valid {
         Ok(name)
     } else {
-        Err("Saisissez un nom de domaine valide (exemple.com) ou une adresse e-mail.".into())
+        Err(tr("Saisissez un nom de domaine valide (exemple.com) ou une adresse e-mail.", "Enter a valid domain name (example.com) or an email address.").into())
     }
 }
 
 /// `hôte`, `hôte:port` ou `[ipv6]:port` ; le port par défaut est celui de la liste.
 fn parse_server(text: &str, default_port: u16) -> Result<(String, u16), String> {
-    let bad = || "Serveur invalide : saisissez un nom ou une adresse, avec éventuellement un port (mail.exemple.com:587).".to_string();
+    let bad = || tr("Serveur invalide : saisissez un nom ou une adresse, avec éventuellement un port (mail.exemple.com:587).", "Invalid server: enter a name or an address, optionally with a port (mail.example.com:587).").to_string();
     let (host, port) = if let Some(rest) = text.strip_prefix('[') {
         let (host, tail) = rest.split_once(']').ok_or_else(bad)?;
         let port = match tail.strip_prefix(':') {

@@ -6,6 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use serde::{Deserialize, Serialize};
 
 use super::OUTAGE_AFTER;
@@ -60,18 +62,18 @@ impl Sla {
     pub fn open(dir: Option<&Path>) -> Result<Sla, String> {
         let mut sla = Sla { months: BTreeMap::new(), streaks: BTreeMap::new(), file: None, last_save: Instant::now(), dirty: false, error: None };
         if let Some(dir) = dir {
-            fs::create_dir_all(dir).map_err(|e| format!("Dossier du SLA « {} » inutilisable : {e}", dir.display()))?;
+            fs::create_dir_all(dir).map_err(|e| tf!("Dossier du SLA « {} » inutilisable : {e}", "SLA folder “{}” unusable: {e}", dir.display()))?;
             let file = dir.join(FILE_NAME);
             if file.exists() {
-                let text = fs::read_to_string(&file).map_err(|e| format!("Lecture de « {} » impossible : {e}", file.display()))?;
-                let parsed: FileFormat = serde_json::from_str(&text).map_err(|e| format!("« {} » n'est pas un fichier de SLA lisible ({e}). Déplacez-le ou supprimez-le pour repartir de zéro.", file.display()))?;
+                let text = fs::read_to_string(&file).map_err(|e| tf!("Lecture de « {} » impossible : {e}", "Cannot read “{}”: {e}", file.display()))?;
+                let parsed: FileFormat = serde_json::from_str(&text).map_err(|e| tf!("« {} » n'est pas un fichier de SLA lisible ({e}). Déplacez-le ou supprimez-le pour repartir de zéro.", "“{}” is not a readable SLA file ({e}). Move or delete it to start from scratch.", file.display()))?;
                 if parsed.version != 1 {
-                    return Err(format!("« {} » vient d'une version plus récente de Multitool (format {}).", file.display(), parsed.version));
+                    return Err(tf!("« {} » vient d'une version plus récente de Multitool (format {}).", "“{}” comes from a more recent version of Multitool (format {}).", file.display(), parsed.version));
                 }
                 sla.months = parsed.months;
             } else {
                 // Vérifie tout de suite que le dossier accepte l'écriture, plutôt qu'au bout de 30 secondes.
-                fs::write(&file, "").map_err(|e| format!("Écriture dans « {} » impossible : {e}", dir.display()))?;
+                fs::write(&file, "").map_err(|e| tf!("Écriture dans « {} » impossible : {e}", "Cannot write to “{}”: {e}", dir.display()))?;
                 fs::remove_file(&file).ok();
             }
             sla.file = Some(file);
@@ -114,7 +116,7 @@ impl Sla {
         let body = match serde_json::to_string_pretty(&FileFormat { version: 1, months: self.months.clone() }) {
             Ok(body) => body,
             Err(e) => {
-                self.error = Some(format!("SLA : {e}"));
+                self.error = Some(tf!("SLA : {e}", "SLA: {e}"));
                 return;
             }
         };
@@ -124,7 +126,7 @@ impl Sla {
                 self.dirty = false;
                 self.error = None;
             }
-            Err(e) => self.error = Some(format!("SLA non enregistré : {e}")),
+            Err(e) => self.error = Some(tf!("SLA non enregistré : {e}", "SLA not saved: {e}")),
         }
     }
 
@@ -144,7 +146,9 @@ impl Sla {
     }
 
     /// Titres des colonnes du tableau et de l'export.
-    pub const COLUMNS: [&'static str; 7] = ["Mois (UTC)", "Cible", "Mesures", "Réponses", "Disponibilité (%)", "Pannes", "Latence moyenne (ms)"];
+    pub fn columns() -> [&'static str; 7] {
+        [tr("Mois (UTC)", "Month (UTC)"), tr("Cible", "Target"), tr("Mesures", "Measurements"), tr("Réponses", "Replies"), tr("Disponibilité (%)", "Availability (%)"), tr("Pannes", "Outages"), tr("Latence moyenne (ms)", "Mean latency (ms)")]
+    }
 
     /// Une ligne par mois puis par cible : disponibilité à trois décimales (99,900 % = 43 minutes d'arrêt par mois), pannes, latence moyenne.
     pub fn rows(&self) -> Vec<Vec<String>> {
@@ -168,7 +172,7 @@ impl Sla {
     /// Contenu du fichier `.csv` du SLA mensuel.
     pub fn csv(&self) -> String {
         let field = |s: &str| if s.contains([',', '"', '\n', ';']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() };
-        let mut text = Self::COLUMNS.iter().map(|c| field(c)).collect::<Vec<_>>().join(",") + "\n";
+        let mut text = Self::columns().iter().map(|c| field(c)).collect::<Vec<_>>().join(",") + "\n";
         for row in self.rows() {
             text.push_str(&row.iter().map(|c| field(c)).collect::<Vec<_>>().join(","));
             text.push('\n');

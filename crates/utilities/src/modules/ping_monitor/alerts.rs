@@ -5,6 +5,8 @@ use std::collections::VecDeque;
 
 use super::{Entry, OUTAGE_AFTER};
 
+use multitool_core::tf;
+
 /// Nombre de mesures de suite au-dessus du seuil pour déclencher l'alerte de latence (un pic isolé ne déclenche rien).
 pub const LATENCY_WINDOW: usize = 3;
 /// Nombre de dernières mesures sur lesquelles on calcule la perte, et minimum pour en juger.
@@ -42,7 +44,7 @@ pub fn evaluate(entry: &mut Entry, thresholds: &Thresholds) -> Vec<String> {
     let offline = entry.lost_in_a_row >= OUTAGE_AFTER;
     if offline != entry.flags.offline {
         entry.flags.offline = offline;
-        out.push(if offline { format!("⚠ {label} est hors ligne ({OUTAGE_AFTER} mesures perdues de suite).") } else { format!("✔ {label} répond de nouveau.") });
+        out.push(if offline { tf!("⚠ {label} est hors ligne ({OUTAGE_AFTER} mesures perdues de suite).", "⚠ {label} is offline ({OUTAGE_AFTER} measurements lost in a row).") } else { tf!("✔ {label} répond de nouveau.", "✔ {label} answers again.") });
     }
     if offline {
         return out; // pas la peine d'ajouter « latence » ou « perte » à une cible qui ne répond plus
@@ -62,7 +64,7 @@ pub fn evaluate(entry: &mut Entry, thresholds: &Thresholds) -> Vec<String> {
             };
             if let Some(slow) = verdict.filter(|slow| *slow != entry.flags.slow) {
                 entry.flags.slow = slow;
-                out.push(if slow { format!("⚠ {label} : latence au-dessus de {limit:.0} ms depuis {LATENCY_WINDOW} mesures (dernière : {last:.0} ms).") } else { format!("✔ {label} : latence revenue sous {limit:.0} ms.") });
+                out.push(if slow { tf!("⚠ {label} : latence au-dessus de {limit:.0} ms depuis {LATENCY_WINDOW} mesures (dernière : {last:.0} ms).", "⚠ {label}: latency above {limit:.0} ms for {LATENCY_WINDOW} measurements (last: {last:.0} ms).") } else { tf!("✔ {label} : latence revenue sous {limit:.0} ms.", "✔ {label}: latency back below {limit:.0} ms.") });
             }
         }
     }
@@ -73,7 +75,7 @@ pub fn evaluate(entry: &mut Entry, thresholds: &Thresholds) -> Vec<String> {
             let lossy = loss > limit;
             if lossy != entry.flags.lossy {
                 entry.flags.lossy = lossy;
-                out.push(if lossy { format!("⚠ {label} : {loss:.0} % de perte sur les {} dernières mesures (seuil {limit:.0} %).", recent.len()) } else { format!("✔ {label} : perte revenue sous {limit:.0} %.") });
+                out.push(if lossy { tf!("⚠ {label} : {loss:.0} % de perte sur les {} dernières mesures (seuil {limit:.0} %).", "⚠ {label}: {loss:.0} % loss over the last {} measurements (threshold {limit:.0} %).", recent.len()) } else { tf!("✔ {label} : perte revenue sous {limit:.0} %.", "✔ {label}: loss back below {limit:.0} %.") });
             }
         }
     }

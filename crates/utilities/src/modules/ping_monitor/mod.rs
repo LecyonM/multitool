@@ -18,6 +18,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, LiveChart, LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSection, LiveSession, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -42,8 +44,8 @@ impl Utility for PingMonitor {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "ping_monitor",
-            "Ping continu et route (MTR)",
-            "Surveille en direct la perte et la latence de plusieurs cibles, ou de chaque saut vers une destination, pour trouver où la liaison se dégrade.",
+            tr("Ping continu et route (MTR)", "Continuous ping and route (MTR)"),
+            tr("Surveille en direct la perte et la latence de plusieurs cibles, ou de chaque saut vers une destination, pour trouver où la liaison se dégrade.", "Watches the loss and latency of several targets live, or of each hop to a destination, to find where the link degrades."),
             "Réseau",
         ).order(40)
         .live()
@@ -53,26 +55,26 @@ impl Utility for PingMonitor {
         vec![
             Field::select(
                 "method",
-                "Méthode",
+                tr("Méthode", "Method"),
                 &[
-                    ("tcp", "Connexion TCP (sans droits particuliers)"),
-                    ("icmp", "Ping système (ICMP)"),
-                    ("route", "Route : chaque saut vers la destination (traceroute + ping)"),
+                    ("tcp", tr("Connexion TCP (sans droits particuliers)", "TCP connection (no special rights)")),
+                    ("icmp", tr("Ping système (ICMP)", "System ping (ICMP)")),
+                    ("route", tr("Route : chaque saut vers la destination (traceroute + ping)", "Route: each hop to the destination (traceroute + ping)")),
                 ],
             ),
-            Field::textarea("targets", "Cibles (une par ligne ou séparées par des virgules ; une seule en mode route)")
+            Field::textarea("targets", tr("Cibles (une par ligne ou séparées par des virgules ; une seule en mode route)", "Targets (one per line or separated by commas; only one in route mode)"))
                 .default_value(json!("1.1.1.1\n8.8.8.8\nwww.wikipedia.org"))
                 .placeholder("192.168.1.1\nwww.exemple.com"),
-            Field::number("port", "Port TCP (méthode TCP)").default_value(json!(443)).range(1.0, 65535.0).optional(),
-            Field::number("interval", "Intervalle entre deux mesures (secondes)").default_value(json!(1)).range(0.2, 10.0),
-            Field::number("alert_latency", "Alerte si la latence dépasse (ms, trois mesures de suite ; vide = pas d'alerte)").range(1.0, 10000.0).placeholder("150").optional(),
-            Field::number("alert_loss", "Alerte si la perte dépasse (%, sur les 20 dernières mesures ; vide = pas d'alerte)").range(1.0, 100.0).placeholder("10").optional(),
-            Field::folder("sla_folder", "Dossier du SLA mensuel (fichier ping_sla.json repris à chaque session ; vide = en mémoire seulement)").default_value(json!("")).optional(),
+            Field::number("port", tr("Port TCP (méthode TCP)", "TCP port (TCP method)")).default_value(json!(443)).range(1.0, 65535.0).optional(),
+            Field::number("interval", tr("Intervalle entre deux mesures (secondes)", "Interval between two measurements (seconds)")).default_value(json!(1)).range(0.2, 10.0),
+            Field::number("alert_latency", tr("Alerte si la latence dépasse (ms, trois mesures de suite ; vide = pas d'alerte)", "Alert if the latency exceeds (ms, three measurements in a row; empty = no alert)")).range(1.0, 10000.0).placeholder("150").optional(),
+            Field::number("alert_loss", tr("Alerte si la perte dépasse (%, sur les 20 dernières mesures ; vide = pas d'alerte)", "Alert if the loss exceeds (%, over the last 20 measurements; empty = no alert)")).range(1.0, 100.0).placeholder("10").optional(),
+            Field::folder("sla_folder", tr("Dossier du SLA mensuel (fichier ping_sla.json repris à chaque session ; vide = en mémoire seulement)", "Folder of the monthly SLA (ping_sla.json file picked up again at each session; empty = in memory only)")).default_value(json!("")).optional(),
         ]
     }
 
     fn run(&self, _input: &Input) -> Result<Output, UtilityError> {
-        Err(UtilityError::Failed("Cet outil fonctionne en direct : utilisez « Démarrer ».".into()))
+        Err(UtilityError::Failed(tr("Cet outil fonctionne en direct : utilisez « Démarrer ».", "This tool works live: use “Start”.").into()))
     }
 
     fn start_live(&self, input: &Input) -> Result<Arc<dyn LiveSession>, UtilityError> {
@@ -83,7 +85,7 @@ impl Utility for PingMonitor {
         };
         let targets = parse_targets(&input.string("targets")).map_err(UtilityError::InvalidInput)?;
         if method == Method::Route && targets.len() != 1 {
-            return Err(UtilityError::InvalidInput("Le mode route suit une seule destination : gardez une seule cible.".into()));
+            return Err(UtilityError::InvalidInput(tr("Le mode route suit une seule destination : gardez une seule cible.", "Route mode follows a single destination: keep a single target.").into()));
         }
         let port = input.number("port").map(|p| p as u16).unwrap_or(443);
         let interval = Duration::from_millis((input.number("interval").unwrap_or(1.0).clamp(0.2, 10.0) * 1000.0) as u64);
@@ -109,17 +111,17 @@ pub fn parse_targets(text: &str) -> Result<Vec<String>, String> {
         let t = t.trim_start_matches("https://").trim_start_matches("http://").split('/').next().unwrap_or("");
         let valid = !t.is_empty() && t.len() <= 253 && !t.starts_with('-') && t.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '_'));
         if !valid {
-            return Err(format!("« {t} » n'est pas un nom de machine ou une adresse valide."));
+            return Err(tf!("« {t} » n'est pas un nom de machine ou une adresse valide.", "“{t}” is not a valid machine name or address."));
         }
         if !out.iter().any(|o| o == t) {
             out.push(t.to_string());
         }
     }
     if out.is_empty() {
-        return Err("Saisissez au moins une cible, par exemple 1.1.1.1.".into());
+        return Err(tr("Saisissez au moins une cible, par exemple 1.1.1.1.", "Enter at least one target, for example 1.1.1.1.").into());
     }
     if out.len() > MAX_TARGETS {
-        return Err(format!("{MAX_TARGETS} cibles au plus."));
+        return Err(tf!("{MAX_TARGETS} cibles au plus.", "{MAX_TARGETS} targets at most."));
     }
     Ok(out)
 }
@@ -252,6 +254,16 @@ impl Entry {
         }
     }
 
+    /// Libellé de l'état dans la langue choisie (l'état lui-même reste une clé française, comparée plus loin).
+    pub fn state_label(&self) -> &'static str {
+        match self.state() {
+            "Hors ligne" => tr("Hors ligne", "Offline"),
+            "Instable" => tr("Instable", "Unstable"),
+            "En ligne" => tr("En ligne", "Online"),
+            other => other,
+        }
+    }
+
     /// Pourcentage de mesures perdues.
     pub fn loss(&self) -> f64 {
         if self.sent == 0 { 0.0 } else { (self.sent - self.received) as f64 * 100.0 / self.sent as f64 }
@@ -295,7 +307,7 @@ impl Entry {
             ms((self.received > 0).then_some(self.min)),
             ms((self.received > 0).then_some(self.max)),
             ms(self.jitter()),
-            self.state().to_string(),
+            self.state_label().to_string(),
             self.outages.to_string(),
             self.sparkline(),
         ]
@@ -344,14 +356,14 @@ impl Monitor {
             Method::Tcp => {
                 for t in &targets {
                     let addr = if t.contains(':') && t.parse::<std::net::IpAddr>().is_err() { t.to_socket_addrs() } else { (t.as_str(), port).to_socket_addrs() }.ok().and_then(|mut a| a.next());
-                    let label = if addr.is_some() { t.clone() } else { format!("{t} (introuvable)") };
+                    let label = if addr.is_some() { t.clone() } else { tf!("{t} (introuvable)", "{t} (not found)") };
                     let shown = addr.map(|a| a.to_string()).unwrap_or_else(|| "—".into());
                     monitor.add_target(Entry::new(&label, &shown), Arc::new(move || tcp_probe(addr)));
                 }
             }
             Method::Icmp => {
                 if icmp_probe_available().is_none() {
-                    return Err("La commande `ping` est introuvable sur cette machine : utilisez la méthode TCP.".into());
+                    return Err(tr("La commande `ping` est introuvable sur cette machine : utilisez la méthode TCP.", "The `ping` command cannot be found on this machine: use the TCP method.").into());
                 }
                 for t in &targets {
                     let host = t.clone();
@@ -360,13 +372,13 @@ impl Monitor {
             }
             Method::Route => {
                 let host = targets[0].clone();
-                let (program, args) = traceroute::command_for(&host).ok_or("Aucune commande de traceroute trouvée sur cette machine (`traceroute` ou `tracepath` à installer) : utilisez la méthode TCP.")?;
-                *monitor.status.lock().unwrap() = format!("Découverte de la route vers {host}…");
+                let (program, args) = traceroute::command_for(&host).ok_or(tr("Aucune commande de traceroute trouvée sur cette machine (`traceroute` ou `tracepath` à installer) : utilisez la méthode TCP.", "No traceroute command found on this machine (`traceroute` or `tracepath` must be installed): use the TCP method."))?;
+                *monitor.status.lock().unwrap() = tf!("Découverte de la route vers {host}…", "Discovering the route to {host}…");
                 let m = Arc::clone(&monitor);
                 let handle = thread::spawn(move || {
                     let hops = discover_route(program, &args, &m.running);
                     if hops.is_empty() {
-                        *m.status.lock().unwrap() = "Aucun saut trouvé : la route est introuvable ou bloquée.".into();
+                        *m.status.lock().unwrap() = tr("Aucun saut trouvé : la route est introuvable ou bloquée.", "No hop found: the route cannot be found or is blocked.").into();
                         m.running.store(false, Ordering::Relaxed);
                         return;
                     }
@@ -374,9 +386,9 @@ impl Monitor {
                         match address {
                             Some(a) => {
                                 let host = a.clone();
-                                m.add_target(Entry::new(&format!("Saut {number}"), &a).keyed(format!("Saut {number} · {a}")), Arc::new(move || icmp_probe(&host)));
+                                m.add_target(Entry::new(&tf!("Saut {number}", "Hop {number}"), &a).keyed(tf!("Saut {number} · {a}", "Hop {number} · {a}")), Arc::new(move || icmp_probe(&host)));
                             }
-                            None => m.add_target(Entry::new(&format!("Saut {number}"), "pas de réponse"), Arc::new(|| None)),
+                            None => m.add_target(Entry::new(&tf!("Saut {number}", "Hop {number}"), tr("pas de réponse", "no reply")), Arc::new(|| None)),
                         }
                     }
                     *m.status.lock().unwrap() = String::new();
@@ -465,24 +477,26 @@ fn csv_field(s: &str) -> String {
 /// Nombre de pertes d'affilée à partir duquel on parle de panne.
 const OUTAGE_AFTER: u64 = 3;
 
-const COLUMNS: [&str; 13] = ["Cible", "Adresse", "Envoyés", "Reçus", "Perte", "Dernier (ms)", "Moyenne (ms)", "Min (ms)", "Max (ms)", "Gigue (ms)", "État", "Pannes", "Historique"];
+fn column_names() -> [&'static str; 13] {
+    [tr("Cible", "Target"), tr("Adresse", "Address"), tr("Envoyés", "Sent"), tr("Reçus", "Received"), tr("Perte", "Loss"), tr("Dernier (ms)", "Last (ms)"), tr("Moyenne (ms)", "Mean (ms)"), tr("Min (ms)", "Min (ms)"), tr("Max (ms)", "Max (ms)"), tr("Gigue (ms)", "Jitter (ms)"), tr("État", "State"), tr("Pannes", "Outages"), tr("Historique", "History")]
+}
 
 impl LiveSession for Monitor {
     fn features(&self) -> LiveFeatures {
         LiveFeatures {
             filter_hint: None,
-            exports: vec![LiveExport::new("csv", "Exporter .csv", "csv"), LiveExport::new("sla", "Exporter le SLA mensuel .csv", "csv")],
+            exports: vec![LiveExport::new("csv", tr("Exporter .csv", "Export .csv"), "csv"), LiveExport::new("sla", tr("Exporter le SLA mensuel .csv", "Export monthly SLA .csv"), "csv")],
             summary: true,
             clear: true,
             follow: false,
             detail: true,
-            empty: "Démarrage des mesures…".into(),
+            empty: tr("Démarrage des mesures…", "Starting measurements…").into(),
         }
     }
 
     fn columns(&self) -> Vec<String> {
         // Chaque ligne commence par son numéro : il faut un titre de plus que dans l'export CSV.
-        std::iter::once("N°").chain(COLUMNS).map(str::to_string).collect()
+        std::iter::once("N°").chain(column_names()).map(str::to_string).collect()
     }
 
     fn poll(&self, cursor: u64, _filter: &str) -> Result<LivePoll, String> {
@@ -493,16 +507,16 @@ impl LiveSession for Monitor {
         let mut status = self.status.lock().unwrap().clone();
         if status.is_empty() {
             let total: u64 = entries.iter().map(|e| e.sent).sum();
-            status = format!("{} cible(s), {total} mesure(s)", entries.len());
+            status = tf!("{} cible(s), {total} mesure(s)", "{} target(s), {total} measurement(s)", entries.len());
             if offline > 0 {
-                status.push_str(&format!(" · {offline} hors ligne"));
+                status.push_str(&tf!(" · {offline} hors ligne", " · {offline} offline"));
             }
             if lossy > 0 {
-                status.push_str(&format!(" · {lossy} avec perte de paquets"));
+                status.push_str(&tf!(" · {lossy} avec perte de paquets", " · {lossy} with packet loss"));
             }
             let active: usize = entries.iter().map(|e| e.flags.active()).sum();
             if active > 0 {
-                status.push_str(&format!(" · ⚠ {active} alerte(s) en cours"));
+                status.push_str(&tf!(" · ⚠ {active} alerte(s) en cours", " · ⚠ {active} alert(s) ongoing"));
             }
             if let Some(error) = lock(&self.sla).error() {
                 status.push_str(&format!(" · {error}"));
@@ -526,25 +540,25 @@ impl LiveSession for Monitor {
             (sla.rows(), sla.file().map(|f| f.display().to_string()), sla.error().map(str::to_string))
         };
         let log = lock(&self.alerts).lines();
-        let mut rows = vec![("Alertes déclenchées".to_string(), log.len().to_string())];
-        rows.push(("Seuil de latence".into(), self.thresholds.latency_ms.map(|v| format!("{v:.0} ms (trois mesures de suite)")).unwrap_or_else(|| "aucun".into())));
-        rows.push(("Seuil de perte".into(), self.thresholds.loss_percent.map(|v| format!("{v:.0} % (20 dernières mesures)")).unwrap_or_else(|| "aucun".into())));
-        rows.push(("Suivi du SLA".into(), file.map(|f| format!("enregistré dans {f}")).unwrap_or_else(|| "en mémoire : perdu à la fermeture (choisissez un dossier pour le garder)".into())));
+        let mut rows = vec![(tr("Alertes déclenchées", "Alerts triggered").to_string(), log.len().to_string())];
+        rows.push((tr("Seuil de latence", "Latency threshold").into(), self.thresholds.latency_ms.map(|v| tf!("{v:.0} ms (trois mesures de suite)", "{v:.0} ms (three measurements in a row)")).unwrap_or_else(|| tr("aucun", "none").into())));
+        rows.push((tr("Seuil de perte", "Loss threshold").into(), self.thresholds.loss_percent.map(|v| tf!("{v:.0} % (20 dernières mesures)", "{v:.0} % (last 20 measurements)")).unwrap_or_else(|| tr("aucun", "none").into())));
+        rows.push((tr("Suivi du SLA", "SLA tracking").into(), file.map(|f| tf!("enregistré dans {f}", "saved in {f}")).unwrap_or_else(|| tr("en mémoire : perdu à la fermeture (choisissez un dossier pour le garder)", "in memory: lost on closing (choose a folder to keep it)").into())));
         if let Some(error) = error {
-            rows.push(("Problème d'enregistrement".into(), error));
+            rows.push((tr("Problème d'enregistrement", "Saving problem").into(), error));
         }
-        let mut grid = Grid::new(&sla::Sla::COLUMNS);
+        let mut grid = Grid::new(&sla::Sla::columns());
         for row in sla_rows {
             grid.push(row);
         }
-        let text = if log.is_empty() { "Aucune alerte depuis le début de la surveillance.".to_string() } else { format!("Alertes (heure locale, la plus ancienne en premier) :\n{}", log.join("\n")) };
+        let text = if log.is_empty() { tr("Aucune alerte depuis le début de la surveillance.", "No alert since monitoring began.").to_string() } else { tf!("Alertes (heure locale, la plus ancienne en premier) :\n{}", "Alerts (local time, oldest first):\n{}", log.join("\n")) };
         Output::table(rows).with_grid(grid).with_text(text)
     }
 
     fn export(&self, format: &str, _filter: &str, path: &str) -> Result<String, String> {
         let text = match format {
             "csv" => {
-                let mut text = COLUMNS.iter().map(|c| csv_field(c)).collect::<Vec<_>>().join(",") + "\n";
+                let mut text = column_names().iter().map(|c| csv_field(c)).collect::<Vec<_>>().join(",") + "\n";
                 for (i, e) in self.snapshot().iter().enumerate() {
                     text.push_str(&e.row(i)[1..].iter().map(|c| csv_field(c)).collect::<Vec<_>>().join(","));
                     text.push('\n');
@@ -552,9 +566,9 @@ impl LiveSession for Monitor {
                 text
             }
             "sla" => lock(&self.sla).csv(),
-            other => return Err(format!("Format inconnu : {other}")),
+            other => return Err(tf!("Format inconnu : {other}", "Unknown format: {other}")),
         };
-        fs::write(path, text).map_err(|e| format!("Écriture impossible : {e}"))?;
+        fs::write(path, text).map_err(|e| tf!("Écriture impossible : {e}", "Cannot write: {e}"))?;
         Ok(path.to_string())
     }
 
@@ -589,43 +603,43 @@ impl Monitor {
     fn describe(&self, e: &Entry, months: &[(String, sla::Counters)]) -> LiveDetail {
         let ms = |v: Option<f64>| v.map(|v| format!("{v:.1} ms")).unwrap_or_else(|| "—".into());
         let mut sections = vec![LiveSection {
-            title: "Mesures de la session".into(),
+            title: tr("Mesures de la session", "Session measurements").into(),
             rows: vec![
-                ("État".into(), e.state().to_string()),
-                ("Envoyées / reçues".into(), format!("{} / {}", e.sent, e.received)),
-                ("Perte".into(), format!("{:.1} %", e.loss())),
-                ("Dernière".into(), ms(e.last)),
-                ("Moyenne".into(), ms(e.mean())),
-                ("Minimum / maximum".into(), if e.received > 0 { format!("{:.1} / {:.1} ms", e.min, e.max) } else { "—".into() }),
-                ("Gigue".into(), ms(e.jitter())),
-                ("Pannes (3 pertes de suite ou plus)".into(), e.outages.to_string()),
+                (tr("État", "State").into(), e.state_label().to_string()),
+                (tr("Envoyées / reçues", "Sent / received").into(), format!("{} / {}", e.sent, e.received)),
+                (tr("Perte", "Loss").into(), format!("{:.1} %", e.loss())),
+                (tr("Dernière", "Last").into(), ms(e.last)),
+                (tr("Moyenne", "Mean").into(), ms(e.mean())),
+                (tr("Minimum / maximum", "Minimum / maximum").into(), if e.received > 0 { format!("{:.1} / {:.1} ms", e.min, e.max) } else { "—".into() }),
+                (tr("Gigue", "Jitter").into(), ms(e.jitter())),
+                (tr("Pannes (3 pertes de suite ou plus)", "Outages (3 or more losses in a row)").into(), e.outages.to_string()),
             ],
         }];
         if !months.is_empty() {
             sections.push(LiveSection {
-                title: "Disponibilité par mois (UTC, toutes sessions du dossier choisi)".into(),
-                rows: months.iter().map(|(month, c)| (month.clone(), format!("{:.3} % · {} mesures · {} panne(s)", c.availability(), c.sent, c.outages))).collect(),
+                title: tr("Disponibilité par mois (UTC, toutes sessions du dossier choisi)", "Availability per month (UTC, all sessions of the chosen folder)").into(),
+                rows: months.iter().map(|(month, c)| (month.clone(), tf!("{:.3} % · {} mesures · {} panne(s)", "{:.3} % · {} measurements · {} outage(s)", c.availability(), c.sent, c.outages))).collect(),
             });
         }
         let known: Vec<f64> = e.trace.iter().flatten().copied().collect();
         let lost = e.trace.len() - known.len();
         let summary = if known.is_empty() {
-            format!("Courbe de latence de {} : aucune réponse sur les {} dernières mesures.", e.label, e.trace.len())
+            tf!("Courbe de latence de {} : aucune réponse sur les {} dernières mesures.", "Latency curve of {}: no answer in the last {} measurements.", e.label, e.trace.len())
         } else {
             let (low, high) = known.iter().fold((f64::MAX, 0.0_f64), |(lo, hi), v| (lo.min(*v), hi.max(*v)));
-            format!("Courbe de latence de {} sur les {} dernières mesures : de {low:.0} à {high:.0} ms, {lost} perdue(s).", e.label, e.trace.len())
+            tf!("Courbe de latence de {} sur les {} dernières mesures : de {low:.0} à {high:.0} ms, {lost} perdue(s).", "Latency curve of {} over the last {} measurements: from {low:.0} to {high:.0} ms, {lost} lost.", e.label, e.trace.len())
         };
         LiveDetail {
             title: format!("{} ({})", e.label, e.address),
             explain: match e.state() {
-                "Hors ligne" => format!("{} ne répond plus depuis au moins {OUTAGE_AFTER} mesures.", e.label),
-                "Instable" => format!("{} répond, mais avec des pertes ou une latence irrégulière.", e.label),
-                "…" => "Aucune mesure pour l'instant.".to_string(),
-                _ => format!("{} répond normalement.", e.label),
+                "Hors ligne" => tf!("{} ne répond plus depuis au moins {OUTAGE_AFTER} mesures.", "{} has not answered for at least {OUTAGE_AFTER} measurements.", e.label),
+                "Instable" => tf!("{} répond, mais avec des pertes ou une latence irrégulière.", "{} answers, but with losses or irregular latency.", e.label),
+                "…" => tr("Aucune mesure pour l'instant.", "No measurement yet.").to_string(),
+                _ => tf!("{} répond normalement.", "{} answers normally.", e.label),
             },
             sections,
             hex: String::new(),
-            chart: Some(LiveChart { title: format!("Latence des {} dernières mesures", e.trace.len()), unit: "ms".into(), points: e.trace.iter().copied().collect(), threshold: self.thresholds.latency_ms, summary }),
+            chart: Some(LiveChart { title: tf!("Latence des {} dernières mesures", "Latency of the last {} measurements", e.trace.len()), unit: "ms".into(), points: e.trace.iter().copied().collect(), threshold: self.thresholds.latency_ms, summary }),
         }
     }
 }
@@ -644,6 +658,20 @@ fn local_time() -> String {
 mod tests {
     use super::*;
     use std::net::TcpListener;
+
+    #[test]
+    fn states_and_columns_follow_the_language() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let mut entry = Entry::new("a", "a");
+        for _ in 0..OUTAGE_AFTER {
+            entry.record(None);
+        }
+        assert_eq!(entry.state(), "Hors ligne", "la clé reste française");
+        assert_eq!(with_lang(Lang::En, || entry.state_label()), "Offline");
+        assert_eq!(with_lang(Lang::Fr, || entry.state_label()), "Hors ligne");
+        assert_eq!(with_lang(Lang::En, column_names)[0], "Target");
+        assert_eq!(with_lang(Lang::En, sla::Sla::columns)[0], "Month (UTC)");
+    }
 
     #[test]
     fn targets_are_parsed_and_checked() {
@@ -776,7 +804,7 @@ mod tests {
         monitor.export("csv", "", path.to_str().unwrap()).unwrap();
         let text = fs::read_to_string(&path).unwrap();
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines[0], COLUMNS.join(","));
+        assert_eq!(lines[0], column_names().join(","));
         assert!(lines[1].starts_with("127.0.0.1:9,127.0.0.1:9,"), "{}", lines[1]);
         assert!(monitor.export("pcap", "", "x").is_err());
         let _ = fs::remove_dir_all(dir);

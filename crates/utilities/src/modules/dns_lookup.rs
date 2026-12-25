@@ -7,6 +7,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -38,23 +40,23 @@ impl Utility for DnsLookup {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "dns_lookup",
-            "Requêtes DNS détaillées",
-            "Interroge les enregistrements DNS d'un nom (A, AAAA, MX, TXT, NS, SOA, CAA, inverse) et compare plusieurs serveurs pour suivre une propagation.",
+            tr("Requêtes DNS détaillées", "Detailed DNS queries"),
+            tr("Interroge les enregistrements DNS d'un nom (A, AAAA, MX, TXT, NS, SOA, CAA, inverse) et compare plusieurs serveurs pour suivre une propagation.", "Queries the DNS records of a name (A, AAAA, MX, TXT, NS, SOA, CAA, reverse) and compares several servers to follow a propagation."),
             "Réseau",
         ).watchable().order(120)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("name", "Nom de domaine ou adresse IP (pour le DNS inverse)").default_value(json!("wikipedia.org")).placeholder("exemple.com ou 8.8.8.8"),
+            Field::text("name", tr("Nom de domaine ou adresse IP (pour le DNS inverse)", "Domain name or IP address (for reverse DNS)")).default_value(json!("wikipedia.org")).placeholder(tr("exemple.com ou 8.8.8.8", "example.com or 8.8.8.8")),
             Field::select(
                 "kind",
-                "Type d'enregistrement",
-                &[("ALL", "Tous les types courants"), ("MAIL", "Sécurité du courrier (SPF, DMARC, DKIM, MX)"), ("A", "A (adresse IPv4)"), ("AAAA", "AAAA (adresse IPv6)"), ("MX", "MX (serveurs de messagerie)"), ("TXT", "TXT (SPF, DKIM, vérifications…)"), ("NS", "NS (serveurs de noms)"), ("CNAME", "CNAME (alias)"), ("SOA", "SOA (autorité de la zone)"), ("CAA", "CAA (autorités de certification autorisées)")],
+                tr("Type d'enregistrement", "Record type"),
+                &[("ALL", tr("Tous les types courants", "All common types")), ("MAIL", tr("Sécurité du courrier (SPF, DMARC, DKIM, MX)", "Mail security (SPF, DMARC, DKIM, MX)")), ("A", tr("A (adresse IPv4)", "A (IPv4 address)")), ("AAAA", tr("AAAA (adresse IPv6)", "AAAA (IPv6 address)")), ("MX", tr("MX (serveurs de messagerie)", "MX (mail servers)")), ("TXT", tr("TXT (SPF, DKIM, vérifications…)", "TXT (SPF, DKIM, verifications…)")), ("NS", tr("NS (serveurs de noms)", "NS (name servers)")), ("CNAME", tr("CNAME (alias)", "CNAME (alias)")), ("SOA", tr("SOA (autorité de la zone)", "SOA (zone authority)")), ("CAA", tr("CAA (autorités de certification autorisées)", "CAA (authorized certificate authorities)"))],
             ),
-            Field::text("selector", "Sélecteur DKIM (mode courrier, facultatif)").placeholder("ex. default, google, selector1").optional(),
-            Field::text("server", "Serveur DNS à interroger").placeholder("vide = serveur de cette machine ; ex. 192.168.1.20").optional(),
-            Field::checkbox("compare", "Comparer plusieurs serveurs publics (propagation)").default_value(json!(false)),
+            Field::text("selector", tr("Sélecteur DKIM (mode courrier, facultatif)", "DKIM selector (mail mode, optional)")).placeholder(tr("ex. default, google, selector1", "e.g. default, google, selector1")).optional(),
+            Field::text("server", tr("Serveur DNS à interroger", "DNS server to query")).placeholder(tr("vide = serveur de cette machine ; ex. 192.168.1.20", "empty = this machine's server; e.g. 192.168.1.20")).optional(),
+            Field::checkbox("compare", tr("Comparer plusieurs serveurs publics (propagation)", "Compare several public servers (propagation)")).default_value(json!(false)),
         ]
     }
 
@@ -69,10 +71,10 @@ impl Utility for DnsLookup {
         let custom = input.string("server");
         let mut servers: Vec<(String, SocketAddr)> = Vec::new();
         if !custom.trim().is_empty() {
-            servers.push(("Votre serveur".into(), parse_server(custom.trim()).ok_or_else(|| UtilityError::InvalidInput("Le serveur DNS doit être une adresse IPv4, par exemple 192.168.1.20.".into()))?));
+            servers.push((tr("Votre serveur", "Your server").into(), parse_server(custom.trim()).ok_or_else(|| UtilityError::InvalidInput(tr("Le serveur DNS doit être une adresse IPv4, par exemple 192.168.1.20.", "The DNS server must be an IPv4 address, for example 192.168.1.20.").into()))?));
         } else {
             for ip in dns_servers().into_iter().take(1) {
-                servers.push(("Cette machine".into(), SocketAddr::new(IpAddr::V4(ip), 53)));
+                servers.push((tr("Cette machine", "This machine").into(), SocketAddr::new(IpAddr::V4(ip), 53)));
             }
             if servers.is_empty() {
                 servers.push(("Cloudflare".into(), SocketAddr::new(IpAddr::V4(PUBLIC[0].1), 53)));
@@ -83,14 +85,14 @@ impl Utility for DnsLookup {
             return Ok(mail_check(servers[0].1, &name, selector.trim(), TIMEOUT));
         }
         if input.bool("compare") {
-            let qtype = if kind == "ALL" || kind == "MAIL" { 1 } else { type_code(&kind).ok_or_else(|| UtilityError::InvalidInput(format!("Type inconnu : {kind}")))? };
+            let qtype = if kind == "ALL" || kind == "MAIL" { 1 } else { type_code(&kind).ok_or_else(|| UtilityError::InvalidInput(tf!("Type inconnu : {kind}", "Unknown type: {kind}")))? };
             for (label, ip) in PUBLIC {
                 servers.push((label.into(), SocketAddr::new(IpAddr::V4(ip), 53)));
             }
             servers.dedup_by(|a, b| a.1 == b.1);
             return Ok(compare(&servers, &name, qtype, TIMEOUT));
         }
-        let kinds: Vec<u16> = if kind == "ALL" { vec![1, 28, 15, 2, 16, 6, 257] } else { vec![type_code(&kind).ok_or_else(|| UtilityError::InvalidInput(format!("Type inconnu : {kind}")))?] };
+        let kinds: Vec<u16> = if kind == "ALL" { vec![1, 28, 15, 2, 16, 6, 257] } else { vec![type_code(&kind).ok_or_else(|| UtilityError::InvalidInput(tf!("Type inconnu : {kind}", "Unknown type: {kind}")))?] };
         Ok(lookup(servers[0].1, &servers[0].0, &name, &kinds, TIMEOUT))
     }
 }
@@ -105,39 +107,39 @@ pub fn mail_check(server: SocketAddr, domain: &str, selector: &str, timeout: Dur
         .unwrap_or_default();
     let domain_txt = txt_of(domain);
     let dmarc_txt = txt_of(&format!("_dmarc.{domain}"));
-    let mut grid = Grid::new(&["Contrôle", "Verdict", "Détail"]);
+    let mut grid = Grid::new(&[tr("Contrôle", "Check"), tr("Verdict", "Verdict"), tr("Détail", "Detail")]);
     let mut score = 0;
     let mut total = 0;
     let mut add = |grid: &mut Grid, name: &str, check: (u8, String)| {
         total += 2;
         score += u32::from(check.0);
         let verdict = match check.0 {
-            2 => "Bon",
-            1 => "À améliorer",
-            _ => "Absent ou faible",
+            2 => tr("Bon", "Good"),
+            1 => tr("À améliorer", "To improve"),
+            _ => tr("Absent ou faible", "Missing or weak"),
         };
         grid.push(vec![name.to_string(), verdict.into(), check.1]);
     };
-    add(&mut grid, "MX (réception du courrier)", analyze_mx(&mx));
-    add(&mut grid, "SPF (expéditeurs autorisés)", analyze_spf(&domain_txt));
-    add(&mut grid, "DMARC (que faire des faux courriers)", analyze_dmarc(&dmarc_txt));
+    add(&mut grid, tr("MX (réception du courrier)", "MX (mail reception)"), analyze_mx(&mx));
+    add(&mut grid, tr("SPF (expéditeurs autorisés)", "SPF (authorized senders)"), analyze_spf(&domain_txt));
+    add(&mut grid, tr("DMARC (que faire des faux courriers)", "DMARC (what to do with forged mail)"), analyze_dmarc(&dmarc_txt));
     if !selector.is_empty() {
         let dkim = txt_of(&format!("{selector}._domainkey.{domain}"));
-        add(&mut grid, &format!("DKIM (signature, sélecteur « {selector} »)"), analyze_dkim(&dkim));
+        add(&mut grid, &tf!("DKIM (signature, sélecteur « {selector} »)", "DKIM (signature, selector “{selector}”)"), analyze_dkim(&dkim));
     }
     let percent = score * 100 / total.max(1);
     let verdict = match percent {
-        90..=100 => "solide",
-        60..=89 => "correct, quelques points à renforcer",
-        _ => "insuffisant : le domaine peut être usurpé facilement",
+        90..=100 => tr("solide", "solid"),
+        60..=89 => tr("correct, quelques points à renforcer", "fair, a few points to strengthen"),
+        _ => tr("insuffisant : le domaine peut être usurpé facilement", "insufficient: the domain can be spoofed easily"),
     };
     Output::table(vec![
-        ("Domaine".to_string(), domain.to_string()),
-        ("Serveur".into(), server.ip().to_string()),
-        ("Score courrier".into(), format!("{percent} % ({verdict})")),
+        (tr("Domaine", "Domain").to_string(), domain.to_string()),
+        (tr("Serveur", "Server").into(), server.ip().to_string()),
+        (tr("Score courrier", "Mail score").into(), format!("{percent} % ({verdict})")),
     ])
     .with_grid(grid)
-    .with_text("SPF liste les serveurs autorisés à envoyer pour le domaine, DKIM signe les messages, DMARC dit au destinataire quoi faire des faux (none = observer, quarantine = spam, reject = refuser). Sans sélecteur, DKIM n'est pas testé : le sélecteur figure dans l'en-tête « DKIM-Signature » d'un message reçu (s=…).")
+    .with_text(tr("SPF liste les serveurs autorisés à envoyer pour le domaine, DKIM signe les messages, DMARC dit au destinataire quoi faire des faux (none = observer, quarantine = spam, reject = refuser). Sans sélecteur, DKIM n'est pas testé : le sélecteur figure dans l'en-tête « DKIM-Signature » d'un message reçu (s=…).", "SPF lists the servers allowed to send for the domain, DKIM signs the messages, DMARC tells the recipient what to do with forged ones (none = observe, quarantine = spam, reject = refuse). Without a selector, DKIM is not tested: the selector appears in the “DKIM-Signature” header of a received message (s=…)."))
 }
 
 /// Valeurs des enregistrements d'un type pour un nom (vide si le serveur ne répond pas ou si rien n'existe).
@@ -161,70 +163,70 @@ pub fn parse_dns_server(text: &str) -> Option<SocketAddr> {
 /// 2 = bon, 1 = à améliorer, 0 = absent ; avec le détail en français.
 pub fn analyze_mx(records: &[String]) -> (u8, String) {
     if records.is_empty() {
-        return (0, "aucun serveur de messagerie : le domaine ne reçoit pas de courrier (ou utilise l'adresse A)".into());
+        return (0, tr("aucun serveur de messagerie : le domaine ne reçoit pas de courrier (ou utilise l'adresse A)", "no mail server: the domain does not receive mail (or uses its A address)").into());
     }
     if records.iter().any(|r| r.trim_end().ends_with(" .") || r.trim() == "0 .") {
-        return (1, "MX nul (« . ») : le domaine déclare ne jamais recevoir de courrier".into());
+        return (1, tr("MX nul (« . ») : le domaine déclare ne jamais recevoir de courrier", "null MX (“.”): the domain declares it never receives mail").into());
     }
     let n = records.len();
-    (if n >= 2 { 2 } else { 1 }, format!("{n} serveur(s) : {}{}", records.join(", "), if n < 2 { " — un seul : pas de secours s'il tombe" } else { "" }))
+    (if n >= 2 { 2 } else { 1 }, tf!("{n} serveur(s) : {}{}", "{n} server(s): {}{}", records.join(", "), if n < 2 { tr(" — un seul : pas de secours s'il tombe", " — only one: no backup if it goes down") } else { "" }))
 }
 
 /// Évalue l'enregistrement SPF parmi les TXT : note (0 = absent, en double ou sans effet, 1 = souple ou incomplet, 2 = strict `-all`) et explication ; signale aussi le dépassement de 10 recherches DNS.
 pub fn analyze_spf(txts: &[String]) -> (u8, String) {
     let spf: Vec<&String> = txts.iter().filter(|t| t.trim().to_lowercase().starts_with("v=spf1")).collect();
     match spf.as_slice() {
-        [] => (0, "aucun enregistrement SPF : n'importe qui peut prétendre envoyer pour ce domaine".into()),
+        [] => (0, tr("aucun enregistrement SPF : n'importe qui peut prétendre envoyer pour ce domaine", "no SPF record: anyone can claim to send for this domain").into()),
         [one] => {
             let text = one.trim().to_lowercase();
             let lookups = text.split_whitespace().filter(|w| w.trim_start_matches(['+', '-', '~', '?']).starts_with("include:") || w.starts_with("a:") || *w == "a" || *w == "mx" || w.starts_with("mx:") || w.starts_with("exists:") || w.starts_with("redirect=") || w.starts_with("ptr")).count();
             let ending = text.split_whitespace().rev().find(|w| w.ends_with("all") && w.len() <= 4);
             let (score, note) = match ending {
-                Some("-all") => (2, "politique stricte (-all) : les autres expéditeurs sont refusés"),
-                Some("~all") => (1, "politique souple (~all) : les autres expéditeurs sont seulement suspects ; préférez -all quand tout est répertorié"),
-                Some("?all") => (0, "?all : aucune décision, SPF n'a pas d'effet"),
-                Some("+all") | Some("all") => (0, "+all : tout le monde est autorisé, SPF est inutile"),
-                _ => (1, "pas de règle finale « all » (ou redirection) : politique incomplète"),
+                Some("-all") => (2, tr("politique stricte (-all) : les autres expéditeurs sont refusés", "strict policy (-all): other senders are rejected")),
+                Some("~all") => (1, tr("politique souple (~all) : les autres expéditeurs sont seulement suspects ; préférez -all quand tout est répertorié", "soft policy (~all): other senders are only suspicious; prefer -all once everything is listed")),
+                Some("?all") => (0, tr("?all : aucune décision, SPF n'a pas d'effet", "?all: no decision, SPF has no effect")),
+                Some("+all") | Some("all") => (0, tr("+all : tout le monde est autorisé, SPF est inutile", "+all: everyone is allowed, SPF is useless")),
+                _ => (1, tr("pas de règle finale « all » (ou redirection) : politique incomplète", "no final “all” rule (or redirect): incomplete policy")),
             };
             if lookups > 10 {
-                return (1, format!("{note} — mais {lookups} recherches DNS (limite de 10 dépassée : SPF sera ignoré par certains serveurs)"));
+                return (1, tf!("{note} — mais {lookups} recherches DNS (limite de 10 dépassée : SPF sera ignoré par certains serveurs)", "{note} — but {lookups} DNS lookups (limit of 10 exceeded: SPF will be ignored by some servers)"));
             }
-            (score, format!("{note} ({lookups} recherche(s) DNS sur 10 autorisées)"))
+            (score, tf!("{note} ({lookups} recherche(s) DNS sur 10 autorisées)", "{note} ({lookups} DNS lookup(s) out of 10 allowed)"))
         }
-        _ => (0, format!("{} enregistrements SPF : il ne doit y en avoir qu'un, sinon SPF est invalide", spf.len())),
+        _ => (0, tf!("{} enregistrements SPF : il ne doit y en avoir qu'un, sinon SPF est invalide", "{} SPF records: there must be only one, otherwise SPF is invalid", spf.len())),
     }
 }
 
 /// Évalue l'enregistrement DMARC parmi les TXT : note (0 = absent, 1 = simple surveillance ou invalide, 2 = `quarantine` ou `reject`) et explication, avec l'état des rapports.
 pub fn analyze_dmarc(txts: &[String]) -> (u8, String) {
     let Some(record) = txts.iter().find(|t| t.trim().to_lowercase().starts_with("v=dmarc1")) else {
-        return (0, "aucun enregistrement DMARC : les faux courriers ne sont soumis à aucune consigne".into());
+        return (0, tr("aucun enregistrement DMARC : les faux courriers ne sont soumis à aucune consigne", "no DMARC record: forged mail is subject to no instruction").into());
     };
     let tag = |name: &str| {
         record.split(';').filter_map(|p| p.split_once('=')).find(|(k, _)| k.trim().eq_ignore_ascii_case(name)).map(|(_, v)| v.trim().to_lowercase())
     };
     let policy = tag("p").unwrap_or_default();
-    let reports = if tag("rua").is_some() { "rapports agrégés activés" } else { "pas d'adresse de rapports (rua)" };
+    let reports = if tag("rua").is_some() { tr("rapports agrégés activés", "aggregate reports enabled") } else { tr("pas d'adresse de rapports (rua)", "no report address (rua)") };
     match policy.as_str() {
-        "reject" => (2, format!("p=reject : les faux courriers sont refusés ({reports})")),
-        "quarantine" => (2, format!("p=quarantine : les faux courriers vont en spam ({reports}) ; reject est l'étape suivante")),
-        "none" => (1, format!("p=none : simple surveillance, rien n'est bloqué ({reports})")),
-        _ => (1, "politique p= absente ou invalide".into()),
+        "reject" => (2, tf!("p=reject : les faux courriers sont refusés ({reports})", "p=reject: forged mail is rejected ({reports})")),
+        "quarantine" => (2, tf!("p=quarantine : les faux courriers vont en spam ({reports}) ; reject est l'étape suivante", "p=quarantine: forged mail goes to spam ({reports}); reject is the next step")),
+        "none" => (1, tf!("p=none : simple surveillance, rien n'est bloqué ({reports})", "p=none: monitoring only, nothing is blocked ({reports})")),
+        _ => (1, tr("politique p= absente ou invalide", "p= policy missing or invalid").into()),
     }
 }
 
 /// Évalue la clé DKIM d'un sélecteur : note (0 = absente ou révoquée, 1 = clé courte, 2 = clé de 2048 bits ou plus) et explication.
 pub fn analyze_dkim(txts: &[String]) -> (u8, String) {
     match txts.iter().find(|t| t.to_lowercase().contains("p=")) {
-        None => (0, "aucune clé trouvée pour ce sélecteur".into()),
+        None => (0, tr("aucune clé trouvée pour ce sélecteur", "no key found for this selector").into()),
         Some(record) => {
             let key = record.split(';').filter_map(|p| p.split_once('=')).find(|(k, _)| k.trim() == "p").map(|(_, v)| v.trim().to_string()).unwrap_or_default();
             if key.is_empty() {
-                (0, "clé vide : le sélecteur a été révoqué".into())
+                (0, tr("clé vide : le sélecteur a été révoqué", "empty key: the selector has been revoked").into())
             } else if key.len() < 200 {
-                (1, "clé courte (probablement 1024 bits ou moins) : passez à 2048 bits".into())
+                (1, tr("clé courte (probablement 1024 bits ou moins) : passez à 2048 bits", "short key (probably 1024 bits or less): move to 2048 bits").into())
             } else {
-                (2, "clé publique présente (2048 bits ou plus)".into())
+                (2, tr("clé publique présente (2048 bits ou plus)", "public key present (2048 bits or more)").into())
             }
         }
     }
@@ -263,7 +265,7 @@ fn clean_name(text: &str) -> Result<String, String> {
     let valid = !name.is_empty()
         && name.len() <= 253
         && name.split('.').all(|l| !l.is_empty() && l.len() <= 63 && !l.starts_with('-') && !l.ends_with('-') && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
-    if valid { Ok(name) } else { Err("Saisissez un nom de domaine valide (exemple.com) ou une adresse IP.".into()) }
+    if valid { Ok(name) } else { Err(tr("Saisissez un nom de domaine valide (exemple.com) ou une adresse IP.", "Enter a valid domain name (example.com) or an IP address.").into()) }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -345,13 +347,13 @@ fn decode(data: &[u8], kind: u16, at: usize, len: usize) -> Result<String, ()> {
             let (rn, p) = read_name(data, p)?;
             let n = data.get(p..p + 20).ok_or(())?;
             let v = |i: usize| u32::from_be_bytes([n[i], n[i + 1], n[i + 2], n[i + 3]]);
-            format!("{m} {rn} série {} rafraîchissement {} s, nouvel essai {} s, expiration {} s, durée négative {} s", v(0), v(4), v(8), v(12), v(16))
+            tf!("{m} {rn} série {} rafraîchissement {} s, nouvel essai {} s, expiration {} s, durée négative {} s", "{m} {rn} serial {} refresh {} s, retry {} s, expire {} s, negative TTL {} s", v(0), v(4), v(8), v(12), v(16))
         }
         257 if len >= 2 => {
             let tl = r[1] as usize;
             format!("{} {} \"{}\"", r[0], String::from_utf8_lossy(r.get(2..2 + tl).ok_or(())?), String::from_utf8_lossy(r.get(2 + tl..).ok_or(())?))
         }
-        _ => format!("({len} octets)"),
+        _ => tf!("({len} octets)", "({len} bytes)"),
     })
 }
 
@@ -399,7 +401,7 @@ pub(crate) fn exchange(server: SocketAddr, name: &str, qtype: u16, timeout: Dura
                 }
             }
             Ok(_) => {}
-            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => return Err("pas de réponse (délai dépassé)".into()),
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => return Err(tr("pas de réponse (délai dépassé)", "no reply (timed out)").into()),
             Err(e) => return Err(e.to_string()),
         }
     }
@@ -407,7 +409,7 @@ pub(crate) fn exchange(server: SocketAddr, name: &str, qtype: u16, timeout: Dura
 
 /// Rejoue la requête en TCP (précédée de sa longueur), quand la réponse UDP était tronquée.
 fn tcp_exchange(server: SocketAddr, packet: &[u8], id: u16, timeout: Duration) -> Result<Response, String> {
-    let mut stream = TcpStream::connect_timeout(&server, timeout).map_err(|e| format!("réponse tronquée et connexion TCP impossible : {e}"))?;
+    let mut stream = TcpStream::connect_timeout(&server, timeout).map_err(|e| tf!("réponse tronquée et connexion TCP impossible : {e}", "truncated reply and TCP connection impossible: {e}"))?;
     stream.set_read_timeout(Some(timeout)).ok();
     let mut framed = (packet.len() as u16).to_be_bytes().to_vec();
     framed.extend_from_slice(packet);
@@ -416,17 +418,17 @@ fn tcp_exchange(server: SocketAddr, packet: &[u8], id: u16, timeout: Duration) -
     stream.read_exact(&mut len).map_err(|e| e.to_string())?;
     let mut body = vec![0u8; u16::from_be_bytes(len) as usize];
     stream.read_exact(&mut body).map_err(|e| e.to_string())?;
-    parse_response(&body, id).map_err(|()| "réponse TCP illisible".into())
+    parse_response(&body, id).map_err(|()| tr("réponse TCP illisible", "unreadable TCP reply").into())
 }
 
 /// Explication en français du code de réponse DNS (NXDOMAIN, SERVFAIL, refus…).
 fn rcode_text(rcode: u8) -> &'static str {
     match rcode {
-        0 => "Réponse normale",
-        2 => "Erreur du serveur (SERVFAIL)",
-        3 => "Nom inexistant (NXDOMAIN)",
-        5 => "Requête refusée par le serveur",
-        _ => "Réponse d'erreur",
+        0 => tr("Réponse normale", "Normal reply"),
+        2 => tr("Erreur du serveur (SERVFAIL)", "Server error (SERVFAIL)"),
+        3 => tr("Nom inexistant (NXDOMAIN)", "Name does not exist (NXDOMAIN)"),
+        5 => tr("Requête refusée par le serveur", "Request refused by the server"),
+        _ => tr("Réponse d'erreur", "Error reply"),
     }
 }
 
@@ -435,9 +437,9 @@ pub fn lookup(server: SocketAddr, label: &str, name: &str, kinds: &[u16], timeou
     let results: Vec<(u16, Exchange)> =
         thread::scope(|s| {
             let handles: Vec<_> = kinds.iter().map(|k| (*k, s.spawn(move || exchange(server, name, *k, timeout)))).collect();
-            handles.into_iter().map(|(k, h)| (k, h.join().unwrap_or(Err("erreur interne".into())))).collect()
+            handles.into_iter().map(|(k, h)| (k, h.join().unwrap_or(Err(tr("erreur interne", "internal error").into())))).collect()
         });
-    let mut grid = Grid::new(&["Type", "Nom", "Durée de vie (s)", "Valeur"]);
+    let mut grid = Grid::new(&[tr("Type", "Type"), tr("Nom", "Name"), tr("Durée de vie (s)", "Time to live (s)"), tr("Valeur", "Value")]);
     let mut notes = Vec::new();
     let mut total = 0;
     let mut slowest = Duration::ZERO;
@@ -457,16 +459,16 @@ pub fn lookup(server: SocketAddr, label: &str, name: &str, kinds: &[u16], timeou
         }
     }
     let mut out = Output::table(vec![
-        ("Nom interrogé".to_string(), name.to_string()),
-        ("Serveur".into(), format!("{label} ({})", server.ip())),
-        ("Enregistrements trouvés".into(), total.to_string()),
-        ("Temps de réponse".into(), format!("{} ms", slowest.as_millis().max(1))),
+        (tr("Nom interrogé", "Name queried").to_string(), name.to_string()),
+        (tr("Serveur", "Server").into(), format!("{label} ({})", server.ip())),
+        (tr("Enregistrements trouvés", "Records found").into(), total.to_string()),
+        (tr("Temps de réponse", "Response time").into(), format!("{} ms", slowest.as_millis().max(1))),
     ]);
     if total > 0 {
         out = out.with_grid(grid);
     }
     if total == 0 && notes.is_empty() {
-        notes.push("Aucun enregistrement de ce type pour ce nom.".into());
+        notes.push(tr("Aucun enregistrement de ce type pour ce nom.", "No record of this type for this name.").into());
     }
     if !notes.is_empty() {
         out = out.with_text(notes.join("\n"));
@@ -478,22 +480,22 @@ pub fn lookup(server: SocketAddr, label: &str, name: &str, kinds: &[u16], timeou
 pub fn compare(servers: &[(String, SocketAddr)], name: &str, qtype: u16, timeout: Duration) -> Output {
     let answers: Vec<Exchange> = thread::scope(|s| {
         let handles: Vec<_> = servers.iter().map(|(_, a)| s.spawn(move || exchange(*a, name, qtype, timeout))).collect();
-        handles.into_iter().map(|h| h.join().unwrap_or(Err("erreur interne".into()))).collect()
+        handles.into_iter().map(|h| h.join().unwrap_or(Err(tr("erreur interne", "internal error").into()))).collect()
     });
-    let mut grid = Grid::new(&["Serveur", "Adresse", "État", "Temps", "Réponse"]);
+    let mut grid = Grid::new(&[tr("Serveur", "Server"), tr("Adresse", "Address"), tr("État", "Status"), tr("Temps", "Time"), tr("Réponse", "Reply")]);
     let mut sets: Vec<Vec<String>> = Vec::new();
     for ((label, addr), res) in servers.iter().zip(&answers) {
         match res {
             Ok((r, t)) => {
                 let mut values: Vec<String> = r.records.iter().filter(|x| x.kind == qtype).map(|x| x.value.clone()).collect();
                 values.sort();
-                let state = if r.rcode != 0 { rcode_text(r.rcode).to_string() } else if values.is_empty() { "Répond sans enregistrement".into() } else { "Répond".into() };
+                let state = if r.rcode != 0 { rcode_text(r.rcode).to_string() } else if values.is_empty() { tr("Répond sans enregistrement", "Responds without a record").into() } else { tr("Répond", "Responds").into() };
                 grid.push(vec![label.clone(), addr.ip().to_string(), state, format!("{} ms", t.as_millis().max(1)), if values.is_empty() { "—".into() } else { values.join(" | ") }]);
                 if r.rcode == 0 {
                     sets.push(values);
                 }
             }
-            Err(e) => grid.push(vec![label.clone(), addr.ip().to_string(), "Pas de réponse".into(), "—".into(), e.clone()]),
+            Err(e) => grid.push(vec![label.clone(), addr.ip().to_string(), tr("Pas de réponse", "No reply").into(), "—".into(), e.clone()]),
         }
     }
     let distinct = {
@@ -503,11 +505,11 @@ pub fn compare(servers: &[(String, SocketAddr)], name: &str, qtype: u16, timeout
         u.len()
     };
     let verdict = match (sets.len(), distinct) {
-        (0, _) => "Aucun serveur n'a répondu.".to_string(),
-        (_, 1) => "Tous les serveurs qui répondent donnent le même résultat : la modification est visible partout (ou n'a pas changé).".into(),
-        _ => "Les serveurs ne donnent pas tous la même réponse : une modification DNS est encore en cours de propagation (durée de vie du cache), ou certains serveurs filtrent ce nom.".into(),
+        (0, _) => tr("Aucun serveur n'a répondu.", "No server answered.").to_string(),
+        (_, 1) => tr("Tous les serveurs qui répondent donnent le même résultat : la modification est visible partout (ou n'a pas changé).", "All the servers that answer give the same result: the change is visible everywhere (or has not changed).").into(),
+        _ => tr("Les serveurs ne donnent pas tous la même réponse : une modification DNS est encore en cours de propagation (durée de vie du cache), ou certains serveurs filtrent ce nom.", "The servers do not all give the same answer: a DNS change is still propagating (cache lifetime), or some servers filter this name.").into(),
     };
-    Output::table(vec![("Nom interrogé", name.to_string()), ("Type", type_name(qtype)), ("Serveurs interrogés", servers.len().to_string()), ("Réponses différentes", if sets.len() > 1 { distinct.to_string() } else { "—".into() })])
+    Output::table(vec![(tr("Nom interrogé", "Name queried"), name.to_string()), (tr("Type", "Type"), type_name(qtype)), (tr("Serveurs interrogés", "Servers queried"), servers.len().to_string()), (tr("Réponses différentes", "Different answers"), if sets.len() > 1 { distinct.to_string() } else { "—".into() })])
         .with_grid(grid)
         .with_text(verdict)
 }
@@ -733,4 +735,17 @@ mod tests {
         assert_eq!(grid.rows[2][1], "Bon");
         assert!(out.table.iter().any(|e| e.label == "Score courrier" && e.value.starts_with("83")));
     }
+
+    #[test]
+    fn mail_analysis_follows_the_language() {
+        multitool_core::with_lang(multitool_core::Lang::En, || {
+            let (score, text) = analyze_spf(&["v=spf1 include:_spf.example.com -all".to_string()]);
+            assert_eq!(score, 2);
+            assert!(text.contains("strict policy (-all)"), "{text}");
+            assert!(analyze_dmarc(&[]).1.contains("no DMARC record"));
+            assert!(analyze_mx(&[]).1.contains("no mail server"));
+        });
+        assert!(analyze_mx(&[]).1.contains("aucun serveur de messagerie"));
+    }
+
 }

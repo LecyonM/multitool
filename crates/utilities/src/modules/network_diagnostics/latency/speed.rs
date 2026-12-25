@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::i18n::LocalDecimal;
 use multitool_core::{format_size, ProgressUpdate};
 
@@ -112,7 +114,7 @@ fn run_parallel(
         }
         handles
             .into_iter()
-            .map(|h| h.join().unwrap_or_else(|_| Err("flux interrompu".to_string())))
+            .map(|h| h.join().unwrap_or_else(|_| Err(tr("flux interrompu", "stream interrupted").to_string())))
             .collect()
     });
     Transfer { streams }
@@ -144,7 +146,7 @@ pub fn measure_download(
     let agent = ureq::Agent::new_with_config(config);
     let mut response = agent.get(url).call().map_err(|e| e.to_string())?;
     if !response.status().is_success() {
-        return Err(format!("le serveur répond {}", response.status().as_u16()));
+        return Err(tf!("le serveur répond {}", "the server answers {}", response.status().as_u16()));
     }
     let mut reader = response.body_mut().as_reader();
     let start = Instant::now();
@@ -167,7 +169,7 @@ pub fn measure_download(
     report(total, start.elapsed().as_secs_f64());
     let secs = start.elapsed().as_secs_f64();
     if total == 0 || secs <= 0.0 {
-        return Err("aucune donnée reçue".into());
+        return Err(tr("aucune donnée reçue", "no data received").into());
     }
     Ok((total, secs))
 }
@@ -184,11 +186,11 @@ pub fn measure_upload(url: &str, size: usize, max: Duration) -> Result<(u64, f64
     let start = Instant::now();
     let response = agent.post(url).send(&body[..]).map_err(|e| e.to_string())?;
     if !response.status().is_success() {
-        return Err(format!("le serveur répond {}", response.status().as_u16()));
+        return Err(tf!("le serveur répond {}", "the server answers {}", response.status().as_u16()));
     }
     let secs = start.elapsed().as_secs_f64();
     if secs <= 0.0 {
-        return Err("durée nulle".into());
+        return Err(tr("durée nulle", "zero duration").into());
     }
     Ok((size as u64, secs))
 }
@@ -229,7 +231,11 @@ fn rate(mbit: f64, bytes: u64, secs: f64) -> String {
 
 /// « 1 flux » ou « 4 flux » : libellé placé entre parenthèses après le nom de la mesure.
 fn streams_label(streams: usize) -> String {
-    format!("{streams} flux")
+    if multitool_core::i18n::is_en() {
+        if streams == 1 { "1 stream".to_string() } else { format!("{streams} streams") }
+    } else {
+        format!("{streams} flux")
+    }
 }
 
 /// Les flux se partagent-ils la ligne de façon équilibrée ? Compare le plus lent au plus rapide.
@@ -241,12 +247,12 @@ pub fn balance_verdict(rates: &[f64]) -> String {
     }
     let share = slowest / fastest;
     if share >= 0.7 {
-        "équilibrés (le plus lent atteint au moins 70 % du plus rapide)".into()
+        tr("équilibrés (le plus lent atteint au moins 70 % du plus rapide)", "balanced (the slowest reaches at least 70 % of the fastest)").into()
     } else if share >= 0.4 {
-        format!("assez inégaux (le plus lent n'atteint que {} % du plus rapide)", (share * 100.0).round())
+        tf!("assez inégaux (le plus lent n'atteint que {} % du plus rapide)", "rather uneven (the slowest only reaches {} % of the fastest)", (share * 100.0).round())
     } else {
-        format!(
-            "très inégaux (le plus lent n'atteint que {} % du plus rapide) : une connexion est bridée ou subit des pertes",
+        tf!(
+            "très inégaux (le plus lent n'atteint que {} % du plus rapide) : une connexion est bridée ou subit des pertes", "very uneven (the slowest only reaches {} % of the fastest): one connection is throttled or suffers losses",
             (share * 100.0).round()
         )
     }
@@ -260,12 +266,12 @@ pub fn scaling_verdict(single: f64, multi: f64, streams: usize) -> String {
     let ratio = multi / single;
     let factor = format!("× {}", format!("{ratio:.1}").local_decimal());
     if ratio < 1.15 {
-        format!("{factor} : un seul flux remplit déjà la ligne, c'est la bande passante qui limite")
+        tf!("{factor} : un seul flux remplit déjà la ligne, c'est la bande passante qui limite", "{factor}: a single stream already fills the line, bandwidth is the limit")
     } else if ratio < 1.6 {
-        format!("{factor} : léger gain, un flux seul ne remplit pas tout à fait la ligne")
+        tf!("{factor} : léger gain, un flux seul ne remplit pas tout à fait la ligne", "{factor}: slight gain, a single stream does not quite fill the line")
     } else {
-        format!(
-            "{factor} avec {streams} flux : un seul flux ne remplit pas la ligne (latence élevée, fenêtre TCP trop petite ou serveur qui bride chaque connexion) ; les téléchargements en parallèle iront plus vite"
+        tf!(
+            "{factor} avec {streams} flux : un seul flux ne remplit pas la ligne (latence élevée, fenêtre TCP trop petite ou serveur qui bride chaque connexion) ; les téléchargements en parallèle iront plus vite", "{factor} with {streams} streams: a single stream does not fill the line (high latency, TCP window too small or a server that throttles each connection); parallel downloads will be faster"
         )
     }
 }
@@ -286,7 +292,7 @@ pub fn download_rows(
         download_streams(&endpoints.download, 1, SINGLE_MAX, |bytes, secs| {
             progress(ProgressUpdate::new(
                 0.66 + 0.12 * (secs / SINGLE_MAX.as_secs_f64()).min(1.0),
-                format!("Débit avec un seul flux : {} reçus", format_size(bytes)),
+                tf!("Débit avec un seul flux : {} reçus", "Speed with a single stream: {} received", format_size(bytes)),
             ));
         })
     });
@@ -298,8 +304,8 @@ pub fn download_rows(
         let transfer = download_streams(&endpoints.download, streams, DOWNLOAD_MAX, |bytes, secs| {
             progress(ProgressUpdate::new(
                 first + (0.99 - first) * (secs / DOWNLOAD_MAX.as_secs_f64()).min(1.0),
-                format!(
-                    "Débit ({}) : {} reçus ({}/s)",
+                tf!(
+                    "Débit ({}) : {} reçus ({}/s)", "Speed ({}): {} received ({}/s)",
                     streams_label(streams),
                     format_size(bytes),
                     format_size((bytes as f64 / secs.max(0.1)) as u64)
@@ -319,53 +325,53 @@ pub fn download_rows(
             .map(|(s, _)| s.mean);
         if let Some(idle) = idle {
             rows.push((
-                "Latence en charge (pendant le téléchargement)".into(),
-                format!("{} (au repos : {})", ms(loaded_stats.mean), ms(idle)),
+                tr("Latence en charge (pendant le téléchargement)", "Latency under load (during the download)").into(),
+                tf!("{} (au repos : {})", "{} (idle: {})", ms(loaded_stats.mean), ms(idle)),
             ));
-            rows.push(("Bufferbloat".into(), bufferbloat_grade(idle, loaded_stats.mean).into()));
+            rows.push((tr("Bufferbloat", "Bufferbloat").into(), bufferbloat_grade(idle, loaded_stats.mean).into()));
         }
     }
 
-    let label = if streams > 1 { format!("Débit descendant ({})", streams_label(streams)) } else { "Débit descendant".to_string() };
+    let label = if streams > 1 { tf!("Débit descendant ({})", "Download speed ({})", streams_label(streams)) } else { tr("Débit descendant", "Download speed").to_string() };
     match transfer.mbit() {
         Some(mbit) => {
             rows.push((label, rate(mbit, transfer.bytes(), transfer.secs())));
-            rows.push(("Données reçues".into(), format!("{} en {}", format_size(transfer.bytes()), seconds(transfer.secs()))));
+            rows.push((tr("Données reçues", "Data received").into(), tf!("{} en {}", "{} in {}", format_size(transfer.bytes()), seconds(transfer.secs()))));
             let per_stream = transfer.per_stream_mbit();
             if streams > 1 {
                 let listed: Vec<String> = per_stream.iter().map(|m| format_mbit(*m)).collect();
-                rows.push(("Débit par flux".into(), format!("{} Mb/s", listed.join(" · "))));
+                rows.push((tr("Débit par flux", "Speed per stream").into(), format!("{} Mb/s", listed.join(" · "))));
                 let balance = balance_verdict(&per_stream);
                 if !balance.is_empty() {
-                    rows.push(("Répartition entre les flux".into(), balance));
+                    rows.push((tr("Répartition entre les flux", "Split between the streams").into(), balance));
                 }
                 if transfer.failures() > 0 {
                     rows.push((
-                        "Flux en échec".into(),
-                        format!("{} sur {} ({})", transfer.failures(), streams, transfer.first_error().unwrap_or("raison inconnue")),
+                        tr("Flux en échec", "Failed streams").into(),
+                        tf!("{} sur {} ({})", "{} of {} ({})", transfer.failures(), streams, transfer.first_error().unwrap_or(tr("raison inconnue", "unknown reason"))),
                     ));
                 }
             }
             if let Some(one) = single.as_ref() {
                 match one.mbit() {
                     Some(single_mbit) => {
-                        rows.push(("Débit descendant (1 flux)".into(), rate(single_mbit, one.bytes(), one.secs())));
-                        rows.push(("Gain du multi-flux".into(), scaling_verdict(single_mbit, mbit, streams)));
+                        rows.push((tr("Débit descendant (1 flux)", "Download speed (1 stream)").into(), rate(single_mbit, one.bytes(), one.secs())));
+                        rows.push((tr("Gain du multi-flux", "Multi-stream gain").into(), scaling_verdict(single_mbit, mbit, streams)));
                     }
                     None => rows.push((
-                        "Gain du multi-flux".into(),
-                        "comparaison impossible : la mesure avec un seul flux a échoué".into(),
+                        tr("Gain du multi-flux", "Multi-stream gain").into(),
+                        tr("comparaison impossible : la mesure avec un seul flux a échoué", "comparison impossible: the single-stream measurement failed").into(),
                     )),
                 }
             }
         }
         None => rows.push((
             label,
-            format!("mesure impossible : {}", transfer.first_error().unwrap_or("aucune donnée reçue")),
+            tf!("mesure impossible : {}", "measurement impossible: {}", transfer.first_error().unwrap_or(tr("aucune donnée reçue", "no data received"))),
         )),
     }
     if compare && streams < 2 {
-        rows.push(("Gain du multi-flux".into(), "choisissez au moins 2 flux pour comparer".into()));
+        rows.push((tr("Gain du multi-flux", "Multi-stream gain").into(), tr("choisissez au moins 2 flux pour comparer", "choose at least 2 streams to compare").into()));
     }
     rows
 }
@@ -373,14 +379,14 @@ pub fn download_rows(
 /// Lignes du résumé pour le débit montant : chaque flux envoie `UPLOAD_BYTES` octets.
 pub fn upload_rows(endpoints: &Endpoints, streams: usize, progress: &dyn Fn(ProgressUpdate)) -> Vec<(String, String)> {
     let streams = streams.clamp(1, MAX_STREAMS);
-    progress(ProgressUpdate::new(0.95, "Mesure du débit montant…"));
+    progress(ProgressUpdate::new(0.95, tr("Mesure du débit montant…", "Measuring the upload speed…")));
     let transfer = upload_streams(&endpoints.upload, streams, UPLOAD_BYTES, UPLOAD_MAX, |_, secs| {
         progress(ProgressUpdate::new(
             0.95 + 0.04 * (secs / UPLOAD_MAX.as_secs_f64()).min(1.0),
-            format!("Débit montant ({}) : envoi en cours…", streams_label(streams)),
+            tf!("Débit montant ({}) : envoi en cours…", "Upload speed ({}): sending…", streams_label(streams)),
         ));
     });
-    let label = if streams > 1 { format!("Débit montant ({})", streams_label(streams)) } else { "Débit montant".to_string() };
+    let label = if streams > 1 { tf!("Débit montant ({})", "Upload speed ({})", streams_label(streams)) } else { tr("Débit montant", "Upload speed").to_string() };
     let mut rows = Vec::new();
     match transfer.mbit() {
         Some(mbit) => {
@@ -388,16 +394,16 @@ pub fn upload_rows(endpoints: &Endpoints, streams: usize, progress: &dyn Fn(Prog
             if streams > 1 {
                 let per_stream = transfer.per_stream_mbit();
                 let listed: Vec<String> = per_stream.iter().map(|m| format_mbit(*m)).collect();
-                rows.push(("Débit montant par flux".into(), format!("{} Mb/s", listed.join(" · "))));
+                rows.push((tr("Débit montant par flux", "Upload speed per stream").into(), format!("{} Mb/s", listed.join(" · "))));
                 if transfer.failures() > 0 {
                     rows.push((
-                        "Flux montants en échec".into(),
-                        format!("{} sur {} ({})", transfer.failures(), streams, transfer.first_error().unwrap_or("raison inconnue")),
+                        tr("Flux montants en échec", "Failed upload streams").into(),
+                        tf!("{} sur {} ({})", "{} of {} ({})", transfer.failures(), streams, transfer.first_error().unwrap_or(tr("raison inconnue", "unknown reason"))),
                     ));
                 }
             }
         }
-        None => rows.push((label, format!("mesure impossible : {}", transfer.first_error().unwrap_or("aucune donnée envoyée")))),
+        None => rows.push((label, tf!("mesure impossible : {}", "measurement impossible: {}", transfer.first_error().unwrap_or(tr("aucune donnée envoyée", "no data sent"))))),
     }
     rows
 }

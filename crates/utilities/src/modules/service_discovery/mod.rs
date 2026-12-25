@@ -22,6 +22,8 @@ mod ssdp;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Registry, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -35,8 +37,8 @@ impl Utility for ServiceDiscovery {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "service_discovery",
-            "Découverte d'appareils (mDNS / UPnP)",
-            "Liste les appareils qui s'annoncent sur le réseau local : imprimantes, TV, enceintes, box, NAS, ordinateurs. Utilise mDNS (Bonjour, Avahi) et UPnP, sans ouvrir de connexion vers eux.",
+            tr("Découverte d'appareils (mDNS / UPnP)", "Device discovery (mDNS / UPnP)"),
+            tr("Liste les appareils qui s'annoncent sur le réseau local : imprimantes, TV, enceintes, box, NAS, ordinateurs. Utilise mDNS (Bonjour, Avahi) et UPnP, sans ouvrir de connexion vers eux.", "Lists the devices that announce themselves on the local network: printers, TVs, speakers, routers, NAS, computers. Uses mDNS (Bonjour, Avahi) and UPnP, without opening any connection to them."),
             "Réseau",
         ).watchable()
         .order(126)
@@ -46,12 +48,12 @@ impl Utility for ServiceDiscovery {
         vec![
             Field::select(
                 "method",
-                "Protocoles à interroger",
-                &[("both", "mDNS et UPnP (recommandé)"), ("mdns", "mDNS seulement (Bonjour, Avahi : Apple, Google Cast, imprimantes)"), ("upnp", "UPnP seulement (box, TV, DLNA, NAS)")],
+                tr("Protocoles à interroger", "Protocols to query"),
+                &[("both", tr("mDNS et UPnP (recommandé)", "mDNS and UPnP (recommended)")), ("mdns", tr("mDNS seulement (Bonjour, Avahi : Apple, Google Cast, imprimantes)", "mDNS only (Bonjour, Avahi: Apple, Google Cast, printers)")), ("upnp", tr("UPnP seulement (box, TV, DLNA, NAS)", "UPnP only (routers, TVs, DLNA, NAS)"))],
             )
             .default_value(json!("both")),
-            Field::number("duration", "Durée d'écoute (secondes)").optional().range(1.0, 15.0).default_value(json!(4)),
-            Field::checkbox("describe", "Lire la fiche des appareils UPnP (nom, fabricant, modèle)").default_value(json!(true)),
+            Field::number("duration", tr("Durée d'écoute (secondes)", "Listening time (seconds)")).optional().range(1.0, 15.0).default_value(json!(4)),
+            Field::checkbox("describe", tr("Lire la fiche des appareils UPnP (nom, fabricant, modèle)", "Read the UPnP devices' description (name, manufacturer, model)")).default_value(json!(true)),
         ]
     }
 
@@ -71,7 +73,7 @@ fn run_with(input: &Input, mdns_test: Option<SocketAddr>, ssdp_test: Option<Sock
     };
     let seconds = match input.number("duration") {
         Some(s) if (1.0..=15.0).contains(&s) => s,
-        Some(_) => return Err(UtilityError::InvalidInput("La durée d'écoute doit être comprise entre 1 et 15 secondes (4 par défaut).".into())),
+        Some(_) => return Err(UtilityError::InvalidInput(tr("La durée d'écoute doit être comprise entre 1 et 15 secondes (4 par défaut).", "The listening time must be between 1 and 15 seconds (4 by default).").into())),
         None => 4.0,
     };
     let duration = Duration::from_millis((seconds * 1000.0) as u64);
@@ -96,7 +98,7 @@ fn run_with(input: &Input, mdns_test: Option<SocketAddr>, ssdp_test: Option<Sock
                 Err(why) => Err(why.clone()),
             })
         });
-        (mdns_task.map(|t| t.join().unwrap_or_else(|_| Err("erreur interne".into()))), ssdp_task.map(|t| t.join().unwrap_or_else(|_| Err("erreur interne".into()))))
+        (mdns_task.map(|t| t.join().unwrap_or_else(|_| Err(tr("erreur interne", "internal error").into()))), ssdp_task.map(|t| t.join().unwrap_or_else(|_| Err(tr("erreur interne", "internal error").into()))))
     });
 
     // Tout échoue → erreur ; un protocole en échec parmi deux → on le dit et on garde l'autre.
@@ -104,7 +106,7 @@ fn run_with(input: &Input, mdns_test: Option<SocketAddr>, ssdp_test: Option<Sock
     let mdns_found = match mdns_result {
         Some(Ok(found)) => Some(found),
         Some(Err(why)) => {
-            problems.push(format!("mDNS : {why}"));
+            problems.push(tf!("mDNS : {why}", "mDNS: {why}"));
             None
         }
         None => None,
@@ -112,7 +114,7 @@ fn run_with(input: &Input, mdns_test: Option<SocketAddr>, ssdp_test: Option<Sock
     let ssdp_found = match ssdp_result {
         Some(Ok(found)) => Some(found),
         Some(Err(why)) => {
-            problems.push(format!("UPnP : {why}"));
+            problems.push(tf!("UPnP : {why}", "UPnP: {why}"));
             None
         }
         None => None,
@@ -149,7 +151,7 @@ fn address_text(addresses: &[IpAddr]) -> String {
         text.push_str(" …");
     }
     if has_v6 {
-        text.push_str(" (+ IPv6)");
+        text.push_str(tr(" (+ IPv6)", " (+ IPv6)"));
     }
     text
 }
@@ -166,19 +168,19 @@ fn txt_details(host: Option<&str>, txt: &[(String, String)]) -> String {
     let find = |keys: &[&str]| keys.iter().find_map(|k| txt.iter().find(|(key, value)| key == k && !value.trim().is_empty()).map(|(_, v)| v.trim().to_string()));
     let mut parts: Vec<String> = Vec::new();
     if let Some(model) = find(&["ty", "product", "model", "md", "usb_mdl", "mdl", "rmodel", "am"]) {
-        parts.push(format!("Modèle : {}", model.trim_matches(|c| c == '(' || c == ')')));
+        parts.push(tf!("Modèle : {}", "Model: {}", model.trim_matches(|c| c == '(' || c == ')')));
     }
     if let Some(maker) = find(&["usb_mfg", "mfg", "manufacturer", "make"]) {
-        parts.push(format!("Fabricant : {maker}"));
+        parts.push(tf!("Fabricant : {maker}", "Manufacturer: {maker}"));
     }
     if let Some(name) = find(&["fn", "friendlyname"]) {
-        parts.push(format!("Nom : {name}"));
+        parts.push(tf!("Nom : {name}", "Name: {name}"));
     }
     if let Some(version) = find(&["fv", "fw", "firmware", "ver", "version", "srcvers"]) {
-        parts.push(format!("Version : {version}"));
+        parts.push(tf!("Version : {version}", "Version: {version}"));
     }
     if let Some(url) = find(&["adminurl", "url"]).filter(|u| u.chars().count() <= 32) {
-        parts.push(format!("Page : {url}"));
+        parts.push(tf!("Page : {url}", "Page: {url}"));
     }
     if parts.is_empty() {
         // Rien de reconnu : quelques entrées courtes, sans les longues valeurs chiffrées ou hexadécimales.
@@ -186,7 +188,7 @@ fn txt_details(host: Option<&str>, txt: &[(String, String)]) -> String {
         parts.extend(generic);
     }
     if let Some(host) = host {
-        parts.push(format!("Hôte : {host}"));
+        parts.push(tf!("Hôte : {host}", "Host: {host}"));
     }
     parts.join(" ; ")
 }
@@ -198,20 +200,20 @@ fn port_of(location: &str) -> String {
 
 fn upnp_row(device: &ssdp::Device) -> Row {
     let description = device.description.as_ref();
-    let name = description.and_then(|d| d.friendly_name.clone()).or_else(|| (!device.server.is_empty()).then(|| device.server.clone())).or_else(|| device.uuid.clone()).unwrap_or_else(|| "(sans nom)".to_string());
+    let name = description.and_then(|d| d.friendly_name.clone()).or_else(|| (!device.server.is_empty()).then(|| device.server.clone())).or_else(|| device.uuid.clone()).unwrap_or_else(|| tr("(sans nom)", "(no name)").to_string());
     let kind = description
         .and_then(|d| d.device_type.as_deref())
         .and_then(names::device_label)
-        .or_else(|| device.kinds.iter().filter_map(|k| names::device_label(k)).find(|label| label != "Appareil UPnP"))
-        .unwrap_or_else(|| "Appareil UPnP".to_string());
+        .or_else(|| device.kinds.iter().filter_map(|k| names::device_label(k)).find(|label| label != tr("Appareil UPnP", "UPnP device")))
+        .unwrap_or_else(|| tr("Appareil UPnP", "UPnP device").to_string());
     let mut parts: Vec<String> = Vec::new();
     if let Some(d) = description {
         if let Some(maker) = &d.manufacturer {
-            parts.push(format!("Fabricant : {maker}"));
+            parts.push(tf!("Fabricant : {maker}", "Manufacturer: {maker}"));
         }
         let model: Vec<&str> = [d.model_name.as_deref(), d.model_number.as_deref()].into_iter().flatten().collect();
         if !model.is_empty() {
-            parts.push(format!("Modèle : {}", model.join(" ")));
+            parts.push(tf!("Modèle : {}", "Model: {}", model.join(" ")));
         }
         if let Some(text) = &d.model_description {
             if d.model_name.as_deref() != Some(text.as_str()) {
@@ -219,7 +221,7 @@ fn upnp_row(device: &ssdp::Device) -> Row {
             }
         }
         if let Some(url) = d.presentation_url.as_ref().filter(|u| u.chars().count() <= 32) {
-            parts.push(format!("Page : {url}"));
+            parts.push(tf!("Page : {url}", "Page: {url}"));
         }
     }
     let addresses = [device.source];
@@ -273,33 +275,33 @@ fn report(mdns: Option<&mdns::Found>, upnp: Option<&ssdp::Found>, interfaces: &[
     if let Some(found) = mdns {
         let count = found.services.len();
         summary.push((
-            "Services mDNS (Bonjour, Avahi)".into(),
-            if count == 0 { "aucun".to_string() } else { format!("{count} service{} de {} type{}", if count > 1 { "s" } else { "" }, found.types, if found.types > 1 { "s" } else { "" }) },
+            tr("Services mDNS (Bonjour, Avahi)", "mDNS services (Bonjour, Avahi)").into(),
+            if count == 0 { tr("aucun", "none").to_string() } else { tf!("{count} service{} de {} type{}", "{count} service{} of {} type{}", if count > 1 { "s" } else { "" }, found.types, if found.types > 1 { "s" } else { "" }) },
         ));
     }
     if let Some(found) = upnp {
         let count = found.devices.len();
-        summary.push(("Appareils UPnP (SSDP)".into(), if count == 0 { "aucun".to_string() } else { format!("{count} appareil{}", if count > 1 { "s" } else { "" }) }));
+        summary.push((tr("Appareils UPnP (SSDP)", "UPnP devices (SSDP)").into(), if count == 0 { tr("aucun", "none").to_string() } else { tf!("{count} appareil{}", "{count} device{}", if count > 1 { "s" } else { "" }) }));
     }
-    summary.push(("Machines distinctes".into(), machines.len().to_string()));
+    summary.push((tr("Machines distinctes", "Distinct machines").into(), machines.len().to_string()));
     if !interfaces.is_empty() {
-        summary.push(("Cartes réseau interrogées".into(), interfaces.join(", ")));
+        summary.push((tr("Cartes réseau interrogées", "Network cards queried").into(), interfaces.join(", ")));
     }
-    summary.push(("Durée d'écoute".into(), format!("{} s au plus", seconds.round() as u64)));
+    summary.push((tr("Durée d'écoute", "Listening time").into(), tf!("{} s au plus", "{} s at most", seconds.round() as u64)));
 
-    let mut grid = Grid::new(&["Adresse", "Nom", "Type", "Détails", "Port", "Protocole"]);
+    let mut grid = Grid::new(&[tr("Adresse", "Address"), tr("Nom", "Name"), tr("Type", "Type"), tr("Détails", "Details"), tr("Port", "Port"), tr("Protocole", "Protocol")]);
     for row in &rows {
         grid.push(row.cells.to_vec());
     }
 
     let mut notes: Vec<String> = Vec::new();
     for problem in problems {
-        notes.push(format!("Un protocole n'a pas pu être interrogé — {problem}."));
+        notes.push(tf!("Un protocole n'a pas pu être interrogé — {problem}.", "A protocol could not be queried — {problem}."));
     }
     if rows.is_empty() {
-        notes.push("Aucun appareil ne s'est annoncé. Causes fréquentes : la machine n'est pas sur le même réseau que les appareils (réseau invité, autre VLAN, VPN actif), le Wi-Fi isole les clients entre eux, un pare-feu bloque les réponses UDP, ou les appareils sont éteints ou en veille. Relancez en allongeant la durée d'écoute.".to_string());
+        notes.push(tr("Aucun appareil ne s'est annoncé. Causes fréquentes : la machine n'est pas sur le même réseau que les appareils (réseau invité, autre VLAN, VPN actif), le Wi-Fi isole les clients entre eux, un pare-feu bloque les réponses UDP, ou les appareils sont éteints ou en veille. Relancez en allongeant la durée d'écoute.", "No device announced itself. Common causes: the machine is not on the same network as the devices (guest network, other VLAN, active VPN), the Wi-Fi isolates clients from each other, a firewall blocks the UDP replies, or the devices are off or asleep. Run again with a longer listening time.").to_string());
     } else {
-        notes.push("Seuls les appareils du réseau local répondent : ces annonces ne traversent pas les routeurs. Un appareil absent est peut-être éteint, en veille ou sur un autre réseau. Aucune connexion n'est ouverte vers les services trouvés.".to_string());
+        notes.push(tr("Seuls les appareils du réseau local répondent : ces annonces ne traversent pas les routeurs. Un appareil absent est peut-être éteint, en veille ou sur un autre réseau. Aucune connexion n'est ouverte vers les services trouvés.", "Only devices on the local network answer: these announcements do not cross routers. A missing device may be off, asleep or on another network. No connection is opened to the services found.").to_string());
     }
     Output::table(summary).with_grid(grid).with_text(notes.join("\n"))
 }

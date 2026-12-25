@@ -3,6 +3,8 @@
 
 use super::ber::{Oid, Value};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::i18n::LocalDecimal;
 
 /// Objets connus, du plus général au plus précis ; `name_of` garde le préfixe le plus long.
@@ -79,10 +81,10 @@ pub fn resolve(text: &str) -> Result<Oid, String> {
         return Oid::parse(text);
     }
     let (name, rest) = text.split_once('.').unwrap_or((text, ""));
-    let base = lookup(name).ok_or_else(|| format!("nom d'objet inconnu : « {name} » (saisissez un OID numérique, ex. 1.3.6.1.2.1.1.5.0, ou un nom comme sysName, ifTable, hrDeviceDescr)"))?;
+    let base = lookup(name).ok_or_else(|| tf!("nom d'objet inconnu : « {name} » (saisissez un OID numérique, ex. 1.3.6.1.2.1.1.5.0, ou un nom comme sysName, ifTable, hrDeviceDescr)", "unknown object name: “{name}” (enter a numeric OID, e.g. 1.3.6.1.2.1.1.5.0, or a name such as sysName, ifTable, hrDeviceDescr)"))?;
     let mut arcs = base.0;
     for part in rest.split('.').filter(|p| !p.is_empty()) {
-        arcs.push(part.parse::<u32>().map_err(|_| format!("suffixe invalide : « {part} » dans « {text} »"))?);
+        arcs.push(part.parse::<u32>().map_err(|_| tf!("suffixe invalide : « {part} » dans « {text} »", "invalid suffix: “{part}” in “{text}”"))?);
     }
     Ok(Oid(arcs))
 }
@@ -109,7 +111,7 @@ pub fn uptime(ticks: u64) -> String {
     let (days, hours, minutes, seconds) = (total / 86_400, total % 86_400 / 3600, total % 3600 / 60, total % 60);
     let mut parts = Vec::new();
     if days > 0 {
-        parts.push(format!("{days} j"));
+        parts.push(tf!("{days} j", "{days} d"));
     }
     if hours > 0 {
         parts.push(format!("{hours} h"));
@@ -157,38 +159,38 @@ fn trim_decimal(value: f64) -> String {
     text.strip_suffix(".0").unwrap_or(&text).local_decimal()
 }
 
-/// Quantité d'octets : « 1,5 Go ».
+/// Quantité d'octets : « 1,5 Go » / « 1.5 GB ».
 pub fn size(octets: u64) -> String {
-    const UNITS: [&str; 6] = ["octets", "Ko", "Mo", "Go", "To", "Po"];
+    let units: [&str; 6] = if multitool_core::is_en() { ["bytes", "KB", "MB", "GB", "TB", "PB"] } else { ["octets", "Ko", "Mo", "Go", "To", "Po"] };
     let mut value = octets as f64;
     let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
+    while value >= 1024.0 && unit < units.len() - 1 {
         value /= 1024.0;
         unit += 1;
     }
     if unit == 0 {
-        format!("{octets} octets")
+        format!("{octets} {}", units[0])
     } else {
-        format!("{} {}", trim_decimal(value), UNITS[unit])
+        format!("{} {}", trim_decimal(value), units[unit])
     }
 }
 
 /// Nom d'un type d'interface (`ifType`).
 pub fn if_type(code: i64) -> String {
     let (name, meaning) = match code {
-        1 => ("other", "autre"),
+        1 => ("other", tr("autre", "other")),
         6 => ("ethernetCsmacd", "Ethernet"),
-        24 => ("softwareLoopback", "boucle locale"),
-        53 => ("propVirtual", "virtuelle"),
-        54 | 62 | 69 | 117 => ("ethernet", "Ethernet (variante)"),
+        24 => ("softwareLoopback", tr("boucle locale", "loopback")),
+        53 => ("propVirtual", tr("virtuelle", "virtual")),
+        54 | 62 | 69 | 117 => ("ethernet", tr("Ethernet (variante)", "Ethernet (variant)")),
         71 => ("ieee80211", "Wi-Fi"),
         131 => ("tunnel", "tunnel"),
         135 => ("l2vlan", "VLAN"),
-        136 => ("l3ipvlan", "VLAN routé"),
-        161 => ("ieee8023adLag", "agrégat de liens"),
+        136 => ("l3ipvlan", tr("VLAN routé", "routed VLAN")),
+        161 => ("ieee8023adLag", tr("agrégat de liens", "link aggregate")),
         166 => ("mpls", "MPLS"),
         209 => ("bridge", "pont"),
-        other => return format!("type {other}"),
+        other => return tf!("type {other}", "type {other}"),
     };
     format!("{meaning} ({name})")
 }
@@ -196,23 +198,23 @@ pub fn if_type(code: i64) -> String {
 /// État administratif ou opérationnel d'une interface.
 pub fn if_status(code: i64) -> &'static str {
     match code {
-        1 => "actif",
-        2 => "inactif",
-        3 => "en test",
-        4 => "inconnu",
-        5 => "en veille",
-        6 => "absent",
-        7 => "lien coupé en dessous",
+        1 => tr("actif", "up"),
+        2 => tr("inactif", "down"),
+        3 => tr("en test", "testing"),
+        4 => tr("inconnu", "unknown"),
+        5 => tr("en veille", "dormant"),
+        6 => tr("absent", "not present"),
+        7 => tr("lien coupé en dessous", "lower layer down"),
         _ => "?",
     }
 }
 
 /// Couches OSI que l'équipement dit gérer (`sysServices`) : bit n−1 pour la couche n.
 pub fn layers(services: i64) -> String {
-    let names = [(2, "commutateur (couche 2)"), (3, "routeur (couche 3)"), (4, "transport (couche 4)"), (7, "applications (couche 7)")];
+    let names = [(2, tr("commutateur (couche 2)", "switch (layer 2)")), (3, tr("routeur (couche 3)", "router (layer 3)")), (4, tr("transport (couche 4)", "transport (layer 4)")), (7, tr("applications (couche 7)", "applications (layer 7)"))];
     let found: Vec<&str> = names.iter().filter(|(layer, _)| services & (1 << (layer - 1)) != 0).map(|(_, name)| *name).collect();
     if found.is_empty() {
-        "non précisé".into()
+        tr("non précisé", "unspecified").into()
     } else {
         found.join(", ")
     }
@@ -259,17 +261,17 @@ pub fn vendor(object_id: &Oid) -> Option<&'static str> {
 /// Nom du type de la valeur, pour le mode « parcourir ».
 pub fn kind_name(value: &Value) -> &'static str {
     match value {
-        Value::Integer(_) => "Entier",
-        Value::Text(_) => "Texte",
-        Value::Null => "Vide",
+        Value::Integer(_) => tr("Entier", "Integer"),
+        Value::Text(_) => tr("Texte", "Text"),
+        Value::Null => tr("Vide", "Empty"),
         Value::Oid(_) => "OID",
-        Value::Ip(_) => "Adresse IP",
-        Value::Counter32(_) => "Compteur 32 bits",
-        Value::Gauge32(_) => "Jauge",
-        Value::TimeTicks(_) => "Durée",
-        Value::Opaque(_) => "Opaque",
-        Value::Counter64(_) => "Compteur 64 bits",
-        Value::NoSuchObject | Value::NoSuchInstance | Value::EndOfMibView => "Absent",
+        Value::Ip(_) => tr("Adresse IP", "IP address"),
+        Value::Counter32(_) => tr("Compteur 32 bits", "32-bit counter"),
+        Value::Gauge32(_) => tr("Jauge", "Gauge"),
+        Value::TimeTicks(_) => tr("Durée", "Duration"),
+        Value::Opaque(_) => tr("Opaque", "Opaque"),
+        Value::Counter64(_) => tr("Compteur 64 bits", "64-bit counter"),
+        Value::NoSuchObject | Value::NoSuchInstance | Value::EndOfMibView => tr("Absent", "Missing"),
     }
 }
 
@@ -400,4 +402,18 @@ mod tests {
         assert_eq!(describe(&oid("1.3.6.1.2.1.1.1.0"), &Value::NoSuchObject), "(absent)");
         assert_eq!(kind_name(&Value::Counter64(1)), "Compteur 64 bits");
     }
+
+    #[test]
+    fn units_and_states_follow_the_language() {
+        multitool_core::with_lang(multitool_core::Lang::En, || {
+            assert_eq!(size(512), "512 bytes");
+            assert_eq!(size(1536), "1.5 KB");
+            assert_eq!(if_status(1), "up");
+            assert_eq!(if_status(2), "down");
+            assert_eq!(if_type(24), "loopback (softwareLoopback)");
+        });
+        assert_eq!(size(1536), "1,5 Ko");
+        assert_eq!(if_status(1), "actif");
+    }
+
 }

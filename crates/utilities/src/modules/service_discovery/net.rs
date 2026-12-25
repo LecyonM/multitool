@@ -9,6 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use socket2::{Domain, Protocol, Socket, Type};
 
 /// Plus gros paquet lu (un datagramme UDP fait 64 Kio au plus, mais ces protocoles restent sous la MTU).
@@ -53,9 +55,9 @@ fn bind(ip: Ipv4Addr, ttl: u32) -> std::io::Result<UdpSocket> {
 /// Prises prêtes à émettre : une par carte réseau ; avec `local_test`, une seule, qui parle à n'importe quelle adresse locale.
 pub fn endpoints(ttl: u32, local_test: bool) -> Result<Vec<Endpoint>, String> {
     if local_test {
-        let socket = UdpSocket::bind("0.0.0.0:0").map_err(|e| format!("prise UDP impossible : {e}"))?;
+        let socket = UdpSocket::bind("0.0.0.0:0").map_err(|e| tf!("prise UDP impossible : {e}", "UDP socket impossible: {e}"))?;
         socket.set_read_timeout(Some(Duration::from_millis(100))).map_err(|e| e.to_string())?;
-        return Ok(vec![Endpoint { socket, name: "essai local".to_string() }]);
+        return Ok(vec![Endpoint { socket, name: tr("essai local", "local test").to_string() }]);
     }
     let mut endpoints = Vec::new();
     for (name, ip) in local_interfaces() {
@@ -64,7 +66,7 @@ pub fn endpoints(ttl: u32, local_test: bool) -> Result<Vec<Endpoint>, String> {
         }
     }
     if endpoints.is_empty() {
-        return Err("Aucune carte réseau n'a d'adresse IPv4 utilisable : connectez la machine à un réseau (câble ou Wi-Fi) puis recommencez.".to_string());
+        return Err(tr("Aucune carte réseau n'a d'adresse IPv4 utilisable : connectez la machine à un réseau (câble ou Wi-Fi) puis recommencez.", "No network card has a usable IPv4 address: connect the machine to a network (cable or Wi-Fi) and try again.").to_string());
     }
     Ok(endpoints)
 }
@@ -88,7 +90,7 @@ fn send_all(endpoints: &[Endpoint], dest: SocketAddr, packet: &[u8]) -> Result<(
     if sent {
         Ok(())
     } else {
-        Err(last.unwrap_or_else(|| "aucune prise".to_string()))
+        Err(last.unwrap_or_else(|| tr("aucune prise", "no socket").to_string()))
     }
 }
 
@@ -163,7 +165,7 @@ pub fn exchange(
     if sent_any || schedule.is_empty() {
         Ok(())
     } else {
-        Err(last_error.unwrap_or_else(|| "envoi impossible".to_string()))
+        Err(last_error.unwrap_or_else(|| tr("envoi impossible", "cannot send").to_string()))
     }
 }
 

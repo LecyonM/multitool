@@ -1,74 +1,77 @@
 //! Noms lisibles des types de service mDNS (`_ipp._tcp` → « Imprimante (IPP) ») et des types d'appareil UPnP.
 
-/// `(type de service, libellé)` ; le type est écrit en minuscules, sans `.local`.
-const SERVICES: &[(&str, &str)] = &[
-    ("_http._tcp", "Site web (HTTP)"),
-    ("_https._tcp", "Site web (HTTPS)"),
-    ("_ssh._tcp", "Accès à distance (SSH)"),
-    ("_sftp-ssh._tcp", "Transfert de fichiers (SFTP)"),
-    ("_ftp._tcp", "Serveur FTP"),
-    ("_telnet._tcp", "Accès à distance (Telnet)"),
-    ("_smb._tcp", "Partage de fichiers Windows (SMB)"),
-    ("_afpovertcp._tcp", "Partage de fichiers Apple (AFP)"),
-    ("_nfs._tcp", "Partage de fichiers (NFS)"),
-    ("_webdav._tcp", "Dossier WebDAV"),
-    ("_webdavs._tcp", "Dossier WebDAV (sécurisé)"),
-    ("_adisk._tcp", "Disque réseau (Time Machine)"),
-    ("_workstation._tcp", "Ordinateur (Linux)"),
-    ("_device-info._tcp", "Informations sur l'appareil"),
-    ("_ipp._tcp", "Imprimante (IPP)"),
-    ("_ipps._tcp", "Imprimante (IPP sécurisé)"),
-    ("_printer._tcp", "Imprimante (LPD)"),
-    ("_pdl-datastream._tcp", "Imprimante (impression directe)"),
-    ("_scanner._tcp", "Scanner"),
-    ("_uscan._tcp", "Scanner (eSCL)"),
-    ("_uscans._tcp", "Scanner (eSCL sécurisé)"),
-    ("_privet._tcp", "Imprimante (Google Cloud Print)"),
-    ("_ptp._tcp", "Appareil photo (PTP)"),
-    ("_airplay._tcp", "AirPlay (écran ou enceinte)"),
-    ("_raop._tcp", "AirPlay audio (enceinte)"),
-    ("_airport._tcp", "Borne Wi-Fi Apple"),
-    ("_companion-link._tcp", "Appareil Apple (Companion)"),
-    ("_remotepairing._tcp", "Appareil Apple (appairage)"),
-    ("_apple-mobdev2._tcp", "iPhone ou iPad (synchronisation Wi-Fi)"),
-    ("_sleep-proxy._udp", "Proxy de réveil Apple"),
-    ("_homekit._tcp", "HomeKit (domotique)"),
-    ("_hap._tcp", "HomeKit (accessoire)"),
-    ("_googlecast._tcp", "Chromecast / Google Cast"),
-    ("_androidtvremote2._tcp", "Android TV (télécommande)"),
-    ("_amzn-wplay._tcp", "Amazon Fire TV"),
-    ("_spotify-connect._tcp", "Spotify Connect"),
-    ("_sonos._tcp", "Enceinte Sonos"),
-    ("_daap._tcp", "Bibliothèque iTunes"),
-    ("_dacp._tcp", "Télécommande iTunes"),
-    ("_plexmediasvr._tcp", "Serveur Plex"),
-    ("_xbmc-jsonrpc-h._tcp", "Kodi (commande à distance)"),
-    ("_nvstream._tcp", "NVIDIA GameStream"),
-    ("_rfb._tcp", "Partage d'écran (VNC)"),
-    ("_presence._tcp", "Messagerie de proximité"),
-    ("_matter._tcp", "Matter (domotique)"),
-    ("_matterc._udp", "Matter (appairage)"),
-    ("_meshcop._udp", "Thread (réseau domotique)"),
-    ("_hue._tcp", "Pont Philips Hue"),
-    ("_esphomelib._tcp", "Appareil ESPHome"),
-    ("_home-assistant._tcp", "Home Assistant"),
-    ("_mqtt._tcp", "Serveur MQTT"),
-    ("_octoprint._tcp", "OctoPrint (imprimante 3D)"),
-    ("_kdeconnect._udp", "KDE Connect"),
-    ("_ntp._udp", "Serveur de temps (NTP)"),
-    ("_snmp._udp", "SNMP"),
-    ("_sip._udp", "Téléphonie (SIP)"),
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
+/// `(type de service, libellé français, libellé anglais)` ; le type est écrit en minuscules, sans `.local`.
+const SERVICES: &[(&str, &str, &str)] = &[
+    ("_http._tcp", "Site web (HTTP)", "Web site (HTTP)"),
+    ("_https._tcp", "Site web (HTTPS)", "Web site (HTTPS)"),
+    ("_ssh._tcp", "Accès à distance (SSH)", "Remote access (SSH)"),
+    ("_sftp-ssh._tcp", "Transfert de fichiers (SFTP)", "File transfer (SFTP)"),
+    ("_ftp._tcp", "Serveur FTP", "FTP server"),
+    ("_telnet._tcp", "Accès à distance (Telnet)", "Remote access (Telnet)"),
+    ("_smb._tcp", "Partage de fichiers Windows (SMB)", "Windows file sharing (SMB)"),
+    ("_afpovertcp._tcp", "Partage de fichiers Apple (AFP)", "Apple file sharing (AFP)"),
+    ("_nfs._tcp", "Partage de fichiers (NFS)", "File sharing (NFS)"),
+    ("_webdav._tcp", "Dossier WebDAV", "WebDAV folder"),
+    ("_webdavs._tcp", "Dossier WebDAV (sécurisé)", "WebDAV folder (secure)"),
+    ("_adisk._tcp", "Disque réseau (Time Machine)", "Network disk (Time Machine)"),
+    ("_workstation._tcp", "Ordinateur (Linux)", "Computer (Linux)"),
+    ("_device-info._tcp", "Informations sur l'appareil", "Device information"),
+    ("_ipp._tcp", "Imprimante (IPP)", "Printer (IPP)"),
+    ("_ipps._tcp", "Imprimante (IPP sécurisé)", "Printer (secure IPP)"),
+    ("_printer._tcp", "Imprimante (LPD)", "Printer (LPD)"),
+    ("_pdl-datastream._tcp", "Imprimante (impression directe)", "Printer (direct printing)"),
+    ("_scanner._tcp", "Scanner", "Scanner"),
+    ("_uscan._tcp", "Scanner (eSCL)", "Scanner (eSCL)"),
+    ("_uscans._tcp", "Scanner (eSCL sécurisé)", "Scanner (secure eSCL)"),
+    ("_privet._tcp", "Imprimante (Google Cloud Print)", "Printer (Google Cloud Print)"),
+    ("_ptp._tcp", "Appareil photo (PTP)", "Camera (PTP)"),
+    ("_airplay._tcp", "AirPlay (écran ou enceinte)", "AirPlay (screen or speaker)"),
+    ("_raop._tcp", "AirPlay audio (enceinte)", "AirPlay audio (speaker)"),
+    ("_airport._tcp", "Borne Wi-Fi Apple", "Apple Wi-Fi base station"),
+    ("_companion-link._tcp", "Appareil Apple (Companion)", "Apple device (Companion)"),
+    ("_remotepairing._tcp", "Appareil Apple (appairage)", "Apple device (pairing)"),
+    ("_apple-mobdev2._tcp", "iPhone ou iPad (synchronisation Wi-Fi)", "iPhone or iPad (Wi-Fi sync)"),
+    ("_sleep-proxy._udp", "Proxy de réveil Apple", "Apple wake proxy"),
+    ("_homekit._tcp", "HomeKit (domotique)", "HomeKit (home automation)"),
+    ("_hap._tcp", "HomeKit (accessoire)", "HomeKit (accessory)"),
+    ("_googlecast._tcp", "Chromecast / Google Cast", "Chromecast / Google Cast"),
+    ("_androidtvremote2._tcp", "Android TV (télécommande)", "Android TV (remote control)"),
+    ("_amzn-wplay._tcp", "Amazon Fire TV", "Amazon Fire TV"),
+    ("_spotify-connect._tcp", "Spotify Connect", "Spotify Connect"),
+    ("_sonos._tcp", "Enceinte Sonos", "Sonos speaker"),
+    ("_daap._tcp", "Bibliothèque iTunes", "iTunes library"),
+    ("_dacp._tcp", "Télécommande iTunes", "iTunes remote"),
+    ("_plexmediasvr._tcp", "Serveur Plex", "Plex server"),
+    ("_xbmc-jsonrpc-h._tcp", "Kodi (commande à distance)", "Kodi (remote control)"),
+    ("_nvstream._tcp", "NVIDIA GameStream", "NVIDIA GameStream"),
+    ("_rfb._tcp", "Partage d'écran (VNC)", "Screen sharing (VNC)"),
+    ("_presence._tcp", "Messagerie de proximité", "Proximity messaging"),
+    ("_matter._tcp", "Matter (domotique)", "Matter (home automation)"),
+    ("_matterc._udp", "Matter (appairage)", "Matter (pairing)"),
+    ("_meshcop._udp", "Thread (réseau domotique)", "Thread (home automation network)"),
+    ("_hue._tcp", "Pont Philips Hue", "Philips Hue bridge"),
+    ("_esphomelib._tcp", "Appareil ESPHome", "ESPHome device"),
+    ("_home-assistant._tcp", "Home Assistant", "Home Assistant"),
+    ("_mqtt._tcp", "Serveur MQTT", "MQTT server"),
+    ("_octoprint._tcp", "OctoPrint (imprimante 3D)", "OctoPrint (3D printer)"),
+    ("_kdeconnect._udp", "KDE Connect", "KDE Connect"),
+    ("_ntp._udp", "Serveur de temps (NTP)", "Time server (NTP)"),
+    ("_snmp._udp", "SNMP", "SNMP"),
+    ("_sip._udp", "Téléphonie (SIP)", "Telephony (SIP)"),
 ];
 
 /// Libellé d'un type de service ; un type inconnu est montré tel quel, avec son protocole.
 pub fn service_label(kind: &str) -> String {
     let lower = kind.to_lowercase();
-    if let Some((_, label)) = SERVICES.iter().find(|(k, _)| *k == lower) {
-        return (*label).to_string();
+    if let Some((_, french, english)) = SERVICES.iter().find(|(k, _, _)| *k == lower) {
+        return tr(french, english).to_string();
     }
     match lower.rsplit_once('.') {
-        Some((name, proto)) => format!("Service {} ({})", name.trim_start_matches('_'), proto.trim_start_matches('_').to_uppercase()),
-        None => format!("Service {lower}"),
+        Some((name, proto)) => tf!("Service {} ({})", "Service {} ({})", name.trim_start_matches('_'), proto.trim_start_matches('_').to_uppercase()),
+        None => tf!("Service {lower}", "Service {lower}"),
     }
 }
 
@@ -76,7 +79,7 @@ pub fn service_label(kind: &str) -> String {
 pub fn device_label(urn: &str) -> Option<String> {
     let lower = urn.to_lowercase();
     if lower == "upnp:rootdevice" {
-        return Some("Appareil UPnP".to_string());
+        return Some(tr("Appareil UPnP", "UPnP device").to_string());
     }
     let parts: Vec<&str> = urn.split(':').collect();
     // urn:<domaine>:device:<Type>:<version>
@@ -85,24 +88,24 @@ pub fn device_label(urn: &str) -> Option<String> {
         _ => return None,
     };
     let label = match kind {
-        "InternetGatewayDevice" => "Routeur / box (passerelle Internet)",
-        "WANDevice" => "Accès Internet (WAN)",
-        "WANConnectionDevice" => "Connexion Internet (WAN)",
-        "LANDevice" => "Réseau local (LAN)",
-        "WLANAccessPoint" => "Point d'accès Wi-Fi",
-        "MediaServer" => "Serveur multimédia (DLNA)",
-        "MediaRenderer" => "Lecteur multimédia (DLNA)",
-        "Printer" => "Imprimante",
-        "ScannerDevice" => "Scanner",
-        "DigitalSecurityCamera" => "Caméra",
-        "BinaryLight" | "DimmableLight" => "Lampe",
-        "HVAC_System" | "HVAC_ZoneThermostat" => "Climatisation / thermostat",
-        "ZonePlayer" => "Enceinte Sonos",
-        "dial" => "Écran compatible DIAL (YouTube, Netflix)",
-        "RemoteControlReceiver" => "Télévision (télécommande réseau)",
-        "WFADevice" => "Wi-Fi (WPS)",
-        "Basic" => "Appareil UPnP",
-        other => return Some(format!("Appareil UPnP ({other})")),
+        "InternetGatewayDevice" => tr("Routeur / box (passerelle Internet)", "Router / home gateway (Internet gateway)"),
+        "WANDevice" => tr("Accès Internet (WAN)", "Internet access (WAN)"),
+        "WANConnectionDevice" => tr("Connexion Internet (WAN)", "Internet connection (WAN)"),
+        "LANDevice" => tr("Réseau local (LAN)", "Local network (LAN)"),
+        "WLANAccessPoint" => tr("Point d'accès Wi-Fi", "Wi-Fi access point"),
+        "MediaServer" => tr("Serveur multimédia (DLNA)", "Media server (DLNA)"),
+        "MediaRenderer" => tr("Lecteur multimédia (DLNA)", "Media player (DLNA)"),
+        "Printer" => tr("Imprimante", "Printer"),
+        "ScannerDevice" => tr("Scanner", "Scanner"),
+        "DigitalSecurityCamera" => tr("Caméra", "Camera"),
+        "BinaryLight" | "DimmableLight" => tr("Lampe", "Light"),
+        "HVAC_System" | "HVAC_ZoneThermostat" => tr("Climatisation / thermostat", "Air conditioning / thermostat"),
+        "ZonePlayer" => tr("Enceinte Sonos", "Sonos speaker"),
+        "dial" => tr("Écran compatible DIAL (YouTube, Netflix)", "DIAL-compatible screen (YouTube, Netflix)"),
+        "RemoteControlReceiver" => tr("Télévision (télécommande réseau)", "Television (network remote)"),
+        "WFADevice" => tr("Wi-Fi (WPS)", "Wi-Fi (WPS)"),
+        "Basic" => tr("Appareil UPnP", "UPnP device"),
+        other => return Some(tf!("Appareil UPnP ({other})", "UPnP device ({other})")),
     };
     Some(label.to_string())
 }
@@ -129,4 +132,16 @@ mod tests {
         assert!(device_label("urn:schemas-upnp-org:service:WANIPConnection:1").is_none());
         assert!(device_label("uuid:1234").is_none());
     }
+
+    #[test]
+    fn labels_follow_the_language() {
+        multitool_core::with_lang(multitool_core::Lang::En, || {
+            assert_eq!(service_label("_ipp._tcp"), "Printer (IPP)");
+            assert_eq!(service_label("_zzz._tcp"), "Service zzz (TCP)");
+            assert_eq!(device_label("urn:schemas-upnp-org:device:MediaRenderer:2").unwrap(), "Media player (DLNA)");
+            assert_eq!(device_label("urn:schemas-upnp-org:device:Foo:1").unwrap(), "UPnP device (Foo)");
+        });
+        assert_eq!(service_label("_ipp._tcp"), "Imprimante (IPP)");
+    }
+
 }

@@ -3,6 +3,7 @@
 //! cherche par dichotomie la dernière taille qui passe ; MTU = données + 28 octets d'en-têtes (IPv4 20 + ICMP 8).
 //! Utilise la commande `ping` du système (Linux, macOS et Windows ont chacun leurs options).
 
+use multitool_core::i18n::tr;
 use multitool_core::hidden_command;
 
 /// En-têtes ajoutés aux données d'un ping IPv4.
@@ -98,7 +99,7 @@ pub enum Found {
 /// Cherche par dichotomie la plus grande taille de données qui passe. `probe(taille, df)` fait un essai ;
 /// `None` d'une sonde = commande de ping introuvable.
 pub fn search(mut probe: impl FnMut(usize, bool) -> Option<Outcome>) -> Result<Found, String> {
-    let missing = || "La commande `ping` est introuvable sur cette machine.".to_string();
+    let missing = || tr("La commande `ping` est introuvable sur cette machine.", "The `ping` command was not found on this machine.").to_string();
     if probe(PROBE_SIZE, false).ok_or_else(missing)? != Outcome::Passed {
         return Ok(Found::Silent);
     }
@@ -145,15 +146,15 @@ pub fn measure(host: &str) -> Result<Found, String> {
 /// Ce que la valeur trouvée évoque, d'après les tailles courantes des liaisons.
 pub fn explain(bytes: usize) -> &'static str {
     match bytes {
-        1500.. => "taille standard d'Ethernet : rien à signaler",
-        1493..=1499 => "légèrement sous 1500 : une encapsulation légère sur le chemin",
-        1492 => "typique d'une connexion PPPoE (certains abonnements ADSL ou fibre)",
-        1481..=1491 => "sous 1500 : PPPoE avec option ou tunnel léger",
-        1480 => "typique d'un tunnel IPv6 sur IPv4 (6in4) ou d'un GRE",
-        1421..=1479 => "un tunnel ou un VPN (IPsec, L2TP, OpenVPN) réduit la taille des paquets",
-        1420 => "typique de WireGuard",
-        1280..=1419 => "un VPN ou un tunnel empile plusieurs en-têtes, ou une liaison mobile (4G/5G) limite les paquets",
-        _ => "inférieure au minimum de 1280 d'IPv6 : liaison très particulière (satellite, radio, tunnels imbriqués)",
+        1500.. => tr("taille standard d'Ethernet : rien à signaler", "standard Ethernet size: nothing to report"),
+        1493..=1499 => tr("légèrement sous 1500 : une encapsulation légère sur le chemin", "slightly below 1500: a light encapsulation on the path"),
+        1492 => tr("typique d'une connexion PPPoE (certains abonnements ADSL ou fibre)", "typical of a PPPoE connection (some ADSL or fiber plans)"),
+        1481..=1491 => tr("sous 1500 : PPPoE avec option ou tunnel léger", "below 1500: PPPoE with an option or a light tunnel"),
+        1480 => tr("typique d'un tunnel IPv6 sur IPv4 (6in4) ou d'un GRE", "typical of an IPv6-over-IPv4 tunnel (6in4) or a GRE"),
+        1421..=1479 => tr("un tunnel ou un VPN (IPsec, L2TP, OpenVPN) réduit la taille des paquets", "a tunnel or a VPN (IPsec, L2TP, OpenVPN) reduces the packet size"),
+        1420 => tr("typique de WireGuard", "typical of WireGuard"),
+        1280..=1419 => tr("un VPN ou un tunnel empile plusieurs en-têtes, ou une liaison mobile (4G/5G) limite les paquets", "a VPN or a tunnel stacks several headers, or a mobile link (4G/5G) limits the packets"),
+        _ => tr("inférieure au minimum de 1280 d'IPv6 : liaison très particulière (satellite, radio, tunnels imbriqués)", "below IPv6's minimum of 1280: a very unusual link (satellite, radio, nested tunnels)"),
     }
 }
 

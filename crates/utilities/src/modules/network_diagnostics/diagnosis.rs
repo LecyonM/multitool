@@ -6,6 +6,8 @@ use std::io::ErrorKind;
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -38,9 +40,9 @@ impl Level {
     fn label(self) -> &'static str {
         match self {
             Level::Ok => "OK",
-            Level::Warn => "À surveiller",
-            Level::Bad => "PROBLÈME",
-            Level::Skipped => "Non testé",
+            Level::Warn => tr("À surveiller", "Needs attention"),
+            Level::Bad => tr("PROBLÈME", "PROBLEM"),
+            Level::Skipped => tr("Non testé", "Not tested"),
         }
     }
 }
@@ -78,65 +80,65 @@ pub fn conclude(steps: &[Step]) -> Conclusion {
     };
     if get("card") == Level::Bad {
         return bad(
-            "Cette machine n'a pas d'adresse IP utilisable.",
-            "Vérifiez le câble ou la connexion Wi-Fi, puis relancez la connexion (désactiver / réactiver la carte). Une adresse 169.254.x.x indique qu'aucun serveur DHCP n'a répondu : testez avec l'outil « Détection de serveurs DHCP ».",
+            tr("Cette machine n'a pas d'adresse IP utilisable.", "This machine has no usable IP address."),
+            tr("Vérifiez le câble ou la connexion Wi-Fi, puis relancez la connexion (désactiver / réactiver la carte). Une adresse 169.254.x.x indique qu'aucun serveur DHCP n'a répondu : testez avec l'outil « Détection de serveurs DHCP ».", "Check the cable or the Wi-Fi connection, then restart the connection (disable / re-enable the card). A 169.254.x.x address means no DHCP server answered: test with the “DHCP server detector” tool."),
         );
     }
     if get("gateway") == Level::Bad {
         return bad(
-            "Aucune passerelle (box ou routeur) n'est configurée.",
-            "Redémarrez la box ou le routeur, puis la connexion réseau de cette machine. Si le problème persiste, le DHCP du réseau ne distribue pas de passerelle.",
+            tr("Aucune passerelle (box ou routeur) n'est configurée.", "No gateway (router) is configured."),
+            tr("Redémarrez la box ou le routeur, puis la connexion réseau de cette machine. Si le problème persiste, le DHCP du réseau ne distribue pas de passerelle.", "Restart the router, then the network connection of this machine. If the problem persists, the network's DHCP does not hand out a gateway."),
         );
     }
     if get("internet") == Level::Bad {
         return bad(
-            "Le réseau local est en place, mais internet est injoignable, même par adresse IP.",
-            "Le problème est au-delà de cette machine : redémarrez la box, vérifiez ses voyants, puis contactez le fournisseur d'accès. L'outil « Traceroute » montre où le trajet s'arrête.",
+            tr("Le réseau local est en place, mais internet est injoignable, même par adresse IP.", "The local network is up, but the internet is unreachable, even by IP address."),
+            tr("Le problème est au-delà de cette machine : redémarrez la box, vérifiez ses voyants, puis contactez le fournisseur d'accès. L'outil « Traceroute » montre où le trajet s'arrête.", "The problem lies beyond this machine: restart the router, check its lights, then contact your internet provider. The “Traceroute” tool shows where the path stops."),
         );
     }
     if get("dns") == Level::Bad && level_of(steps, "dns").is_some_and(|s| s.tag == "nxdomain") {
         return bad(
-            "Les serveurs DNS répondent, mais ils ne connaissent pas le site de test.",
-            "Vérifiez l'orthographe du site, puis essayez-en un autre. Si aucun site ne se résout, le DNS est défaillant ou filtre les noms (Pi-hole, contrôle parental) : changez de serveur DNS, par exemple 1.1.1.1 ou 9.9.9.9.",
+            tr("Les serveurs DNS répondent, mais ils ne connaissent pas le site de test.", "The DNS servers answer, but they do not know the test site."),
+            tr("Vérifiez l'orthographe du site, puis essayez-en un autre. Si aucun site ne se résout, le DNS est défaillant ou filtre les noms (Pi-hole, contrôle parental) : changez de serveur DNS, par exemple 1.1.1.1 ou 9.9.9.9.", "Check the spelling of the site, then try another one. If no site resolves, the DNS is faulty or filters names (Pi-hole, parental controls): change the DNS server, for example 1.1.1.1 or 9.9.9.9."),
         );
     }
     if get("dns") == Level::Bad {
         return bad(
-            "Internet fonctionne, mais aucun serveur DNS ne répond : les noms de sites ne se traduisent plus.",
-            "Les sites s'ouvrent encore par adresse IP. Changez de serveur DNS (par exemple 1.1.1.1 ou 9.9.9.9), ou redémarrez l'équipement qui fait DNS (box, Pi-hole). L'outil « Test des serveurs DNS » compare les serveurs.",
+            tr("Internet fonctionne, mais aucun serveur DNS ne répond : les noms de sites ne se traduisent plus.", "The internet works, but no DNS server answers: site names can no longer be translated."),
+            tr("Les sites s'ouvrent encore par adresse IP. Changez de serveur DNS (par exemple 1.1.1.1 ou 9.9.9.9), ou redémarrez l'équipement qui fait DNS (box, Pi-hole). L'outil « Test des serveurs DNS » compare les serveurs.", "Sites still open by IP address. Change the DNS server (for example 1.1.1.1 or 9.9.9.9), or restart the device that does DNS (router, Pi-hole). The “DNS test” tool compares the servers."),
         );
     }
     if get("web") == Level::Bad {
         return bad(
-            "Les noms se résolvent, mais le site de test ne répond pas sur le port 443.",
-            "Un pare-feu, un proxy ou un contrôle parental bloque peut-être les connexions HTTPS. Essayez un autre site de test, puis l'outil « En-têtes HTTP et sécurité ».",
+            tr("Les noms se résolvent, mais le site de test ne répond pas sur le port 443.", "Names resolve, but the test site does not answer on port 443."),
+            tr("Un pare-feu, un proxy ou un contrôle parental bloque peut-être les connexions HTTPS. Essayez un autre site de test, puis l'outil « En-têtes HTTP et sécurité ».", "A firewall, a proxy or parental controls may be blocking HTTPS connections. Try another test site, then the “HTTP headers and security” tool."),
         );
     }
     if get("dns") == Level::Warn {
         return Conclusion {
             level_bad: false,
-            summary: "La connexion fonctionne, mais certains serveurs DNS ne répondent pas.".into(),
-            advice: "Retirez ou remplacez le serveur DNS défaillant : il ralentit les recherches quand c'est lui qui est interrogé en premier.".into(),
+            summary: tr("La connexion fonctionne, mais certains serveurs DNS ne répondent pas.", "The connection works, but some DNS servers do not answer.").into(),
+            advice: tr("Retirez ou remplacez le serveur DNS défaillant : il ralentit les recherches quand c'est lui qui est interrogé en premier.", "Remove or replace the faulty DNS server: it slows lookups down whenever it is queried first.").into(),
         };
     }
     if get("quality") == Level::Warn {
         return Conclusion {
             level_bad: false,
-            summary: "La connexion fonctionne, mais elle est instable ou lente.".into(),
-            advice: "Pertes ou délais élevés : rapprochez-vous de la box ou passez par un câble, puis suivez la ligne dans le temps avec « Ping continu et route (MTR) ».".into(),
+            summary: tr("La connexion fonctionne, mais elle est instable ou lente.", "The connection works, but it is unstable or slow.").into(),
+            advice: tr("Pertes ou délais élevés : rapprochez-vous de la box ou passez par un câble, puis suivez la ligne dans le temps avec « Ping continu et route (MTR) ».", "Losses or high delays: move closer to the router or use a cable, then follow the line over time with “Continuous ping and route (MTR)”.").into(),
         };
     }
     if get("gateway") == Level::Warn {
         return Conclusion {
             level_bad: false,
-            summary: "Tout fonctionne ; la passerelle ne répond simplement pas aux tests de connexion.".into(),
-            advice: "C'est fréquent : beaucoup de box ignorent ces connexions. Aucune action nécessaire.".into(),
+            summary: tr("Tout fonctionne ; la passerelle ne répond simplement pas aux tests de connexion.", "Everything works; the gateway simply does not answer connection tests.").into(),
+            advice: tr("C'est fréquent : beaucoup de box ignorent ces connexions. Aucune action nécessaire.", "This is common: many routers ignore these connections. No action needed.").into(),
         };
     }
     Conclusion {
         level_bad: false,
-        summary: "Tout fonctionne : adresse, passerelle, DNS, internet et accès web répondent normalement.".into(),
-        advice: "Si un site précis pose problème, testez-le avec « Requêtes DNS détaillées » et « Certificat TLS d'un serveur ».".into(),
+        summary: tr("Tout fonctionne : adresse, passerelle, DNS, internet et accès web répondent normalement.", "Everything works: address, gateway, DNS, internet and web access all answer normally.").into(),
+        advice: tr("Si un site précis pose problème, testez-le avec « Requêtes DNS détaillées » et « Certificat TLS d'un serveur ».", "If a specific site is a problem, test it with “Detailed DNS queries” and “Server TLS certificate”.").into(),
     }
 }
 
@@ -173,68 +175,68 @@ fn check_card() -> Step {
         .collect();
     let usable: Vec<_> = addresses.iter().filter(|ip| !ip.is_link_local()).collect();
     if let Some(first) = usable.first() {
-        step("card", "Adresse IP de la machine", Level::Ok, format!("{first} ({} adresse(s) IPv4)", usable.len()))
+        step("card", tr("Adresse IP de la machine", "Machine IP address"), Level::Ok, tf!("{first} ({} adresse(s) IPv4)", "{first} ({} IPv4 address(es))", usable.len()))
     } else if addresses.is_empty() {
-        step("card", "Adresse IP de la machine", Level::Bad, "aucune adresse IPv4 (câble débranché, Wi-Fi coupé ?)")
+        step("card", tr("Adresse IP de la machine", "Machine IP address"), Level::Bad, tr("aucune adresse IPv4 (câble débranché, Wi-Fi coupé ?)", "no IPv4 address (cable unplugged, Wi-Fi off?)"))
     } else {
-        step("card", "Adresse IP de la machine", Level::Bad, "adresse automatique 169.254.x.x : aucun serveur DHCP n'a répondu")
+        step("card", tr("Adresse IP de la machine", "Machine IP address"), Level::Bad, tr("adresse automatique 169.254.x.x : aucun serveur DHCP n'a répondu", "automatic address 169.254.x.x: no DHCP server answered"))
     }
 }
 
 /// Maillon « passerelle » : la box ou le routeur répond-il sur l'un des ports courants ?
 fn check_gateway() -> Step {
     let Some(gateway) = default_gateway() else {
-        return step("gateway", "Passerelle (box ou routeur)", Level::Bad, "introuvable : aucune route par défaut");
+        return step("gateway", tr("Passerelle (box ou routeur)", "Gateway (router)"), Level::Bad, tr("introuvable : aucune route par défaut", "not found: no default route"));
     };
     for port in [443u16, 80, 53, 22] {
         let (alive, ms) = connect_ms(SocketAddr::new(IpAddr::V4(gateway), port));
         if alive {
-            let detail = ms.map_or(format!("{gateway} répond (connexion refusée sur le port {port}, ce qui prouve qu'elle est là)"), |ms| format!("{gateway} répond en {ms:.0} ms"));
-            return step("gateway", "Passerelle (box ou routeur)", Level::Ok, detail);
+            let detail = ms.map_or(tf!("{gateway} répond (connexion refusée sur le port {port}, ce qui prouve qu'elle est là)", "{gateway} answers (connection refused on port {port}, which proves it is there)"), |ms| tf!("{gateway} répond en {ms:.0} ms", "{gateway} answers in {ms:.0} ms"));
+            return step("gateway", tr("Passerelle (box ou routeur)", "Gateway (router)"), Level::Ok, detail);
         }
     }
-    step("gateway", "Passerelle (box ou routeur)", Level::Warn, format!("{gateway} ne répond à aucune connexion de test (souvent normal)"))
+    step("gateway", tr("Passerelle (box ou routeur)", "Gateway (router)"), Level::Warn, tf!("{gateway} ne répond à aucune connexion de test (souvent normal)", "{gateway} does not answer any test connection (often normal)"))
 }
 
 /// Maillon « DNS » : les serveurs configurés répondent-ils et résolvent-ils le site de test ?
 fn check_dns(site: &str) -> Step {
     let servers = dns_servers();
     if servers.is_empty() {
-        return step("dns", "Serveurs DNS", Level::Bad, "aucun serveur DNS configuré");
+        return step("dns", tr("Serveurs DNS", "DNS servers"), Level::Bad, tr("aucun serveur DNS configuré", "no DNS server configured"));
     }
     let mut answered = Vec::new();
     let mut failed = Vec::new();
     let mut unknown = 0;
     for server in &servers {
         match dns_test::query(SocketAddr::new(IpAddr::V4(*server), 53), site, DNS_TIMEOUT) {
-            Reply::Answer { elapsed, .. } => answered.push(format!("{server} ({} ms)", elapsed.as_millis())),
+            Reply::Answer { elapsed, .. } => answered.push(tf!("{server} ({} ms)", "{server} ({} ms)", elapsed.as_millis())),
             Reply::NotFound { .. } => {
                 unknown += 1;
-                failed.push(format!("{server} (« {site} » inconnu)"));
+                failed.push(tf!("{server} (« {site} » inconnu)", "{server} (“{site}” unknown)"));
             }
-            Reply::Timeout => failed.push(format!("{server} (pas de réponse)")),
-            Reply::Failed(why) => failed.push(format!("{server} ({why})")),
+            Reply::Timeout => failed.push(tf!("{server} (pas de réponse)", "{server} (no reply)")),
+            Reply::Failed(why) => failed.push(tf!("{server} ({why})", "{server} ({why})")),
         }
     }
     let total = servers.len();
     let only_unknown = answered.is_empty() && unknown == total;
     let (level, head) = if only_unknown {
-        (Level::Bad, format!("les {total} serveur(s) répondent mais ne connaissent pas « {site} »"))
+        (Level::Bad, tf!("les {total} serveur(s) répondent mais ne connaissent pas « {site} »", "all {total} server(s) answer but do not know “{site}”"))
     } else if answered.is_empty() {
-        (Level::Bad, format!("aucun des {total} serveur(s) ne répond"))
+        (Level::Bad, tf!("aucun des {total} serveur(s) ne répond", "none of the {total} server(s) answers"))
     } else if failed.is_empty() {
-        (Level::Ok, format!("{total} serveur(s) sur {total} répondent"))
+        (Level::Ok, tf!("{total} serveur(s) sur {total} répondent", "{total} of {total} server(s) answer"))
     } else {
-        (Level::Warn, format!("{} serveur(s) sur {total} répondent", answered.len()))
+        (Level::Warn, tf!("{} serveur(s) sur {total} répondent", "{} of {total} server(s) answer", answered.len()))
     };
     let mut detail = head;
     if !answered.is_empty() {
         detail += &format!(" : {}", answered.join(", "));
     }
     if !failed.is_empty() {
-        detail += &format!(" ; en échec : {}", failed.join(", "));
+        detail += &tf!(" ; en échec : {}", ", failed: {}", failed.join(", "));
     }
-    let mut result = step("dns", "Serveurs DNS", level, detail);
+    let mut result = step("dns", tr("Serveurs DNS", "DNS servers"), level, detail);
     if only_unknown {
         result.tag = "nxdomain";
     }
@@ -258,9 +260,9 @@ fn check_internet() -> Step {
         }
     }
     match (reached, best) {
-        (0, _) => step("internet", "Internet par adresse IP", Level::Bad, "ni 1.1.1.1 ni 8.8.8.8 ne répondent"),
-        (n, Some((address, ms))) => step("internet", "Internet par adresse IP", Level::Ok, format!("{n} adresse(s) de référence sur {} répondent ; {address} en {ms:.0} ms", INTERNET_ADDRESSES.len())),
-        (n, None) => step("internet", "Internet par adresse IP", Level::Ok, format!("{n} adresse(s) de référence répondent")),
+        (0, _) => step("internet", tr("Internet par adresse IP", "Internet by IP address"), Level::Bad, tr("ni 1.1.1.1 ni 8.8.8.8 ne répondent", "neither 1.1.1.1 nor 8.8.8.8 answers")),
+        (n, Some((address, ms))) => step("internet", tr("Internet par adresse IP", "Internet by IP address"), Level::Ok, tf!("{n} adresse(s) de référence sur {} répondent ; {address} en {ms:.0} ms", "{n} of {} reference address(es) answer; {address} in {ms:.0} ms", INTERNET_ADDRESSES.len())),
+        (n, None) => step("internet", tr("Internet par adresse IP", "Internet by IP address"), Level::Ok, tf!("{n} adresse(s) de référence répondent", "{n} reference address(es) answer")),
     }
 }
 
@@ -269,14 +271,14 @@ fn check_web(site: &str) -> Step {
     let address = format!("{site}:443");
     let resolved = address.to_socket_addrs().ok().and_then(|mut a| a.next());
     let Some(socket) = resolved else {
-        return step("web", "Résolution et accès web", Level::Bad, format!("« {site} » ne se résout pas avec le DNS de la machine"));
+        return step("web", tr("Résolution et accès web", "Resolution and web access"), Level::Bad, tf!("« {site} » ne se résout pas avec le DNS de la machine", "“{site}” does not resolve with the machine's DNS"));
     };
     let (alive, ms) = connect_ms(socket);
     if alive {
-        let detail = ms.map_or(format!("{site} → {} (connexion refusée mais la machine répond)", socket.ip()), |ms| format!("{site} → {} en {ms:.0} ms", socket.ip()));
-        step("web", "Résolution et accès web", Level::Ok, detail)
+        let detail = ms.map_or(tf!("{site} → {} (connexion refusée mais la machine répond)", "{site} → {} (connection refused but the machine answers)", socket.ip()), |ms| tf!("{site} → {} en {ms:.0} ms", "{site} → {} in {ms:.0} ms", socket.ip()));
+        step("web", tr("Résolution et accès web", "Resolution and web access"), Level::Ok, detail)
     } else {
-        step("web", "Résolution et accès web", Level::Bad, format!("{site} → {} ne répond pas sur le port 443", socket.ip()))
+        step("web", tr("Résolution et accès web", "Resolution and web access"), Level::Bad, tf!("{site} → {} ne répond pas sur le port 443", "{site} → {} does not answer on port 443", socket.ip()))
     }
 }
 
@@ -287,7 +289,7 @@ fn check_quality() -> Step {
     let sent = samples.len() as u64;
     let lost = sent - received.len() as u64;
     if received.is_empty() {
-        return step("quality", "Qualité de la liaison", Level::Skipped, "aucune mesure reçue");
+        return step("quality", tr("Qualité de la liaison", "Link quality"), Level::Skipped, tr("aucune mesure reçue", "no measurement received"));
     }
     let mean = received.iter().sum::<f64>() / received.len() as f64;
     let jitter = if received.len() > 1 {
@@ -297,7 +299,7 @@ fn check_quality() -> Step {
     };
     let loss_percent = lost * 100 / sent.max(1);
     let level = if loss_percent >= LOSS_WARN_PERCENT || mean > SLOW_MS || jitter > JITTER_WARN_MS { Level::Warn } else { Level::Ok };
-    step("quality", "Qualité de la liaison", level, format!("{lost} perte(s) sur {sent} (moyenne {mean:.0} ms, gigue {jitter:.0} ms)"))
+    step("quality", tr("Qualité de la liaison", "Link quality"), level, tf!("{lost} perte(s) sur {sent} (moyenne {mean:.0} ms, gigue {jitter:.0} ms)", "{lost} loss(es) out of {sent} (mean {mean:.0} ms, jitter {jitter:.0} ms)"))
 }
 
 /// Maillon non testé, avec la raison (un maillon précédent est défaillant).
@@ -315,7 +317,7 @@ fn clean_site(text: &str) -> Result<String, UtilityError> {
     if valid {
         Ok(site)
     } else {
-        Err(UtilityError::InvalidInput("Saisissez un nom de site valide, par exemple wikipedia.org.".into()))
+        Err(UtilityError::InvalidInput(tr("Saisissez un nom de site valide, par exemple wikipedia.org.", "Enter a valid site name, for example wikipedia.org.").into()))
     }
 }
 
@@ -323,15 +325,15 @@ impl Utility for NetworkDiagnosis {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "network_diagnosis",
-            "Diagnostic réseau en un clic",
-            "Vérifie dans l'ordre l'adresse IP, la passerelle, les serveurs DNS, internet et l'accès web, mesure la qualité de la liaison et conclut en une phrase : où est le problème et quoi faire.",
+            tr("Diagnostic réseau en un clic", "One-click network diagnosis"),
+            tr("Vérifie dans l'ordre l'adresse IP, la passerelle, les serveurs DNS, internet et l'accès web, mesure la qualité de la liaison et conclut en une phrase : où est le problème et quoi faire.", "Checks in order the IP address, the gateway, the DNS servers, the internet and web access, measures the link quality and concludes in one sentence: where the problem is and what to do."),
             "Réseau",
         ).watchable()
         .order(15)
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::text("site", "Site de test")
+        vec![Field::text("site", tr("Site de test", "Test site"))
             .default_value(json!("www.wikipedia.org"))
             .placeholder("exemple.com")]
     }
@@ -345,31 +347,31 @@ impl Utility for NetworkDiagnosis {
         let stage = |n: f64, text: &str| progress(ProgressUpdate::new(n / 6.0, text.to_string()));
 
         let mut steps = Vec::new();
-        stage(0.0, "Adresse IP de la machine…");
+        stage(0.0, tr("Adresse IP de la machine…", "Machine IP address…"));
         steps.push(check_card());
-        stage(1.0, "Passerelle…");
+        stage(1.0, tr("Passerelle…", "Gateway…"));
         let card_ok = steps[0].level != Level::Bad;
-        steps.push(if card_ok { check_gateway() } else { skipped("gateway", "Passerelle (box ou routeur)", "non testée") });
-        stage(2.0, "Serveurs DNS…");
-        steps.push(if card_ok { check_dns(&site) } else { skipped("dns", "Serveurs DNS", "non testés") });
-        stage(3.0, "Internet par adresse IP…");
-        steps.push(if card_ok { check_internet() } else { skipped("internet", "Internet par adresse IP", "non testé") });
-        stage(4.0, "Résolution et accès web…");
+        steps.push(if card_ok { check_gateway() } else { skipped("gateway", tr("Passerelle (box ou routeur)", "Gateway (router)"), tr("non testée", "not tested")) });
+        stage(2.0, tr("Serveurs DNS…", "DNS servers…"));
+        steps.push(if card_ok { check_dns(&site) } else { skipped("dns", tr("Serveurs DNS", "DNS servers"), tr("non testés", "not tested")) });
+        stage(3.0, tr("Internet par adresse IP…", "Internet by IP address…"));
+        steps.push(if card_ok { check_internet() } else { skipped("internet", tr("Internet par adresse IP", "Internet by IP address"), tr("non testé", "not tested")) });
+        stage(4.0, tr("Résolution et accès web…", "Resolution and web access…"));
         let internet_ok = steps[3].level == Level::Ok;
-        steps.push(if internet_ok { check_web(&site) } else { skipped("web", "Résolution et accès web", "non testé : internet injoignable") });
-        stage(5.0, "Qualité de la liaison…");
-        steps.push(if internet_ok { check_quality() } else { skipped("quality", "Qualité de la liaison", "non testée : internet injoignable") });
+        steps.push(if internet_ok { check_web(&site) } else { skipped("web", tr("Résolution et accès web", "Resolution and web access"), tr("non testé : internet injoignable", "not tested: internet unreachable")) });
+        stage(5.0, tr("Qualité de la liaison…", "Link quality…"));
+        steps.push(if internet_ok { check_quality() } else { skipped("quality", tr("Qualité de la liaison", "Link quality"), tr("non testée : internet injoignable", "not tested: internet unreachable")) });
 
         let conclusion = conclude(&steps);
-        let mut grid = Grid::new(&["Maillon", "État", "Détail"]);
+        let mut grid = Grid::new(&[tr("Maillon", "Link"), tr("État", "State"), tr("Détail", "Detail")]);
         for s in &steps {
             grid.push(vec![s.title.to_string(), s.level.label().to_string(), s.detail.clone()]);
         }
-        let verdict = if conclusion.level_bad { "PROBLÈME" } else { "Tout va bien" };
+        let verdict = if conclusion.level_bad { tr("PROBLÈME", "PROBLEM") } else { tr("Tout va bien", "All good") };
         Ok(Output::table(vec![
-            ("Verdict", verdict.to_string()),
-            ("Conclusion", conclusion.summary),
-            ("À faire", conclusion.advice),
+            (tr("Verdict", "Verdict"), verdict.to_string()),
+            (tr("Conclusion", "Conclusion"), conclusion.summary),
+            (tr("À faire", "To do"), conclusion.advice),
         ])
         .with_grid(grid))
     }
@@ -385,6 +387,18 @@ mod tests {
             .zip(levels)
             .map(|(id, level)| step(id, "t", level, ""))
             .collect()
+    }
+
+    #[test]
+    fn the_conclusion_follows_the_language() {
+        use multitool_core::i18n::{with_lang, Lang};
+        use Level::{Bad, Ok, Skipped};
+        let english = with_lang(Lang::En, || conclude(&steps([Ok, Ok, Ok, Bad, Skipped, Skipped])));
+        assert!(english.level_bad && english.summary.contains("internet is unreachable"), "{english:?}");
+        let healthy = with_lang(Lang::En, || conclude(&steps([Ok; 6])));
+        assert!(healthy.summary.starts_with("Everything works"), "{healthy:?}");
+        assert_eq!(with_lang(Lang::En, || Level::Warn.label()), "Needs attention");
+        assert_eq!(with_lang(Lang::Fr, || Level::Warn.label()), "À surveiller");
     }
 
     #[test]

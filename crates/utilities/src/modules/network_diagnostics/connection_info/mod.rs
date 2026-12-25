@@ -7,6 +7,8 @@ mod nat;
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -18,8 +20,8 @@ impl Utility for ConnectionInfo {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "connection_info",
-            "Informations sur ma connexion",
-            "Affiche vos cartes réseau (Wi-Fi, filaire, VPN), votre passerelle, vos serveurs DNS, l'IPv6 et votre adresse IP publique avec son fournisseur d'accès.",
+            tr("Informations sur ma connexion", "My connection information"),
+            tr("Affiche vos cartes réseau (Wi-Fi, filaire, VPN), votre passerelle, vos serveurs DNS, l'IPv6 et votre adresse IP publique avec son fournisseur d'accès.", "Shows your network cards (Wi-Fi, wired, VPN), your gateway, your DNS servers, IPv6 and your public IP address with its internet provider."),
             "Réseau",
         ).watchable().order(10)
     }
@@ -28,17 +30,17 @@ impl Utility for ConnectionInfo {
         vec![
             Field::checkbox(
             "public_ip",
-            "Chercher mon adresse publique et mon fournisseur (contacte api.ipify.org et ipwho.is)",
+            tr("Chercher mon adresse publique et mon fournisseur (contacte api.ipify.org et ipwho.is)", "Look up my public address and provider (contacts api.ipify.org and ipwho.is)"),
         )
         .default_value(json!(true)),
-            Field::checkbox("nat", "Déterminer le type de NAT (envoie des requêtes UDP à des serveurs STUN publics : stun.l.google.com et stun.cloudflare.com)"),
-            Field::checkbox("mtu", "Mesurer la MTU du chemin vers internet (taille maximale des paquets ; une dizaine de ping, avec la commande `ping` du système)"),
-            Field::text("mtu_target", "Machine visée par la mesure de MTU").default_value(json!("1.1.1.1")).placeholder("1.1.1.1 ou www.exemple.com").optional(),
+            Field::checkbox("nat", tr("Déterminer le type de NAT (envoie des requêtes UDP à des serveurs STUN publics : stun.l.google.com et stun.cloudflare.com)", "Determine the NAT type (sends UDP requests to public STUN servers: stun.l.google.com and stun.cloudflare.com)")),
+            Field::checkbox("mtu", tr("Mesurer la MTU du chemin vers internet (taille maximale des paquets ; une dizaine de ping, avec la commande `ping` du système)", "Measure the path MTU to the internet (maximum packet size; about ten pings, with the system `ping` command)")),
+            Field::text("mtu_target", tr("Machine visée par la mesure de MTU", "Machine targeted by the MTU measurement")).default_value(json!("1.1.1.1")).placeholder(tr("1.1.1.1 ou www.exemple.com", "1.1.1.1 or www.example.com")).optional(),
         ]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
-        let mut grid = Grid::new(&["Carte", "Adresse IP", "Masque", "Type", "Nature"]);
+        let mut grid = Grid::new(&[tr("Carte", "Card"), tr("Adresse IP", "IP address"), tr("Masque", "Mask"), tr("Type", "Type"), tr("Nature", "Kind")]);
         let mut interfaces = if_addrs::get_if_addrs().unwrap_or_default();
         interfaces.sort_by(|a, b| a.name.cmp(&b.name));
         for interface in &interfaces {
@@ -55,25 +57,25 @@ impl Utility for ConnectionInfo {
             ]);
         }
 
-        let gateway = default_gateway().map_or("introuvable".to_string(), |ip| ip.to_string());
+        let gateway = default_gateway().map_or(tr("introuvable", "not found").to_string(), |ip| ip.to_string());
         let dns = dns_servers();
         let dns_text = if dns.is_empty() {
-            "introuvables".to_string()
+            tr("introuvables", "not found").to_string()
         } else {
             dns.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
         };
         let mut rows = vec![
-            ("Nom de la machine", machine_name()),
-            ("Passerelle (box ou routeur)", gateway),
-            ("Serveurs DNS", dns_text),
+            (tr("Nom de la machine", "Machine name"), machine_name()),
+            (tr("Passerelle (box ou routeur)", "Gateway (router)"), gateway),
+            (tr("Serveurs DNS", "DNS servers"), dns_text),
             ("IPv6", ipv6_summary(&interfaces)),
         ];
         if let Some(vpn) = vpn_summary(&interfaces) {
-            rows.push(("VPN / tunnel", vpn));
+            rows.push((tr("VPN / tunnel", "VPN / tunnel"), vpn));
         }
         if input.bool("public_ip") {
             let ip = public_ip();
-            rows.push(("Adresse publique", ip.clone()));
+            rows.push((tr("Adresse publique", "Public address"), ip.clone()));
             if ip.parse::<IpAddr>().is_ok() {
                 rows.extend(provider_rows(&ip));
             }
@@ -81,7 +83,7 @@ impl Utility for ConnectionInfo {
         let mut notes = Vec::new();
         let mut rows: Vec<(String, String)> = rows.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
         if input.bool("nat") {
-            let public = rows.iter().find(|(k, _)| k == "Adresse publique").map(|(_, v)| v.clone());
+            let public = rows.iter().find(|(k, _)| k == tr("Adresse publique", "Public address")).map(|(_, v)| v.clone());
             let (nat_rows, note) = nat::describe(&nat::probe(&nat::servers()), public.as_deref());
             rows.extend(nat_rows);
             notes.push(note);
@@ -101,17 +103,17 @@ impl Utility for ConnectionInfo {
 /// Lignes du tableau (et conseil éventuel) pour la mesure de MTU vers `target`.
 fn describe_mtu(target: &str) -> (Vec<(String, String)>, Option<String>) {
     if !valid_target(target) {
-        return (vec![("MTU du chemin".into(), format!("« {target} » n'est pas un nom de machine ou une adresse valide"))], None);
+        return (vec![(tr("MTU du chemin", "Path MTU").into(), tf!("« {target} » n'est pas un nom de machine ou une adresse valide", "“{target}” is not a valid machine name or address"))], None);
     }
-    let label = format!("MTU du chemin vers {target}");
+    let label = tf!("MTU du chemin vers {target}", "Path MTU to {target}");
     match mtu::measure(target) {
-        Err(e) => (vec![(label, format!("mesure impossible : {e}"))], None),
-        Ok(mtu::Found::Silent) => (vec![(label, "mesure impossible : la machine visée ne répond pas au ping (ICMP filtré ?). Essayez une autre cible.".into())], None),
-        Ok(mtu::Found::TooSmall) => (vec![(label, "inférieure à 100 octets, ou paquets trop gros jamais refusés proprement : mesure non concluante".into())], None),
+        Err(e) => (vec![(label, tf!("mesure impossible : {e}", "measurement impossible: {e}"))], None),
+        Ok(mtu::Found::Silent) => (vec![(label, tr("mesure impossible : la machine visée ne répond pas au ping (ICMP filtré ?). Essayez une autre cible.", "measurement impossible: the targeted machine does not answer ping (ICMP filtered?). Try another target.").into())], None),
+        Ok(mtu::Found::TooSmall) => (vec![(label, tr("inférieure à 100 octets, ou paquets trop gros jamais refusés proprement : mesure non concluante", "below 100 bytes, or oversized packets never cleanly refused: inconclusive measurement").into())], None),
         Ok(mtu::Found::Mtu { bytes, limited }) => {
-            let value = if limited { format!("{bytes} octets : {}", mtu::explain(bytes)) } else { format!("{bytes} octets ou plus : aucune limitation constatée jusqu'à la taille standard d'Ethernet") };
-            let rows = vec![(label, value), ("Taille maximale utile (MSS TCP IPv4)".into(), format!("{} octets", bytes.saturating_sub(40)))];
-            let note = (limited && bytes < 1500).then(|| format!("MTU : si des sites chargent à moitié ou si un VPN est lent, réglez la MTU de la carte réseau, du VPN ou du routeur à {bytes} (ou activez le « MSS clamping » du routeur). Les routeurs qui jettent les paquets trop gros sans le dire (« trou noir ») sont la cause classique de pages qui ne s'affichent pas."));
+            let value = if limited { tf!("{bytes} octets : {}", "{bytes} bytes: {}", mtu::explain(bytes)) } else { tf!("{bytes} octets ou plus : aucune limitation constatée jusqu'à la taille standard d'Ethernet", "{bytes} bytes or more: no limitation found up to the standard Ethernet size") };
+            let rows = vec![(label, value), (tr("Taille maximale utile (MSS TCP IPv4)", "Maximum useful size (TCP MSS IPv4)").into(), tf!("{} octets", "{} bytes", bytes.saturating_sub(40)))];
+            let note = (limited && bytes < 1500).then(|| tf!("MTU : si des sites chargent à moitié ou si un VPN est lent, réglez la MTU de la carte réseau, du VPN ou du routeur à {bytes} (ou activez le « MSS clamping » du routeur). Les routeurs qui jettent les paquets trop gros sans le dire (« trou noir ») sont la cause classique de pages qui ne s'affichent pas.", "MTU: if sites load only halfway or a VPN is slow, set the MTU of the network card, the VPN or the router to {bytes} (or enable the router's “MSS clamping”). Routers that drop oversized packets without saying so (a “black hole”) are the classic cause of pages that do not display."));
             (rows, note)
         }
     }
@@ -125,12 +127,12 @@ fn valid_target(t: &str) -> bool {
 /// Nature d'une adresse (boucle locale, liaison locale, privée, publique…).
 fn kind_of(addr: &if_addrs::IfAddr) -> &'static str {
     match addr.ip() {
-        IpAddr::V4(ip) if ip.is_loopback() => "Boucle locale",
-        IpAddr::V4(ip) if ip.is_link_local() => "Adresse automatique (APIPA)",
-        IpAddr::V4(ip) if ip.is_private() => "IPv4 privée",
-        IpAddr::V4(_) => "IPv4 publique",
-        IpAddr::V6(ip) if ip.is_loopback() => "Boucle locale",
-        IpAddr::V6(ip) if (ip.segments()[0] & 0xffc0) == 0xfe80 => "IPv6 locale au lien",
+        IpAddr::V4(ip) if ip.is_loopback() => tr("Boucle locale", "Loopback"),
+        IpAddr::V4(ip) if ip.is_link_local() => tr("Adresse automatique (APIPA)", "Automatic address (APIPA)"),
+        IpAddr::V4(ip) if ip.is_private() => tr("IPv4 privée", "Private IPv4"),
+        IpAddr::V4(_) => tr("IPv4 publique", "Public IPv4"),
+        IpAddr::V6(ip) if ip.is_loopback() => tr("Boucle locale", "Loopback"),
+        IpAddr::V6(ip) if (ip.segments()[0] & 0xffc0) == 0xfe80 => tr("IPv6 locale au lien", "Link-local IPv6"),
         IpAddr::V6(_) => "IPv6",
     }
 }
@@ -140,20 +142,20 @@ fn nature_of(name: &str) -> &'static str {
     let n = name.to_lowercase();
     let starts = |prefixes: &[&str]| prefixes.iter().any(|p| n.starts_with(p));
     if n == "lo" || n.starts_with("loopback") || n.contains("pseudo-interface") {
-        "Boucle locale"
+        tr("Boucle locale", "Loopback")
     } else if starts(&["tun", "tap", "wg", "ppp", "utun", "nordlynx", "tailscale", "zt", "proton"])
         || n.contains("vpn")
         || n.contains("wireguard")
     {
-        "VPN / tunnel"
+        tr("VPN / tunnel", "VPN / tunnel")
     } else if starts(&["docker", "br-", "veth", "virbr", "vmnet", "vboxnet", "vethernet", "hyper-v"]) {
-        "Virtuelle"
+        tr("Virtuelle", "Virtual")
     } else if starts(&["wl", "wlan", "wi-fi", "wifi", "ath", "en1"]) || n.contains("wireless") {
         "Wi-Fi"
     } else if starts(&["eth", "en", "em", "ethernet", "local area"]) {
-        "Filaire (Ethernet)"
+        tr("Filaire (Ethernet)", "Wired (Ethernet)")
     } else {
-        "Autre"
+        tr("Autre", "Other")
     }
 }
 
@@ -167,11 +169,11 @@ fn ipv6_summary(interfaces: &[if_addrs::Interface]) -> String {
         _ => false,
     });
     if global {
-        "disponible (adresse globale présente)".into()
+        tr("disponible (adresse globale présente)", "available (global address present)").into()
     } else if interfaces.iter().any(|i| matches!(i.addr, if_addrs::IfAddr::V6(_))) {
-        "locale uniquement (pas d'accès IPv6 vers internet)".into()
+        tr("locale uniquement (pas d'accès IPv6 vers internet)", "local only (no IPv6 access to the internet)").into()
     } else {
-        "absente".into()
+        tr("absente", "absent").into()
     }
 }
 
@@ -184,7 +186,7 @@ pub(crate) fn vpn_summary(interfaces: &[if_addrs::Interface]) -> Option<String> 
         .collect();
     names.sort_unstable();
     names.dedup();
-    (!names.is_empty()).then(|| format!("probablement actif (carte {})", names.join(", ")))
+    (!names.is_empty()).then(|| tf!("probablement actif (carte {})", "probably active (card {})", names.join(", ")))
 }
 
 /// Interroge ipwho.is pour le fournisseur d'accès, l'ASN et la localisation approximative.
@@ -200,7 +202,7 @@ fn provider_rows(ip: &str) -> Vec<(&'static str, String)> {
         .and_then(|mut r| r.body_mut().read_to_string().ok());
     match body.as_deref().and_then(parse_provider) {
         Some(rows) => rows,
-        None => vec![("Fournisseur d'accès", "introuvable (service indisponible)".into())],
+        None => vec![(tr("Fournisseur d'accès", "Internet provider"), tr("introuvable (service indisponible)", "not found (service unavailable)").into())],
     }
 }
 
@@ -216,13 +218,13 @@ pub fn parse_provider(text: &str) -> Option<Vec<(&'static str, String)>> {
     };
     let mut rows = Vec::new();
     let org = get(conn, "isp").or_else(|| get(conn, "org"))?;
-    rows.push(("Fournisseur d'accès", org));
+    rows.push((tr("Fournisseur d'accès", "Internet provider"), org));
     if let Some(asn) = conn.get("asn").and_then(|a| a.as_u64()) {
-        rows.push(("Réseau (ASN)", format!("AS{asn}")));
+        rows.push((tr("Réseau (ASN)", "Network (ASN)"), format!("AS{asn}")));
     }
     let place: Vec<String> = ["city", "region", "country"].iter().filter_map(|k| get(&v, k)).collect();
     if !place.is_empty() {
-        rows.push(("Localisation approximative", place.join(", ")));
+        rows.push((tr("Localisation approximative", "Approximate location"), place.join(", ")));
     }
     Some(rows)
 }
@@ -233,7 +235,7 @@ fn machine_name() -> String {
         .iter()
         .find_map(|name| std::env::var(name).ok().filter(|v| !v.trim().is_empty()))
         .or_else(|| std::fs::read_to_string("/etc/hostname").ok().map(|t| t.trim().to_string()))
-        .unwrap_or_else(|| "inconnu".into())
+        .unwrap_or_else(|| tr("inconnu", "unknown").into())
 }
 
 /// Adresse IP publique, demandée à un service externe (délai de 6 s) ; un message explique l'échec.
@@ -249,8 +251,8 @@ fn public_ip() -> String {
             .ok()
             .map(|text| text.trim().to_string())
             .filter(|text| text.parse::<IpAddr>().is_ok())
-            .unwrap_or_else(|| "réponse inattendue du service".into()),
-        Err(_) => "introuvable (pas d'accès à internet ?)".into(),
+            .unwrap_or_else(|| tr("réponse inattendue du service", "unexpected reply from the service").into()),
+        Err(_) => tr("introuvable (pas d'accès à internet ?)", "not found (no internet access?)").into(),
     }
 }
 

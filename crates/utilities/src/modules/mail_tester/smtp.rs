@@ -7,6 +7,8 @@ use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use rustls::pki_types::ServerName;
 use rustls::{ClientConnection, RootCertStore, StreamOwned};
 
@@ -146,11 +148,11 @@ impl Dialog {
             let line = self.line()?;
             let bytes = line.as_bytes();
             if bytes.len() < 3 || !bytes[..3].iter().all(u8::is_ascii_digit) || !matches!(bytes.get(3), None | Some(b' ') | Some(b'-')) {
-                return Err("réponse qui n'est pas du SMTP (ce port ne parle peut-être pas SMTP)".into());
+                return Err(tr("réponse qui n'est pas du SMTP (ce port ne parle peut-être pas SMTP)", "reply that is not SMTP (this port may not speak SMTP)").into());
             }
             let this: u16 = line[..3].parse().unwrap_or(0);
             if !lines.is_empty() && this != code {
-                return Err("réponse SMTP incohérente (codes différents sur une même réponse)".into());
+                return Err(tr("réponse SMTP incohérente (codes différents sur une même réponse)", "inconsistent SMTP reply (different codes within a single reply)").into());
             }
             code = this;
             lines.push(line.get(4..).unwrap_or("").trim().to_string());
@@ -158,7 +160,7 @@ impl Dialog {
                 return Ok(Reply { code, lines });
             }
             if lines.len() >= MAX_REPLY_LINES {
-                return Err("réponse SMTP interminable".into());
+                return Err(tr("réponse SMTP interminable", "endless SMTP reply").into());
             }
         }
     }
@@ -170,11 +172,11 @@ impl Dialog {
                 return Ok(String::from_utf8_lossy(&raw).trim_end_matches(['\r', '\n']).to_string());
             }
             if self.pending.len() > MAX_REPLY_BYTES {
-                return Err("ligne de réponse trop longue".into());
+                return Err(tr("ligne de réponse trop longue", "reply line too long").into());
             }
             let mut chunk = [0u8; 2048];
             match self.link.read(&mut chunk) {
-                Ok(0) => return Err("connexion fermée par le serveur".into()),
+                Ok(0) => return Err(tr("connexion fermée par le serveur", "connection closed by the server").into()),
                 Ok(n) => self.pending.extend_from_slice(&chunk[..n]),
                 Err(e) => return Err(describe_io(e)),
             }
@@ -184,8 +186,8 @@ impl Dialog {
 
 fn describe_io(error: io::Error) -> String {
     match error.kind() {
-        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => "pas de réponse (délai dépassé)".into(),
-        io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted | io::ErrorKind::BrokenPipe | io::ErrorKind::UnexpectedEof => "connexion coupée par le serveur".into(),
+        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => tr("pas de réponse (délai dépassé)", "no reply (timed out)").into(),
+        io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted | io::ErrorKind::BrokenPipe | io::ErrorKind::UnexpectedEof => tr("connexion coupée par le serveur", "connection cut by the server").into(),
         _ => error.to_string(),
     }
 }
@@ -205,11 +207,11 @@ fn connect(addrs: &[SocketAddr], timeout: Duration) -> Result<(TcpStream, Socket
         }
     }
     Err(match last {
-        None => "aucune adresse à contacter".to_string(),
+        None => tr("aucune adresse à contacter", "no address to contact").to_string(),
         Some(e) => match e.kind() {
-            io::ErrorKind::TimedOut => "le serveur ne répond pas (délai dépassé) : le port est peut-être filtré, ou bloqué par votre fournisseur d'accès (le port 25 l'est très souvent)".into(),
-            io::ErrorKind::ConnectionRefused => "connexion refusée : aucun service n'écoute sur ce port".into(),
-            _ => format!("connexion impossible : {e}"),
+            io::ErrorKind::TimedOut => tr("le serveur ne répond pas (délai dépassé) : le port est peut-être filtré, ou bloqué par votre fournisseur d'accès (le port 25 l'est très souvent)", "the server is not responding (timed out): the port may be filtered, or blocked by your internet provider (port 25 very often is)").into(),
+            io::ErrorKind::ConnectionRefused => tr("connexion refusée : aucun service n'écoute sur ce port", "connection refused: no service is listening on this port").into(),
+            _ => tf!("connexion impossible : {e}", "connection impossible: {e}"),
         },
     })
 }
@@ -217,10 +219,10 @@ fn connect(addrs: &[SocketAddr], timeout: Duration) -> Result<(TcpStream, Socket
 /// Poignée de main TLS sur une connexion TCP déjà ouverte.
 fn start_tls(mut tcp: TcpStream, host: &str, roots: RootCertStore) -> Result<(Link, Found), String> {
     let (config, verdict) = tls_cert::recording_config(roots)?;
-    let name = ServerName::try_from(host.to_string()).map_err(|_| "nom de serveur invalide pour TLS".to_string())?;
+    let name = ServerName::try_from(host.to_string()).map_err(|_| tr("nom de serveur invalide pour TLS", "invalid server name for TLS").to_string())?;
     let mut conn = ClientConnection::new(config, name).map_err(|e| e.to_string())?;
     while conn.is_handshaking() {
-        conn.complete_io(&mut tcp).map_err(|e| format!("échange TLS impossible : {}", describe_io(e)))?;
+        conn.complete_io(&mut tcp).map_err(|e| tf!("échange TLS impossible : {}", "TLS exchange impossible: {}", describe_io(e)))?;
     }
     let found = tls_cert::found_after_handshake(&conn, &verdict)?;
     Ok((Link::Tls(Box::new(StreamOwned::new(conn, tcp))), found))
@@ -230,7 +232,7 @@ fn greet(dialog: &mut Dialog) -> Result<Ehlo, String> {
     dialog.send(&format!("EHLO {HELO_NAME}"))?;
     let reply = dialog.reply()?;
     if reply.code != 250 {
-        return Err(format!("EHLO refusé : {} {}", reply.code, reply.text()));
+        return Err(tf!("EHLO refusé : {} {}", "EHLO refused: {} {}", reply.code, reply.text()));
     }
     Ok(Ehlo::from_reply(&reply))
 }
@@ -263,12 +265,12 @@ pub fn probe(addrs: &[SocketAddr], host: &str, mode: Mode, roots: RootCertStore,
             let text = format!("{} {}", banner.code, banner.text());
             probe.banner = Some(banner);
             if !ready {
-                probe.stopped = Some(format!("le serveur refuse la session : {text}"));
+                probe.stopped = Some(tf!("le serveur refuse la session : {text}", "the server refuses the session: {text}"));
                 return Ok(probe);
             }
         }
         Err(e) => {
-            probe.stopped = Some(format!("pas de bannière : {e}"));
+            probe.stopped = Some(tf!("pas de bannière : {e}", "no banner: {e}"));
             return Ok(probe);
         }
     }
@@ -314,7 +316,7 @@ pub fn probe(addrs: &[SocketAddr], host: &str, mode: Mode, roots: RootCertStore,
             let mut secure = Dialog::new(link);
             match greet(&mut secure) {
                 Ok(ehlo) => probe.ehlo_tls = Some(ehlo),
-                Err(e) => probe.stopped = Some(format!("après STARTTLS : {e}")),
+                Err(e) => probe.stopped = Some(tf!("après STARTTLS : {e}", "after STARTTLS: {e}")),
             }
             let _ = secure.send("QUIT");
         }

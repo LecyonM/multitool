@@ -5,6 +5,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -25,21 +27,21 @@ impl Utility for DnsTest {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "dns_test",
-            "Test DNS",
-            "Compare la réponse, la vitesse et la fiabilité de plusieurs serveurs DNS (noms inexistants détournés, DNSSEC, DNS chiffré) : utile pour vérifier un Pi-hole ou une box.",
+            tr("Test DNS", "DNS test"),
+            tr("Compare la réponse, la vitesse et la fiabilité de plusieurs serveurs DNS (noms inexistants détournés, DNSSEC, DNS chiffré) : utile pour vérifier un Pi-hole ou une box.", "Compares the response, speed and reliability of several DNS servers (hijacked non-existent names, DNSSEC, encrypted DNS): useful to check a Pi-hole or a router."),
             "Réseau",
         ).watchable().order(20)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("name", "Nom de site à résoudre")
+            Field::text("name", tr("Nom de site à résoudre", "Site name to resolve"))
                 .default_value(json!("wikipedia.org"))
                 .placeholder("exemple.com"),
-            Field::text("custom", "Autre serveur DNS")
-                .placeholder("Adresse de votre Pi-hole, ex. 192.168.1.20")
+            Field::text("custom", tr("Autre serveur DNS", "Another DNS server"))
+                .placeholder(tr("Adresse de votre Pi-hole, ex. 192.168.1.20", "Address of your Pi-hole, e.g. 192.168.1.20"))
                 .optional(),
-            Field::checkbox("system", "Inclure les serveurs DNS de cette machine")
+            Field::checkbox("system", tr("Inclure les serveurs DNS de cette machine", "Include this machine's DNS servers"))
                 .default_value(json!(true)),
         ]
     }
@@ -51,14 +53,14 @@ impl Utility for DnsTest {
         if !custom.trim().is_empty() {
             let address = parse_server(custom.trim()).ok_or_else(|| {
                 UtilityError::InvalidInput(
-                    "Le serveur DNS doit être une adresse IPv4, par exemple 192.168.1.20.".into(),
+                    tr("Le serveur DNS doit être une adresse IPv4, par exemple 192.168.1.20.", "The DNS server must be an IPv4 address, for example 192.168.1.20.").into(),
                 )
             })?;
-            servers.push(("Votre serveur".into(), address));
+            servers.push((tr("Votre serveur", "Your server").into(), address));
         }
         if input.bool("system") {
             for ip in dns_servers() {
-                servers.push(("Cette machine".into(), SocketAddr::new(IpAddr::V4(ip), 53)));
+                servers.push((tr("Cette machine", "This machine").into(), SocketAddr::new(IpAddr::V4(ip), 53)));
             }
         }
         for (label, ip) in PUBLIC_SERVERS {
@@ -83,21 +85,21 @@ impl Utility for DnsTest {
                 .collect();
             handles
                 .into_iter()
-                .map(|h| h.join().unwrap_or((Reply::Failed("erreur interne".into()), Extras::default())))
+                .map(|h| h.join().unwrap_or((Reply::Failed(tr("erreur interne", "internal error").into()), Extras::default())))
                 .collect()
         });
 
         let mut grid = Grid::new(&[
-            "Serveur",
-            "Adresse",
-            "État",
-            "Temps",
-            "Réponse",
-            "Noms inexistants",
+            tr("Serveur", "Server"),
+            tr("Adresse", "Address"),
+            tr("État", "State"),
+            tr("Temps", "Time"),
+            tr("Réponse", "Reply"),
+            tr("Noms inexistants", "Non-existent names"),
             "DNSSEC",
-            "DNSSEC (signature invalide)",
-            "DNS chiffré (DoT)",
-            "DNS sur HTTPS (DoH)",
+            tr("DNSSEC (signature invalide)", "DNSSEC (invalid signature)"),
+            tr("DNS chiffré (DoT)", "Encrypted DNS (DoT)"),
+            tr("DNS sur HTTPS (DoH)", "DNS over HTTPS (DoH)"),
         ]);
         let (mut answering, mut blocked, mut hijacking) = (0, 0, 0);
         for ((label, address), (reply, extras)) in servers.iter().zip(&results) {
@@ -126,17 +128,17 @@ impl Utility for DnsTest {
         }
         let mut text = String::new();
         if blocked > 0 {
-            text.push_str("« Bloqué » : le serveur répond 0.0.0.0 ou « introuvable » alors que d'autres trouvent le site, ce qui est typique d'un Pi-hole ou d'un contrôle parental.\n");
+            text.push_str(tr("« Bloqué » : le serveur répond 0.0.0.0 ou « introuvable » alors que d'autres trouvent le site, ce qui est typique d'un Pi-hole ou d'un contrôle parental.\n", "“Blocked”: the server answers 0.0.0.0 or “not found” while others find the site, which is typical of a Pi-hole or parental controls.\n"));
         }
         if hijacking > 0 {
-            text.push_str("« Détourné » : ce serveur renvoie une adresse pour un nom qui n'existe pas (souvent une page de publicité ou de recherche de votre fournisseur). Un DNS public fiable répond « introuvable ».\n");
+            text.push_str(tr("« Détourné » : ce serveur renvoie une adresse pour un nom qui n'existe pas (souvent une page de publicité ou de recherche de votre fournisseur). Un DNS public fiable répond « introuvable ».\n", "“Hijacked”: this server returns an address for a name that does not exist (often an advertising or search page from your provider). A reliable public DNS answers “not found”.\n"));
         }
-        text.push_str("DNSSEC « vérifié » : le serveur contrôle les signatures des noms de domaine (protection contre les fausses réponses). « Signature invalide » : on demande un domaine dont la signature est volontairement fausse (dnssec-failed.org) ; un serveur qui protège refuse de répondre (« Protège »), un serveur qui répond ne vérifie rien. DoT et DoH : le serveur accepte aussi les requêtes chiffrées (port 853, ou HTTPS pour les grands DNS publics).\n");
-        text.push_str("Les temps comprennent un aller-retour réseau : comparez-les entre eux plutôt qu'à une valeur absolue.");
+        text.push_str(tr("DNSSEC « vérifié » : le serveur contrôle les signatures des noms de domaine (protection contre les fausses réponses). « Signature invalide » : on demande un domaine dont la signature est volontairement fausse (dnssec-failed.org) ; un serveur qui protège refuse de répondre (« Protège »), un serveur qui répond ne vérifie rien. DoT et DoH : le serveur accepte aussi les requêtes chiffrées (port 853, ou HTTPS pour les grands DNS publics).\n", "DNSSEC “verified”: the server checks the signatures of domain names (protection against forged answers). “Invalid signature”: a domain whose signature is deliberately wrong is requested (dnssec-failed.org); a server that protects refuses to answer (“Protects”), a server that answers checks nothing. DoT and DoH: the server also accepts encrypted requests (port 853, or HTTPS for the big public DNS services).\n"));
+        text.push_str(tr("Les temps comprennent un aller-retour réseau : comparez-les entre eux plutôt qu'à une valeur absolue.", "Times include a network round trip: compare them with each other rather than with an absolute value."));
         Ok(Output::table(vec![
-            ("Nom testé", name),
-            ("Serveurs interrogés", servers.len().to_string()),
-            ("Ont répondu", answering.to_string()),
+            (tr("Nom testé", "Name tested"), name),
+            (tr("Serveurs interrogés", "Servers queried"), servers.len().to_string()),
+            (tr("Ont répondu", "Answered"), answering.to_string()),
         ])
         .with_grid(grid)
         .with_text(text))
@@ -157,31 +159,31 @@ struct Extras {
 fn extras_for(server: SocketAddr) -> Extras {
     let random = format!("mt-{:x}-introuvable.com", rand_seed());
     let hijack = match query(server, &random, TIMEOUT) {
-        Reply::NotFound { .. } => "Correct (introuvable)".to_string(),
+        Reply::NotFound { .. } => tr("Correct (introuvable)", "Correct (not found)").to_string(),
         Reply::Answer { ips, .. } if ips.is_empty() || ips.iter().all(Ipv4Addr::is_unspecified) => {
-            "Correct (aucune adresse)".to_string()
+            tr("Correct (aucune adresse)", "Correct (no address)").to_string()
         }
-        Reply::Answer { ips, .. } => format!("Détourné vers {}", ips[0]),
+        Reply::Answer { ips, .. } => tf!("Détourné vers {}", "Hijacked to {}", ips[0]),
         _ => "—".to_string(),
     };
     let dnssec = match probe_dnssec(server, "cloudflare.com", TIMEOUT) {
-        Some(true) => "Vérifié",
-        Some(false) => "Non vérifié",
+        Some(true) => tr("Vérifié", "Verified"),
+        Some(false) => tr("Non vérifié", "Not verified"),
         None => "—",
     }
     .to_string();
     let dnssec_enforced = match probe_dnssec_enforcement(server, "dnssec-failed.org", TIMEOUT) {
-        Some(true) => "Protège (refuse les signatures fausses)",
-        Some(false) => "Ne protège pas (répond malgré une signature fausse)",
+        Some(true) => tr("Protège (refuse les signatures fausses)", "Protects (refuses forged signatures)"),
+        Some(false) => tr("Ne protège pas (répond malgré une signature fausse)", "Does not protect (answers despite a forged signature)"),
         None => "—",
     }
     .to_string();
     let doh = match doh_endpoint(server.ip()) {
         Some(url) => {
             if doh_probe(url, "wikipedia.org") {
-                "Disponible"
+                tr("Disponible", "Available")
             } else {
-                "Injoignable"
+                tr("Injoignable", "Unreachable")
             }
         }
         None => "—",
@@ -190,9 +192,9 @@ fn extras_for(server: SocketAddr) -> Extras {
     let mut dot_addr = server;
     dot_addr.set_port(853);
     let dot = if TcpStream::connect_timeout(&dot_addr, Duration::from_millis(1200)).is_ok() {
-        "Disponible"
+        tr("Disponible", "Available")
     } else {
-        "Non"
+        tr("Non", "No")
     }
     .to_string();
     Extras { hijack, dnssec, dnssec_enforced, dot, doh }
@@ -298,21 +300,21 @@ fn describe(reply: &Reply) -> (String, String, String) {
         Reply::Answer { ips, elapsed } => {
             let time = format!("{} ms", elapsed.as_millis().max(1));
             if ips.is_empty() {
-                ("Répond sans adresse".into(), time, "—".into())
+                (tr("Répond sans adresse", "Answers without an address").into(), time, "—".into())
             } else if ips.iter().all(Ipv4Addr::is_unspecified) {
-                ("Bloqué (0.0.0.0)".into(), time, "0.0.0.0".into())
+                (tr("Bloqué (0.0.0.0)", "Blocked (0.0.0.0)").into(), time, "0.0.0.0".into())
             } else {
                 let list = ips.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
-                ("Répond".into(), time, list)
+                (tr("Répond", "Responds").into(), time, list)
             }
         }
         Reply::NotFound { elapsed } => (
-            "Bloqué ou introuvable".into(),
+            tr("Bloqué ou introuvable", "Blocked or not found").into(),
             format!("{} ms", elapsed.as_millis().max(1)),
-            "nom inconnu (NXDOMAIN)".into(),
+            tr("nom inconnu (NXDOMAIN)", "unknown name (NXDOMAIN)").into(),
         ),
-        Reply::Timeout => ("Pas de réponse".into(), "—".into(), "délai dépassé".into()),
-        Reply::Failed(reason) => ("Erreur".into(), "—".into(), reason.clone()),
+        Reply::Timeout => (tr("Pas de réponse", "No reply").into(), "—".into(), tr("délai dépassé", "timed out").into()),
+        Reply::Failed(reason) => (tr("Erreur", "Error").into(), "—".into(), reason.clone()),
     }
 }
 
@@ -351,7 +353,7 @@ fn clean_name(text: &str) -> Result<String, UtilityError> {
         Ok(name)
     } else {
         Err(UtilityError::InvalidInput(
-            "Saisissez un nom de site valide, par exemple wikipedia.org (lettres, chiffres, tirets et points).".into(),
+            tr("Saisissez un nom de site valide, par exemple wikipedia.org (lettres, chiffres, tirets et points).", "Enter a valid site name, for example wikipedia.org (letters, digits, hyphens and dots).").into(),
         ))
     }
 }
@@ -388,7 +390,7 @@ pub fn query(server: SocketAddr, name: &str, timeout: Duration) -> Reply {
                 return match parse_response(&buffer[..length], id) {
                     Ok((0, ips)) => Reply::Answer { ips, elapsed },
                     Ok((3, _)) => Reply::NotFound { elapsed },
-                    Ok((code, _)) => Reply::Failed(format!("le serveur refuse la requête (code {code})")),
+                    Ok((code, _)) => Reply::Failed(tf!("le serveur refuse la requête (code {code})", "the server refuses the request (code {code})")),
                     Err(()) => continue, // paquet étranger : on attend la vraie réponse
                 };
             }

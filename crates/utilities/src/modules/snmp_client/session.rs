@@ -7,6 +7,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::ber::{Kind, Message, Oid, Pdu, Value};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Version {
     V1,
@@ -36,13 +39,13 @@ pub enum Failure {
 impl Failure {
     pub fn explain(&self) -> String {
         match self {
-            Failure::NoAnswer => "aucune réponse : vérifiez l'adresse, que SNMP est activé sur l'équipement, que le port UDP 161 n'est pas filtré, la version (v1 ou v2c) et la communauté (un agent ne répond pas quand elle est fausse)".into(),
+            Failure::NoAnswer => tr("aucune réponse : vérifiez l'adresse, que SNMP est activé sur l'équipement, que le port UDP 161 n'est pas filtré, la version (v1 ou v2c) et la communauté (un agent ne répond pas quand elle est fausse)", "no reply: check the address, that SNMP is enabled on the device, that UDP port 161 is not filtered, the version (v1 or v2c) and the community (an agent does not answer when it is wrong)").into(),
             Failure::Refused { status, .. } => match status {
-                1 => "réponse trop grande pour l'agent (tooBig)".into(),
-                2 => "cet objet n'existe pas sur l'équipement (noSuchName)".into(),
-                5 => "erreur interne de l'agent (genErr)".into(),
-                6 | 16 => "accès refusé : cette communauté n'a pas le droit de lire cet objet".into(),
-                other => format!("l'agent signale l'erreur SNMP {other}"),
+                1 => tr("réponse trop grande pour l'agent (tooBig)", "reply too large for the agent (tooBig)").into(),
+                2 => tr("cet objet n'existe pas sur l'équipement (noSuchName)", "this object does not exist on the device (noSuchName)").into(),
+                5 => tr("erreur interne de l'agent (genErr)", "internal agent error (genErr)").into(),
+                6 | 16 => tr("accès refusé : cette communauté n'a pas le droit de lire cet objet", "access denied: this community is not allowed to read this object").into(),
+                other => tf!("l'agent signale l'erreur SNMP {other}", "the agent reports SNMP error {other}"),
             },
             Failure::Other(text) => text.clone(),
         }
@@ -53,8 +56,8 @@ fn io_failure(error: &std::io::Error) -> Failure {
     match error.kind() {
         // Le message ICMP « port injoignable » remonte en « connexion refusée » sous Linux et macOS, en « connexion
         // réinitialisée » (WSAECONNRESET, 10054) sous Windows.
-        ErrorKind::ConnectionRefused | ErrorKind::ConnectionReset => Failure::Other("l'équipement a répondu « port injoignable » : rien n'écoute en SNMP (UDP) sur ce port".into()),
-        _ => Failure::Other(format!("erreur réseau : {error}")),
+        ErrorKind::ConnectionRefused | ErrorKind::ConnectionReset => Failure::Other(tr("l'équipement a répondu « port injoignable » : rien n'écoute en SNMP (UDP) sur ce port", "the device answered “port unreachable”: nothing is listening for SNMP (UDP) on this port").into()),
+        _ => Failure::Other(tf!("erreur réseau : {error}", "network error: {error}")),
     }
 }
 
@@ -82,8 +85,8 @@ const BULK: i64 = 20;
 impl Client {
     pub fn connect(peer: SocketAddr, version: Version, community: &str, timeout: Duration, retries: u32) -> Result<Client, String> {
         let bind = if peer.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
-        let socket = UdpSocket::bind(bind).map_err(|e| format!("impossible d'ouvrir un port UDP : {e}"))?;
-        socket.connect(peer).map_err(|e| format!("adresse injoignable : {e}"))?;
+        let socket = UdpSocket::bind(bind).map_err(|e| tf!("impossible d'ouvrir un port UDP : {e}", "cannot open a UDP port: {e}"))?;
+        socket.connect(peer).map_err(|e| tf!("adresse injoignable : {e}", "address unreachable: {e}"))?;
         // Identifiants de départ différents d'une exécution à l'autre : une réponse tardive d'un essai précédent est ignorée.
         let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |d| (d.subsec_nanos() & 0x3fff_ffff) as i32);
         Ok(Client { socket, version, community: community.as_bytes().to_vec(), timeout, retries, next_id: seed.max(1) })

@@ -6,6 +6,9 @@ use std::net::IpAddr;
 use super::smtp::{Ehlo, Mode, Probe, Tls};
 use crate::modules::tls_cert;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
     Good,
@@ -18,10 +21,10 @@ pub enum Verdict {
 impl Verdict {
     pub fn label(self) -> &'static str {
         match self {
-            Verdict::Good => "Bon",
-            Verdict::Improve => "À améliorer",
-            Verdict::Problem => "Problème",
-            Verdict::Info => "Info",
+            Verdict::Good => tr("Bon", "Good"),
+            Verdict::Improve => tr("À améliorer", "To improve"),
+            Verdict::Problem => tr("Problème", "Problem"),
+            Verdict::Info => tr("Info", "Info"),
         }
     }
 
@@ -88,7 +91,7 @@ fn shorten(text: &str, max: usize) -> String {
 /// Taille en octets annoncée par `SIZE` : « 35 Mo », « 512 Ko », ou « sans limite » pour 0.
 fn size_text(bytes: u64) -> String {
     match bytes {
-        0 => "sans limite annoncée".to_string(),
+        0 => tr("sans limite annoncée", "no announced limit").to_string(),
         b if b >= 1024 * 1024 => format!("{} Mo", b / (1024 * 1024)),
         b => format!("{} Ko", (b / 1024).max(1)),
     }
@@ -109,9 +112,9 @@ pub fn judge_server(probe: &Probe, mode: Mode, port: u16, now: i64) -> Vec<Check
     let mut out = Vec::new();
     let ms = probe.connect.as_millis();
     out.push(Check::new(
-        "Connexion",
+        tr("Connexion", "Connection"),
         if ms < 1500 { Verdict::Good } else { Verdict::Improve },
-        format!("{} répond en {ms} ms{}", probe.address, if ms < 1500 { "" } else { " : c'est lent" }),
+        tf!("{} répond en {ms} ms{}", "{} answers in {ms} ms{}", probe.address, if ms < 1500 { "" } else { tr(" : c'est lent", ": that is slow") }),
     ));
 
     match &probe.banner {
@@ -119,39 +122,39 @@ pub fn judge_server(probe: &Probe, mode: Mode, port: u16, now: i64) -> Vec<Check
             let text = banner.text();
             let leak = leaks_version(&text);
             out.push(Check::new(
-                "Bannière d'accueil",
+                tr("Bannière d'accueil", "Greeting banner"),
                 if leak { Verdict::Improve } else { Verdict::Good },
-                format!("« {} »{}", shorten(&text, 90), if leak { " : elle annonce le logiciel et sa version, ce qui aide ceux qui cherchent une faille connue ; mieux vaut la raccourcir" } else { "" }),
+                format!("« {} »{}", shorten(&text, 90), if leak { tr(" : elle annonce le logiciel et sa version, ce qui aide ceux qui cherchent une faille connue ; mieux vaut la raccourcir", ": it announces the software and its version, which helps those looking for a known flaw; better to shorten it") } else { "" }),
             ));
         }
-        Some(banner) => out.push(Check::new("Bannière d'accueil", Verdict::Problem, format!("le serveur répond {} {} au lieu de 220", banner.code, shorten(&banner.text(), 90)))),
+        Some(banner) => out.push(Check::new(tr("Bannière d'accueil", "Greeting banner"), Verdict::Problem, tf!("le serveur répond {} {} au lieu de 220", "the server answers {} {} instead of 220", banner.code, shorten(&banner.text(), 90)))),
         None => {}
     }
     if let Some(why) = &probe.stopped {
-        out.push(Check::new("Dialogue SMTP", Verdict::Problem, format!("interrompu : {why}")));
+        out.push(Check::new(tr("Dialogue SMTP", "SMTP dialogue"), Verdict::Problem, tf!("interrompu : {why}", "interrupted: {why}")));
     }
 
     match (&probe.tls, mode) {
         (Some(Tls::Done(found)), _) => {
             out.push(Check::new(
-                "Chiffrement",
+                tr("Chiffrement", "Encryption"),
                 Verdict::Good,
-                if mode == Mode::Implicit { "TLS dès la connexion : tout le dialogue est chiffré".to_string() } else { "STARTTLS proposé et négocié : le courrier est chiffré en transit".to_string() },
+                if mode == Mode::Implicit { tr("TLS dès la connexion : tout le dialogue est chiffré", "TLS from the start of the connection: the whole dialogue is encrypted").to_string() } else { tr("STARTTLS proposé et négocié : le courrier est chiffré en transit", "STARTTLS offered and negotiated: mail is encrypted in transit").to_string() },
             ));
             let (verdict, note) = match found.version.as_str() {
-                "TLS 1.3" => (Verdict::Good, "version actuelle"),
-                "TLS 1.2" => (Verdict::Good, "acceptable ; TLS 1.3 est plus récent"),
-                _ => (Verdict::Improve, "version ancienne"),
+                "TLS 1.3" => (Verdict::Good, tr("version actuelle", "current version")),
+                "TLS 1.2" => (Verdict::Good, tr("acceptable ; TLS 1.3 est plus récent", "acceptable; TLS 1.3 is more recent")),
+                _ => (Verdict::Improve, tr("version ancienne", "old version")),
             };
-            out.push(Check::new("Version de TLS", verdict, format!("{} ({note}), suite {}", found.version, found.cipher)));
+            out.push(Check::new(tr("Version de TLS", "TLS version"), verdict, tf!("{} ({note}), suite {}", "{} ({note}), cipher suite {}", found.version, found.cipher)));
             out.extend(certificate_checks(found, port, now));
         }
-        (Some(Tls::Refused(why)), _) => out.push(Check::new("Chiffrement", Verdict::Problem, format!("STARTTLS est annoncé mais refusé : {why}. Le courrier passe en clair."))),
-        (Some(Tls::Failed(why)), _) => out.push(Check::new("Chiffrement", Verdict::Problem, format!("la négociation TLS échoue : {why}"))),
+        (Some(Tls::Refused(why)), _) => out.push(Check::new(tr("Chiffrement", "Encryption"), Verdict::Problem, tf!("STARTTLS est annoncé mais refusé : {why}. Le courrier passe en clair.", "STARTTLS is announced but refused: {why}. Mail goes through in clear text."))),
+        (Some(Tls::Failed(why)), _) => out.push(Check::new(tr("Chiffrement", "Encryption"), Verdict::Problem, tf!("la négociation TLS échoue : {why}", "the TLS negotiation fails: {why}"))),
         (None, Mode::Starttls) if probe.ehlo.is_some() => out.push(Check::new(
-            "Chiffrement",
+            tr("Chiffrement", "Encryption"),
             Verdict::Problem,
-            "STARTTLS n'est pas proposé : le courrier (et, sur un port d'envoi, les mots de passe) passe en clair avec ce serveur",
+            tr("STARTTLS n'est pas proposé : le courrier (et, sur un port d'envoi, les mots de passe) passe en clair avec ce serveur", "STARTTLS is not offered: mail (and, on a submission port, passwords) goes through in clear text with this server"),
         )),
         (None, _) => {}
     }
@@ -166,23 +169,23 @@ fn certificate_checks(found: &tls_cert::Found, port: u16, now: i64) -> Vec<Check
     let Some(der) = found.chain.first() else { return Vec::new() };
     let info = match tls_cert::parse_cert(der) {
         Ok(info) => info,
-        Err(e) => return vec![Check::new("Certificat", Verdict::Improve, format!("illisible : {e}"))],
+        Err(e) => return vec![Check::new(tr("Certificat", "Certificate"), Verdict::Improve, tf!("illisible : {e}", "unreadable: {e}"))],
     };
     let shown: Vec<&str> = info.names.iter().take(4).map(String::as_str).collect();
     let names = if shown.is_empty() { info.subject.clone() } else { shown.join(", ") };
     let mut out = Vec::new();
     match &found.trust_error {
-        None => out.push(Check::new("Certificat", Verdict::Good, format!("de confiance, pour {names} (émis par {})", info.issuer))),
+        None => out.push(Check::new(tr("Certificat", "Certificate"), Verdict::Good, tf!("de confiance, pour {names} (émis par {})", "trusted, for {names} (issued by {})", info.issuer))),
         Some(error) => {
             let why = tls_cert::explain_trust(error);
             if port == 25 {
                 out.push(Check::new(
-                    "Certificat",
+                    tr("Certificat", "Certificate"),
                     Verdict::Improve,
-                    format!("{why} Pour {names}. Entre serveurs, le port 25 tolère souvent un certificat non vérifié, mais ceux qui appliquent MTA-STS ou DANE refuseront de livrer."),
+                    tf!("{why} Pour {names}. Entre serveurs, le port 25 tolère souvent un certificat non vérifié, mais ceux qui appliquent MTA-STS ou DANE refuseront de livrer.", "{why} For {names}. Between servers, port 25 often tolerates an unverified certificate, but those that enforce MTA-STS or DANE will refuse to deliver."),
                 ));
             } else {
-                out.push(Check::new("Certificat", Verdict::Problem, format!("{why} Pour {names}. Les logiciels de messagerie des utilisateurs signaleront une erreur ou refuseront de se connecter.")));
+                out.push(Check::new(tr("Certificat", "Certificate"), Verdict::Problem, tf!("{why} Pour {names}. Les logiciels de messagerie des utilisateurs signaleront une erreur ou refuseront de se connecter.", "{why} For {names}. Users' mail clients will report an error or refuse to connect.")));
             }
         }
     }
@@ -192,7 +195,7 @@ fn certificate_checks(found: &tls_cert::Found, port: u16, now: i64) -> Vec<Check
         d if d <= 30 => Verdict::Improve,
         _ => Verdict::Good,
     };
-    out.push(Check::new("Échéance du certificat", verdict, format!("{} (au {})", tls_cert::expiry_text(days), tls_cert::date(info.not_after))));
+    out.push(Check::new(tr("Échéance du certificat", "Certificate expiry"), verdict, tf!("{} (au {})", "{} (on {})", tls_cert::expiry_text(days), tls_cert::date(info.not_after))));
     out
 }
 
@@ -204,14 +207,14 @@ fn auth_check(probe: &Probe, mode: Mode, port: u16) -> Option<Check> {
     let clear_text = |list: &str| list.split(", ").any(|m| matches!(m, "PLAIN" | "LOGIN"));
     match (mode, before, after) {
         (Mode::Starttls, Some(list), _) if clear_text(&list) => Some(Check::new(
-            "Authentification (AUTH)",
+            tr("Authentification (AUTH)", "Authentication (AUTH)"),
             Verdict::Improve,
-            format!("proposée avant le chiffrement ({list}) : un logiciel qui n'exige pas STARTTLS enverrait son mot de passe en clair. Ne l'annoncer qu'après STARTTLS."),
+            tf!("proposée avant le chiffrement ({list}) : un logiciel qui n'exige pas STARTTLS enverrait son mot de passe en clair. Ne l'annoncer qu'après STARTTLS.", "offered before encryption ({list}): software that does not require STARTTLS would send its password in clear text. Only announce it after STARTTLS."),
         )),
-        (Mode::Starttls, Some(list), _) => Some(Check::new("Authentification (AUTH)", Verdict::Info, format!("proposée avant le chiffrement ({list}), mais sans mot de passe en clair"))),
-        (_, None, Some(list)) => Some(Check::new("Authentification (AUTH)", Verdict::Good, format!("proposée seulement dans la connexion chiffrée ({list})"))),
+        (Mode::Starttls, Some(list), _) => Some(Check::new(tr("Authentification (AUTH)", "Authentication (AUTH)"), Verdict::Info, tf!("proposée avant le chiffrement ({list}), mais sans mot de passe en clair", "offered before encryption ({list}), but without clear-text passwords"))),
+        (_, None, Some(list)) => Some(Check::new(tr("Authentification (AUTH)", "Authentication (AUTH)"), Verdict::Good, tf!("proposée seulement dans la connexion chiffrée ({list})", "offered only inside the encrypted connection ({list})"))),
         (_, None, None) if port == 25 => None,
-        (_, None, None) => Some(Check::new("Authentification (AUTH)", Verdict::Info, "aucune authentification annoncée : ce serveur ne sert pas à envoyer le courrier de vos utilisateurs")),
+        (_, None, None) => Some(Check::new(tr("Authentification (AUTH)", "Authentication (AUTH)"), Verdict::Info, tr("aucune authentification annoncée : ce serveur ne sert pas à envoyer le courrier de vos utilisateurs", "no authentication announced: this server is not used to send your users' mail"))),
         (Mode::Implicit, Some(_), _) => None,
     }
 }
@@ -221,7 +224,7 @@ fn capability_checks(ehlo: Option<&Ehlo>) -> Vec<Check> {
     let Some(ehlo) = ehlo else { return Vec::new() };
     let mut out = Vec::new();
     if let Some(size) = ehlo.extension("SIZE").and_then(|p| p.first().and_then(|n| n.parse::<u64>().ok())) {
-        out.push(Check::new("Taille maximale d'un message", Verdict::Info, size_text(size)));
+        out.push(Check::new(tr("Taille maximale d'un message", "Maximum message size"), Verdict::Info, size_text(size)));
     }
     let others: Vec<String> = ehlo
         .extensions
@@ -231,7 +234,7 @@ fn capability_checks(ehlo: Option<&Ehlo>) -> Vec<Check> {
         .map(str::to_string)
         .collect();
     if !others.is_empty() {
-        out.push(Check::new("Extensions annoncées", Verdict::Info, others.join(", ")));
+        out.push(Check::new(tr("Extensions annoncées", "Announced extensions"), Verdict::Info, others.join(", ")));
     }
     out
 }
@@ -244,12 +247,12 @@ pub fn judge_reverse(ip: IpAddr, names: &[String], confirmed: bool) -> Check {
         IpAddr::V6(v6) => v6.is_loopback() || (v6.segments()[0] & 0xfe00) == 0xfc00,
     };
     if local {
-        return Check::new("DNS inverse (PTR)", Verdict::Info, format!("{ip} est une adresse locale : non testé"));
+        return Check::new(tr("DNS inverse (PTR)", "Reverse DNS (PTR)"), Verdict::Info, tf!("{ip} est une adresse locale : non testé", "{ip} is a local address: not tested"));
     }
     match (names.first(), confirmed) {
-        (None, _) => Check::new("DNS inverse (PTR)", Verdict::Problem, format!("aucun nom pour {ip} : de nombreux serveurs refusent le courrier venant d'une adresse sans DNS inverse")),
-        (Some(name), true) => Check::new("DNS inverse (PTR)", Verdict::Good, format!("{ip} se nomme {name}, et ce nom redonne bien la même adresse")),
-        (Some(name), false) => Check::new("DNS inverse (PTR)", Verdict::Improve, format!("{ip} se nomme {name}, mais ce nom ne redonne pas la même adresse : le contrôle aller-retour échoue")),
+        (None, _) => Check::new(tr("DNS inverse (PTR)", "Reverse DNS (PTR)"), Verdict::Problem, tf!("aucun nom pour {ip} : de nombreux serveurs refusent le courrier venant d'une adresse sans DNS inverse", "no name for {ip}: many servers refuse mail coming from an address without reverse DNS")),
+        (Some(name), true) => Check::new(tr("DNS inverse (PTR)", "Reverse DNS (PTR)"), Verdict::Good, tf!("{ip} se nomme {name}, et ce nom redonne bien la même adresse", "{ip} is named {name}, and that name does resolve back to the same address")),
+        (Some(name), false) => Check::new(tr("DNS inverse (PTR)", "Reverse DNS (PTR)"), Verdict::Improve, tf!("{ip} se nomme {name}, mais ce nom ne redonne pas la même adresse : le contrôle aller-retour échoue", "{ip} is named {name}, but that name does not resolve back to the same address: the round-trip check fails")),
     }
 }
 
@@ -276,12 +279,12 @@ pub fn parse_sts_policy(text: &str) -> Result<StsPolicy, String> {
         }
     }
     if version.as_deref() != Some("STSv1") {
-        return Err("la ligne « version: STSv1 » manque".into());
+        return Err(tr("la ligne « version: STSv1 » manque", "the “version: STSv1” line is missing").into());
     }
-    let mode = mode.filter(|m| matches!(m.as_str(), "enforce" | "testing" | "none")).ok_or("le « mode » doit être enforce, testing ou none")?;
-    let max_age = max_age.ok_or("« max_age » manque ou n'est pas un nombre")?;
+    let mode = mode.filter(|m| matches!(m.as_str(), "enforce" | "testing" | "none")).ok_or(tr("le « mode » doit être enforce, testing ou none", "the “mode” must be enforce, testing or none"))?;
+    let max_age = max_age.ok_or(tr("« max_age » manque ou n'est pas un nombre", "“max_age” is missing or is not a number"))?;
     if mx.is_empty() && mode != "none" {
-        return Err("aucune ligne « mx: » : la politique ne désigne aucun serveur".into());
+        return Err(tr("aucune ligne « mx: » : la politique ne désigne aucun serveur", "no “mx:” line: the policy designates no server").into());
     }
     Ok(StsPolicy { mode, mx, max_age })
 }
@@ -298,46 +301,46 @@ pub fn sts_matches(pattern: &str, host: &str) -> bool {
 
 /// Jugement de MTA-STS : enregistrement TXT `_mta-sts` et politique téléchargée (`None` : non cherchée car pas d'enregistrement).
 pub fn judge_mta_sts(txt: &[String], policy: Option<Result<String, String>>, mx_hosts: &[String]) -> Check {
-    const NAME: &str = "MTA-STS (chiffrement exigé)";
+    let name: &str = tr("MTA-STS (chiffrement exigé)", "MTA-STS (encryption required)");
     if !txt.iter().any(|t| t.trim().to_ascii_lowercase().starts_with("v=stsv1")) {
-        return Check::new(NAME, Verdict::Improve, "absent : sans MTA-STS, quelqu'un qui détourne le trafic peut forcer l'envoi en clair vers ce domaine (facultatif, mais recommandé)");
+        return Check::new(name, Verdict::Improve, tr("absent : sans MTA-STS, quelqu'un qui détourne le trafic peut forcer l'envoi en clair vers ce domaine (facultatif, mais recommandé)", "absent: without MTA-STS, someone who hijacks the traffic can force clear-text delivery to this domain (optional, but recommended)"));
     }
     let parsed = match policy {
-        None => return Check::new(NAME, Verdict::Improve, "enregistrement présent, politique non vérifiée"),
-        Some(Err(e)) => return Check::new(NAME, Verdict::Problem, format!("l'enregistrement _mta-sts existe mais la politique est introuvable : {e}")),
+        None => return Check::new(name, Verdict::Improve, tr("enregistrement présent, politique non vérifiée", "record present, policy not checked")),
+        Some(Err(e)) => return Check::new(name, Verdict::Problem, tf!("l'enregistrement _mta-sts existe mais la politique est introuvable : {e}", "the _mta-sts record exists but the policy cannot be found: {e}")),
         Some(Ok(text)) => match parse_sts_policy(&text) {
             Ok(p) => p,
-            Err(e) => return Check::new(NAME, Verdict::Problem, format!("politique illisible : {e}")),
+            Err(e) => return Check::new(name, Verdict::Problem, tf!("politique illisible : {e}", "unreadable policy: {e}")),
         },
     };
     let uncovered: Vec<&str> = mx_hosts.iter().map(String::as_str).filter(|host| !parsed.mx.iter().any(|p| sts_matches(p, host))).collect();
     if !uncovered.is_empty() {
         let verdict = if parsed.mode == "enforce" { Verdict::Problem } else { Verdict::Improve };
-        return Check::new(NAME, verdict, format!("mode {} : ces serveurs MX ne figurent pas dans la politique : {}. En mode enforce, les expéditeurs refuseraient de leur livrer du courrier.", parsed.mode, uncovered.join(", ")));
+        return Check::new(name, verdict, tf!("mode {} : ces serveurs MX ne figurent pas dans la politique : {}. En mode enforce, les expéditeurs refuseraient de leur livrer du courrier.", "mode {}: these MX servers are not in the policy: {}. In enforce mode, senders would refuse to deliver mail to them.", parsed.mode, uncovered.join(", ")));
     }
     let days = parsed.max_age / 86_400;
     match parsed.mode.as_str() {
-        "enforce" if days < 1 => Check::new(NAME, Verdict::Improve, format!("mode enforce, mais max_age n'est que de {} s : visez au moins un jour (idéalement plusieurs semaines)", parsed.max_age)),
-        "enforce" => Check::new(NAME, Verdict::Good, format!("mode enforce, {} serveur(s) couverts, mémorisée {days} jour(s)", parsed.mx.len())),
-        "testing" => Check::new(NAME, Verdict::Improve, "mode testing : sert à observer sans rien bloquer ; passez à enforce quand les rapports TLS-RPT sont propres"),
-        _ => Check::new(NAME, Verdict::Improve, "mode none : la politique est désactivée"),
+        "enforce" if days < 1 => Check::new(name, Verdict::Improve, tf!("mode enforce, mais max_age n'est que de {} s : visez au moins un jour (idéalement plusieurs semaines)", "enforce mode, but max_age is only {} s: aim for at least one day (ideally several weeks)", parsed.max_age)),
+        "enforce" => Check::new(name, Verdict::Good, tf!("mode enforce, {} serveur(s) couverts, mémorisée {days} jour(s)", "enforce mode, {} server(s) covered, remembered for {days} day(s)", parsed.mx.len())),
+        "testing" => Check::new(name, Verdict::Improve, tr("mode testing : sert à observer sans rien bloquer ; passez à enforce quand les rapports TLS-RPT sont propres", "testing mode: used to observe without blocking anything; switch to enforce once the TLS-RPT reports are clean")),
+        _ => Check::new(name, Verdict::Improve, tr("mode none : la politique est désactivée", "none mode: the policy is disabled")),
     }
 }
 
 /// Jugement de TLS-RPT : enregistrement TXT `_smtp._tls` avec une adresse de rapports (`rua`).
 pub fn judge_tls_rpt(txt: &[String], has_sts: bool) -> Check {
-    const NAME: &str = "TLS-RPT (rapports de chiffrement)";
+    let name: &str = tr("TLS-RPT (rapports de chiffrement)", "TLS-RPT (encryption reports)");
     let record = txt.iter().find(|t| t.trim().to_ascii_lowercase().starts_with("v=tlsrptv1"));
     match record {
         Some(text) => {
             let rua = text.split(';').filter_map(|p| p.split_once('=')).find(|(k, _)| k.trim().eq_ignore_ascii_case("rua")).map(|(_, v)| v.trim().to_string());
             match rua {
-                Some(rua) if !rua.is_empty() => Check::new(NAME, Verdict::Good, format!("rapports envoyés à {rua}")),
-                _ => Check::new(NAME, Verdict::Improve, "enregistrement présent mais sans adresse de rapports (rua=)"),
+                Some(rua) if !rua.is_empty() => Check::new(name, Verdict::Good, tf!("rapports envoyés à {rua}", "reports sent to {rua}")),
+                _ => Check::new(name, Verdict::Improve, tr("enregistrement présent mais sans adresse de rapports (rua=)", "record present but without a report address (rua=)")),
             }
         }
-        None if has_sts => Check::new(NAME, Verdict::Improve, "absent : avec MTA-STS, vous ne sauriez pas quand un expéditeur n'arrive pas à chiffrer vers vous"),
-        None => Check::new(NAME, Verdict::Info, "absent (facultatif ; utile avec MTA-STS)"),
+        None if has_sts => Check::new(name, Verdict::Improve, tr("absent : avec MTA-STS, vous ne sauriez pas quand un expéditeur n'arrive pas à chiffrer vers vous", "absent: with MTA-STS, you would not know when a sender fails to encrypt to you")),
+        None => Check::new(name, Verdict::Info, tr("absent (facultatif ; utile avec MTA-STS)", "absent (optional; useful with MTA-STS)")),
     }
 }
 
@@ -577,4 +580,16 @@ mod tests {
         assert_eq!(size_text(500), "1 Ko");
         assert_eq!(size_text(204_800), "200 Ko");
     }
+
+    #[test]
+    fn verdict_labels_follow_the_language() {
+        multitool_core::with_lang(multitool_core::Lang::En, || {
+            assert_eq!(
+                [Verdict::Good, Verdict::Improve, Verdict::Problem, Verdict::Info].map(Verdict::label),
+                ["Good", "To improve", "Problem", "Info"]
+            );
+        });
+        assert_eq!(Verdict::Improve.label(), "À améliorer");
+    }
+
 }

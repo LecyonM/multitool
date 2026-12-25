@@ -2,6 +2,15 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.78.0)
+
+- **Interface en anglais, étape 3 : onze outils de plus** (idée B9). Traduits (noms, champs, aide à la saisie, résultats, remarques, erreurs) : « Requêtes DNS détaillées », « Testeur de messagerie », « Découverte de services », « Client SNMP », « Réveil à distance (Wake-on-LAN) », « Informations de connexion » (dont MTU et NAT), « Test DNS », « Traceroute », « Diagnostic réseau en un clic », « Test de latence et de débit » et « Ping continu et route (MTR) » : 22 outils sur 55 au total.
+  - **Clés internes françaises, affichage traduit** (même règle qu'avant) : l'état « En ligne / Instable / Hors ligne » du ping continu reste une clé française (`state()`) et s'affiche par `state_label()` ; les tables de services (`service_discovery`) sont des triplets `(clé, français, anglais)` ; les colonnes d'export (`COLUMNS`) deviennent des fonctions pour pouvoir suivre la langue.
+  - **Contrats avec l'interface conservés** : la carte du traceroute cherche toujours les colonnes « Hop » / « Position » en anglais (test `the_english_result_keeps_the_column_names_the_map_relies_on`) ; les décimales suivent la langue (virgule en français, point en anglais) partout dans les nouveaux textes, y compris la phrase du « plus gros saut de temps ».
+  - **Noms d'outils cités dans les conseils** (diagnostic réseau) : « DHCP server detector », « Traceroute », « DNS test », « HTTP headers and security », « Continuous ping and route (MTR) », « Detailed DNS queries » ; les autres noms seront alignés quand leurs outils seront traduits.
+- **Comparaisons à clé** : trois comparaisons de texte qui cassaient en anglais ont été repérées par un script de recherche de littéraux jumeaux et corrigées (test de port 25 du testeur de messagerie, adresse publique des informations de connexion, type d'appareil UPnP).
+- Vérifications : un test d'anglais par outil à libellés couplés (diagnostic, latence, traceroute, ping continu, courriel, services, SNMP, DNS), `NOT_YET_TRANSLATED` ramené à 33 outils ; les outils qui joignent Internet (Test DNS, Diagnostic réseau…) n'ont pas été lancés en ligne de commande dans l'environnement d'essai, leurs textes sont couverts par les tests unitaires sous `with_lang(Lang::En, …)`.
+
 ## 2026-12-25 (v0.77.0)
 
 - **Interface en anglais, étape 2 : dix outils de plus** (idée B9). Traduits (noms, champs, aide à la saisie, résultats, remarques, erreurs) : « Voisins réseau (table ARP) », « Fabricant d'une adresse MAC », « Test de l'heure (NTP) », « Détecteur de serveurs DHCP », « Analyseur Wi-Fi », « Ports en écoute », « Éditeur du fichier hosts », « Port ouvert depuis Internet », « Bande passante par application » et « Rapport complet de diagnostic » (avec « Calculateur de sous-réseaux » de la version précédente : **11 outils sur 55**).

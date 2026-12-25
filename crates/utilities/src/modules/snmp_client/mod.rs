@@ -18,6 +18,8 @@ use std::collections::BTreeMap;
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Registry, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -47,8 +49,8 @@ impl Utility for SnmpClient {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "snmp_client",
-            "Client SNMP",
-            "Interroge un équipement du réseau (imprimante, commutateur, routeur, NAS) en lecture seule : nom, fabricant, durée de fonctionnement, niveaux d'encre, état et trafic des interfaces, ou n'importe quel objet SNMP (v1 et v2c).",
+            tr("Client SNMP", "SNMP client"),
+            tr("Interroge un équipement du réseau (imprimante, commutateur, routeur, NAS) en lecture seule : nom, fabricant, durée de fonctionnement, niveaux d'encre, état et trafic des interfaces, ou n'importe quel objet SNMP (v1 et v2c).", "Queries a network device (printer, switch, router, NAS) read-only: name, manufacturer, uptime, ink levels, interface status and traffic, or any SNMP object (v1 and v2c)."),
             "Réseau",
         )
         .order(127)
@@ -56,24 +58,24 @@ impl Utility for SnmpClient {
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("host", "Équipement (nom ou adresse IP)").placeholder("ex. 192.168.1.1 ou imprimante.local"),
-            Field::secret("community", "Communauté SNMP (vide = public)").optional().placeholder("public"),
-            Field::select("version", "Version de SNMP", &[("2c", "v2c (la plus courante)"), ("1", "v1 (anciens équipements)")]).default_value(json!("2c")),
+            Field::text("host", tr("Équipement (nom ou adresse IP)", "Device (name or IP address)")).placeholder(tr("ex. 192.168.1.1 ou imprimante.local", "e.g. 192.168.1.1 or printer.local")),
+            Field::secret("community", tr("Communauté SNMP (vide = public)", "SNMP community (empty = public)")).optional().placeholder("public"),
+            Field::select("version", tr("Version de SNMP", "SNMP version"), &[("2c", tr("v2c (la plus courante)", "v2c (the most common)")), ("1", tr("v1 (anciens équipements)", "v1 (older devices)"))]).default_value(json!("2c")),
             Field::select(
                 "mode",
-                "Que lire ?",
+                tr("Que lire ?", "What to read?"),
                 &[
-                    ("device", "Fiche de l'équipement (nom, fabricant, imprimante)"),
-                    ("interfaces", "Interfaces réseau (état, débit, octets, erreurs)"),
-                    ("walk", "Parcourir une branche (snmpwalk)"),
-                    ("get", "Lire des objets précis (snmpget)"),
+                    ("device", tr("Fiche de l'équipement (nom, fabricant, imprimante)", "Device sheet (name, manufacturer, printer)")),
+                    ("interfaces", tr("Interfaces réseau (état, débit, octets, erreurs)", "Network interfaces (status, speed, bytes, errors)")),
+                    ("walk", tr("Parcourir une branche (snmpwalk)", "Walk a branch (snmpwalk)")),
+                    ("get", tr("Lire des objets précis (snmpget)", "Read specific objects (snmpget)")),
                 ],
             )
             .default_value(json!("device")),
-            Field::textarea("oid", "OID ou noms d'objets (modes « parcourir » et « lire »)")
+            Field::textarea("oid", tr("OID ou noms d'objets (modes « parcourir » et « lire »)", "OIDs or object names (“walk” and “read” modes)"))
                 .optional()
-                .placeholder("1.3.6.1.2.1.1 ou system, ifTable… (un par ligne pour « lire », ex. sysName.0)"),
-            Field::number("port", "Port UDP de l'agent").optional().range(1.0, 65535.0).default_value(json!(161)),
+                .placeholder(tr("1.3.6.1.2.1.1 ou system, ifTable… (un par ligne pour « lire », ex. sysName.0)", "1.3.6.1.2.1.1 or system, ifTable… (one per line for “read”, e.g. sysName.0)")),
+            Field::number("port", tr("Port UDP de l'agent", "Agent UDP port")).optional().range(1.0, 65535.0).default_value(json!(161)),
         ]
     }
 
@@ -87,18 +89,18 @@ fn run_with(input: &Input, settings: Settings) -> Result<Output, UtilityError> {
     let host = input.string("host");
     let host = host.trim();
     if host.is_empty() || host.len() > 253 || host.chars().any(|c| c.is_whitespace() || c == '/') {
-        return Err(invalid("Saisissez le nom ou l'adresse IP de l'équipement, par exemple 192.168.1.1."));
+        return Err(invalid(tr("Saisissez le nom ou l'adresse IP de l'équipement, par exemple 192.168.1.1.", "Enter the name or IP address of the device, for example 192.168.1.1.")));
     }
     let port = match input.number("port") {
         Some(p) if (1.0..=65535.0).contains(&p) && p.fract() == 0.0 => p as u16,
-        Some(_) => return Err(invalid("Le port doit être un nombre entier entre 1 et 65535 (161 par défaut).")),
+        Some(_) => return Err(invalid(tr("Le port doit être un nombre entier entre 1 et 65535 (161 par défaut).", "The port must be a whole number between 1 and 65535 (161 by default)."))),
         None => 161,
     };
     let version = if input.string("version").trim() == "1" { Version::V1 } else { Version::V2c };
     let community = match input.string("community").trim() {
         "" => "public".to_string(),
         text if text.len() <= 255 => text.to_string(),
-        _ => return Err(invalid("La communauté est trop longue (255 caractères au plus).")),
+        _ => return Err(invalid(tr("La communauté est trop longue (255 caractères au plus).", "The community is too long (255 characters at most)."))),
     };
     let mode = input.string("mode");
     // Les OID sont vérifiés avant d'ouvrir le moindre port : une faute de frappe ne coûte pas de délai d'attente.
@@ -116,13 +118,13 @@ fn run_with(input: &Input, settings: Settings) -> Result<Output, UtilityError> {
             let text = notes(version, &output.text);
             output.with_text(text)
         })
-        .map_err(|failure| UtilityError::Failed(format!("{host} : {}", failure.explain())))
+        .map_err(|failure| UtilityError::Failed(tf!("{host} : {}", "{host}: {}", failure.explain())))
 }
 
 /// Premier résultat d'adresse (IPv4 d'abord : c'est ce que parlent presque tous les équipements SNMP).
 fn resolve_peer(host: &str, port: u16) -> Result<SocketAddr, String> {
-    let addrs: Vec<SocketAddr> = (host, port).to_socket_addrs().map_err(|_| format!("« {host} » est introuvable : vérifiez le nom ou saisissez l'adresse IP."))?.collect();
-    addrs.iter().find(|a| a.is_ipv4()).or_else(|| addrs.first()).copied().ok_or_else(|| format!("« {host} » n'a aucune adresse."))
+    let addrs: Vec<SocketAddr> = (host, port).to_socket_addrs().map_err(|_| tf!("« {host} » est introuvable : vérifiez le nom ou saisissez l'adresse IP.", "“{host}” was not found: check the name or enter the IP address."))?.collect();
+    addrs.iter().find(|a| a.is_ipv4()).or_else(|| addrs.first()).copied().ok_or_else(|| tf!("« {host} » n'a aucune adresse.", "“{host}” has no address."))
 }
 
 /// Objets demandés : un par ligne (ou séparés par des virgules) ; « parcourir » prend `system` si rien n'est saisi.
@@ -132,14 +134,14 @@ fn parse_oids(text: &str, mode: &str) -> Result<Vec<Oid>, String> {
         "walk" => match wanted.as_slice() {
             [] => Ok(vec![mib::resolve("system")?]),
             [one] => Ok(vec![mib::resolve(one)?]),
-            _ => Err("Le mode « parcourir » prend une seule branche ; pour plusieurs objets, choisissez « lire des objets précis ».".into()),
+            _ => Err(tr("Le mode « parcourir » prend une seule branche ; pour plusieurs objets, choisissez « lire des objets précis ».", "The “walk” mode takes a single branch; for several objects, choose “read specific objects”.").into()),
         },
         "get" => {
             if wanted.is_empty() {
-                return Err("Indiquez au moins un objet à lire, par exemple sysName.0 ou 1.3.6.1.2.1.1.5.0.".into());
+                return Err(tr("Indiquez au moins un objet à lire, par exemple sysName.0 ou 1.3.6.1.2.1.1.5.0.", "Enter at least one object to read, for example sysName.0 or 1.3.6.1.2.1.1.5.0.").into());
             }
             if wanted.len() > GET_LIMIT {
-                return Err(format!("{GET_LIMIT} objets au plus à la fois ({} saisis).", wanted.len()));
+                return Err(tf!("{GET_LIMIT} objets au plus à la fois ({} saisis).", "{GET_LIMIT} objects at most at a time ({} entered).", wanted.len()));
             }
             wanted.into_iter().map(mib::resolve).collect()
         }
@@ -149,8 +151,8 @@ fn parse_oids(text: &str, mode: &str) -> Result<Vec<Oid>, String> {
 
 /// Remarques sous le tableau : sécurité de SNMP v1/v2c, et ce que la lecture n'a pas pu dire.
 fn notes(version: Version, own: &str) -> String {
-    let mut lines = vec![format!(
-        "SNMP {} n'est ni chiffré ni authentifié : la communauté circule en clair. Cet outil ne fait que lire (GET, GETNEXT, GETBULK) et n'écrit rien sur l'équipement ; SNMP v3 n'est pas pris en charge.",
+    let mut lines = vec![tf!(
+        "SNMP {} n'est ni chiffré ni authentifié : la communauté circule en clair. Cet outil ne fait que lire (GET, GETNEXT, GETBULK) et n'écrit rien sur l'équipement ; SNMP v3 n'est pas pris en charge.", "SNMP {} is neither encrypted nor authenticated: the community travels in clear text. This tool only reads (GET, GETNEXT, GETBULK) and writes nothing to the device; SNMP v3 is not supported.",
         if version == Version::V1 { "v1" } else { "v2c" }
     )];
     if !own.is_empty() {
@@ -177,20 +179,20 @@ fn device(client: &mut Client) -> Result<Output, Failure> {
             rows.push((label.to_string(), value));
         }
     };
-    add("Nom", read("sysName"));
-    add("Description", read("sysDescr"));
-    add("Fabricant", object_id.as_ref().and_then(mib::vendor).map(str::to_string));
-    add("Rôle probable", read("sysServices").map(|t| t.split_once(" : ").map_or(t.clone(), |(_, r)| r.to_string())));
-    add("Emplacement", read("sysLocation"));
-    add("Contact", read("sysContact"));
-    add("En fonctionnement depuis", read("sysUpTime"));
-    add("Interfaces", read("ifNumber"));
+    add(tr("Nom", "Name"), read("sysName"));
+    add(tr("Description", "Description"), read("sysDescr"));
+    add(tr("Fabricant", "Manufacturer"), object_id.as_ref().and_then(mib::vendor).map(str::to_string));
+    add(tr("Rôle probable", "Probable role"), read("sysServices").map(|t| t.split_once(" : ").map_or(t.clone(), |(_, r)| r.to_string())));
+    add(tr("Emplacement", "Location"), read("sysLocation"));
+    add(tr("Contact", "Contact"), read("sysContact"));
+    add(tr("En fonctionnement depuis", "Up since"), read("sysUpTime"));
+    add(tr("Interfaces", "Interfaces"), read("ifNumber"));
     // Rubriques facultatives : un équipement qui ne les connaît pas n'est pas une erreur.
-    add("Matériel", hardware(client));
+    add(tr("Matériel", "Hardware"), hardware(client));
     let supplies = printer_supplies(client);
-    add("Numéro de série", client.walk(&mib::lookup("prtGeneralSerialNumber").unwrap_or_else(|| Oid(vec![1, 3])), 1).ok().and_then(|w| w.rows.into_iter().next()).map(|(o, v)| mib::describe(&o, &v)).filter(|t| !t.is_empty()));
+    add(tr("Numéro de série", "Serial number"), client.walk(&mib::lookup("prtGeneralSerialNumber").unwrap_or_else(|| Oid(vec![1, 3])), 1).ok().and_then(|w| w.rows.into_iter().next()).map(|(o, v)| mib::describe(&o, &v)).filter(|t| !t.is_empty()));
     if !supplies.rows.is_empty() {
-        add("Pages imprimées", printed_pages(client));
+        add(tr("Pages imprimées", "Pages printed"), printed_pages(client));
     }
     let mut output = Output::table(rows);
     if !supplies.rows.is_empty() {
@@ -213,7 +215,7 @@ fn printed_pages(client: &mut Client) -> Option<String> {
 
 /// Niveaux d'encre, de toner et autres fournitures d'une imprimante (Printer-MIB) ; tableau vide si ce n'est pas une imprimante.
 fn printer_supplies(client: &mut Client) -> Grid {
-    let mut grid = Grid::new(&["Fourniture", "Niveau", "Détail"]);
+    let mut grid = Grid::new(&[tr("Fourniture", "Supply"), tr("Niveau", "Level"), tr("Détail", "Detail")]);
     // L'entrée du tableau est le parent de la colonne « description » ; chaque fourniture est repérée par les nombres qui suivent la colonne.
     let Some(base) = mib::lookup("prtMarkerSuppliesDescription").map(|o| Oid(o.0[..o.0.len() - 1].to_vec())) else { return grid };
     let Ok(walk) = client.walk(&base, 400) else { return grid };
@@ -237,16 +239,16 @@ fn printer_supplies(client: &mut Client) -> Grid {
 /// Niveau d'une fourniture : pourcentage, ou la raison pour laquelle il n'y en a pas (valeurs négatives réservées de la norme).
 fn supply_level(level: Option<i64>, capacity: Option<i64>) -> (String, String) {
     match (level, capacity) {
-        (Some(-3), _) => ("niveau correct".into(), "l'imprimante dit « il en reste » sans pouvoir le mesurer".into()),
-        (Some(-2), _) | (None, _) => ("inconnu".into(), "niveau non communiqué par l'imprimante".into()),
-        (Some(-1), _) => ("autre".into(), String::new()),
-        (Some(0), _) => ("VIDE".into(), "à remplacer".into()),
+        (Some(-3), _) => (tr("niveau correct", "level OK").into(), tr("l'imprimante dit « il en reste » sans pouvoir le mesurer", "the printer says “some left” without being able to measure it").into()),
+        (Some(-2), _) | (None, _) => (tr("inconnu", "unknown").into(), tr("niveau non communiqué par l'imprimante", "level not reported by the printer").into()),
+        (Some(-1), _) => (tr("autre", "other").into(), String::new()),
+        (Some(0), _) => (tr("VIDE", "EMPTY").into(), tr("à remplacer", "to replace").into()),
         (Some(level), Some(max)) if max > 0 => {
             let percent = (level * 100 / max).clamp(0, 100);
-            let hint = if percent <= 10 { "presque vide : prévoir le remplacement" } else { "" };
-            (format!("{percent} %"), hint.to_string())
+            let hint = if percent <= 10 { tr("presque vide : prévoir le remplacement", "almost empty: plan the replacement") } else { "" };
+            (tf!("{percent} %", "{percent} %"), hint.to_string())
         }
-        (Some(level), _) => (level.to_string(), "capacité inconnue".into()),
+        (Some(level), _) => (level.to_string(), tr("capacité inconnue", "unknown capacity").into()),
     }
 }
 
@@ -292,7 +294,7 @@ impl Interface {
 
     fn state(&self) -> String {
         match (self.admin, self.oper) {
-            (Some(2), _) => "désactivée".into(),
+            (Some(2), _) => tr("désactivée", "disabled").into(),
             (_, Some(code)) => mib::if_status(code).to_string(),
             _ => "?".into(),
         }
@@ -327,12 +329,12 @@ fn interfaces_report(found: &BTreeMap<u32, Interface>) -> Output {
     let disabled = count(&|i| i.admin == Some(2));
     let with_errors = count(&|i| i.errors_in.unwrap_or(0) + i.errors_out.unwrap_or(0) > 0);
     let summary = vec![
-        ("Interfaces".to_string(), found.len().to_string()),
-        ("Actives".to_string(), up.to_string()),
-        ("Désactivées par l'administrateur".to_string(), disabled.to_string()),
-        ("Avec des erreurs".to_string(), with_errors.to_string()),
+        (tr("Interfaces", "Interfaces").to_string(), found.len().to_string()),
+        (tr("Actives", "Up").to_string(), up.to_string()),
+        (tr("Désactivées par l'administrateur", "Disabled by the administrator").to_string(), disabled.to_string()),
+        (tr("Avec des erreurs", "With errors").to_string(), with_errors.to_string()),
     ];
-    let mut grid = Grid::new(&["N°", "Nom", "Alias", "Type", "Vitesse", "État", "Reçu", "Émis", "Erreurs (reçues / émises)"]);
+    let mut grid = Grid::new(&["N°", tr("Nom", "Name"), tr("Alias", "Alias"), tr("Type", "Type"), tr("Vitesse", "Speed"), tr("État", "State"), tr("Reçu", "Received"), tr("Émis", "Sent"), tr("Erreurs (reçues / émises)", "Errors (received / sent)")]);
     for (index, i) in found {
         let name = if i.name.is_empty() { i.description.clone() } else { i.name.clone() };
         let counted = |n: Option<u64>| n.map_or_else(|| "—".to_string(), mib::size);
@@ -343,18 +345,18 @@ fn interfaces_report(found: &BTreeMap<u32, Interface>) -> Output {
         let kind = i.kind.map_or_else(String::new, mib::if_type);
         grid.push(vec![index.to_string(), name, i.alias.clone(), kind, mib::speed(i.speed), i.state(), counted(i.received), counted(i.sent), errors]);
     }
-    let note = if found.is_empty() { "Aucune interface n'a été trouvée : l'agent ne publie pas la table des interfaces à cette communauté.".to_string() } else { "Les compteurs d'octets et d'erreurs sont cumulés depuis le démarrage de l'équipement (ou la dernière remise à zéro) ; relancez la lecture pour mesurer un débit.".to_string() };
+    let note = if found.is_empty() { tr("Aucune interface n'a été trouvée : l'agent ne publie pas la table des interfaces à cette communauté.", "No interface was found: the agent does not publish the interface table to this community.").to_string() } else { tr("Les compteurs d'octets et d'erreurs sont cumulés depuis le démarrage de l'équipement (ou la dernière remise à zéro) ; relancez la lecture pour mesurer un débit.", "The byte and error counters are cumulative since the device started (or the last reset); run the reading again to measure a rate.").to_string() };
     Output::table(summary).with_grid(grid).with_text(note)
 }
 
 // ───────────────────────── parcourir et lire ─────────────────────────
 
 fn objects_grid(rows: &[(Oid, Option<Value>)]) -> Grid {
-    let mut grid = Grid::new(&["OID", "Nom", "Type", "Valeur"]);
+    let mut grid = Grid::new(&["OID", tr("Nom", "Name"), tr("Type", "Type"), tr("Valeur", "Value")]);
     for (oid, value) in rows {
         match value {
             Some(v) => grid.push(vec![oid.to_string(), mib::name_of(oid), mib::kind_name(v).to_string(), mib::describe(oid, v)]),
-            None => grid.push(vec![oid.to_string(), mib::name_of(oid), "Absent".to_string(), "(cet objet n'existe pas sur l'équipement)".to_string()]),
+            None => grid.push(vec![oid.to_string(), mib::name_of(oid), tr("Absent", "Missing").to_string(), tr("(cet objet n'existe pas sur l'équipement)", "(this object does not exist on the device)").to_string()]),
         }
     }
     grid
@@ -364,11 +366,11 @@ fn walk(client: &mut Client, oids: &[Oid]) -> Result<Output, Failure> {
     let root = oids.first().cloned().unwrap_or_else(|| Oid(vec![1, 3, 6, 1, 2, 1, 1]));
     let result = client.walk(&root, WALK_LIMIT)?;
     let rows: Vec<(Oid, Option<Value>)> = result.rows.into_iter().map(|(o, v)| (o, Some(v))).collect();
-    let summary = vec![("Branche".to_string(), format!("{root} ({})", mib::name_of(&root))), ("Lignes lues".to_string(), rows.len().to_string())];
+    let summary = vec![(tr("Branche", "Branch").to_string(), tf!("{root} ({})", "{root} ({})", mib::name_of(&root))), (tr("Lignes lues", "Lines read").to_string(), rows.len().to_string())];
     let text = if result.truncated {
-        format!("La lecture s'arrête à {WALK_LIMIT} lignes : choisissez une branche plus précise pour voir la suite.")
+        tf!("La lecture s'arrête à {WALK_LIMIT} lignes : choisissez une branche plus précise pour voir la suite.", "Reading stops at {WALK_LIMIT} lines: choose a more precise branch to see the rest.")
     } else if rows.is_empty() {
-        "Aucun objet sous cette branche : elle n'existe pas sur cet équipement, ou cette communauté n'a pas le droit de la lire (beaucoup d'agents limitent les « vues »).".to_string()
+        tr("Aucun objet sous cette branche : elle n'existe pas sur cet équipement, ou cette communauté n'a pas le droit de la lire (beaucoup d'agents limitent les « vues »).", "No object under this branch: it does not exist on this device, or this community is not allowed to read it (many agents restrict the “views”).").to_string()
     } else {
         String::new()
     };
@@ -378,7 +380,7 @@ fn walk(client: &mut Client, oids: &[Oid]) -> Result<Output, Failure> {
 fn get(client: &mut Client, oids: &[Oid]) -> Result<Output, Failure> {
     let rows = client.get_many(oids)?;
     let missing = rows.iter().filter(|(_, v)| v.is_none()).count();
-    let summary = vec![("Objets demandés".to_string(), oids.len().to_string()), ("Absents".to_string(), missing.to_string())];
+    let summary = vec![(tr("Objets demandés", "Objects requested").to_string(), oids.len().to_string()), (tr("Absents", "Missing").to_string(), missing.to_string())];
     Ok(Output::table(summary).with_grid(objects_grid(&rows)))
 }
 

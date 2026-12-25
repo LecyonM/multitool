@@ -10,6 +10,9 @@ use std::time::Duration;
 
 use super::net::{self, Endpoint, Pace};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Adresse du groupe SSDP (remplaçable pour les essais).
 pub const GROUP: &str = "239.255.255.250:1900";
 /// Taille maximale d'une fiche lue.
@@ -216,11 +219,11 @@ pub fn fetch_description(url: &str, timeout: Duration) -> Result<String, String>
         .build();
     let agent = ureq::Agent::new_with_config(config);
     let mut response = agent.get(url).call().map_err(|e| match e {
-        ureq::Error::StatusCode(code) => format!("erreur HTTP {code}"),
-        ureq::Error::Timeout(_) => "délai dépassé".to_string(),
+        ureq::Error::StatusCode(code) => tf!("erreur HTTP {code}", "HTTP error {code}"),
+        ureq::Error::Timeout(_) => tr("délai dépassé", "timed out").to_string(),
         other => other.to_string(),
     })?;
-    response.body_mut().with_config().limit(MAX_DESCRIPTION).read_to_string().map_err(|e| format!("lecture impossible : {e}"))
+    response.body_mut().with_config().limit(MAX_DESCRIPTION).read_to_string().map_err(|e| tf!("lecture impossible : {e}", "cannot read: {e}"))
 }
 
 /// Résultat d'une écoute SSDP.

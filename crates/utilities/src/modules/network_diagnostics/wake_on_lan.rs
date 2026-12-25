@@ -2,6 +2,8 @@
 
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -13,8 +15,8 @@ impl Utility for WakeOnLan {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "wake_on_lan",
-            "Wake-on-LAN",
-            "Allume à distance un ordinateur du réseau local à partir de son adresse MAC.",
+            tr("Wake-on-LAN", "Wake-on-LAN"),
+            tr("Allume à distance un ordinateur du réseau local à partir de son adresse MAC.", "Remotely powers on a computer on the local network from its MAC address."),
             "Réseau",
         ).order(130)
     }
@@ -22,13 +24,13 @@ impl Utility for WakeOnLan {
     /// Formulaire : adresse MAC (obligatoire), adresse de diffusion (facultative, 255.255.255.255 par défaut) et port UDP (9 par défaut).
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("mac", "Adresse MAC de l'ordinateur à allumer")
+            Field::text("mac", tr("Adresse MAC de l'ordinateur à allumer", "MAC address of the computer to wake"))
                 .placeholder("AA:BB:CC:DD:EE:FF"),
-            Field::text("broadcast", "Adresse de diffusion")
+            Field::text("broadcast", tr("Adresse de diffusion", "Broadcast address"))
                 .default_value(json!("255.255.255.255"))
-                .placeholder("255.255.255.255 ou 192.168.1.255")
+                .placeholder(tr("255.255.255.255 ou 192.168.1.255", "255.255.255.255 or 192.168.1.255"))
                 .optional(),
-            Field::number("port", "Port UDP")
+            Field::number("port", tr("Port UDP", "UDP port"))
                 .range(1.0, 65535.0)
                 .default_value(json!(9)),
         ]
@@ -39,7 +41,7 @@ impl Utility for WakeOnLan {
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let mac = parse_mac(&input.string("mac")).ok_or_else(|| {
             UtilityError::InvalidInput(
-                "Adresse MAC invalide : saisissez 6 paires de chiffres, par exemple AA:BB:CC:DD:EE:FF.".into(),
+                tr("Adresse MAC invalide : saisissez 6 paires de chiffres, par exemple AA:BB:CC:DD:EE:FF.", "Invalid MAC address: enter 6 pairs of digits, for example AA:BB:CC:DD:EE:FF.").into(),
             )
         })?;
         let broadcast_text = input.string("broadcast");
@@ -47,20 +49,20 @@ impl Utility for WakeOnLan {
             Ipv4Addr::BROADCAST
         } else {
             broadcast_text.trim().parse().map_err(|_| {
-                UtilityError::InvalidInput("L'adresse de diffusion doit être une adresse IPv4, par exemple 255.255.255.255.".into())
+                UtilityError::InvalidInput(tr("L'adresse de diffusion doit être une adresse IPv4, par exemple 255.255.255.255.", "The broadcast address must be an IPv4 address, for example 255.255.255.255.").into())
             })?
         };
         let port = input.number("port").unwrap_or(9.0);
         if !(1.0..=65535.0).contains(&port) {
-            return Err(UtilityError::InvalidInput("Le port doit être compris entre 1 et 65 535.".into()));
+            return Err(UtilityError::InvalidInput(tr("Le port doit être compris entre 1 et 65 535.", "The port must be between 1 and 65,535.").into()));
         }
         let target = SocketAddr::new(broadcast.into(), port as u16);
         send_magic_packet(&mac, target).map_err(UtilityError::Failed)?;
         Ok(Output::table(vec![
-            ("Adresse MAC", format_mac(&mac)),
-            ("Envoyé à", target.to_string()),
+            (tr("Adresse MAC", "MAC address"), format_mac(&mac)),
+            (tr("Envoyé à", "Sent to"), target.to_string()),
         ])
-        .with_text("Le paquet magique est parti (3 envois). Un ordinateur allumable à distance démarre en quelques secondes ; sinon vérifiez que « Wake-on-LAN » est activé dans son BIOS et dans les options de sa carte réseau, et qu'il est relié par câble. Cet outil ne peut pas savoir si la machine a bien démarré."))
+        .with_text(tr("Le paquet magique est parti (3 envois). Un ordinateur allumable à distance démarre en quelques secondes ; sinon vérifiez que « Wake-on-LAN » est activé dans son BIOS et dans les options de sa carte réseau, et qu'il est relié par câble. Cet outil ne peut pas savoir si la machine a bien démarré.", "The magic packet has been sent (3 times). A computer that can be woken remotely starts in a few seconds; otherwise check that “Wake-on-LAN” is enabled in its BIOS and in its network card options, and that it is connected by cable. This tool cannot tell whether the machine actually started.")))
     }
 }
 
@@ -99,13 +101,13 @@ pub fn magic_packet(mac: &[u8; 6]) -> Vec<u8> {
 /// Envoie le paquet magique 3 fois (l'UDP n'est pas fiable) depuis un port éphémère, option broadcast activée.
 /// Renvoie un message français si la liaison ou l'envoi échoue.
 fn send_magic_packet(mac: &[u8; 6], target: SocketAddr) -> Result<(), String> {
-    let socket = UdpSocket::bind("0.0.0.0:0").map_err(|e| format!("Envoi impossible : {e}"))?;
-    socket.set_broadcast(true).map_err(|e| format!("Envoi impossible : {e}"))?;
+    let socket = UdpSocket::bind("0.0.0.0:0").map_err(|e| tf!("Envoi impossible : {e}", "Cannot send: {e}"))?;
+    socket.set_broadcast(true).map_err(|e| tf!("Envoi impossible : {e}", "Cannot send: {e}"))?;
     let packet = magic_packet(mac);
     for _ in 0..3 {
         socket
             .send_to(&packet, target)
-            .map_err(|e| format!("Envoi impossible : {e} (réseau déconnecté ?)"))?;
+            .map_err(|e| tf!("Envoi impossible : {e} (réseau déconnecté ?)", "Cannot send: {e} (network disconnected?)"))?;
     }
     Ok(())
 }
