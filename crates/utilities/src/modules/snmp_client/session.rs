@@ -51,7 +51,9 @@ impl Failure {
 
 fn io_failure(error: &std::io::Error) -> Failure {
     match error.kind() {
-        ErrorKind::ConnectionRefused => Failure::Other("l'équipement a répondu « port injoignable » : rien n'écoute en SNMP (UDP) sur ce port".into()),
+        // Le message ICMP « port injoignable » remonte en « connexion refusée » sous Linux et macOS, en « connexion
+        // réinitialisée » (WSAECONNRESET, 10054) sous Windows.
+        ErrorKind::ConnectionRefused | ErrorKind::ConnectionReset => Failure::Other("l'équipement a répondu « port injoignable » : rien n'écoute en SNMP (UDP) sur ce port".into()),
         _ => Failure::Other(format!("erreur réseau : {error}")),
     }
 }
@@ -406,6 +408,17 @@ mod tests {
         let mut dead = client(closed, Version::V2c, "public");
         let err = dead.get_one(&oid("1.3.6.1.2.1.1.1.0")).unwrap_err();
         assert!(matches!(err, Failure::Other(ref t) if t.contains("port injoignable")) || err == Failure::NoAnswer, "{err:?}");
+    }
+
+    #[test]
+    fn an_icmp_port_unreachable_is_explained_the_same_way_on_every_system() {
+        // « Connexion refusée » (Linux, macOS) ou « réinitialisée » (Windows, code 10054) : même explication.
+        for kind in [ErrorKind::ConnectionRefused, ErrorKind::ConnectionReset] {
+            let failure = io_failure(&std::io::Error::from(kind));
+            assert!(matches!(failure, Failure::Other(ref t) if t.contains("port injoignable")), "{failure:?}");
+        }
+        let other = io_failure(&std::io::Error::from(ErrorKind::PermissionDenied));
+        assert!(matches!(other, Failure::Other(ref t) if t.starts_with("erreur réseau")), "{other:?}");
     }
 
     #[test]

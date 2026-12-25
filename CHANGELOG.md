@@ -2,6 +2,13 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.67.1)
+
+- **Correctif : deux tests échouaient sous Windows** (première exécution de la CI sur le code des versions 0.60 à 0.67) :
+  - **Client SNMP** : sur un port fermé, Windows signale l'ICMP « port injoignable » par « connexion réinitialisée » (code 10054) là où Linux et macOS disent « connexion refusée ». Le message d'explication (« l'équipement a répondu "port injoignable" … ») n'apparaissait donc que sous Linux et macOS ; les deux erreurs donnent maintenant la même explication. Nouveau test sur cette correspondance.
+  - **Requêtes DNS** (test seulement) : le test du repli en TCP prenait le même numéro de port pour l'écoute UDP et TCP ; sous Windows ce port pouvait être interdit en TCP (plages réservées). Le test essaie maintenant d'autres ports.
+- Vérifications : tests des deux modules, `cargo fmt`, clippy (0 avertissement). La confirmation sous Windows viendra de la CI.
+
 ## 2026-12-25 (v0.67.0)
 
 - **Mode portable** (idée B8) : un fichier `portable.txt` à côté du programme, et Multitool garde **toutes ses données dans le dossier `Multitool-data`** voisin au lieu du profil de l'utilisateur : réglages et apparence, historique des résultats, favoris, profils, tableau de bord (le stockage local de la fenêtre), mémoire de traduction. Le dossier se copie d'une clé USB à une autre ; rien n'est laissé sur la machine d'un tiers.

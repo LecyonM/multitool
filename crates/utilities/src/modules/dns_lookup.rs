@@ -618,10 +618,16 @@ mod tests {
 
     #[test]
     fn truncated_udp_answers_are_retried_over_tcp() {
-        // Serveur UDP qui tronque ; serveur TCP sur le même port qui répond en entier.
-        let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+        // Serveur UDP qui tronque ; serveur TCP sur le même port qui répond en entier. Le port libre côté UDP peut être
+        // interdit côté TCP (plages réservées de Windows, port déjà pris) : on en essaie un autre.
+        let (udp, tcp) = (0..50)
+            .find_map(|_| {
+                let udp = UdpSocket::bind("127.0.0.1:0").ok()?;
+                let tcp = std::net::TcpListener::bind(udp.local_addr().ok()?).ok()?;
+                Some((udp, tcp))
+            })
+            .expect("aucun port libre en UDP et en TCP à la fois");
         let addr = udp.local_addr().unwrap();
-        let tcp = std::net::TcpListener::bind(addr).unwrap();
         thread::spawn(move || {
             let mut buf = [0u8; 512];
             if let Ok((n, from)) = udp.recv_from(&mut buf) {
