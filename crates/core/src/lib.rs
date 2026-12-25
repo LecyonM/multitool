@@ -9,6 +9,7 @@ mod live;
 mod process;
 mod registry;
 mod utility;
+pub mod watch;
 
 pub use elevation::is_elevated;
 pub use live::{

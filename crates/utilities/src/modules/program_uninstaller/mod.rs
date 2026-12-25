@@ -46,7 +46,7 @@ impl Utility for ProgramUninstaller {
             "Désinstalleur de programmes",
             "Désinstalle un programme, puis cherche et supprime ce qu'il a laissé sur la machine (comme Revo Uninstaller).",
             "Système",
-        ).order(30)
+        ).watchable().order(30)
     }
 
     fn fields(&self) -> Vec<Field> {

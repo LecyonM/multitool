@@ -7,7 +7,7 @@
 
   const MAX_ITEMS = 60;
   const theme = window.MultitoolTheme;
-  let config = { tools: () => [], open: () => {}, home: () => {} };
+  let config = { tools: () => [], open: () => {}, home: () => {}, watches: () => {} };
   let dialog;
   let input;
   let list;
@@ -53,6 +53,7 @@
     }
 
     add('Tableau de bord', 'Aller à', () => config.home(), 'accueil');
+    add('Surveillances', 'Aller à', () => config.watches(), 'alertes arrière-plan notification');
     for (const tool of config.tools()) add(tool.name, `Outil · ${tool.category}`, () => config.open(tool.id), `${tool.id} ${tool.description || ''}`);
 
     if (theme) {

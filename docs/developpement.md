@@ -55,7 +55,8 @@ multitool/
 ├── package.json                Outil de compilation Tauri (npm run dev / build)
 ├── crates/
 │   ├── core/                   Contrat des utilitaires et registre (sans interface) ; `process.rs` : `hidden_command` / `command_text`,
-│   │                           à utiliser pour lancer toute commande système (pas de console qui clignote sous Windows)
+│   │                           à utiliser pour lancer toute commande système (pas de console qui clignote sous Windows) ;
+│   │                           `watch.rs` : moteur des surveillances (règles, relevés, alertes, fichier), sans interface ni horloge
 │   ├── cli/                    `multitool-cli` : tous les outils en ligne de commande (list, info, run ; text, json, csv) ; `execute` est testé avec des flux injectés
 │   ├── export/                 Export d'un résultat en PDF (police DejaVu intégrée, voir plus bas)
 │   └── utilities/
@@ -81,6 +82,7 @@ multitool/
 ├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
 │   ├── src/update.rs           Vérification de la dernière version publiée sur GitHub
 │   ├── src/portable.rs         Mode portable : détection de `portable.txt`, dossier `Multitool-data`, variable `MULTITOOL_DATA_DIR`
+│   ├── src/monitor.rs          Surveillances en arrière-plan : tâche de fond, notifications, icône de la zone de notification, commandes `watch_*`
 │   ├── src/elevate.rs         Relance en administrateur (demande UAC sous Windows)
 │   ├── tauri.conf.json         Nom, fenêtre, sécurité, formats d'installeurs
 │   ├── capabilities/           Permissions de la fenêtre
@@ -90,6 +92,7 @@ multitool/
 │   ├── help/                   Aide « ? » : <id>.json + img/<id>.png pour chaque outil
 │   ├── js/dashboard.js         Tableau de bord d'accueil (tuiles, alertes, personnalisation : ordre et tuiles masquées dans `localStorage`) ; les relevés viennent de la commande `machine_status`
 │   ├── js/history.js           Historique des résultats (en clair, chiffré par mot de passe ou désactivé) et comparaison de deux relevés (`MultitoolHistory`)
+│   ├── js/watch.js             Vue « Surveillances » et boîte « Surveiller… » (`MultitoolWatch`) ; configurée par `app.js`
 │   ├── js/profiles.js          Favoris et profils de réglages par outil (stockage local ; jamais de champ secret)
 │   ├── tests/history.test.mjs  Essais de `history.js` avec Node (`npm run test:ui`) : modes, chiffrement, altération, quota
 │   ├── js/treemap.js           Carte en rectangles (`MultitoolTreemap.build`) : disposition « squarified » et dessin, utilisée pour `output.treemap`
@@ -211,6 +214,7 @@ pub fn register(registry: &mut Registry) {
 ```
 
 4. Ajouter sa **place** dans la catégorie avec `.order(n)` (ex. `UtilityInfo::new(…).order(25)` ; 500 par défaut, tri : catégorie, `order`, nom).
+   Un outil **en lecture seule** (qui ne modifie rien et dont les champs ne sont jamais confidentiels) déclare aussi `.watchable()` : il reçoit alors le bouton « Surveiller… » des [surveillances](#surveillances-en-arrière-plan). Le test `watchable_utilities_are_read_only_and_not_live` refuse un outil surveillable qui serait en direct ou qui aurait un champ `Secret` (les réglages d'une surveillance sont gardés dans un fichier).
 5. Écrire son **aide** (obligatoire, `cargo test` échoue sinon) : `ui/help/<id>.json` et une capture `ui/help/img/<id>.png`.
 
 ```json
@@ -322,6 +326,21 @@ Le décodage ne doit jamais faire planter (paquets tronqués, longueurs fausses)
 - **Interface** : `app.js` demande le mot de passe avant que le premier outil ne relise ses résultats (`unlockHistory({ atLaunch: true })`) ; boîtes `passwordDialog` ; rubrique « Historique des résultats » du menu « Apparence et historique ». Les outils déjà ouverts reprennent leurs relevés après un déverrouillage tardif (`reloadSessionHistories`) et oublient les relevés restaurés après un effacement (`forgetRestoredHistory`).
 - **Essais** : `npm run test:ui` (Node ≥ 18, WebCrypto et faux `localStorage`) ; la CI les exécute sur les trois systèmes. Essai de bout en bout dans la vraie fenêtre avec `tauri-driver` : `crypto.subtle` disponible (`tauri://localhost` est un contexte sécurisé), passage au chiffrement avec mots de passe trop court / différents, relevé existant chiffré et plus aucun texte lisible, relance et déverrouillage (mauvais puis bon mot de passe), annulation du retour en clair, changement de mot de passe, « continuer sans l'historique » sans écriture, déverrouillage tardif, retour en clair, mode désactivé, effacement, mot de passe oublié.
 - **Limite** : non vérifié sous WebView2 (Windows) ni WKWebView (macOS) ; si `crypto.subtle` manquait, l'option « chiffré » est grisée et le mode en clair continue de fonctionner.
+
+### Surveillances en arrière-plan
+
+Trois couches, de la plus testable à la moins testable :
+
+- **Moteur** (`crates/core/src/watch.rs`, sans interface ni horloge : l'heure est passée en argument) :
+  - `Snapshot::take(&Result<Output, String>, mot)` réduit un résultat à des empreintes (FNV-1a 64 bits) : une par ligne du tableau (clé = première colonne si elle est unique, sinon la ligne entière, jusqu'à 5 000 lignes ; deux lignes identiques deviennent « x » et « x #2 »), une par valeur de la synthèse (`Output.table`), la présence du mot-clé, l'échec éventuel. `evaluate(règle, avant, après)` rend le message d'alerte (en français, 3 noms au plus puis « et N autres ») ou rien ; un échec ou un rétablissement n'est signalé qu'**une fois**.
+  - `Rule` = `Rows`, `Values`, `Failure`, `Keyword(mot)` (sérialisé `{"kind":"rows"}`, `{"kind":"keyword","word":"…"}`).
+  - `Store` (version 1) : surveillances, alertes (50 au plus), réglage `background`. `load` met de côté un fichier illisible ou d'une version inconnue (`.corrupt`) ; `save` est atomique (fichier temporaire puis renommage). `add` borne le nombre (20), l'intervalle (1 minute à 7 jours) et exige un mot pour la règle « mot » ; `set_enabled(true)` efface la référence ; `due(maintenant, secondes par minute)` donne les surveillances à relancer ; `record(id, maintenant, résultat)` enregistre l'exécution (la première est la **référence**, sans alerte) et rend l'alerte éventuelle.
+- **Tâche de fond** (`src-tauri/src/monitor.rs`) : un fil réveillé toutes les quelques secondes (ou par `wake` à chaque changement) lance les surveillances dues avec le même `Registry` que l'interface, dans un `catch_unwind` (un outil qui plante ne tue pas la tâche). Il écrit `surveillances.json` (`MULTITOOL_DATA_DIR` ou le dossier de données de l'application), émet `watch-update` et `watch-alert` vers la fenêtre et envoie une notification du système quand la fenêtre n'est pas visible **et** au premier plan. Commandes : `watch_list`, `watch_add`, `watch_remove`, `watch_enable`, `watch_run_now`, `watch_clear_alerts`, `watch_set_background`.
+- **Icône et fermeture** : `TrayIconBuilder` (identifiant `main`, fonctionnalité `tray-icon` de Tauri) ; `hide_on_close` n'est vrai que si le réglage est actif, qu'au moins une surveillance tourne **et** que l'icône existe (sinon l'application deviendrait introuvable) ; `main.rs` empêche alors la fermeture et cache la fenêtre (`explain_hidden` envoie une notification la première fois). Sous Linux, `tray_library_available()` vérifie par `libloading` que `libayatana-appindicator3` (ou `libappindicator3`) se charge avant de créer l'icône : son absence ferait **paniquer** le programme. Au lancement, si l'icône ne peut pas être créée, le réglage repasse à « non ».
+- **Une seule instance** : `tauri-plugin-single-instance` (verrou D-Bus sous Linux, mutex nommé sous Windows) renvoie un second lancement vers la première instance, dont la fenêtre se rouvre (`monitor::show_window`). Il n'est **pas** enregistré en mode portable. La relance en administrateur (`elevate.rs`) passe `--relaunched` : la nouvelle instance attend 2 secondes que l'ancienne se ferme avant de prendre le verrou, sans quoi elle se prendrait pour un doublon.
+- **Interface** (`ui/js/watch.js`) : `MultitoolWatch.configure({ invoke, listen, announce, notify, confirm })` ; vue `#watch-view`, boîte d'ajout, pastille `#watch-count` ; `app.js` ajoute le bouton « Surveiller… » (`#watch-add`, caché si l'outil n'est pas `watchable`) et propose la règle « lignes » si le dernier résultat a un tableau, « valeurs » sinon. La palette de commandes a l'action « Surveillances ».
+- **Essais** : 16 tests unitaires du moteur (règles, clés de lignes, échec/rétablissement, mot-clé, bornes, fichier corrompu, écriture atomique, `due`, `record`, limite d'alertes) ; test de cohérence des outils `watchable` ; essai de bout en bout dans la vraie fenêtre (`tauri-driver`, `MULTITOOL_DATA_DIR` temporaire, `MULTITOOL_WATCH_MINUTE=3` pour qu'une « minute » dure 3 secondes, variable honorée **seulement** dans les compilations `uninstaller-fixture`) : bouton absent sur un outil non surveillable, ajout depuis « Ports en écoute », référence, alerte « ligne apparue » quand un port s'ouvre puis « ligne disparue » quand il se ferme, pause (rien ne tourne) et reprise, échec d'un outil signalé, rechargement après relance, suppression, case « arrière-plan ». Essai de la **seconde instance** (sous `dbus-run-session`) : le second lancement se termine tout de suite et laisse le premier ouvert.
+- **Limites** : non vérifié sous Windows (icône de la zone de notification, notifications, mutex d'instance unique) ni macOS ; la notification du système suit les réglages du bureau (mode « ne pas déranger »).
 
 ### Vérification de version au lancement
 

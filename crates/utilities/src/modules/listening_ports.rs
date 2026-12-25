@@ -33,7 +33,7 @@ impl Utility for ListeningPorts {
             "Ports en écoute",
             "Liste les ports ouverts sur cette machine avec le programme qui les utilise, et indique lesquels sont joignables depuis le réseau.",
             "Réseau",
-        ).order(110)
+        ).watchable().order(110)
     }
 
     fn fields(&self) -> Vec<Field> {

@@ -24,7 +24,7 @@ impl Utility for IpGeolocation {
             "Géolocalisation d'une adresse IP",
             "Pays, région, ville approximative, fuseau horaire, fournisseur d'accès et réseau d'une adresse IP publique, d'un nom de site ou de la vôtre.",
             "Internet",
-        )
+        ).watchable()
         .order(22)
     }
 

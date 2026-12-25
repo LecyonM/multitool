@@ -18,6 +18,8 @@
     category: $('#utility-category'),
     main: $('#main'),
     homeLink: $('#home-link'),
+    watchLink: $('#watch-link'),
+    watchAdd: $('#watch-add'),
     title: $('#utility-title'),
     description: $('#utility-description'),
     form: $('#utility-form'),
@@ -1020,10 +1022,48 @@
     state.selectedId = null;
     els.panel.hidden = true;
     els.empty.hidden = false;
+    window.MultitoolWatch.hide();
+    els.watchLink.removeAttribute('aria-current');
     els.homeLink.setAttribute('aria-current', 'true');
     renderNav();
     window.MultitoolDashboard.show();
     if (focus) els.main.focus();
+  }
+
+  /** Vue des surveillances : liste, alertes récentes, réglage de l'arrière-plan. */
+  function showWatches({ focus = true } = {}) {
+    saveValues();
+    const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
+    if (leaving) leaving.detach();
+    state.selectedId = null;
+    els.panel.hidden = true;
+    els.empty.hidden = true;
+    window.MultitoolDashboard.hide();
+    els.homeLink.removeAttribute('aria-current');
+    els.watchLink.setAttribute('aria-current', 'true');
+    renderNav();
+    window.MultitoolWatch.show();
+    if (focus) els.main.focus();
+  }
+
+  /** Bouton « Surveiller… » : propose de relancer l'outil, avec les réglages du formulaire, à intervalle régulier. */
+  async function onWatchAdd() {
+    const utility = current();
+    if (!utility || !utility.watchable) return;
+    const values = readValues(utility);
+    const last = sessionOf(utility.id).history[0];
+    const hasGrid = last ? Boolean(last.output && last.output.grid) : undefined;
+    await window.MultitoolWatch.openAdd(utility, values, describeParams(utility, values).join(' · '), hasGrid);
+  }
+
+  /** Message qui s'efface tout seul (alerte d'une surveillance, confirmation). */
+  let bannerTimer = null;
+  function notifyBanner(message) {
+    showBanner(message);
+    window.clearTimeout(bannerTimer);
+    bannerTimer = window.setTimeout(() => {
+      if (els.banner.textContent === message) els.banner.hidden = true;
+    }, 20000);
   }
 
   /** Dernier résultat de chaque outil lancé pendant cette session, le plus récent en premier. */
@@ -1040,7 +1080,9 @@
     const utility = state.utilities.find((u) => u.id === id);
     if (!utility) return;
     window.MultitoolDashboard.hide();
+    window.MultitoolWatch.hide();
     els.homeLink.removeAttribute('aria-current');
+    els.watchLink.removeAttribute('aria-current');
     saveValues();
     const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
     if (leaving && state.selectedId !== id) leaving.detach();
@@ -1059,6 +1101,7 @@
     syncFavorite(utility);
     renderSession(utility);
     syncRunButton();
+    els.watchAdd.hidden = !utility.watchable || !invoke;
 
     if (focus) {
       const first = els.form.querySelector('input, textarea, select');
@@ -2032,6 +2075,8 @@
     });
 
     els.homeLink.addEventListener('click', () => showHome());
+    els.watchLink.addEventListener('click', () => showWatches());
+    els.watchAdd.addEventListener('click', onWatchAdd);
     $('#back-home').addEventListener('click', () => showHome());
     $('.brand').addEventListener('click', () => showHome());
 
@@ -2092,6 +2137,15 @@
       tools: () => state.utilities,
       open: (id) => selectUtility(id),
       home: () => showHome(),
+      watches: () => showWatches(),
+    });
+
+    window.MultitoolWatch.configure({
+      invoke,
+      listen: tauri && tauri.event ? (name, callback) => tauri.event.listen(name, callback) : null,
+      announce,
+      notify: notifyBanner,
+      confirm: (message) => confirmDialog(message, true),
     });
 
     window.MultitoolDashboard.configure({

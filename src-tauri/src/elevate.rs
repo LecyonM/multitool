@@ -2,6 +2,10 @@
 
 use std::path::Path;
 
+/// Argument donné à l'instance relancée : elle attend que l'ancienne se ferme avant de prendre le verrou
+/// « une seule instance » (sinon elle se croirait en double et transmettrait sa demande à l'ancienne).
+pub const RELAUNCH_FLAG: &str = "--relaunched";
+
 /// Commande qui relance `exe` en administrateur : `Start-Process -Verb RunAs` fait apparaître la demande UAC.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn relaunch_command(exe: &Path) -> (String, Vec<String>) {
@@ -13,7 +17,7 @@ pub fn relaunch_command(exe: &Path) -> (String, Vec<String>) {
             "-WindowStyle".into(),
             "Hidden".into(),
             "-Command".into(),
-            format!("Start-Process -FilePath '{path}' -Verb RunAs -ErrorAction Stop"),
+            format!("Start-Process -FilePath '{path}' -ArgumentList '{RELAUNCH_FLAG}' -Verb RunAs -ErrorAction Stop"),
         ],
     )
 }
@@ -55,5 +59,9 @@ mod tests {
         assert!(command.contains("-Verb RunAs"));
         assert!(command.contains("L''équipe"), "{command}");
         assert!(command.contains("-ErrorAction Stop"));
+        assert!(
+            command.contains("-ArgumentList '--relaunched'"),
+            "{command}"
+        );
     }
 }

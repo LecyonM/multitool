@@ -79,7 +79,7 @@ La construction du dépôt (`scripts/build-apt-repo.sh`) est testée en local av
 - **AppImage** : si elle refuse de se lancer avec une erreur sur FUSE (Ubuntu 22.04 et plus), installer `sudo apt install libfuse2`
   (Ubuntu 24.04 : `libfuse2t64`), ou la lancer avec `--appimage-extract-and-run`. Pour la retirer, il suffit de supprimer le fichier.
 - **Dépendances à installer à la main** si le gestionnaire de paquets ne le fait pas (AppImage exceptée, qui embarque presque tout) :
-  `libwebkit2gtk-4.1-0` et `libgtk-3-0` (Debian, Ubuntu) ou `webkit2gtk4.1` et `gtk3` (Fedora).
+  `libwebkit2gtk-4.1-0` et `libgtk-3-0` (Debian, Ubuntu) ou `webkit2gtk4.1` et `gtk3` (Fedora). Facultatif : `libayatana-appindicator3-1` (Debian, Ubuntu) ou `libayatana-appindicator-gtk3` (Fedora) pour l'icône de la zone de notification des [surveillances en arrière-plan](utilisation.md#surveillances-en-arrière-plan) ; sans elle, le reste fonctionne.
 - **Données** : le logiciel n'écrit ses réglages (thème, dernier dossier choisi) que dans le dossier de données de l'utilisateur ;
   rien n'est installé hors du paquet.
 - **Outils** : sans droits administrateur, tout fonctionne. Les outils qui lisent des fichiers réservés (audit de sécurité :

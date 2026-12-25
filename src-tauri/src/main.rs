@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod elevate;
+mod monitor;
 mod portable;
 mod update;
 
@@ -21,7 +22,7 @@ use multitool_core::{
 };
 use serde::Serialize;
 use tauri::ipc::Channel;
-use tauri::State;
+use tauri::{Manager, State};
 
 struct AppState {
     registry: Arc<Registry>,
@@ -400,11 +401,26 @@ async fn machine_status(
 /// Point d'entrée : enregistre les modules, l'état partagé et les commandes, puis lance la fenêtre.
 fn main() {
     portable::activate();
-    tauri::Builder::default()
+    if std::env::args().any(|arg| arg == elevate::RELAUNCH_FLAG) {
+        // Relance en administrateur : l'ancienne instance se ferme dans la seconde qui suit.
+        std::thread::sleep(std::time::Duration::from_millis(2000));
+    }
+    let registry = Arc::new(multitool_utilities::registry());
+    let monitor_registry = Arc::clone(&registry);
+    let mut builder = tauri::Builder::default();
+    // Une seule instance : relancer le programme (menu Démarrer, raccourci) quand il tourne déjà dans la zone de
+    // notification rouvre la fenêtre au lieu de lancer une seconde copie qui referait les mêmes surveillances.
+    // Pas en mode portable : une copie sur clé USB doit pouvoir tourner à côté d'une version installée.
+    if !portable::is_active() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            monitor::show_window(app)
+        }));
+    }
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .manage(AppState {
-            registry: Arc::new(multitool_utilities::registry()),
+            registry,
             live: Mutex::new(HashMap::new()),
             next_live: AtomicU64::new(1),
             status: Mutex::new(multitool_utilities::StatusMonitor::new()),
@@ -432,8 +448,31 @@ fn main() {
             live_export,
             live_clear,
             live_stop,
-            live_close
+            live_close,
+            monitor::watch_list,
+            monitor::watch_add,
+            monitor::watch_remove,
+            monitor::watch_enable,
+            monitor::watch_run_now,
+            monitor::watch_clear_alerts,
+            monitor::watch_set_background
         ])
+        .on_window_event(|window, event| {
+            // Avec une surveillance active et l'icône de la zone de notification, fermer la fenêtre la cache seulement.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() != "main" {
+                    return;
+                }
+                let app = window.app_handle();
+                if let Some(monitor) = app.try_state::<Arc<monitor::Monitor>>() {
+                    if monitor.hide_on_close(app) {
+                        api.prevent_close();
+                        let _ = window.hide();
+                        monitor.explain_hidden(app);
+                    }
+                }
+            }
+        })
         .setup(|app| {
             // La fenêtre est créée ici (et non par la configuration) pour pouvoir lui donner, en mode portable,
             // un dossier de données à côté du programme.
@@ -449,6 +488,8 @@ fn main() {
                 window = window.data_directory(dir);
             }
             window.build()?;
+            let monitor = monitor::Monitor::start(app.handle(), monitor_registry);
+            app.manage(monitor);
             Ok(())
         })
         .run(tauri::generate_context!())

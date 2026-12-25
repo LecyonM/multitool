@@ -52,7 +52,7 @@ impl Utility for MailTester {
             "Testeur de messagerie",
             "Contrôle la messagerie d'un domaine : MX, SPF, DKIM, DMARC, MTA-STS, puis dialogue avec chaque serveur (bannière, STARTTLS, certificat, DNS inverse). N'envoie aucun message.",
             "Réseau",
-        )
+        ).watchable()
         .order(125)
     }
 

@@ -21,7 +21,7 @@ impl Utility for ConnectionInfo {
             "Informations sur ma connexion",
             "Affiche vos cartes réseau (Wi-Fi, filaire, VPN), votre passerelle, vos serveurs DNS, l'IPv6 et votre adresse IP publique avec son fournisseur d'accès.",
             "Réseau",
-        ).order(10)
+        ).watchable().order(10)
     }
 
     fn fields(&self) -> Vec<Field> {

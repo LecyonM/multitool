@@ -28,7 +28,7 @@ impl Utility for NtpTest {
             "Test de l'heure (NTP)",
             "Compare l'horloge de cette machine à celle de serveurs de temps et dit de combien elle avance ou retarde : une horloge fausse casse les certificats, la double authentification et les journaux.",
             "Réseau",
-        )
+        ).watchable()
         .order(55)
     }
 

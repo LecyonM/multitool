@@ -31,7 +31,7 @@ impl Utility for TlsCert {
             "Certificat TLS d'un serveur",
             "Lit le certificat HTTPS (ou autre service TLS) d'un serveur : validité, expiration, noms couverts, émetteur et chaîne complète.",
             "Sécurité",
-        ).order(30)
+        ).watchable().order(30)
     }
 
     fn fields(&self) -> Vec<Field> {

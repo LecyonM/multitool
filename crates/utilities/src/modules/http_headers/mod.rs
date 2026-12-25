@@ -23,7 +23,7 @@ impl Utility for HttpHeaders {
             "En-têtes HTTP et sécurité",
             "Affiche les redirections et les en-têtes d'une adresse web, et signale les protections de sécurité absentes (HSTS, CSP, cookies…).",
             "Internet",
-        ).order(10)
+        ).watchable().order(10)
     }
 
     fn fields(&self) -> Vec<Field> {

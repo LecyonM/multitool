@@ -182,7 +182,7 @@ impl Utility for LeakTest {
             "Test de fuite DNS et IP",
             "Vérifie, avec ou sans VPN, qui voit votre adresse IPv4, votre IPv6 et vos requêtes DNS, et détecte les fuites qui contournent le tunnel.",
             "Internet",
-        )
+        ).watchable()
         .order(30)
     }
 

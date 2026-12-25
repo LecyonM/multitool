@@ -58,6 +58,49 @@ mod tests {
         }
     }
 
+    /// Un outil « surveillable » est relancé tout seul, parfois toutes les minutes : il ne doit rien modifier, ne pas être
+    /// un flux en direct, et ne pas dépendre d'un champ confidentiel (jamais enregistré avec la surveillance).
+    #[test]
+    fn watchable_utilities_are_read_only_and_not_live() {
+        let mut watchable = Vec::new();
+        for descriptor in registry().descriptors() {
+            if !descriptor.info.watchable {
+                continue;
+            }
+            let id = &descriptor.info.id;
+            assert!(
+                !descriptor.info.live,
+                "{id} : un outil en direct ne se surveille pas"
+            );
+            assert!(
+                !descriptor
+                    .fields
+                    .iter()
+                    .any(|f| matches!(f.kind, multitool_core::FieldKind::Secret)),
+                "{id} : un champ confidentiel ne peut pas être enregistré avec une surveillance"
+            );
+            watchable.push(id.clone());
+        }
+        // Les outils qui écrivent ou téléchargent ne doivent jamais être relancés seuls.
+        for never in [
+            "video_downloader",
+            "translator",
+            "secure_eraser",
+            "bulk_rename",
+            "folder_tidy",
+            "temp_cleaner",
+            "hosts_editor",
+            "wake_on_lan",
+            "file_hash",
+        ] {
+            assert!(
+                !watchable.iter().any(|id| id == never),
+                "{never} ne doit pas être surveillable"
+            );
+        }
+        assert!(watchable.len() >= 20, "{watchable:?}");
+    }
+
     #[test]
     fn every_utility_declares_valid_metadata() {
         for descriptor in registry().descriptors() {

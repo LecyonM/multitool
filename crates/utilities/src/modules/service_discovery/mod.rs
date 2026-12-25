@@ -38,7 +38,7 @@ impl Utility for ServiceDiscovery {
             "Découverte d'appareils (mDNS / UPnP)",
             "Liste les appareils qui s'annoncent sur le réseau local : imprimantes, TV, enceintes, box, NAS, ordinateurs. Utilise mDNS (Bonjour, Avahi) et UPnP, sans ouvrir de connexion vers eux.",
             "Réseau",
-        )
+        ).watchable()
         .order(126)
     }
 

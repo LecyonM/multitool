@@ -1,6 +1,6 @@
 {
   "name": "multitool",
-  "version": "0.68.0",
+  "version": "0.69.0",
   "private": true,
   "description": "Logiciel regroupant plusieurs utilitaires",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "tauri build",
     "test": "cargo test",
     "test:ui": "node --test ui/tests/history.test.mjs",
-    "check:ui": "node --check ui/js/app.js && node --check ui/js/history.js && node --check ui/js/live.js && node --check ui/js/theme.js && node --check ui/js/treemap.js && node --check ui/js/dashboard.js && node --check ui/js/geomap.js && node --check ui/js/geomap-places.js",
+    "check:ui": "node --check ui/js/app.js && node --check ui/js/history.js && node --check ui/js/watch.js && node --check ui/js/live.js && node --check ui/js/theme.js && node --check ui/js/treemap.js && node --check ui/js/dashboard.js && node --check ui/js/geomap.js && node --check ui/js/geomap-places.js",
     "logo": "node scripts/set-logo.mjs"
   },
   "devDependencies": {

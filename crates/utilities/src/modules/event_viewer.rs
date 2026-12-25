@@ -29,7 +29,7 @@ impl Utility for EventViewer {
             "Journaux d'événements",
             "Relit les journaux du système (Observateur d'événements sous Windows, journal systemd sous Linux) : erreurs et avertissements récents, regroupés, avec les sources les plus bavardes.",
             "Système",
-        )
+        ).watchable()
         .order(50)
     }
 

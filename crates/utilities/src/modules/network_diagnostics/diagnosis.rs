@@ -326,7 +326,7 @@ impl Utility for NetworkDiagnosis {
             "Diagnostic réseau en un clic",
             "Vérifie dans l'ordre l'adresse IP, la passerelle, les serveurs DNS, internet et l'accès web, mesure la qualité de la liaison et conclut en une phrase : où est le problème et quoi faire.",
             "Réseau",
-        )
+        ).watchable()
         .order(15)
     }
 

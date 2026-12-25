@@ -23,7 +23,7 @@ impl Utility for WhoisRdap {
             "Whois / RDAP",
             "Propriétaire, bureau d'enregistrement, dates d'expiration et serveurs de noms d'un domaine ; réseau et organisme d'une adresse IP ou d'un numéro d'AS.",
             "Internet",
-        ).order(20)
+        ).watchable().order(20)
     }
 
     fn fields(&self) -> Vec<Field> {

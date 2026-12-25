@@ -2,6 +2,19 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.69.0)
+
+- **Surveillances en arrière-plan** (idée B2). Multitool relance un outil à intervalle régulier et **prévient quand quelque chose change** : nouvel appareil sur le réseau, port qui s'ouvre, programme installé, certificat qui approche de sa fin, serveur qui ne répond plus.
+  - **Bouton « Surveiller… »** à côté de « Lancer » sur les 23 outils en lecture seule (nouvel indicateur `UtilityInfo.watchable`, `.watchable()`). Boîte : intervalle (1 minute à 7 jours) et règle : *une ligne apparaît ou disparaît* (la première colonne identifie la ligne ; quand elle se répète, c'est la ligne entière), *un chiffre de la synthèse change*, *l'outil échoue ou se rétablit* (un seul message à la panne, un seul au retour), *un mot apparaît ou disparaît*. La première exécution sert de référence. Les valeurs qui bougent sans cesse (latence, compteurs) ne déclenchent rien.
+  - **Vue « Surveillances »** (menu de gauche, palette de commandes, pastille du nombre de surveillances actives) : réglage, dernier résultat, « Exécuter maintenant », pause / reprise (la reprise repart d'une nouvelle référence), suppression avec confirmation, 20 surveillances au plus ; « Alertes récentes » (50 dernières).
+  - **Alertes** : bandeau dans l'application ; **notification du système** quand la fenêtre n'est pas au premier plan.
+  - **Arrière-plan** : case « Continuer dans la zone de notification quand je ferme la fenêtre » : la fenêtre se cache au lieu de se fermer (tant qu'une surveillance est active), icône avec menu « Ouvrir » / « Quitter » ; une notification l'explique la première fois. Si l'icône est impossible (Linux sans `libayatana-appindicator3`, vérifié avant sa création car son absence ferait paniquer le programme), la case est refusée avec un message.
+  - **Une seule instance** (`tauri-plugin-single-instance`) : relancer le programme qui tourne dans la zone de notification rouvre sa fenêtre au lieu de lancer une copie qui referait les mêmes surveillances. Pas en mode portable. La relance en administrateur passe `--relaunched` : la nouvelle instance attend la fermeture de l'ancienne avant de prendre le verrou.
+  - **Fichier** `surveillances.json` dans le dossier de données (`Multitool-data` en mode portable), écrit de façon atomique ; un fichier illisible est mis de côté (`.corrupt`). Jamais de champ confidentiel : le client SNMP n'est pas surveillable.
+  - Code : `crates/core/src/watch.rs` (moteur sans interface ni horloge), `src-tauri/src/monitor.rs` (tâche de fond, notifications, icône, commandes `watch_*`), `ui/js/watch.js`, boutons dans `app.js` / `index.html`.
+  - Une ligne d'un tableau dont la première colonne se répète (« TCP » sur chaque ligne des ports en écoute) est maintenant nommée par la ligne entière dans l'alerte (« TCP · 0.0.0.0 · 8080 · … ») au lieu de « TCP #3 ».
+- Vérifications : 16 tests du moteur, test de cohérence des outils surveillables (aucun outil en direct, écrivant ou à champ confidentiel) ; essai de bout en bout **dans la vraie fenêtre** : bouton absent sur un outil non surveillable, ajout depuis « Ports en écoute », référence, alerte quand un port s'ouvre puis quand il se ferme, pause (rien ne tourne) puis reprise, échec d'un outil signalé comme tel, surveillances conservées après relance, suppression, case « arrière-plan » ; seconde instance sous D-Bus : se termine tout de suite, la première reste ouverte. **Non vérifié** : icône de la zone de notification, notifications et instance unique sous Windows et macOS.
+
 ## 2026-12-25 (v0.68.0)
 
 - **Historique durable chiffré, en option** (idée B7). Les 5 derniers résultats de chaque outil étaient déjà gardés d'un lancement à l'autre, en clair. Le menu **« Apparence et historique »** (le bouton en haut à droite) a une rubrique **« Historique des résultats »** avec trois choix :

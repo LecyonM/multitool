@@ -24,7 +24,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | A16 | Encodage : mots de passe + entropie, JWT RS256/ES256, QR code, fuseaux horaires | fait : mots de passe, force/entropie et JWT RS/PS/ES/EdDSA faits (v0.39.0), QR code fait (v0.40.0, outil « Générateur de QR codes »), fuseaux horaires faits (v0.41.0) |
 | A17 | Traducteur/Vidéos : traduction par lot, mémoire de traduction, file d'attente avec reprise | fait : traduction par lot (.txt, .md, .srt, .vtt) et mémoire de traduction locale, qui sert aussi de reprise après la limite quotidienne (v0.57.0) ; file d'attente de liens avec reprise des téléchargements interrompus, nouvelles tentatives et journal des vidéos terminées (v0.58.0) |
 | B1 | Rapport complet de diagnostic en un clic (PDF) | fait (v0.18.0) |
-| B2 | Surveillance en arrière-plan avec icône et notifications | à faire |
+| B2 | Surveillance en arrière-plan avec icône et notifications | fait (v0.69.0) : bouton « Surveiller… » sur 23 outils en lecture seule, 4 règles (ligne qui apparaît ou disparaît, chiffre de la synthèse, échec / rétablissement, mot), vue « Surveillances », alertes et notifications du système, icône de la zone de notification, instance unique |
 | B3 | Profils / favoris de paramètres | fait (v0.37.0) : étoile + groupe « Favorites », profils nommés par outil |
 | B4 | Tableau de bord personnalisable | fait (v0.61.0) : afficher/masquer et ranger les 8 tuiles (Monter/Descendre au clavier), choix mémorisé ; pas de glisser-déposer ni de tuiles supplémentaires |
 | B5 | Palette de commandes (Ctrl+K) | fait (v0.32.0) : Ctrl+Maj+P, outils et actions ; Ctrl+K cherche toujours les outils |

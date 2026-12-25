@@ -43,7 +43,7 @@ impl Utility for NetworkScanner {
             "Scanner de réseau",
             "Détecte les machines allumées sur un réseau (ping, connexions TCP, table ARP), comme « nmap -sn 192.168.1.0/24 ».",
             "Réseau",
-        ).order(70)
+        ).watchable().order(70)
     }
 
     /// Formulaire : cible (réseau /24 local pré-rempli, bouton d'ajout des réseaux détectés),

@@ -31,7 +31,7 @@ impl Utility for DhcpCheck {
             "Détecteur de serveurs DHCP",
             "Liste les serveurs DHCP qui répondent sur le réseau local et repère un serveur pirate ou en double.",
             "Réseau",
-        ).order(60)
+        ).watchable().order(60)
     }
 
     /// Formulaire : durée d'écoute (2 à 30 s), liste facultative des serveurs autorisés et

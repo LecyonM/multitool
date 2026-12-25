@@ -107,6 +107,11 @@
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 5h7v6H4zM13 5h7v3h-7zM13 10h7v9h-7zM4 13h7v6H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
         Tableau de bord
       </button>
+      <button type="button" id="watch-link" class="home-link watch-link">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        Surveillances
+        <span class="count" id="watch-count" hidden></span>
+      </button>
       <nav id="utility-nav" aria-label="Liste des utilitaires"></nav>
     </aside>
 
@@ -127,6 +132,8 @@
         <section id="dash-editor" class="tile dash-editor" aria-labelledby="dash-editor-title" hidden></section>
         <div id="dash-grid" class="dash-grid"></div>
       </section>
+
+      <section id="watch-view" class="dashboard watch-view" aria-labelledby="watch-title" hidden></section>
 
       <section id="utility-panel" hidden>
         <header class="panel-head">
@@ -158,7 +165,10 @@
               <button type="button" id="profile-delete" class="btn btn-ghost btn-danger" title="Supprimer ce profil" aria-label="Supprimer ce profil" hidden>Supprimer</button>
             </div>
             <div id="utility-fields"></div>
-            <button type="submit" id="run-button" class="btn btn-primary">Exécuter</button>
+            <div class="form-actions">
+              <button type="submit" id="run-button" class="btn btn-primary">Exécuter</button>
+              <button type="button" id="watch-add" class="btn btn-ghost" title="Relancer cet outil à intervalle régulier et être prévenu des changements" hidden>Surveiller…</button>
+            </div>
           </form>
 
           <!-- Pas d'aria-live ici : la progression changerait plusieurs fois par seconde.
@@ -201,6 +211,7 @@
 
   <script src="js/live.js" defer></script>
   <script src="js/history.js" defer></script>
+  <script src="js/watch.js" defer></script>
   <script src="js/profiles.js" defer></script>
   <script src="js/links.js" defer></script>
   <script src="js/geomap-data.js" defer></script>

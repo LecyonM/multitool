@@ -12,7 +12,7 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 serde.workspace = true
 serde_json.workspace = true
 multitool-core = { path = "../crates/core" }
@@ -23,6 +23,12 @@ ureq = "3"
 open = "5"
 sha2 = "0.10"
 tauri-plugin-notification = "2"
+tauri-plugin-single-instance = "2"
+
+# Linux : vérifier la présence de la bibliothèque de la zone de notification avant de créer l'icône
+# (son chargement fait paniquer le programme quand elle manque).
+[target.'cfg(target_os = "linux")'.dependencies]
+libloading = "0.8"
 
 [features]
 # Active le faux système du désinstalleur (essais de bout en bout sous Linux) ; jamais dans les installateurs.

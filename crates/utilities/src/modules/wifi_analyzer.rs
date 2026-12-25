@@ -323,7 +323,7 @@ impl Utility for WifiAnalyzer {
             "Analyseur Wi-Fi",
             "Liste les réseaux Wi-Fi à proximité (signal, canal, bande, sécurité), repère le vôtre, mesure l'encombrement des canaux et conseille le moins chargé.",
             "Réseau",
-        )
+        ).watchable()
         .order(25)
     }
 

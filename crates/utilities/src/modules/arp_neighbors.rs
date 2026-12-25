@@ -26,7 +26,7 @@ impl Utility for ArpNeighbors {
             "Voisins réseau (table ARP)",
             "Affiche la table ARP : adresse IP, adresse MAC et fabricant des machines voisines, et signale les adresses MAC en double (usurpation ARP possible).",
             "Réseau",
-        ).order(80)
+        ).watchable().order(80)
     }
 
     fn fields(&self) -> Vec<Field> {

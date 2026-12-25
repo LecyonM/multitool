@@ -73,7 +73,7 @@ impl Utility for StartupManager {
             "Gestionnaire de démarrage",
             "Liste les programmes lancés à l'ouverture de votre session et les désactive ou les réactive. Rien n'est supprimé : chaque changement est réversible.",
             "Système",
-        ).order(20)
+        ).watchable().order(20)
     }
 
     fn fields(&self) -> Vec<Field> {

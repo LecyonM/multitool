@@ -32,6 +32,10 @@ pub struct UtilityInfo {
     /// (voir `LiveSession`).
     #[serde(default)]
     pub live: bool,
+    /// L'outil peut être relancé tout seul à intervalle régulier (surveillance) : il ne modifie rien et sa seule exécution
+    /// est sans danger. À réserver aux outils de lecture ou de test.
+    #[serde(default)]
+    pub watchable: bool,
     /// Place dans sa catégorie : plus petit = plus haut dans la liste (puis ordre alphabétique).
     /// Sert à ranger les outils dans l'ordre où on s'en sert (ex. « Informations sur ma connexion » d'abord).
     #[serde(default = "default_order")]
@@ -50,6 +54,12 @@ impl UtilityInfo {
         self
     }
 
+    /// Autorise la surveillance de l'utilitaire (voir `watch`).
+    pub fn watchable(mut self) -> Self {
+        self.watchable = true;
+        self
+    }
+
     /// Fixe la place de l'utilitaire dans sa catégorie (10, 20, 30… ; 500 par défaut).
     pub fn order(mut self, order: u16) -> Self {
         self.order = order;
@@ -64,6 +74,7 @@ impl UtilityInfo {
             description: description.into(),
             category: category.into(),
             live: false,
+            watchable: false,
             order: default_order(),
         }
     }

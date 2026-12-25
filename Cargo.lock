@@ -2748,8 +2748,9 @@ dependencies = [
 
 [[package]]
 name = "multitool-app"
-version = "0.68.0"
+version = "0.69.0"
 dependencies = [
+ "libloading 0.8.9",
  "multitool-core",
  "multitool-export",
  "multitool-utilities",
@@ -2761,12 +2762,13 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-notification",
+ "tauri-plugin-single-instance",
  "ureq",
 ]
 
 [[package]]
 name = "multitool-cli"
-version = "0.68.0"
+version = "0.69.0"
 dependencies = [
  "multitool-core",
  "multitool-export",
@@ -2776,7 +2778,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-core"
-version = "0.68.0"
+version = "0.69.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2784,7 +2786,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-export"
-version = "0.68.0"
+version = "0.69.0"
 dependencies = [
  "genpdf",
  "multitool-core",
@@ -2794,7 +2796,7 @@ dependencies = [
 
 [[package]]
 name = "multitool-utilities"
-version = "0.68.0"
+version = "0.69.0"
 dependencies = [
  "dns-lookup",
  "filetime",
@@ -4906,6 +4908,22 @@ dependencies = [
  "thiserror 2.0.21",
  "time 0.3.55",
  "url",
+ "zbus 5.19.0",
+]
+
+[[package]]
+name = "tauri-plugin-single-instance"
+version = "2.5.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "726b6da0dd5bd1344f84f4108a622c07d01923baacb5c803a605189672c5352f"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "windows-sys 0.61.2",
  "zbus 5.19.0",
 ]
 
