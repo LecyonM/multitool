@@ -363,6 +363,20 @@ Six outils ajoutés en 0.7.0, chacun dans un fichier de `crates/utilities/src/mo
   - **Vérifié** : tests unitaires (faux serveurs SMTP avec STARTTLS et TLS direct et certificats générés, faux DNS UDP, faux serveur HTTP pour MTA-STS) puis essai dans la vraie fenêtre avec un faux DNS, un faux
     serveur SMTP sur le port 25 et une politique MTA-STS locale (variable `MULTITOOL_MTA_STS_URL`, réservée aux essais). **Non vérifié** : un vrai serveur de messagerie public (pas d'accès réseau externe dans
     l'environnement de développement, et le port 25 y est de toute façon bloqué en sortie) ; Windows et macOS (le code n'a aucune partie propre à un système).
+- **Client SNMP** (`snmp_client`, famille Réseau, depuis 0.64.0) : interroge une imprimante, un commutateur, un routeur, un NAS ou une borne Wi-Fi **en lecture seule** (SNMP v1 ou v2c ; **v3 n'est pas pris en charge**).
+  Saisie : l'équipement (nom ou adresse), la communauté (champ masqué, jamais gardé dans l'historique ni dans les profils ; vide = `public`), la version, le port UDP (161) et ce qu'il faut lire :
+  - **Fiche de l'équipement** : nom, description, **fabricant** (déduit du numéro d'entreprise de `sysObjectID`, une trentaine de marques), rôle probable (couches de `sysServices`), emplacement, contact, durée de
+    fonctionnement, nombre d'interfaces, matériel déclaré (`hrDeviceDescr`), numéro de série. Pour une **imprimante** (Printer-MIB) : pages imprimées et **niveau de chaque fourniture** (pourcentage, « niveau correct »,
+    « inconnu », « VIDE », avertissement sous 10 %).
+  - **Interfaces réseau** : index, nom court, alias, type, vitesse, état (actif, inactif, désactivée par l'administrateur), octets reçus et émis (compteurs 64 bits quand l'équipement les fournit), erreurs ; résumé
+    (actives, désactivées, avec erreurs). Les compteurs sont cumulés depuis le démarrage : on relance la lecture pour mesurer un débit.
+  - **Parcourir une branche** (`snmpwalk`, 500 lignes au plus, `GETBULK` en v2c et `GETNEXT` en v1, avec garde-fou contre les agents qui bouclent) et **lire des objets précis** (`snmpget`, 60 au plus) : OID numériques
+    ou noms connus (`system`, `ifTable`, `sysName.0`, `hrDeviceDescr`…), valeurs lisibles (durées, adresses MAC, types et états d'interface, débits).
+  - Sans réponse, le message liste les causes probables (adresse, SNMP désactivé, pare-feu UDP 161, version, communauté : un agent se tait quand elle est fausse). L'outil n'écrit rien (aucun `SET`) et ne cherche
+    pas à deviner une communauté. SNMP v1 et v2c envoient la communauté **en clair** : à n'utiliser que sur un réseau de confiance (dit dans l'outil).
+  - **Vérifié** : tests unitaires (encodage BER comparé à un message connu, paquets tronqués ou altérés, faux agent avec `GET`/`GETNEXT`/`GETBULK`, nouvelles tentatives, réponses parasites, `tooBig`), puis essai dans
+    la vraie fenêtre contre **un agent écrit à part en Python** (code différent de celui de l'outil, ce qui contrôle l'encodage dans les deux sens) : imprimante, commutateur, v1 et v2c. **Non vérifié** : un vrai équipement
+    (pas de réseau local ici, ni `snmpd`) ; Windows et macOS (aucune partie propre à un système).
 
 **Vérifié** : tests unitaires (faux serveurs HTTP, TLS avec certificats générés, RDAP, DHCP et syslog sur la boucle locale) et essai de bout en bout dans la vraie fenêtre pour les six outils
 (l'empreinte du certificat est identique à celle d'`openssl`). **Non vérifié** : Windows et macOS pour DHCP (port 68), `ping`, `tracert` et `traceroute` (seules leurs sorties écrites à la main sont testées,

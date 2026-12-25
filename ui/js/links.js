@@ -27,6 +27,7 @@
     { tool: 'tls_cert', field: 'host', label: 'Certificat TLS' },
     { tool: 'http_headers', field: 'url', label: 'En-têtes HTTP', format: (v) => `https://${v}/` },
     { tool: 'dns_lookup', field: 'name', label: 'Requêtes DNS' },
+    { tool: 'snmp_client', field: 'host', label: 'Client SNMP' },
   ];
   // Un nom de domaine peut aussi être celui d'une messagerie à contrôler (l'outil cherche alors ses serveurs MX).
   const DOMAIN_ONLY = [{ tool: 'mail_tester', field: 'domain', label: 'Testeur de messagerie' }];

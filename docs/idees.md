@@ -39,7 +39,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C4 | Test de port ouvert depuis Internet | à faire |
 | C5 | Suivi d'expiration de domaines | fait (v0.15.0) : champ « Surveiller plusieurs domaines » de Whois / RDAP, tableau d'échéances trié |
 | C6 | Testeur d'e-mail (SMTP, SPF/DKIM/DMARC) | fait (v0.63.0) : `mail_tester`, DNS du domaine (MX, SPF, DKIM, DMARC, MTA-STS, TLS-RPT) puis dialogue SMTP avec chaque MX (STARTTLS, certificat, AUTH, DNS inverse) ; n'envoie aucun message ; non essayé sur un vrai serveur public |
-| C7 | Client SNMP + découverte mDNS/UPnP | à faire |
+| C7 | Client SNMP + découverte mDNS/UPnP | en cours : client SNMP fait (v0.64.0, `snmp_client`, v1/v2c en lecture seule, essayé avec un agent écrit à part) ; découverte mDNS/UPnP à faire |
 | C8 | Test NTP (dérive de l'horloge) | fait (v0.25.0) |
 | C9 | Vérificateur de mot de passe compromis | fait (v0.29.0) |
 | C10 | Analyseur de liens/courriels suspects | fait (v0.42.0) : liens (déguisements, homographes, marques) et en-têtes de courriel (SPF/DKIM/DMARC, chemin) ; le suivi des redirections reste dans « En-têtes HTTP » |

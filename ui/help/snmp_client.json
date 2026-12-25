@@ -1,0 +1,29 @@
+{
+ "intro": "Interroge un équipement du réseau (imprimante, commutateur, routeur, NAS, borne Wi-Fi) en lecture seule avec SNMP : nom, fabricant, durée de fonctionnement, niveaux d'encre et de toner, état et trafic de chaque interface, ou n'importe quel objet SNMP.",
+ "steps": [
+  "Saisissez l'adresse IP ou le nom de l'équipement. Laissez la communauté vide pour « public », ou saisissez celle de votre équipement.",
+  "Choisissez ce que vous voulez lire : la fiche de l'équipement, les interfaces réseau, une branche entière (snmpwalk) ou des objets précis (snmpget).",
+  "Pour « parcourir » ou « lire », indiquez des OID numériques (1.3.6.1.2.1.1.5.0) ou des noms connus (system, ifTable, sysName.0, hrDeviceDescr).",
+  "Cliquez sur « Exécuter » : l'équipement répond en quelques instants."
+ ],
+ "example": {
+  "title": "Exemple : lire la fiche d'une imprimante de démonstration.",
+  "values": {
+   "host": "127.0.0.1",
+   "version": "2c",
+   "mode": "device",
+   "port": 161
+  },
+  "caption": "Nom, fabricant, durée de fonctionnement, pages imprimées et niveaux des cartouches.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : lire la fiche d'une imprimante de démonstration."
+ },
+ "tips": [
+  "Sans réponse, vérifiez dans l'ordre : l'adresse, que SNMP est activé sur l'équipement (souvent désactivé par défaut), la version (v1 ou v2c) et la communauté : un équipement ne répond pas du tout quand elle est fausse.",
+  "Le mode « Interfaces réseau » liste chaque port avec son état (actif, inactif, désactivée), sa vitesse, ses octets reçus et émis et ses erreurs. Des erreurs qui augmentent d'une lecture à l'autre indiquent souvent un câble ou un duplex défectueux.",
+  "Pour une imprimante, la fiche affiche le niveau de chaque cartouche et le nombre de pages imprimées ; « VIDE » et « presque vide » signalent ce qu'il faut commander.",
+  "SNMP v1 et v2c envoient la communauté en clair sur le réseau : n'utilisez l'outil que sur un réseau de confiance et changez la communauté « public » si l'équipement est exposé. SNMP v3 n'est pas pris en charge.",
+  "L'outil ne fait que lire : il n'écrit rien sur l'équipement et ne cherche pas à deviner une communauté.",
+  "La communauté n'est jamais enregistrée dans l'historique ni dans les profils.",
+  "Les noms comme sysName, ifDescr ou hrDeviceDescr sont acceptés à la place des numéros ; un OID inconnu s'écrit toujours en numérique."
+ ]
+}

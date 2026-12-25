@@ -2,6 +2,19 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.64.0)
+
+- **Nouvel outil : Client SNMP** (`snmp_client`, famille Réseau, première moitié de l'idée C7 validée). Interroge un équipement du réseau **en lecture seule** (SNMP v1 et v2c ; la v3 n'est pas prise en charge).
+  - **Fiche de l'équipement** : nom, description, fabricant (d'après `sysObjectID`), rôle probable, emplacement, contact, durée de fonctionnement, matériel, numéro de série ; pour une **imprimante**, pages imprimées et **niveau de chaque cartouche** (VIDE, presque vide, pourcentage).
+  - **Interfaces réseau** : nom, alias, type, vitesse, état (actif, inactif, désactivée), octets reçus et émis, erreurs, avec un résumé.
+  - **Parcourir une branche** (`snmpwalk`) et **lire des objets précis** (`snmpget`) : OID numériques ou noms (`system`, `ifTable`, `sysName.0`…), valeurs lisibles.
+  - La communauté est un champ masqué, jamais enregistré dans l'historique ni les profils (vérifié dans la vraie fenêtre). Aucun `SET`, aucune devinette de communauté. Messages d'erreur qui listent les causes d'un silence (SNMP désactivé, pare-feu, version, communauté).
+  - Code : `snmp_client/ber.rs` (encodage BER écrit à la main, lu avec contrôle des tailles : un paquet altéré donne une erreur, jamais un panic), `session.rs` (UDP, nouvelles tentatives, `walk`, réponses parasites ignorées, `tooBig`), `mib.rs` (noms et lecture des valeurs), `mod.rs` (les quatre modes).
+  - Le bouton « ↗ » à côté d'une adresse IP ou d'un nom propose aussi le client SNMP.
+  - Aide « ? » avec capture réelle.
+- Vérifications : 31 tests du client (message BER de référence, aller-retour de tous les types, paquets tronqués et octets altérés, faux agent v1 et v2c, limites, nouvelles tentatives, saisies refusées) ; essai dans la vraie fenêtre contre un **agent SNMP écrit à part en Python** (autre code que celui de l'outil : imprimante et commutateur, v1 et v2c, mauvaise communauté). **Non vérifié** : un vrai équipement (pas de réseau local ni de `snmpd` ici).
+- Reste de l'idée C7 : la découverte mDNS / UPnP.
+
 ## 2026-12-25 (v0.63.0)
 
 - **Nouvel outil : Testeur de messagerie** (`mail_tester`, famille Réseau, idée C6 validée). Contrôle la messagerie d'un domaine **sans envoyer le moindre message** et note le résultat.

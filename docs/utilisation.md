@@ -61,7 +61,7 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
   nouveau (+), disparu (−) ou modifié (~) : une machine apparue sur le réseau, un port qui s'est ouvert, un disque qui a rempli. Le signe et le mot sont écrits
   en plus de la couleur.
 - **Envoyer vers un autre outil** : à côté d'une adresse IP, d'un nom de domaine ou d'une adresse MAC dans un résultat, le bouton « ↗ » propose les outils adaptés
-  (scanner de ports, ping, traceroute, Whois, certificat TLS, en-têtes HTTP, requêtes DNS, et testeur de messagerie pour un nom de domaine ; fabricant MAC et Wake-on-LAN pour une MAC). L'outil s'ouvre avec le champ rempli ;
+  (scanner de ports, ping, traceroute, Whois, certificat TLS, en-têtes HTTP, requêtes DNS, client SNMP, et testeur de messagerie pour un nom de domaine ; fabricant MAC et Wake-on-LAN pour une MAC). L'outil s'ouvre avec le champ rempli ;
   **rien n'est lancé tout seul**.
 
 ## Favoris et profils de réglages
