@@ -1,0 +1,22 @@
+{
+ "intro": "Runs all the machine and network checks with a single click and gathers them in one report, to send to support or keep.",
+ "steps": [
+  "Leave the default reference site, or enter the one you want to test.",
+  "Click “Run” and wait: each section is shown in the progress bar.",
+  "Read the summary at the top (one line per section), then the details below.",
+  "Click “Export as PDF” to get the full report."
+ ],
+ "example": {
+  "title": "Example: report with the default reference site.",
+  "values": {
+   "site": "www.wikipedia.org"
+  },
+  "caption": "The summary of each section, followed by the full details. A section that cannot be carried out (no internet, missing rights) is flagged without blocking the others.",
+  "alt": "Screenshot of the tool after the example (French interface): report with the default reference site."
+ },
+ "tips": [
+  "The report performs no speed test or port scan: it stays fast and harmless.",
+  "For a deeper test of a specific point, open the corresponding tool directly.",
+  "The PDF export contains the summary and the details: handy to attach to a request for help."
+ ]
+}

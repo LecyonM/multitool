@@ -1,0 +1,20 @@
+{
+ "intro": "Gives the owner, registrar, expiry dates and name servers of a domain; the network and organisation of an IP address or an AS number.",
+ "steps": [
+  "Enter a domain name, an IP address or an AS number (e.g. AS13335).",
+  "Click “Run”: the public information is shown."
+ ],
+ "example": {
+  "title": "Example: public information about a domain.",
+  "values": {
+   "query": "wikipedia.org"
+  },
+  "caption": "Screenshot of the form ready to run. Once the search is finished, the dates, the registrar and the name servers are shown under the form.",
+  "alt": "Screenshot of the tool after the example (French interface): public information about a domain."
+ },
+ "tips": [
+  "List several domains in “Watch several domains” to see at a glance which ones expire soon.",
+  "A lot of personal data is masked by the registries: this is normal.",
+  "For an IP address, you get the network and the organisation that manages it."
+ ]
+}

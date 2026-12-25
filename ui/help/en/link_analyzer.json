@@ -1,0 +1,24 @@
+{
+ "intro": "Spots phishing signs in a link or in an email's headers: disguised address, site name imitating a brand, mixed alphabets, unauthenticated sender (SPF, DKIM, DMARC), misleading display name. The link is never visited and nothing is sent: everything is deduced from the pasted text.",
+ "steps": [
+  "Choose “A link” or “The headers of an email”.",
+  "Paste the link (without clicking it), or the full headers of the message (“Show original” in the mail client).",
+  "Click “Run”: the verdict is shown first, then the detail of each signal, from the most serious to the most harmless."
+ ],
+ "example": {
+  "title": "Example: a link pretending to be PayPal.",
+  "values": {
+   "mode": "link",
+   "text": "https://www.paypal.com@paypa1-secure.top/login?next=https%3A%2F%2Fexemple.org"
+  },
+  "caption": "The verdict classes the link as “very suspicious” and each row of the table explains the signal spotted.",
+  "alt": "Screenshot of the tool after the example (French interface): a link pretending to be PayPal."
+ },
+ "tips": [
+  "A link with no signal does not prove it is safe: the analysis only looks at how it is written, not at the page. When in doubt, type the official site's address yourself.",
+  "To find out where a shortened link leads, use the “HTTP headers and security” tool (it follows redirects); for a password already typed on a doubtful site, “Compromised password”.",
+  "Email: copy the headers from the recipient's mailbox. In Gmail: “Show original”; in Outlook: message Properties; in Thunderbird: “View source”.",
+  "The “defanged” links of security reports (hxxps://example[.]com) are reformatted for the analysis.",
+  "The list of watched brands is a sample (French banks and services, major online services); the “risky” endings are a statistical hint, never a proof."
+ ]
+}

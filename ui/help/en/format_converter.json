@@ -1,0 +1,29 @@
+{
+ "intro": "Converts content between JSON, YAML, CSV and XML without leaving your machine. The order of the keys is kept, and the tool tells you under the result everything it had to simplify: lost YAML comments, nested CSV cells, corrected XML element names.",
+ "steps": [
+  "Paste the content to convert into the large box.",
+  "Leave “Detect automatically”, or choose the content's format if the detection is wrong.",
+  "Choose the format you want in “Convert to”.",
+  "Click “Run”: the result is displayed and the “Copy” button copies only the converted content."
+ ],
+ "example": {
+  "title": "Example: a CSV table (“;” separator) converted to JSON.",
+  "values": {
+   "text": "name;age;city;active\nAda;36;London;true\nLinus;54;Helsinki;false",
+   "from": "auto",
+   "to": "json",
+   "delimiter": "auto",
+   "types": true,
+   "compact": false
+  },
+  "caption": "The separator is guessed, numbers and booleans are recognised, each row becomes an object.",
+  "alt": "Screenshot of the tool after the example (French interface): a CSV table (“;” separator) converted to JSON."
+ },
+ "tips": [
+  "A CSV becomes a list of objects (the first row gives the names); the reverse needs a list of objects or a list of lists.",
+  "XML: an attribute is written “@name”, text mixed with tags “#text”, repeated elements form a list.",
+  "A number is recognised only if it can be written back identically: “007”, “1.10” or “+33612345678” stay text.",
+  "In CSV, a cell that starts with = + - or @ is flagged: a spreadsheet could run it as a formula.",
+  "Limit: 5 MB of text."
+ ]
+}

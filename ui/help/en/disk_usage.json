@@ -1,0 +1,22 @@
+{
+ "intro": "Shows what takes up space in a folder or a disk, from the biggest to the smallest, and lets you drill down into the subfolders.",
+ "steps": [
+  "Choose the folder or disk to analyse with “Browse”.",
+  "Click “Run”: a map of rectangles and a table show what takes up the space.",
+  "Click a rectangle (or a table row) to go down into that folder and find what weighs the most."
+ ],
+ "example": {
+  "title": "Example: analyse a projects folder.",
+  "values": {
+   "folder": "/tmp/demo/Projets"
+  },
+  "caption": "The area of each rectangle is proportional to its size; the colour shows the file type.",
+  "alt": "Screenshot of the tool after the example (French interface): analyse a projects folder."
+ },
+ "tips": [
+  "On the map, each folder shows its content inside it; small items are grouped to stay readable. Hover a rectangle to read its name, size and share.",
+  "Under the map, the table gives the same list as text, with the breakdown by type and the big old files, so you know where to recover space.",
+  "Analyse the whole disk to find the big folders, then drill down.",
+  "This tool deletes nothing."
+ ]
+}

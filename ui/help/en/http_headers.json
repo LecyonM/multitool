@@ -1,0 +1,22 @@
+{
+ "intro": "Shows the redirects and headers of a web address, and flags the missing security protections (HSTS, CSP, cookies…).",
+ "steps": [
+  "Enter the full address, with http:// or https://.",
+  "Click “Run”: the chain of redirects, then the headers of the final response are shown.",
+  "Read the warnings: each missing protection is explained."
+ ],
+ "example": {
+  "title": "Example: analyse the headers of a test web server (redirect to /home).",
+  "values": {
+   "url": "http://127.0.0.1:8081/"
+  },
+  "caption": "Redirects, response headers and the list of missing security protections.",
+  "alt": "Screenshot of the tool after the example (French interface): analyse the headers of a test web server (redirect to /home)."
+ },
+ "tips": [
+  "The “Security grade” (A to F) sums up the checks that passed; the CSP policy, CORS and http→https redirects are analysed too.",
+  "Check that the HTTP address does redirect to HTTPS.",
+  "A missing header is not always a flaw: the text says why it matters.",
+  "HSTS preload: an information line tells whether the header meets the conditions of the list built into browsers (one year, includeSubDomains, preload). The “Also check the registration in the HSTS preload list” box also queries hstspreload.org with the domain name: tick it only if you are comfortable with that."
+ ]
+}

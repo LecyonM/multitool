@@ -1,0 +1,25 @@
+{
+ "intro": "Compares two texts line by line and shows what was added, removed or modified, with a few lines of context around each difference. Handy for two versions of a configuration file or a document.",
+ "steps": [
+  "Paste the original text into the first box.",
+  "Paste the modified text into the second.",
+  "Optional: tick the options to ignore spaces or capital letters.",
+  "Click “Run”: the differences are listed with their line number."
+ ],
+ "example": {
+  "title": "Example: two versions of a configuration (one port changed, one line added).",
+  "values": {
+   "a": "server = alpha\nport = 80\nmode = test\nlog = yes",
+   "b": "server = alpha\nport = 8080\nmode = test\nlog = yes\ncache = 5",
+   "ignore_space": false,
+   "ignore_case": false
+  },
+  "caption": "A modified line appears as a removal followed by an addition.",
+  "alt": "Screenshot of the tool after the example (French interface): two versions of a configuration (one port changed, one line added)."
+ },
+ "tips": [
+  "Tick “Ignore spaces” if only the indentation changed.",
+  "Overly long identical passages are summarised by an “N identical line(s) not shown” line.",
+  "Limit: 4,000 lines per text."
+ ]
+}

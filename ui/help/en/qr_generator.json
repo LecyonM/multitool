@@ -1,0 +1,24 @@
+{
+ "intro": "Makes a QR code to scan with a phone: web address, text, Wi-Fi connection (joined in a single gesture), email, phone number or GPS position. The code is computed on this machine and is sent nowhere.",
+ "steps": [
+  "Choose the type of content.",
+  "Enter the content (for Wi-Fi: the network name, then the password in the masked field).",
+  "Click “Run”, scan the code, or save the image with “Save the image (SVG)”."
+ ],
+ "example": {
+  "title": "Example: a QR code pointing to a web address.",
+  "values": {
+   "kind": "text",
+   "content": "https://github.com/LecyonM/multitool",
+   "level": "M"
+  },
+  "caption": "The code is always shown black on white, even in a dark theme, so that a phone can still read it.",
+  "alt": "Screenshot of the tool after the example (French interface): a QR code pointing to a web address."
+ },
+ "tips": [
+  "Wi-Fi: the password is entered in a masked field, is never saved and appears neither in the table nor in the image description (it stays readable by anyone who scans the code: only show it where intended).",
+  "The stronger the error correction (L, M, Q, H), the more damage or masking the code withstands, but the larger and denser it is.",
+  "The SVG image scales up without loss: it suits printing. An SVG opens in a browser, Word, LibreOffice or Inkscape.",
+  "On the command line: “multitool-cli qr_generator --kind text --content …” draws the code in the terminal (dark background); “--format svg” writes the image."
+ ]
+}

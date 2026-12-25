@@ -1,0 +1,24 @@
+{
+ "intro": "Shows the ARP table: IP address, MAC address and vendor of the neighbouring machines, and flags duplicate MAC addresses (possible ARP spoofing). With your list of known devices, it also spots intruders.",
+ "steps": [
+  "Click “Run”: the table of neighbours is displayed.",
+  "Leave the random-address detection ticked to spot phones and virtual machines.",
+  "To spot an intruder, enter your devices (one MAC address per line, followed by a name): any neighbour missing from the list is marked “UNKNOWN”.",
+  "Look for the same MAC address tied to several IP addresses, especially your router's: it is a sign of possible spoofing."
+ ],
+ "example": {
+  "title": "Example: three known devices, one unknown neighbour in the table.",
+  "values": {
+   "randomized": true,
+   "known": "70:fc:8f:12:34:56 My router\n50:a6:d8:00:00:01 Lea's laptop\na4:83:e7:11:22:33 Printer"
+  },
+  "caption": "The device “de:ad:be:ef:12:34” is not in the list: it is marked UNKNOWN.",
+  "alt": "Screenshot of the tool after the example (French interface): three known devices, one unknown neighbour in the table."
+ },
+ "tips": [
+  "Your router is marked “Gateway”; the “Probable origin” column recognises Docker, virtual machines and private Wi-Fi.",
+  "Run “Network scanner” first to fill the table.",
+  "A phone using a private Wi-Fi address changes MAC address depending on the network: it may appear as unknown.",
+  "“MAC address vendor lookup” lets you identify a specific address."
+ ]
+}

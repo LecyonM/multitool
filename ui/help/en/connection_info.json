@@ -1,0 +1,24 @@
+{
+ "intro": "The first tool to run when troubleshooting a network: it gives the identity of your connection (network adapter, IP address, gateway, DNS servers, public address). This information then serves as a starting point for the other tools.",
+ "steps": [
+  "Click “Run”: the sheet appears within a few seconds.",
+  "Note the machine's IP address, the gateway (your router) and the DNS servers.",
+  "Reuse these values in the other tools: the gateway in “Traceroute” or “Continuous ping and route (MTR)”, the network (e.g. 192.168.1.0/24) in “Network scanner”, the DNS servers in “DNS test”.",
+  "Leave the public-address box ticked to learn the address seen from the Internet (it contacts api.ipify.org, then ipwho.is to show your provider, its ASN network number and the approximate city). The “Kind” column tells whether an adapter is Wi-Fi, wired, VPN or virtual. Two optional boxes add the NAT type (useful for games, video calls and peer-to-peer) and the path MTU (useful when a VPN is slow or pages load half way)."
+ ],
+ "example": {
+  "title": "Example: the connection sheet without querying the Internet.",
+  "values": {
+   "public_ip": false
+  },
+  "caption": "The machine's active network adapters, gateway and DNS servers.",
+  "alt": "Screenshot of the tool after the example (French interface): the connection sheet without querying the Internet."
+ },
+ "tips": [
+  "Untick the public-address box so that nothing leaves the machine.",
+  "Several adapters (Wi-Fi, cable, VPN) may appear: find the one that has a gateway.",
+  "The result can be copied in one click with the “Copy the result” button.",
+  "The NAT type sends small UDP requests to public STUN servers; the MTU uses the system's ping command.",
+  "“Symmetric” NAT or an address in 100.64.x.x (CG-NAT): direct peer-to-peer and access from the Internet will be difficult."
+ ]
+}

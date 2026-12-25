@@ -1,0 +1,27 @@
+{
+ "intro": "Downloads one or more videos from internet links (direct file or a video site's page with yt-dlp). An interruption does not lose everything: the download resumes where it stopped.",
+ "steps": [
+  "Paste the video link, or several links, one per line (lines starting with # are ignored).",
+  "Choose the destination folder.",
+  "For a video site, choose the maximum quality you want.",
+  "Optional: set the automatic retries in case of interruption (2 by default).",
+  "Click “Run”: the progress is shown (“Video 2 of 5: …”), then the link-by-link summary."
+ ],
+ "example": {
+  "title": "Example: two videos downloaded at once.",
+  "values": {
+   "url": "http://127.0.0.1:8765/example.mp4\nhttp://127.0.0.1:8765/holidays.mp4",
+   "folder": "/tmp/demo/Videos",
+   "quality": "best"
+  },
+  "caption": "The summary gives for each link the status, the saved file, its size and the method used.",
+  "alt": "Screenshot of the tool after the example (French interface): two videos downloaded at once."
+ },
+ "tips": [
+  "A failure does not stop the following links. To retry, run the same list again: finished videos are skipped and interrupted downloads resume where they stopped.",
+  "Resuming works when the server allows it (direct links with ETag or modification date); if the file has changed meanwhile, the download starts again from zero rather than mixing two versions.",
+  "“Download everything again” ignores the memory of downloads: nothing is overwritten, the new files become “video (1).mp4”.",
+  "For video sites, the yt-dlp program must be installed (the first run says so).",
+  "Only download content that you have the right to copy."
+ ]
+}

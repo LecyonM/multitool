@@ -1,0 +1,25 @@
+{
+ "intro": "Queries the DNS records of a name (A, AAAA, MX, TXT, NS, SOA, CAA, reverse) and can compare several servers to follow a propagation.",
+ "steps": [
+  "Enter the domain name, or an IP address for the reverse DNS.",
+  "Choose the record type, or “All common types”.",
+  "Optional: enter the DNS server to query.",
+  "Tick the public-server comparison to check that all give the same answer after a change."
+ ],
+ "example": {
+  "title": "Example: all the common records of a name.",
+  "values": {
+   "name": "exemple.test",
+   "kind": "ALL",
+   "server": "127.0.0.1",
+   "compare": false
+  },
+  "caption": "One table per record type, with the values and the time to live (TTL).",
+  "alt": "Screenshot of the tool after the example (French interface): all the common records of a name."
+ },
+ "tips": [
+  "Choose “Mail security” to check SPF, DMARC, MX and (with a selector) DKIM: a score tells whether the domain can be spoofed.",
+  "After a DNS change, comparing several servers shows where the new value has not arrived yet.",
+  "The TTL tells how long an answer can stay in memory."
+ ]
+}

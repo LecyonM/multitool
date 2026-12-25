@@ -1,0 +1,23 @@
+{
+ "intro": "Compares the answer and the speed of several DNS servers for the same site. Handy to check that a Pi-hole, a router or a public DNS answer properly and which one is the fastest.",
+ "steps": [
+  "Enter the name of the site to resolve (e.g. wikipedia.org).",
+  "Optional: add another DNS server to test (your Pi-hole's address, for example).",
+  "Leave “Include this machine's DNS servers” ticked to compare them with the public DNS servers.",
+  "Click “Run”: each server is queried and ranked."
+ ],
+ "example": {
+  "title": "Example: compare the internal DNS server 127.0.0.1 with the public servers for example.test.",
+  "values": {
+   "name": "exemple.test",
+   "custom": "127.0.0.1",
+   "system": false
+  },
+  "caption": "Each server answers with the addresses found and its response time.",
+  "alt": "Screenshot of the tool after the example (French interface): compare the internal DNS server 127.0.0.1 with the public servers for example.test."
+ },
+ "tips": [
+  "The addresses of your DNS servers are given by “My connection information”.",
+  "The “Non-existent names”, “DNSSEC”, “DNSSEC (invalid signature)”, “Encrypted DNS (DoT)” and “DNS over HTTPS (DoH)” columns spot a DNS that hijacks non-existent addresses, that does not check signatures or that does not offer encryption. A server that does not answer or gives a different address from the others deserves a check."
+ ]
+}

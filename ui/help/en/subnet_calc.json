@@ -13,7 +13,7 @@
    "split": 26
   },
   "caption": "The network details, then a table of the subnets with their ranges.",
-  "alt": "Real screenshot of the tool after the example: split a /24 into four /26 subnets."
+  "alt": "Screenshot of the tool after the example (French interface): split a /24 into four /26 subnets."
  },
  "tips": [
   "The mask can also be written in dotted decimal form (255.255.255.0).",

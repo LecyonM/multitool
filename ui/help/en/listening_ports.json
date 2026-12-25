@@ -1,0 +1,22 @@
+{
+ "intro": "Lists the open ports on this machine with the program using them, and shows which ones are reachable from the network.",
+ "steps": [
+  "Click “Run”: all the listening ports are shown.",
+  "Tick “Also show current (established) connections” to see who is connected to what.",
+  "Use the filter to find a port, a program or a service."
+ ],
+ "example": {
+  "title": "Example: all the listening ports of this machine.",
+  "values": {
+   "established": false,
+   "filter": ""
+  },
+  "caption": "Each row gives the port, the program and whether the port is open to the network or only to the machine.",
+  "alt": "Screenshot of the tool after the example (French interface): all the listening ports of this machine."
+ },
+ "tips": [
+  "The “Risk” column flags sensitive services reachable from the network; “Program path” shows where the executable is (Linux).",
+  "A port reachable from the network that you do not recognise deserves a check.",
+  "Complete with the “Security audit”."
+ ]
+}

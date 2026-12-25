@@ -1,0 +1,21 @@
+{
+ "intro": "Lists the DHCP servers that answer on the local network and spots a rogue or duplicate server (a frequent cause of address problems).",
+ "steps": [
+  "Set the listening time (5 seconds by default).",
+  "Optional: enter the authorised DHCP servers, separated by commas, so that any other server is flagged.",
+  "Optional: enter this machine's IPv4 address if several network adapters are present.",
+  "Click “Run”: each server that answers is listed with the address it offers."
+ ],
+ "example": {
+  "title": "Example: listening for 5 seconds.",
+  "values": {
+   "wait": 5
+  },
+  "caption": "An empty result means no DHCP server answered within the time limit.",
+  "alt": "Screenshot of the tool after the example (French interface): listening for 5 seconds."
+ },
+ "tips": [
+  "More than one server, or an unknown server, is a sign of a router plugged in twice or a rogue device.",
+  "The tool sometimes asks for administrator rights to send its request."
+ ]
+}

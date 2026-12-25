@@ -1,0 +1,25 @@
+{
+ "intro": "Analyses a file, or a whole folder, downloaded or coming from a USB stick before you open it: real type, double extension, macros, booby-trapped scripts, SQL injections, archives, signature. You can add your own rules (simplified YARA format) and a list of fingerprints to flag. Nothing is executed or sent, unless you ask for the file's reputation (only its fingerprint leaves).",
+ "steps": [
+  "Choose the file to analyse with the “Browse” button, or, instead, a whole folder (only one of the two fields).",
+  "Optional: paste your custom rules (rule … { strings: … condition: … }) and the SHA-256, SHA-1 or MD5 fingerprints of the files to spot.",
+  "Optional, for a single file: tick the reputation box to find out whether the file's fingerprint is known to the public CIRCL hashlookup database (the SHA-256 fingerprint is sent, never the file).",
+  "Click “Run”: everything is examined on this machine.",
+  "Read the verdict (or the ranking of the folder's files) and the details of the alerts: each point explains why it is worrying."
+ ],
+ "example": {
+  "title": "Example: a file pretending to be a PDF.",
+  "values": {
+   "path": "/tmp/demo/facture.pdf.exe"
+  },
+  "caption": "A clear verdict, then the list of findings ranked by severity.",
+  "alt": "Screenshot of the tool after the example (French interface): a file pretending to be a PDF."
+ },
+ "tips": [
+  "A double extension (invoice.pdf.exe) is a classic of disguised programs.",
+  "The analysis does not replace an antivirus: it spots signs, not every virus.",
+  "In folder mode, the table is ranked from the most worrying to the most reassuring; run the analysis again on a single file to see the detail of each of its findings.",
+  "Reputation: “known” is rather a good sign but not a guarantee, “unknown” means nothing (recent, rare or your own file), “flagged as malicious” is critical. The verdict never becomes “safe”.",
+  "Test a rule on a sample file before applying it to a whole folder; a syntax error points to the line at fault."
+ ]
+}

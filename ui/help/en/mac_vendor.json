@@ -1,0 +1,21 @@
+{
+ "intro": "Finds the manufacturer of one or more MAC addresses using a built-in IEEE database (no internet connection) and spots random addresses.",
+ "steps": [
+  "Paste one or more MAC addresses (one per line or separated by spaces).",
+  "All the usual formats are accepted: 00:1A:2B:3C:4D:5E, 00-1A-2B-3C-4D-5E, 001A.2B3C.4D5E.",
+  "Click “Run”: the manufacturer is shown for each address."
+ ],
+ "example": {
+  "title": "Example: three addresses of different devices.",
+  "values": {
+   "macs": "3C:22:FB:12:34:56\nB8:27:EB:AA:BB:CC\nDA:A1:19:00:11:22"
+  },
+  "caption": "The manufacturer is given, along with the “random” mention for phones' private addresses.",
+  "alt": "Screenshot of the tool after the example (French interface): three addresses of different devices."
+ },
+ "tips": [
+  "“Probable origin” recognises Docker containers, virtual machines and private Wi-Fi; the last column gives the address in Windows and Cisco notations.",
+  "A “random” address is normal on a recent phone: the device protects its privacy.",
+  "The addresses of your network can be found with “Network neighbors (ARP table)”."
+ ]
+}

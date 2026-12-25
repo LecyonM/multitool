@@ -1,0 +1,25 @@
+{
+ "intro": "Measures the response time (latency) to several servers: minimum, median, mean, maximum, instability (jitter), losses and profile. Can also measure download and upload speeds (with one or several parallel streams) and latency under load (bufferbloat).",
+ "steps": [
+  "Optionally enter an extra server to test.",
+  "Choose the number of measurements per server (10 by default; the more there are, the more reliable the result).",
+  "Tick the speed measurement only if you accept downloading about 25 MB per stream (it also gives the bufferbloat grade); the upload speed sends about 8 MB per stream.",
+  "For a fast line, choose several parallel streams; tick “Compare with a single stream first” to find out whether a single download is enough to fill the line.",
+  "Click “Run” and compare the servers with each other."
+ ],
+ "example": {
+  "title": "Example: 10 measurements per server, without a speed test.",
+  "values": {
+   "count": 10,
+   "speed": false
+  },
+  "caption": "One row per server with minimum, mean, maximum, jitter and loss percentage.",
+  "alt": "Screenshot of the tool after the example (French interface): 10 measurements per server, without a speed test."
+ },
+ "tips": [
+  "The “Profile” column shows the measurements in order: isolated spikes (█) betray an irregular line.",
+  "High jitter mostly hurts voice and video calls, even if the mean is good: the “Video call” row of the summary says whether the connection suits Teams, Zoom or Meet (latency, jitter and loss judged together).",
+  "Losses, even small, point to a link problem: then use “Continuous ping and route (MTR)”.",
+  "“Multi-stream gain” close to × 1: the line's bandwidth is the limiting factor. Much higher: a single stream does not fill the line (high latency or TCP window), which explains single downloads slower than the advertised speeds."
+ ]
+}

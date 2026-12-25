@@ -1,0 +1,24 @@
+{
+ "intro": "Reads the HTTPS certificate (or that of another TLS service) of a server: validity, expiry, names covered, issuer and full chain.",
+ "steps": [
+  "Enter the server name and the port (443 for a website).",
+  "Click “Run”.",
+  "Check the expiry date and that the site's name is indeed among the names covered."
+ ],
+ "example": {
+  "title": "Example: read the certificate of a test server.",
+  "values": {
+   "host": "127.0.0.1",
+   "port": 8443
+  },
+  "caption": "Validity, names covered, issuer and certification chain.",
+  "alt": "Screenshot of the tool after the example (French interface): read the certificate of a test server."
+ },
+ "tips": [
+  "To watch several sites, list them in “Watch several servers”: the table sorts them by expiry date.",
+  "Tick “Also test the accepted TLS versions and cipher suites” to find out which versions (SSL 3.0 to TLS 1.3) and which cipher suites the server accepts: about sixty short connections, a few seconds. Use it on your own servers or with the agreement of their owner.",
+  "The rating (Good, To improve, Bad) takes the worst finding into account: SSL 3.0 or TLS 1.0 still accepted, broken ciphers (RC4, 3DES, export), no forward secrecy.",
+  "A certificate that expires soon is shown as a warning.",
+  "Other ports (993 for mail, 636 for the directory) work too."
+ ]
+}

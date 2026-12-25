@@ -1,0 +1,23 @@
+{
+ "intro": "Receives live the logs (syslog) of the network's routers, firewalls, servers and NAS, with severity, origin and filter.",
+ "steps": [
+  "Choose the listening port (514 by default; a port above 1024 avoids administrator rights).",
+  "Click “Start listening”.",
+  "In the device to watch, configure syslog sending to this machine's IP address and this port.",
+  "The messages arrive live; filter them by severity or by text."
+ ],
+ "example": {
+  "title": "Example: listen on port 5514.",
+  "values": {
+   "port": 5514
+  },
+  "caption": "Each message shows the time, the originating machine, the severity and the text.",
+  "alt": "Screenshot of the tool after the example (French interface): listen on port 5514."
+ },
+ "tips": [
+  "Allow this port in this machine's firewall.",
+  "Both UDP and TCP are listened to.",
+  "Alert rules: one per line, with the filter syntax (severity:error, Failed password…). The messages concerned are marked ⚠ and counted.",
+  "Enter a folder to also keep all the messages in rotating files (5 kept)."
+ ]
+}

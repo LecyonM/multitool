@@ -1,0 +1,28 @@
+{
+ "intro": "Finds strictly identical files in a folder, or similar images (the same photo resized or recompressed), and lets you delete the extra copies.",
+ "steps": [
+  "Choose the folder to analyse.",
+  "Choose what to look for: files identical byte for byte, or similar images (then the sensitivity).",
+  "Enter the minimum size of the files to compare: ignoring small files speeds up the analysis.",
+  "Click “Run”: the groups are displayed.",
+  "Tick the copies to delete (at least one is kept in each group), then confirm."
+ ],
+ "example": {
+  "title": "Example: find the same photo in several versions (original, sent by messaging, retouched).",
+  "values": {
+   "folder": "/tmp/demo/Photos",
+   "mode": "similar",
+   "sensitivity": "normal",
+   "min_kb": 0
+  },
+  "caption": "Each group starts with the largest image; the “Likeness” column tells how much the others look like it.",
+  "alt": "Screenshot of the tool after the example (French interface): find the same photo in several versions (original, sent by messaging, retouched)."
+ },
+ "tips": [
+  "Identical files are compared by their content, not their name; the oldest copy is kept automatically.",
+  "For similar images, nothing is ticked in advance: two images that look alike are not the same image, look at them before deleting.",
+  "“Strict” sensitivity: the same image resized or recompressed; “normal”: a slight brightness or contrast change, a small crop; “wide”: the same scene, a nearby framing (check closely).",
+  "A rotated or flipped image is not recognised, and an almost uniform image (flat colour) is not compared.",
+  "Deletion is permanent: re-read the selection before confirming."
+ ]
+}

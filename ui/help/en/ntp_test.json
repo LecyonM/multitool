@@ -1,0 +1,21 @@
+{
+ "intro": "Compares this machine's clock with that of time servers (NTP) and tells by how much it is fast or slow. A wrong clock makes HTTPS certificates fail, as well as two-factor authentication (6-digit codes), and blurs the logs.",
+ "steps": [
+  "Optional: enter your company's or router's time server.",
+  "Click “Run”: four large public servers (pool.ntp.org, Cloudflare, Google, Microsoft) are queried in parallel.",
+  "Read the “Verdict” row: it judges the median offset of your clock."
+ ],
+ "example": {
+  "title": "Example: query a local time server (127.0.0.1:12300) in addition to the public servers.",
+  "values": {
+   "custom": "127.0.0.1:12300"
+  },
+  "caption": "Illustrative example: the local server simulates a clock that is 350 ms slow.",
+  "alt": "Screenshot of the tool after the example (French interface): query a local time server (127.0.0.1:12300) in addition to the public servers."
+ },
+ "tips": [
+  "An offset of a few milliseconds is normal; beyond one second, resynchronise the clock (Windows: Settings > Time & language > Sync now).",
+  "If no server answers, UDP port 123 is probably blocked by a firewall: test your network's time server.",
+  "The network delay is removed from the calculation: a distant server gives the same offset as a nearby one."
+ ]
+}

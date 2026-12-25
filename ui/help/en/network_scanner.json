@@ -1,0 +1,22 @@
+{
+ "intro": "Detects the machines switched on in a network (ping, TCP connections, ARP table), like “nmap -sn”. Useful to take inventory of a local network.",
+ "steps": [
+  "Enter the network to scan, for example 192.168.1.0/24 (get it with “My connection information”).",
+  "Leave the machine-name lookup ticked for a more readable result (it is slower).",
+  "To scan outside your local network, tick the confirmation: only analyse what you have the right to analyse.",
+  "Click “Run”: the machines found are shown with their address, name and manufacturer."
+ ],
+ "example": {
+  "title": "Example: scan the local machine.",
+  "values": {
+   "target": "127.0.0.1",
+   "names": false
+  },
+  "caption": "One row per machine detected, with IP address, name and detection method.",
+  "alt": "Screenshot of the tool after the example (French interface): scan the local machine."
+ },
+ "tips": [
+  "A machine that blocks ping can escape the analysis: the scan completes it with TCP and ARP.",
+  "Continue with “Port scanner” on an interesting machine."
+ ]
+}

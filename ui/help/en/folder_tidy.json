@@ -1,0 +1,25 @@
+{
+ "intro": "Sorts the files of a cluttered folder (Downloads, Desktop…) into subfolders: by type (Images, Documents, Videos, Music, Archives, Programs), by year or month of modification, or by extension. A preview is always shown first: nothing is moved until you click the button, and a second button puts everything back.",
+ "steps": [
+  "Choose the folder to tidy, then the tidy-up mode.",
+  "Optional: limit to the extensions you want. Leave “subfolders” unticked to touch only the files of the folder itself.",
+  "Click “Run”: the preview shows, for each file, the subfolder where it will be put.",
+  "Untick the lines to leave in place, then click “Tidy the ticked files”. If needed, “Put the ticked files back” undoes the tidy-up."
+ ],
+ "example": {
+  "title": "Example: tidy a Downloads folder by type.",
+  "values": {
+   "folder": "/tmp/tidydemo",
+   "mode": "type"
+  },
+  "caption": "Each file gets its subfolder; hidden files are left in place.",
+  "alt": "Screenshot of the tool after the example (French interface): tidy a Downloads folder by type."
+ },
+ "tips": [
+  "An existing file is never overwritten: if the name is already taken in the subfolder, the line is skipped.",
+  "Hidden files (name starting with a dot), desktop.ini and Thumbs.db are never moved, nor are links.",
+  "Years and months follow the last modification date, in this computer's time.",
+  "The undo button stays available as long as the result is displayed; it puts the files back without ever overwriting and removes the folders created if they are empty.",
+  "Limit: 5,000 files per preview (filter by extension if needed)."
+ ]
+}

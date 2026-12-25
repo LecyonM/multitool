@@ -1,0 +1,23 @@
+{
+ "intro": "Listens to the network for a few seconds and shows which program sends and receives how much: bytes, rate, number of connections and main peer.",
+ "steps": [
+  "Keep the suggested interface (the one that goes out to the Internet) and the 15-second duration, or adjust them.",
+  "Click “Run”, then use the network normally during the measurement: download, video, update.",
+  "Read the table sorted from the hungriest program to the most discreet; the map below shows each one's share."
+ ],
+ "example": {
+  "title": "Example: 8 seconds of measurement, two programs exchanging data on this machine.",
+  "values": {
+   "seconds": 8,
+   "internal": true
+  },
+  "caption": "Each row is a program: what it sent and received, its average rate, its connections and the address it exchanged the most with.",
+  "alt": "Screenshot of the tool after the example (French interface): 8 seconds of measurement, two programs exchanging data on this machine."
+ },
+ "tips": [
+  "Capturing needs rights: run Multitool as administrator (or with sudo), or install Npcap on Windows. Without them, the tool explains it and says what to do.",
+  "Very short connections, opened and closed between two readings of the system table, stay “Unassigned”.",
+  "A VPN groups all traffic under its own name: the tool sees the tunnel, not what is inside it.",
+  "To find out what stays connected permanently, complete with “Listening ports” (current connections)."
+ ]
+}

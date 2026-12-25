@@ -1,0 +1,26 @@
+{
+ "intro": "Uninstalls a program, then looks for and removes what it left on the machine (files, folders, registry entries), like Revo Uninstaller.",
+ "steps": [
+  "Choose “Pick an installed program”, then filter the list by name if needed.",
+  "For extra safety, tick “Create a Windows restore point before uninstalling” (administrator rights): if the point cannot be created, nothing is uninstalled.",
+  "Select the program and start the uninstallation with its own uninstaller.",
+  "The tool looks for leftovers; re-read the list and tick what you want to remove.",
+  "For a program that is already uninstalled, choose “Look for the leftovers of an already uninstalled program” and enter its name.",
+  "To clean up, choose “Find rarely used programs”: the programs are ranked from the least recently launched to the most recent, with the date of the last launch and a verdict."
+ ],
+ "example": {
+  "title": "Example: list of installed programs (sample programs).",
+  "values": {
+   "mode": "installed",
+   "name": ""
+  },
+  "caption": "Screenshot taken with sample programs, so as not to show any real software.",
+  "alt": "Screenshot of the tool after the example (French interface): list of installed programs (sample programs)."
+ },
+ "tips": [
+  "Nothing is deleted without your confirmation, and only leftovers that carry the program's name are offered.",
+  "“Rarely used” is an estimate drawn from the record that Windows Explorer keeps of the programs it launches (double-click, Start menu, taskbar): a program launched by another program, a scheduled task or the command line is not in it. “No launch recorded” does not mean “never used”.",
+  "By default Windows only creates one restore point per 24 hours and only if system protection is turned on for the disk; Windows itself says what it did, and its answer is shown.",
+  "This tool only exists on Windows."
+ ]
+}

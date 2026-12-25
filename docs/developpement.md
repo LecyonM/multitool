@@ -90,7 +90,7 @@ multitool/
 │   ├── icons/                  Icônes générées depuis le logo (Windows, macOS, Linux)
 │   └── installer/              Bandeaux de l'assistant d'installation Windows
 ├── ui/                         Interface graphique (aucune étape de build)
-│   ├── help/                   Aide « ? » : <id>.json + img/<id>.png pour chaque outil
+│   ├── help/                   Aide « ? » : <id>.json (français), en/<id>.json (anglais) + img/<id>.png pour chaque outil
 │   ├── js/dashboard.js         Tableau de bord d'accueil (tuiles, alertes, personnalisation : ordre et tuiles masquées dans `localStorage`) ; les relevés viennent de la commande `machine_status`
 │   ├── js/history.js           Historique des résultats (en clair, chiffré par mot de passe ou désactivé) et comparaison de deux relevés (`MultitoolHistory`)
 │   ├── js/watch.js             Vue « Surveillances » et boîte « Surveiller… » (`MultitoolWatch`) ; configurée par `app.js`
@@ -218,7 +218,7 @@ pub fn register(registry: &mut Registry) {
 
 4. Ajouter sa **place** dans la catégorie avec `.order(n)` (ex. `UtilityInfo::new(…).order(25)` ; 500 par défaut, tri : catégorie, `order`, nom).
    Un outil **en lecture seule** (qui ne modifie rien et dont les champs ne sont jamais confidentiels) déclare aussi `.watchable()` : il reçoit alors le bouton « Surveiller… » des [surveillances](#surveillances-en-arrière-plan). Le test `watchable_utilities_are_read_only_and_not_live` refuse un outil surveillable qui serait en direct ou qui aurait un champ `Secret` (les réglages d'une surveillance sont gardés dans un fichier).
-5. Écrire son **aide** (obligatoire, `cargo test` échoue sinon) : `ui/help/<id>.json` et une capture `ui/help/img/<id>.png`.
+5. Écrire son **aide** (obligatoire, `cargo test` échoue sinon) : `ui/help/<id>.json`, sa version anglaise `ui/help/en/<id>.json` (même structure) et une capture `ui/help/img/<id>.png`.
 
 ```json
 {
@@ -421,7 +421,7 @@ let text = latency.to_string().local_decimal();                         // « 1,
 - **Ne pas comparer** un texte traduit à une constante : ranger les cas dans un `enum` et ne traduire qu'à l'affichage. Une ligne de résultat qu'une règle de surveillance compare d'un relevé à l'autre garde la langue de la surveillance (`Watch.lang`, appliquée par `with_lang`).
 - **Libellés lus par l'interface** : certains écrans JavaScript lisent un libellé produit par un outil (« Saut » / « Hop » pour la carte du traceroute, « Points graves » / « Serious issues » pour le tableau de bord, « Fichiers concernés maintenant » / « Files affected now » pour le nettoyage planifié, « Confiance » / « Trust » et « NON DE CONFIANCE » / « NOT TRUSTED » pour le certificat TLS…). Ces textes anglais sont figés par des tests Rust : ne pas les reformuler sans adapter le JavaScript.
 - **Mots saisis par l'utilisateur et erreurs reconnues par leur texte** : quand l'utilisateur tape un mot-clé, les deux langues sont acceptées (filtres du récepteur syslog `gravité:` / `severity:`, préréglages du scanner de ports `bases` / `databases`, options `lisible` / `readable` des mots de passe aléatoires, noms de villes des fuseaux horaires) ; quand le programme reconnaît une de ses propres erreurs à son texte (limite quotidienne du traducteur, « début conservé » du téléchargeur de vidéos, signature « obsolète » d'un certificat), le repère existe dans les deux langues (`QUOTA_MARKS`, `direct::is_kept`). Les noms de langues du traducteur ont trois colonnes (`code`, français, anglais) et `languages::options()` choisit celle de la langue courante.
-- **Fiche d'aide** : `ui/help/en/<id>.json`, même format que la fiche française (mêmes clés dans `example.values`). Sans elle, l'interface affiche la fiche française.
+- **Fiche d'aide** : `ui/help/en/<id>.json`, **obligatoire** pour chaque fiche française (le test `english_help_sheets_are_well_formed` échoue sinon) : mêmes clés, même nombre d'étapes et de conseils, mêmes champs dans `example.values` (dont on traduit les valeurs qui sont du texte), un `alt` d'image non vide, aucune lettre accentuée ni guillemets « » (utiliser “ ”). Les noms de boutons et de champs cités dans la fiche sont ceux de l'interface anglaise. L'interface retombe sur la fiche française seulement si le fichier anglais est absent ou illisible. La capture reste commune aux deux langues (interface française) ; le texte alternatif de l'image le dit.
 - **Tests** : un test qui lit du texte français garde la langue par défaut ; pour vérifier l'anglais, `multitool_core::with_lang(Lang::En, || …)`. Le test `english_descriptors_contain_no_french` (`crates/utilities/src/lib.rs`) refuse toute lettre accentuée dans les textes anglais (nom, description, champs, options) de **tous** les outils : un nouvel outil doit donc avoir ses textes anglais dès sa création, et un test d'anglais qui lance l'outil sous `with_lang` (libellés, erreurs, valeurs couplées).
 - **JavaScript** : `const { t } = window.MultitoolI18n;` puis `t('Texte français', 'English text')` ; pour le HTML statique, `data-en`, `data-en-title`, `data-en-aria-label`, `data-en-placeholder`, `data-en-alt`. Dates et nombres : `I18N.locale`.
 

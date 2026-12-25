@@ -1,0 +1,27 @@
+{
+ "intro": "Watches live the loss and latency of several targets, or of each hop to a destination, to find where a link degrades. The table updates by itself.",
+ "steps": [
+  "Choose the method: “TCP connection” (no special rights), “System ping (ICMP)” or “Route” to see each hop.",
+  "Enter one or more targets (one per line or separated by commas; only one in route mode).",
+  "Set the port (TCP method) and the interval between two measurements; add alert thresholds (latency, loss) and a folder to keep the monthly SLA if needed.",
+  "Click “Start listening”; click a target to see its latency curve; “Stop” pauses the monitoring, “Export .csv” saves the measurements and “Export monthly SLA .csv” the availability by month."
+ ],
+ "example": {
+  "title": "Example: monitor the local machine over TCP.",
+  "values": {
+   "method": "tcp",
+   "targets": "127.0.0.1",
+   "port": 22,
+   "interval": 1
+  },
+  "caption": "The table fills in with each measurement; the History column shows the latest answers.",
+  "alt": "Screenshot of the tool after the example (French interface): monitor the local machine over TCP."
+ },
+ "tips": [
+  "The “State” and “Outages” columns count the interruptions: 3 losses in a row or more = an outage.",
+  "For troubleshooting, put your gateway first, then an internet site: the loss appears at the first hop that suffers it.",
+  "ICMP mode may require administrator rights depending on the system.",
+  "Alerts are shown above the table and, with the window in the background, arrive as a system notification. Offline and back online are always reported, even without a threshold.",
+  "Choose a folder for the SLA: the monthly counters are picked up again at each session in the ping_sla.json file."
+ ]
+}

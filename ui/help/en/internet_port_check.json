@@ -1,0 +1,25 @@
+{
+ "intro": "Checks, from a server located on the Internet, which ports of your connection answer a stranger, then matches them with the programs listening on this machine. What “Listening ports” cannot tell: the router and the firewall count.",
+ "steps": [
+  "Leave “Address to test” empty to test your own connection, or enter the address or name of a machine of yours (a rented server, for example).",
+  "Enter the ports (22, 80, 443 or 8000-8010, 20 at most). With the box ticked (empty address), the ports listening on the network on this machine are added automatically; without it, your ports are still matched with the programs here.",
+  "Click “Run”: each port is reported as “OPEN” or “closed or filtered”, with an opinion that takes into account what listens here."
+ ],
+ "example": {
+  "title": "Example: test my connection on four ports.",
+  "values": {
+   "host": "",
+   "ports": "22, 443, 3389, 8080",
+   "listening": false
+  },
+  "caption": "Illustrative example (address and answers of the service simulated): remote desktop (3389) is reachable from the Internet, the web server (8080) is protected by the router, and port 22 is open while nothing listens here.",
+  "alt": "Screenshot of the tool after the example (French interface): test my connection on four ports."
+ },
+ "tips": [
+  "“Open” does not mean “bad”: it is normal for a server you meant to publish. It is a problem when you did not know.",
+  "A port that is open while nothing listens on this machine often comes from a router port forward to another device: check the router configuration.",
+  "Everything is closed while you expected a reachable server? Check the port forward, the firewall and that your provider does not share one address between subscribers (CGNAT).",
+  "Only TCP is tested. The service (portchecker.io) receives the tested address and the list of ports, nothing else. Only test your own machines.",
+  "Private addresses (192.168.x.x…) are refused: the Internet cannot reach them. For your local network, use “Port scanner”."
+ ]
+}

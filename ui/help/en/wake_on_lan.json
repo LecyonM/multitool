@@ -1,0 +1,22 @@
+{
+ "intro": "Switches on a computer of the local network remotely from its MAC address by sending a “magic packet”.",
+ "steps": [
+  "Enter the MAC address of the computer to switch on.",
+  "Keep the default broadcast address and port 9, unless you have a specific need.",
+  "Click “Run”: the packet is sent."
+ ],
+ "example": {
+  "title": "Example: wake the computer with MAC address 00:1A:2B:3C:4D:5E.",
+  "values": {
+   "mac": "00:1A:2B:3C:4D:5E",
+   "broadcast": "255.255.255.255",
+   "port": 9
+  },
+  "caption": "The tool confirms the sending, not the machine's startup.",
+  "alt": "Screenshot of the tool after the example (French interface): wake the computer with MAC address 00:1A:2B:3C:4D:5E."
+ },
+ "tips": [
+  "Wake-on-LAN must be enabled in the BIOS and in the network card of the computer to wake.",
+  "It works on the local network, not across the Internet."
+ ]
+}

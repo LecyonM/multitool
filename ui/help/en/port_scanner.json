@@ -1,0 +1,26 @@
+{
+ "intro": "Tests the TCP ports of a machine (from a few to all 65,535) and lists the open ones. Used to check what a server exposes.",
+ "steps": [
+  "Enter the IP address or name of the machine.",
+  "Enter the ports: a range (1-1024), a list (22,80,443), “all”, or a profile: common, web, databases, admin.",
+  "Adjust the wait time per port (600 ms by default): shorter = faster, but you risk missing slow ports.",
+  "Outside your local network, tick the authorisation confirmation, then “Run”."
+ ],
+ "example": {
+  "title": "Example: the first 1,024 ports of a machine that hosts a web server and SSH access.",
+  "values": {
+   "host": "127.0.0.1",
+   "ports": "1-1024",
+   "timeout": 600
+  },
+  "caption": "Only the open ports are listed, with the usual matching service.",
+  "alt": "Screenshot of the tool after the example (French interface): the first 1,024 ports of a machine that hosts a web server and SSH access."
+ },
+ "tips": [
+  "The Risk and Advice columns flag the services that should not be left reachable from the Internet (Telnet, RDP, databases…).",
+  "When a service announces its version, the Risk and Advice columns also flag versions known for a flaw or no longer maintained (to check: your distribution may have fixed the flaw without changing the number).",
+  "“Export as Nmap XML” saves the result in Nmap's XML format, which Zenmap, Metasploit or inventory tools read. Compare two scans with “Compare with the previous reading”.",
+  "Only analyse machines that belong to you or for which you have written authorisation.",
+  "Compare with “Listening ports”: it shows the program using each port."
+ ]
+}

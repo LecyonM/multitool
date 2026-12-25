@@ -1,0 +1,27 @@
+{
+ "intro": "Translates a text, a file (.txt, .md, .srt, .vtt) or a whole folder between more than 60 languages, with a local translation memory. Requires internet.",
+ "steps": [
+  "Paste or enter the text to translate, or choose a file, or a folder of files (only one of the three).",
+  "Choose the source language (or “Detect the language”) and the target language.",
+  "For files: the translations are written next to the originals (or in the chosen save folder), under the name “file.fr.srt”.",
+  "Optional: enter an email address to raise the free daily limit.",
+  "Click “Run”."
+ ],
+ "example": {
+  "title": "Example: from English to French.",
+  "values": {
+   "text": "Hello, how are you?",
+   "from": "en",
+   "to": "fr"
+  },
+  "caption": "Screenshot of the form ready to run. The translation then appears next to the form, with the detected language and the state of the translation memory.",
+  "alt": "Screenshot of the tool after the example (French interface): from English to French."
+ },
+ "tips": [
+  "With automatic detection, the estimated language of the text is shown in the summary (local computation, no internet).",
+  "The translation memory keeps the sentences already translated on your computer: they are never sent to the service again. If the daily limit is reached, run again later: only the rest is translated.",
+  "The original files are never modified. The numbers, times and tags of subtitles, and the code of Markdown files, are kept.",
+  "The text is sent to an online translation service: avoid confidential information. The memory holds in clear what you have translated; “Empty it” erases it.",
+  "The result can be exported as PDF, CSV or JSON."
+ ]
+}

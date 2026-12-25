@@ -1,0 +1,26 @@
+{
+ "intro": "Overwrites the contents of a file, or of all the files of a folder, before deleting it, so that recovery software cannot get the data back. A preview is always shown first, and erasing asks for confirmation: it is irreversible, with no recycle bin. Warning: on an SSD, a USB stick or a synced folder, overwriting does not guarantee that the data is gone.",
+ "steps": [
+  "Choose a file OR a folder (not both), then the number of overwrite passes.",
+  "Click “Run”: the preview lists all the files that would be erased, with their size.",
+  "Untick the files to keep.",
+  "Click the red “Permanently erase the ticked files” button and confirm."
+ ],
+ "example": {
+  "title": "Example: erase a folder of sensitive documents (3 passes).",
+  "values": {
+   "folder": "/tmp/erasedemo",
+   "passes": "3",
+   "remove_folders": true
+  },
+  "caption": "The four files are ticked; the red button starts the erasing after confirmation.",
+  "alt": "Screenshot of the tool after the example (French interface): erase a folder of sensitive documents (3 passes)."
+ },
+ "tips": [
+  "A single pass of random data is enough on a modern hard disk; several passes only reassure and lengthen the time.",
+  "On an SSD, a USB stick, Btrfs, ZFS, APFS, ReFS, a synced folder or a volume with snapshots, the controller may have kept old copies: encrypt the disk or use the manufacturer's erase.",
+  "The file name is scrambled before deletion. Links are never followed, nor are system folders, a disk's root or your personal folder.",
+  "A read-only file is erased anyway (the protection is lifted); a file in use by a program is skipped, with the reason.",
+  "Limit: 5,000 files per preview."
+ ]
+}

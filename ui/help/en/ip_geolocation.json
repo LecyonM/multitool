@@ -1,0 +1,26 @@
+{
+ "intro": "Tells where (roughly) a public IP address is: country, region, city, time zone, provider and network. Leave it empty to find out yours.",
+ "steps": [
+  "Enter a public IP address or a site name, or leave the field empty for your own address.",
+  "Click “Run”: a world map with a pin shows the place, followed by the details and a link to OpenStreetMap.",
+  "To also check whether the address is a Tor exit, listed on blocklists or given differently by a second source, tick “Deep analysis” (a single address).",
+  "To refine, zoom on the map: + and − buttons, wheel or double-click, drag to move, or “Zoom on the pin”. The closer you get, the more precise the map becomes: countries, cities (with their names), regions, coasts and borders."
+ ],
+ "example": {
+  "title": "Example: locate Google's public DNS.",
+  "values": {
+   "ip": "8.8.8.8"
+  },
+  "caption": "After a click on “Zoom on the pin”: the map shows the cities around the position (here, California), with their names, then the details: country, city, coordinates, time zone, provider and network type. At the start, it shows the whole world with the country names. (Screenshot taken with a local demo service.)",
+  "alt": "Screenshot of the tool after the example (French interface): locate Google's public DNS."
+ },
+ "tips": [
+  "The position is that of the provider, not of a person: accuracy is about the city.",
+  "The map is built into the application and works offline: the detailed relief (coasts, borders, regions) only loads on the first close zoom, down to about 60 km wide. City and country names are shown in English.",
+  "With a VPN or a mobile network, the result may be very far from reality.",
+  "The “Network type” row guesses from the network name whether the address belongs to a hosting provider or a VPN: it is an indication, not a proof.",
+  "The deep analysis contacts check.torproject.org (list of Tor exits), ipinfo.io (second source) and DNS blocklists (Spamhaus, SpamCop, DroneBL) with no key or account. “Listed” is not a conviction: a shared address can be listed wrongly; each unavailable check is reported as such.",
+  "Private addresses (192.168.x.x, 10.x.x.x…) have no position and are refused.",
+  "Batch mode: paste several addresses or lines from a log (firewall, server, SSH) into “Several addresses…”: the tool extracts the IP addresses, ignores private addresses, locates the 40 most frequent and shows a table (country, region, city, provider, AS) that can be exported as CSV. The addresses are sent to ipwho.is: avoid confidential logs."
+ ]
+}

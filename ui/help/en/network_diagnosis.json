@@ -1,0 +1,22 @@
+{
+ "intro": "Answers “why doesn't it work?” in one click: it tests in order the IP address, the gateway, the DNS servers, the Internet by IP address, web access and link quality, then concludes in one sentence with the first failing link, and what to do.",
+ "steps": [
+  "Leave the default test site, or enter a site that causes trouble (e.g. example.com).",
+  "Click “Run”: the six checks take about ten seconds.",
+  "Read the verdict first, the conclusion and “To do” at the top of the result.",
+  "The table details each link: OK, Needs attention, PROBLEM or Not tested (a link is only tested if the previous one works)."
+ ],
+ "example": {
+  "title": "Example: diagnosis with the default test site.",
+  "values": {
+   "site": "www.wikipedia.org"
+  },
+  "caption": "Here the machine has an address, the gateway answers and the Internet is reachable by IP address, but the DNS servers answer without knowing the site: the verdict points at the DNS. (Screenshot taken on a computer with no internet access; at your place, everything is normally “OK”.)",
+  "alt": "Screenshot of the tool after the example (French interface): diagnosis with the default test site."
+ },
+ "tips": [
+  "A gateway that “Needs attention” is often normal: many routers ignore test connections.",
+  "To dig into a link, open the matching tool: “My connection information”, “DNS test”, “Traceroute”, “Continuous ping and route (MTR)”.",
+  "Nothing is modified on the machine: only test connections are opened."
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "intro": "Checks, with or without a VPN, who sees your IP address and your DNS requests, and detects leaks that bypass the VPN tunnel.",
+ "steps": [
+  "If you use a VPN, turn it on first.",
+  "Click “Run”: the tool reads your public IPv4 and IPv6 addresses and the network that provides them, then identifies the DNS resolver actually seen from the Internet.",
+  "Read the verdict at the top. A “LEAK” line shows what goes out outside the VPN and how to fix it."
+ ],
+ "example": {
+  "title": "Example: test of the current connection.",
+  "values": {},
+  "caption": "The verdict, then one check per line (IPv4 address, IPv6, DNS resolver). (Screenshot taken with a demo location service.)",
+  "alt": "Screenshot of the tool after the example (French interface): test of the current connection."
+ },
+ "tips": [
+  "Without a VPN, the test simply tells who sees your DNS requests (your provider or a public DNS).",
+  "An IPv6 leak is common: many VPNs only handle IPv4. Turning IPv6 off fixes the problem.",
+  "The tested addresses are passed to the ipwho.is service to be located."
+ ]
+}

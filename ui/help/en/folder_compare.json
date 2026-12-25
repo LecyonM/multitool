@@ -1,0 +1,24 @@
+{
+ "intro": "Compares two folders file by file: what exists on one side only, what has changed, what is identical. Ideal to check that a backup is complete or to spot the differences between two versions of a project.",
+ "steps": [
+  "Choose the first folder (the original).",
+  "Choose the second folder (the copy or backup).",
+  "Leave “Compare the contents of the files” ticked for a reliable check (slower than size and date).",
+  "Click “Run”: only the differences are listed."
+ ],
+ "example": {
+  "title": "Example: compare an “original” folder with its “backup”.",
+  "values": {
+   "left": "/tmp/cmpdemo/original",
+   "right": "/tmp/cmpdemo/sauvegarde",
+   "content": true
+  },
+  "caption": "The report has changed, notes.txt is missing from the backup and old.txt exists only there.",
+  "alt": "Screenshot of the tool after the example (French interface): compare an “original” folder with its “backup”."
+ },
+ "tips": [
+  "The tool never modifies or deletes anything: it only reads.",
+  "Without the content comparison, two files are judged identical if they have the same size and the same date (within 2 seconds).",
+  "To delete the extra copies within a single folder, use “Duplicate finder”."
+ ]
+}

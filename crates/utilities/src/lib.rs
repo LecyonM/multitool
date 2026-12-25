@@ -58,26 +58,42 @@ mod tests {
         }
     }
 
-    /// Les fiches d'aide anglaises (`ui/help/en/<id>.json`) sont facultatives tant que le chantier B9 n'est pas fini
-    /// (l'interface retombe sur la fiche française), mais celles qui existent doivent être complètes, au même format
-    /// que la fiche française et sans texte français resté dedans.
+    /// Chaque outil a aussi sa fiche d'aide anglaise (`ui/help/en/<id>.json`), au même format que la fiche française
+    /// et sans texte français resté dedans. La liste de référence est celle des fiches françaises : `program_uninstaller`
+    /// y figure même quand l'outil n'est pas enregistré (Linux, macOS).
     #[test]
     fn english_help_sheets_are_well_formed() {
         let help = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/help");
-        let ids: HashSet<String> = registry()
+        let json_ids = |dir: &std::path::Path| -> Vec<String> {
+            let mut ids: Vec<String> = std::fs::read_dir(dir)
+                .unwrap_or_else(|_| panic!("dossier {} introuvable", dir.display()))
+                .filter_map(|entry| {
+                    let path = entry.unwrap().path();
+                    (path.extension().and_then(|e| e.to_str()) == Some("json"))
+                        .then(|| path.file_stem().unwrap().to_string_lossy().to_string())
+                })
+                .collect();
+            ids.sort();
+            ids
+        };
+        let french_ids = json_ids(&help);
+        assert_eq!(
+            json_ids(&help.join("en")),
+            french_ids,
+            "chaque fiche française doit avoir sa fiche anglaise dans ui/help/en (et inversement)"
+        );
+        let registered: HashSet<String> = registry()
             .descriptors()
             .iter()
             .map(|d| d.info.id.clone())
             .collect();
+        for id in &registered {
+            assert!(french_ids.contains(id), "{id} : fiche d'aide manquante");
+        }
         let accents = "àâäçéèêëîïôöùûüÿœÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŒ";
         let mut seen = 0;
-        for entry in std::fs::read_dir(help.join("en")).expect("dossier ui/help/en") {
-            let path = entry.unwrap().path();
-            if path.extension().and_then(|e| e.to_str()) != Some("json") {
-                continue;
-            }
-            let id = path.file_stem().unwrap().to_string_lossy().to_string();
-            assert!(ids.contains(&id), "ui/help/en/{id}.json : outil inconnu");
+        for id in &french_ids {
+            let path = help.join("en").join(format!("{id}.json"));
             let text = std::fs::read_to_string(&path).unwrap();
             let english: serde_json::Value = serde_json::from_str(&text)
                 .unwrap_or_else(|e| panic!("{id} (en) : JSON invalide : {e}"));
@@ -113,9 +129,31 @@ mod tests {
                 keys(&french),
                 "{id} (en) : les champs de l'exemple diffèrent de la fiche française"
             );
+            for key in ["steps", "tips"] {
+                let count = |doc: &serde_json::Value| doc[key].as_array().map_or(0, Vec::len);
+                assert_eq!(
+                    count(&english),
+                    count(&french),
+                    "{id} (en) : le nombre de « {key} » diffère de la fiche française"
+                );
+            }
+            if french.get("example").is_some() {
+                for key in ["title", "caption", "alt"] {
+                    assert!(
+                        english["example"][key]
+                            .as_str()
+                            .is_some_and(|s| !s.trim().is_empty()),
+                        "{id} (en) : « example.{key} » manquant"
+                    );
+                }
+            }
             assert!(
                 !text.contains(|c| accents.contains(c)),
                 "{id} (en) : lettre accentuée (texte français ?)"
+            );
+            assert!(
+                !text.contains(['«', '»']),
+                "{id} (en) : guillemets français « » (utiliser “ ”)"
             );
             seen += 1;
         }

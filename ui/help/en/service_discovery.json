@@ -1,0 +1,27 @@
+{
+ "intro": "Lists the devices that announce themselves on your local network: printers, TVs, speakers, routers, NAS, computers, connected objects. The tool listens to two common announcement protocols, mDNS (Bonjour, Avahi) and UPnP, without opening any connection to the devices found.",
+ "steps": [
+  "Leave “mDNS and UPnP” to see everything, or choose a single protocol: mDNS for Apple products, Google Cast and printers, UPnP for routers, TVs and media servers.",
+  "Click “Run”: the tool listens for a few seconds (4 by default) and stops by itself when nothing more arrives.",
+  "Read the table, sorted by address: the protocol, the device name, its type, its address, its port and details (model, manufacturer, admin page).",
+  "Lengthen the listening time (up to 15 seconds) if a slow device is missing from the roll call."
+ ],
+ "example": {
+  "title": "Example: listen to the network with both protocols.",
+  "values": {
+   "method": "both",
+   "duration": 4,
+   "describe": true
+  },
+  "caption": "Screenshot taken with fake devices made on this machine (printer, Apple TV, Chromecast, NAS, router, television): the UPnP devices therefore carry loopback addresses (127.0.0.x); on a real network these are their usual addresses (192.168.…).",
+  "alt": "Screenshot of the tool after the example (French interface): listen to the network with both protocols."
+ },
+ "tips": [
+  "The result depends on the network: only devices on the same local network answer, because these announcements do not cross routers. A guest network, another VLAN, an active VPN or the Wi-Fi “client isolation” hide them.",
+  "A device that is off or in deep sleep does not answer. A printer or speaker in network standby usually answers anyway.",
+  "mDNS first queries the list of the network's service types (“_ipp._tcp” becomes “Printer (IPP)”), then the devices of each type, then their address and port. A type the tool does not know is shown with its technical name.",
+  "For UPnP, each device's description (name, manufacturer, model) is read from the device itself, only if it is at a local network address and is indeed the sender. Untick “Read the UPnP devices' description” to download nothing: the table then shows the name of the device's software.",
+  "An active UPnP router may open ports to the Internet at the request of devices: if you do not need it, turn UPnP off in the router. The devices found here are the ones announcing themselves there.",
+  "To go further on a device found: “Port scanner” for its open services, “SNMP client” for a printer or a switch, “Continuous ping and route (MTR)” for its availability."
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "intro": "Lists the programs launched when your session opens and disables or re-enables them. Nothing is deleted: every change is reversible.",
+ "steps": [
+  "Click “Run”: the list of startup programs is shown.",
+  "Tick the ones you no longer want to launch at startup.",
+  "Confirm: they are disabled but stay in the list, and you can re-enable them at any time."
+ ],
+ "example": {
+  "title": "Example: list of programs launched at startup.",
+  "values": {},
+  "caption": "Each row gives the program, its startup location and its status.",
+  "alt": "Screenshot of the tool after the example (French interface): list of programs launched at startup."
+ },
+ "tips": [
+  "The “Advice” column spots programs that are often useless at startup and entries whose file has disappeared.",
+  "On Windows, the “Startup impact” column reuses what Windows itself measured at the last startup (Diagnostics-Performance log): how many seconds each program slowed down. “No slowdown reported” means Windows did not judge it at fault; the log sometimes requires administrator rights, and the tool then says why it measured nothing.",
+  "On Linux, only the total duration of the last startup (systemd) is shown, with no per-program detail.",
+  "Disabling a startup program does not uninstall it.",
+  "An unknown program at startup can be checked with “File checker”."
+ ]
+}

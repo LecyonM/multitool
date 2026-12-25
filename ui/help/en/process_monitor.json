@@ -1,0 +1,23 @@
+{
+ "intro": "Shows which programs use the most memory or processor right now. Processes with the same name (a browser starts dozens) are grouped to give each program's real weight.",
+ "steps": [
+  "Choose the ranking: memory used or processor.",
+  "Optional: set the number of rows and a name to filter (e.g. chrome).",
+  "Click “Run”: the processor is measured for 1 second, then the list is shown."
+ ],
+ "example": {
+  "title": "Example: the 10 programs that use the most memory.",
+  "values": {
+   "sort": "memory",
+   "count": 10,
+   "filter": ""
+  },
+  "caption": "Each row groups all the processes of the same program.",
+  "alt": "Screenshot of the tool after the example (French interface): the 10 programs that use the most memory."
+ },
+ "tips": [
+  "The processor percentage is relative to the whole machine: 100% = all cores saturated.",
+  "The tool is read-only: to stop a program, use the task manager (Windows: Ctrl+Shift+Esc).",
+  "A program with several dozen processes (browser) often weighs more than its main row suggests: the total is what counts."
+ ]
+}

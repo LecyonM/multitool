@@ -1,0 +1,23 @@
+{
+ "intro": "Renames all the files of a folder at once: replace some text, add a prefix or suffix, number them, switch to lower case or remove accents and spaces. A preview is always shown first: nothing is renamed until you click the button.",
+ "steps": [
+  "Choose the folder, then the transformation.",
+  "Enter the requested text (to search for, prefix, suffix or base name); optionally limit it to the extensions you want.",
+  "Click “Run”: the preview lists the old and new names.",
+  "Untick the lines to leave as they are, then click “Rename the ticked files”."
+ ],
+ "example": {
+  "title": "Example: clean up the names (no accents or spaces) in a folder.",
+  "values": {
+   "folder": "/tmp/renamedemo",
+   "mode": "clean"
+  },
+  "caption": "Each name with accents or spaces gets a clean version; conflicting lines are unticked.",
+  "alt": "Screenshot of the tool after the example (French interface): clean up the names (no accents or spaces) in a folder."
+ },
+ "tips": [
+  "An existing file is never overwritten: if the new name is already taken, the line is skipped.",
+  "Extensions do not change (except lower or upper case), and folders are never renamed.",
+  "To undo, run the tool again with the opposite transformation (e.g. replace “_” with a space)."
+ ]
+}

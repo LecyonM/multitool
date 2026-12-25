@@ -1,0 +1,26 @@
+{
+ "intro": "Tests a regular expression (regex) on a text: each match is listed with its line, position and groups, and you can check a replacement before using it elsewhere.",
+ "steps": [
+  "Enter the pattern (for example \\d{4}-\\d{2}-\\d{2} for a date).",
+  "Paste the text to analyse.",
+  "Optional: enter a replacement ($1, $2… designate the groups in parentheses).",
+  "Click “Run”: the table shows the matches and the groups."
+ ],
+ "example": {
+  "title": "Example: extract the identifier and domain of the .fr addresses.",
+  "values": {
+   "pattern": "(\\w+)@(\\w+)\\.fr",
+   "text": "contact: marie@example.fr, paul@test.fr\nother: jean@site.com",
+   "replace": "$2: $1",
+   "ignore_case": false,
+   "multiline": true
+  },
+  "caption": "Two matches out of three addresses: jean@site.com is not a .fr.",
+  "alt": "Screenshot of the tool after the example (French interface): extract the identifier and domain of the .fr addresses."
+ },
+ "tips": [
+  "To search for a dot, parenthesis or bracket as they are, put a backslash before them: \\. \\( \\[",
+  "This engine does not handle back-references (\\1) or lookarounds; in exchange, a pattern can never lock up the tool.",
+  "A group shown as “—” did not take part in the match."
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "intro": "Checks a domain's mail setup without sending a single message: MX servers, SPF, DKIM, DMARC, MTA-STS, then a dialogue with each server (banner, STARTTLS encryption, certificate, authentication, reverse DNS). Each row gets a clear verdict and the table a global score.",
+ "steps": [
+  "Enter the domain to test (or an email address: only the part after “@” is kept).",
+  "Choose the port: 25 for reception between servers, 587 or 465 for sending by users. If you know the DKIM selector (default, google, selector1…), add it.",
+  "Click “Run”: the MX servers (four at most) are contacted in parallel.",
+  "Read the “Problem” rows first, then the “To improve” ones; the Detail column says what to fix."
+ ],
+ "example": {
+  "title": "Example: test a demo domain and its local mail server.",
+  "values": {
+   "domain": "exemple.test",
+   "port": "25",
+   "selector": "default",
+   "dns": "127.0.0.1"
+  },
+  "caption": "DNS checks of the domain, then SMTP dialogue with its MX server: encryption, TLS version, certificate and score.",
+  "alt": "Screenshot of the tool after the example (French interface): test a demo domain and its local mail server."
+ },
+ "tips": [
+  "To target a single server (your own, before putting it into service), fill in “Specific mail server”: name, name:port or IP address. The domain then becomes optional.",
+  "No message is sent: the dialogue stops before MAIL FROM. Open relay and the existence of mailboxes are therefore deliberately not tested. Only use the tool on your own servers or with the agreement of their owner.",
+  "Port 25 is blocked outbound by most internet providers and hosts: if the connection times out, test from another network or try 587 or 465 on the sending server.",
+  "On port 25, an unverified certificate is only “To improve” (servers still accept it between themselves); on 587 and 465, it is a problem, because mail software refuses it.",
+  "MTA-STS requires encryption between servers: the tool reads the _mta-sts record, then downloads the policy and checks that it does cover your MX servers. TLS-RPT lets you receive failure reports.",
+  "The reverse DNS (PTR) of a sending server must give back its name, and that name must give back the address: otherwise many recipients classify your messages as spam.",
+  "To query another DNS server (your own, before publishing a change), fill in “DNS server to query”; “Detailed DNS queries” gives the detail of each record."
+ ]
+}

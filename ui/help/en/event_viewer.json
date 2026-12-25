@@ -1,0 +1,24 @@
+{
+ "intro": "Rereads the computer's logs (Event Viewer on Windows, systemd journal on Linux) and keeps only what is useful: the errors and warnings of the last few hours. Identical messages are grouped with their number of occurrences, to spot what repeats: a failing disk, a persistent login attempt, a crashing service.",
+ "steps": [
+  "Choose the log (on Windows: System, Application or Security) and the minimum severity.",
+  "Set the period in hours (24 by default, up to 30 days) and, if needed, a word to search for.",
+  "Click “Run”: the most frequent messages are at the top of the table.",
+  "Untick “Group identical messages” to see each event, from the most recent to the oldest."
+ ],
+ "example": {
+  "title": "Example: warnings and errors of the last 24 hours.",
+  "values": {
+   "level": "warnings",
+   "hours": "24"
+  },
+  "caption": "A disk error repeated 7 times and failed SSH logins stand out at the top.",
+  "alt": "Screenshot of the tool after the example (French interface): warnings and errors of the last 24 hours."
+ },
+ "tips": [
+  "A single error is not necessarily serious; look mostly at the ones that repeat.",
+  "The tool only reads: it neither modifies nor erases any log.",
+  "The Windows Security log requires running Multitool as administrator. On Linux, you must be in the “systemd-journal” (or “adm”) group to read everything.",
+  "Times are shown in UTC; the difference with the time in your country is for example 1 h in winter and 2 h in summer for France."
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "intro": "Shows the path your data follows to a site or a machine, hop by hop, with the response times. Used to see where a link slows down or breaks.",
+ "steps": [
+  "Enter the site or address to reach.",
+  "Click “Run”: each router crossed is shown with its response time, and the map traces the route.",
+  "Spot the hop where the time suddenly increases or where the replies stop."
+ ],
+ "example": {
+  "title": "Example: trace the route to www.wikipedia.org.",
+  "values": {
+   "host": "www.wikipedia.org"
+  },
+  "caption": "Illustrative example: the map always shows the whole Earth, with the big cities and the countries, and links the located routers, numbered like the hops of the table.",
+  "alt": "Screenshot of the tool after the example (French interface): trace the route to www.wikipedia.org."
+ },
+ "tips": [
+  "The Name, Zone, Country, Operator and Gap columns show who owns each router, in which country it is and where the time increases (public addresses are sent to the ipwho.is service to be located): the biggest hop is flagged in the summary.",
+  "On the map, the numbered dots are the located hops. It opens on the whole Earth and never shows anything beyond its edges; “+” and the wheel zoom (down to the cities, with their names, the regions and the borders), you move by dragging, “Zoom to the route” frames the stages and “Whole world” goes back to the overview. The position comes from the router's address: it remains approximate.",
+  "Stars in the middle of the path are often normal (a router that ignores these requests): what matters is whether the destination answers.",
+  "Compare with “Continuous ping and route (MTR)” to follow the path over time."
+ ]
+}

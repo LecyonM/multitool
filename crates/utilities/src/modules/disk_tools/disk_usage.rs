@@ -657,7 +657,8 @@ mod tests {
             let root = scratch("usage-english");
             put(&root.join("big/a.mp4"), &[0; 5000]);
             put(&root.join("big/sub/b.png"), &[0; 2000]);
-            put(&root.join("small/c.txt"), &[0; 100]);
+            // 101 octets de documents contre 100 d'« Autres » : sans cet écart, l'ordre des deux dépendrait du système de fichiers
+            put(&root.join("small/c.txt"), &[0; 101]);
             put(&root.join("loose1.bin"), &[0; 50]);
             put(&root.join("loose2.bin"), &[0; 50]);
             let analysis = analyze(&root, &|_| {});

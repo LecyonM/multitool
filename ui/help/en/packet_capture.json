@@ -1,0 +1,25 @@
+{
+ "intro": "Listens live to a network interface, like Wireshark: each packet is decoded and explained in English (who talks to whom, to do what). Filter, summary and .pcap export.",
+ "steps": [
+  "Choose the interface to listen to (the one that carries your IP address).",
+  "Optional: enter a capture filter (e.g. “port 53” or “host 192.168.1.1”).",
+  "Click “Start listening”: the packets scroll by, a click on a row shows its content in detail.",
+  "“Stop” freezes the capture, “Export .pcap” saves it for Wireshark."
+ ],
+ "example": {
+  "title": "Example: listen to the loopback.",
+  "values": {
+   "interface": "lo",
+   "promisc": false,
+   "bpf": ""
+  },
+  "caption": "Each packet is explained in English; the summary sums up the exchanges.",
+  "alt": "Screenshot of the tool after the example (French interface): listen to the loopback."
+ },
+ "tips": [
+  "Without a filter, the traffic is very heavy: filter from the start.",
+  "On some systems, capturing requires administrator rights.",
+  "Click a TCP packet to “follow the stream”: at the bottom of the detail, the “Follow the TCP stream” section puts the conversation back in order (what the client sent, then the server), without retransmission duplicates, with a marker where packets are missing. Encrypted exchanges (HTTPS) stay unreadable.",
+  "The summary button also shows the “Anomalies detected”: port sweep, network sweep, an IP address announced by two MAC addresses (duplicate or ARP spoofing) and credentials sent in clear text. These are clues to check, not proof, and the password is never shown."
+ ]
+}

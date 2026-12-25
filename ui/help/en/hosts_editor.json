@@ -1,0 +1,21 @@
+{
+ "intro": "Shows your computer's “hosts” file: the list that maps a site name to an address before the DNS is even queried. It is used to block a site, test a server under an easy name or spot a hijack (some viruses redirect well-known sites there).",
+ "steps": [
+  "Click “Run” to read the file: each entry is listed with its status.",
+  "To add a line, fill in the IP address and the name(s), then click “Add the entry entered above” (0.0.0.0 blocks a site).",
+  "To disable, enable or delete, tick some lines then click the matching button.",
+  "Run Multitool as administrator (sudo on Linux and macOS): otherwise the system refuses to write to this file."
+ ],
+ "example": {
+  "title": "Example: read a hosts file containing a block, a local server and a suspicious redirect.",
+  "values": {},
+  "caption": "The “www.paypal.com” line is marked “To check”: a very well-known site is redirected there to another address.",
+  "alt": "Screenshot of the tool after the example (French interface): read a hosts file containing a block, a local server and a suspicious redirect."
+ },
+ "tips": [
+  "Before each change, two copies are kept next to the file: “.multitool-original” (original state, never overwritten) and “.multitool-precedent” (before the last change).",
+  "Only the lines touched change: your comments and layout stay intact.",
+  "A disabled line is commented out with the “#MULTITOOL-OFF#” mark: it stays visible and can be re-enabled.",
+  "If a change is not taken into account, flush the DNS cache (Windows: ipconfig /flushdns) or restart the browser."
+ ]
+}

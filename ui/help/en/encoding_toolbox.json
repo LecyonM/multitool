@@ -1,0 +1,25 @@
+{
+ "intro": "A pocket toolbox: text fingerprints, Base64, hexadecimal, URL encoding, reading and checking a JWT token, SSH key fingerprint, Unix dates, time zone conversion, random passwords and password strength estimation. Everything is computed on this machine.",
+ "steps": [
+  "Choose the operation from the list.",
+  "Paste the text to process (or, for password strength, type it in the masked field).",
+  "Click “Run” and copy the result."
+ ],
+ "example": {
+  "title": "Example: generate three random 20-character passwords.",
+  "values": {
+   "action": "password",
+   "text": "20 3"
+  },
+  "caption": "Each password contains at least one lower-case letter, one upper-case letter, one digit and one symbol; the entropy and the average time to crack are shown.",
+  "alt": "Screenshot of the tool after the example (French interface): generate three random 20-character passwords."
+ },
+ "tips": [
+  "Passwords: in “Text to process”, write the length then the count (“20 5”). Add “simple” to exclude symbols or “readable” to exclude 0 O 1 l I.",
+  "Password strength: type it in the masked field (it is never saved). The estimate takes sequences, repetitions, neighbouring keyboard keys, years and common words into account; it is cautious but approximate.",
+  "Time zones: write “2026-12-25 14:30 Paris → Tokyo New York” (date, time, source zone, then the zones you want). Common city names, identifiers such as Europe/Paris and offsets such as UTC+2 are accepted; daylight saving time is handled. Empty = now.",
+  "JWT: with a secret, HS256 is verified; with a PEM public key (or a certificate), RS256/384/512, PS256/384/512, ES256, ES384 and EdDSA are too. A private key is refused.",
+  "Reading a JWT token without a key does not verify its signature: it only shows its content.",
+  "Nothing leaves the machine: you can paste sensitive data."
+ ]
+}

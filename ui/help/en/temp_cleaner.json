@@ -1,0 +1,21 @@
+{
+ "intro": "Lists the temporary files and caches that take up space, and deletes the ones you tick. On Windows: %TEMP%, Windows\\Temp, recent items, thumbnails and browser caches.",
+ "steps": [
+  "Set the minimum age of the files to clean (24 hours by default): more recent files are ignored.",
+  "Click “Run”: each location is shown with the number of files and the space gained.",
+  "Tick the locations to empty; a warning window recalls the precautions for sensitive folders.",
+  "On Windows, if a protected folder is concerned, the tool offers to restart Multitool as administrator before the analysis."
+ ],
+ "example": {
+  "title": "Example: temporary files older than 24 hours.",
+  "values": {
+   "hours": 24
+  },
+  "caption": "One table per location, with the recoverable space.",
+  "alt": "Screenshot of the tool after the example (French interface): temporary files older than 24 hours."
+ },
+ "tips": [
+  "Close your browsers before emptying their cache.",
+  "Deletion is permanent: the files do not go through the recycle bin."
+ ]
+}

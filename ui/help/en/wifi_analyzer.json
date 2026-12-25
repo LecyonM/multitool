@@ -1,0 +1,20 @@
+{
+ "intro": "Shows the Wi-Fi networks around you, checks the quality of yours and recommends the least congested channel for your router.",
+ "steps": [
+  "Click “Run”: the tool queries the computer's Wi-Fi card.",
+  "In the summary, find your network (marked ▶), its signal and the congestion of its channel.",
+  "Read the “recommended channel”: in 2.4 GHz, only channels 1, 6 and 11 do not overlap; change channel in your router's configuration if yours is very busy."
+ ],
+ "example": {
+  "title": "Example: analysis of the visible networks.",
+  "values": {},
+  "caption": "The networks sorted by signal strength, yours first, then the recommended channel in each band. (Screenshot taken with demo networks.)",
+  "alt": "Screenshot of the tool after the example (French interface): analysis of the visible networks."
+ },
+ "tips": [
+  "A signal below 35% causes dropouts: move closer to the router or add a repeater.",
+  "The 5 GHz band is faster but carries less far than 2.4 GHz.",
+  "An “open” network has no password: avoid entering sensitive data on it.",
+  "Without a Wi-Fi card (a desktop on Ethernet), the tool says so instead of showing a result."
+ ]
+}

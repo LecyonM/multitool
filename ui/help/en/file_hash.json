@@ -1,0 +1,22 @@
+{
+ "intro": "Computes the SHA-256, SHA-1 and MD5 fingerprints of a file and checks that it matches the fingerprint published by the download site.",
+ "steps": [
+  "Choose the file to check.",
+  "Paste the fingerprint given by the download site (optional).",
+  "Click “Run”: if the fingerprint matches, the file has not been modified or corrupted."
+ ],
+ "example": {
+  "title": "Example: check a downloaded file against its SHA-256 fingerprint.",
+  "values": {
+   "file": "/tmp/demo/installateur.bin",
+   "expected": "fd069d6705962dd57492d3610fba36013875393dfb2fa18896bb37ac9b5f5500"
+  },
+  "caption": "The three fingerprints, and a “matches” or “does not match” verdict.",
+  "alt": "Screenshot of the tool after the example (French interface): check a downloaded file against its SHA-256 fingerprint."
+ },
+ "tips": [
+  "Do you have a SHA256SUMS file? Enter it in “checksum file”: the fingerprint of the right file is found automatically. SHA-512 is now computed too.",
+  "A different fingerprint means an incomplete download or a modified file: do not open it.",
+  "Upper case and spaces do not matter in the pasted fingerprint."
+ ]
+}

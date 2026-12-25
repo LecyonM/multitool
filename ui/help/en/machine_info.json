@@ -1,0 +1,21 @@
+{
+ "intro": "Summarises your computer: system, processor, memory, disks and free space, temperatures, disk health (S.M.A.R.T.) and pending updates. Can be exported as PDF.",
+ "steps": [
+  "Click “Run”: the sheet is shown.",
+  "Use “Export as PDF” to keep a technical sheet of the machine.",
+  "Use it to answer quickly “which machine, how much memory, which disk?” while troubleshooting."
+ ],
+ "example": {
+  "title": "Example: sheet of the current machine.",
+  "values": {},
+  "caption": "System, processor, memory, disks with free space and available temperatures.",
+  "alt": "Screenshot of the tool after the example (French interface): sheet of the current machine."
+ },
+ "tips": [
+  "The “To watch” block flags saturated memory, an almost full disk, a worn battery or a long time without a restart.",
+  "An almost full disk is spotted at once; continue with “Disk space analyser”.",
+  "Temperatures are not available on every machine.",
+  "The “Read the disk health” box queries the disk itself (S.M.A.R.T.): good, worth watching or failing. On Linux the smartmontools package and often administrator rights are needed; if reading is impossible, the sheet says why.",
+  "The “Look for pending updates” box lists what is not installed yet (nothing is installed). On Windows and macOS, the search contacts the update service and can take a minute; on Linux it follows the last refresh of the packages."
+ ]
+}

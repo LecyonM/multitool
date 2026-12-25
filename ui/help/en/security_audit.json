@@ -1,0 +1,22 @@
+{
+ "intro": "Checks this machine's configuration (firewall, antivirus, encryption, remote access, open ports, updates, persistence, secrets) and tells how to fix each weak point. Read-only: nothing is modified.",
+ "steps": [
+  "Tick “Also show the checks that passed” to see everything that was checked (optional).",
+  "Click “Run”: the audit takes a few dozen seconds.",
+  "Read the critical and high points first; each row explains the risk and the fix.",
+  "Export the result as PDF to keep it or pass it on."
+ ],
+ "example": {
+  "title": "Example: audit without the checks that passed.",
+  "values": {
+   "show_ok": false
+  },
+  "caption": "The weak points are ranked by severity, with the steps to follow for each.",
+  "alt": "Screenshot of the tool after the example (French interface): audit without the checks that passed."
+ },
+ "tips": [
+  "The score out of 100 and the top three fixes tell you where to start; run it again then click “Compare with the previous reading” to measure progress.",
+  "Fix what is critical first, then run the audit again to check.",
+  "On Windows, some checks are more complete with administrator rights."
+ ]
+}
