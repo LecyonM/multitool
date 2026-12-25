@@ -8,12 +8,13 @@
 //! Confidentialité : le service reçoit l'adresse publique testée et la liste des ports, rien d'autre (aucun nom de programme).
 //! Le test est limité à 20 ports par essai et ne vise qu'une adresse publique (jamais une adresse privée ni locale).
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::IpAddr;
 use std::time::Duration;
 
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::{json, Value};
 
+use super::ip_geolocation::is_public;
 use super::listening_ports::{self, Socket};
 use super::network_tools::{services, targets};
 
@@ -82,7 +83,7 @@ impl Utility for InternetPortCheck {
         }
         let target = if own {
             let ip = public_address().map_err(UtilityError::Failed)?;
-            if !is_global(ip) {
+            if !is_public(ip) {
                 return Err(UtilityError::Failed(format!("L'adresse publique relevée ({ip}) n'est pas une adresse d'Internet : le test est impossible.")));
             }
             ip.to_string()
@@ -149,51 +150,12 @@ pub fn plan_ports(wanted: &[u16], sockets: &[Socket]) -> Plan {
 
 // ---------- adresse à tester ----------
 
-/// Vrai pour une adresse que n'importe qui sur Internet peut atteindre (ni privée, ni locale, ni réservée, ni de documentation).
-pub fn is_global(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => is_global_v4(v4),
-        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
-            Some(v4) => is_global_v4(v4),
-            None => is_global_v6(v6),
-        },
-    }
-}
-
-fn is_global_v4(ip: Ipv4Addr) -> bool {
-    let o = ip.octets();
-    !(ip.is_private()
-        || ip.is_loopback()
-        || ip.is_link_local()
-        || ip.is_unspecified()
-        || ip.is_broadcast()
-        || ip.is_multicast()
-        || o[0] == 0
-        || o[0] >= 240
-        || (o[0] == 100 && (64..=127).contains(&o[1]))
-        || (o[0] == 192 && o[1] == 0 && o[2] == 0)
-        || (o[0] == 192 && o[1] == 0 && o[2] == 2)
-        || (o[0] == 198 && o[1] == 51 && o[2] == 100)
-        || (o[0] == 203 && o[1] == 0 && o[2] == 113)
-        || (o[0] == 198 && (18..=19).contains(&o[1])))
-}
-
-fn is_global_v6(ip: Ipv6Addr) -> bool {
-    let s = ip.segments();
-    !(ip.is_loopback()
-        || ip.is_unspecified()
-        || ip.is_multicast()
-        || (s[0] & 0xfe00) == 0xfc00
-        || (s[0] & 0xffc0) == 0xfe80
-        || (s[0] == 0x2001 && s[1] == 0x0db8))
-}
-
 /// Adresse ou nom à tester, vérifié : une adresse d'Internet, ou un nom de domaine plausible (jamais un nom local).
 pub fn check_host(text: &str) -> Result<String, String> {
     let host = text.trim().trim_end_matches('.').to_lowercase();
     let bare = host.trim_matches(['[', ']']);
     if let Ok(ip) = bare.parse::<IpAddr>() {
-        return if is_global(ip) {
+        return if is_public(ip) {
             Ok(ip.to_string())
         } else {
             Err(format!(

@@ -380,7 +380,7 @@ pub fn parse_response(data: &[u8], id: u16) -> Result<Response, ()> {
 }
 
 /// Envoie une requête en UDP et mesure le temps de réponse ; bascule en TCP si la réponse est tronquée.
-fn exchange(server: SocketAddr, name: &str, qtype: u16, timeout: Duration) -> Result<(Response, Duration), String> {
+pub(crate) fn exchange(server: SocketAddr, name: &str, qtype: u16, timeout: Duration) -> Result<(Response, Duration), String> {
     let id = (std::process::id() as u16) ^ (Instant::now().elapsed().subsec_nanos() as u16) ^ qtype ^ 0x3c3c;
     let packet = build_query(id, name, qtype);
     let socket = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;

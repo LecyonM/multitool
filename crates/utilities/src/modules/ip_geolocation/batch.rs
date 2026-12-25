@@ -46,6 +46,15 @@ pub fn extract_ips(text: &str) -> Vec<(IpAddr, usize)> {
     order.into_iter().map(|ip| (ip, counts[&ip])).collect()
 }
 
+/// Type de réseau en quelques mots (colonne du tableau).
+fn kind_label(geo: &Geo) -> &'static str {
+    match super::signals::network_kind(&geo.isp, &geo.org, &geo.domain) {
+        super::signals::NetworkKind::Vpn(_) => "VPN ou proxy probable",
+        super::signals::NetworkKind::Hosting(_) => "Hébergeur probable",
+        super::signals::NetworkKind::Unknown => "—",
+    }
+}
+
 /// Ce qu'un lot a trouvé et localisé.
 pub struct Batch {
     /// Adresses distinctes trouvées dans le texte.
@@ -129,15 +138,20 @@ pub fn render(batch: &Batch) -> Output {
         summary.push(("Pays les plus fréquents".into(), countries.iter().take(5).map(|(c, n)| format!("{c} ×{n}")).collect::<Vec<_>>().join(", ")));
     }
 
-    let mut grid = Grid::new(&["Adresse", "Occurrences", "Pays", "Région", "Ville", "Fournisseur ou organisation", "Réseau (AS)"]);
+    let hosted = batch.results.iter().filter(|(_, _, r)| r.as_ref().is_ok_and(|geo| kind_label(geo) != "—")).count();
+    if hosted > 0 {
+        summary.push(("Hébergeurs ou VPN probables".into(), format!("{hosted} adresse(s) : voir la colonne « Type de réseau »")));
+    }
+
+    let mut grid = Grid::new(&["Adresse", "Occurrences", "Pays", "Région", "Ville", "Fournisseur ou organisation", "Réseau (AS)", "Type de réseau"]);
     for (ip, n, result) in &batch.results {
         match result {
             Ok(geo) => {
                 let provider = if geo.isp.is_empty() { geo.org.clone() } else { geo.isp.clone() };
                 let country = [geo.flag.as_str(), geo.country.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" ");
-                grid.push(vec![ip.to_string(), n.to_string(), country, geo.region.clone(), geo.city.clone(), provider, geo.asn.filter(|a| *a > 0).map(|a| format!("AS{a}")).unwrap_or_default()]);
+                grid.push(vec![ip.to_string(), n.to_string(), country, geo.region.clone(), geo.city.clone(), provider, geo.asn.filter(|a| *a > 0).map(|a| format!("AS{a}")).unwrap_or_default(), kind_label(geo).into()]);
             }
-            Err(reason) => grid.push(vec![ip.to_string(), n.to_string(), format!("Erreur : {reason}"), String::new(), String::new(), String::new(), String::new()]),
+            Err(reason) => grid.push(vec![ip.to_string(), n.to_string(), format!("Erreur : {reason}"), String::new(), String::new(), String::new(), String::new(), String::new()]),
         }
     }
     let text = if batch.results.is_empty() {
@@ -225,8 +239,8 @@ mod tests {
         assert_eq!(value("Sans résultat").as_deref(), Some("1"));
         assert_eq!(value("Pays les plus fréquents").as_deref(), Some("Australia ×3, United States ×3"));
         let grid = out.grid.unwrap();
-        assert_eq!(grid.columns.len(), 7);
-        assert_eq!(grid.rows[0], vec!["1.1.1.1", "3", "Australia", "R", "Sydney", "FAI 1.1.1.1", "AS13335"]);
+        assert_eq!(grid.columns.len(), 8);
+        assert_eq!(grid.rows[0], vec!["1.1.1.1", "3", "Australia", "R", "Sydney", "FAI 1.1.1.1", "AS13335", "—"]);
         assert!(grid.rows[3][2].starts_with("Erreur : ") && grid.rows[3][2].contains("Invalid IP address"));
         assert!(out.text.contains("ipwho.is"));
     }

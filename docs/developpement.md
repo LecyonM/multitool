@@ -73,7 +73,7 @@ multitool/
 │           ├── machine_info/       Fiche de la machine : mod.rs (système, mémoire, disques), health.rs (S.M.A.R.T.), updates.rs (mises à jour en attente)
 │           ├── ping_monitor/       Ping continu : mod.rs (mesures, tableau, détail), alerts.rs (seuils, hors ligne, journal), sla.rs (disponibilité mensuelle et fichier)
 │           ├── syslog_receiver/    Récepteur syslog : mod.rs (réception UDP/TCP, filtre, synthèse), alerts.rs (règles d'alerte, journal qui tourne)
-│           ├── ip_geolocation/     Géolocalisation d'une adresse IP : mod.rs (une adresse, carte), batch.rs (mode par lot : extraction des adresses d'un journal, 4 requêtes à la fois)
+│           ├── ip_geolocation/     Géolocalisation d'une adresse IP : mod.rs (une adresse, carte), batch.rs (mode par lot : extraction des adresses d'un journal, 4 requêtes à la fois), signals.rs (type de réseau, Tor, listes noires DNS, deuxième source)
 │           ├── tls_cert/           Certificat TLS d'un serveur : mod.rs (lecture de la chaîne), probe.rs (sondage des versions et des suites, `ClientHello` écrits à la main)
 │           ├── snmp_client/        Client SNMP (lecture seule, v1/v2c) : mod.rs (fiche, interfaces, parcours, lecture), ber.rs (encodage des messages), session.rs (UDP, tentatives, walk, faux agent d'essai), mib.rs (noms et lecture des valeurs)
 │           ├── service_discovery/  Découverte d'appareils (mDNS / UPnP) : mod.rs (assemblage, tableau), dns.rs (messages mDNS), mdns.rs (types, instances, compléments), ssdp.rs (`M-SEARCH`, fiches XML), net.rs (prises UDP par carte), names.rs (libellés français)
@@ -165,7 +165,7 @@ multitool/
 | `mail_tester` | Testeur de messagerie | Réseau | Client SMTP écrit à la main (EHLO, STARTTLS, TLS direct) sur le vérificateur de `tls_cert` ; contrôles DNS de `dns_lookup` ; politique MTA-STS par `ureq` |
 | `tls_cert` | Certificat TLS d'un serveur | Sécurité | rustls (vérificateur qui enregistre le verdict sans refuser) + x509-parser ; sondage des suites par `ClientHello` écrits à la main (`probe.rs`) |
 | `whois_rdap` | Whois / RDAP | Internet | RDAP via `rdap.org`, réponses JSON résumées en français |
-| `ip_geolocation` | Géolocalisation d'une adresse IP | Internet | `ipwho.is` (HTTPS, JSON), refuse les adresses non publiques, nom de site résolu en local ; mode par lot (extraction des adresses d'un texte, 40 au plus, arrêt si le service limite le débit) ; adresse du service remplaçable par `MULTITOOL_GEO_URL` pour les essais |
+| `ip_geolocation` | Géolocalisation d'une adresse IP | Internet | `ipwho.is` (HTTPS, JSON), refuse les adresses non publiques, nom de site résolu en local ; mode par lot (extraction des adresses d'un texte, 40 au plus, arrêt si le service limite le débit) ; adresse du service remplaçable par `MULTITOOL_GEO_URL` pour les essais ; `signals.rs` : type de réseau (hébergeur / VPN d'après le nom), sortie Tor, listes noires DNS (via `dns_lookup::exchange`) et deuxième source `ipinfo.io` (`MULTITOOL_TOR_URL`, `MULTITOOL_GEO2_URL`, `MULTITOOL_DNSBL_SERVER`) |
 | `dhcp_check` | Détecteur de serveurs DHCP | Réseau | DISCOVER en diffusion (port 68), jamais de REQUEST |
 | `ping_monitor` | Ping continu et route (MTR) | Réseau | En direct, tableau remplacé en bloc ; TCP, `ping` ou traceroute + ping ; alertes, courbe de latence, SLA mensuel |
 | `syslog_receiver` | Récepteur syslog | Réseau | En direct, UDP + TCP, RFC 3164 / 5424 |

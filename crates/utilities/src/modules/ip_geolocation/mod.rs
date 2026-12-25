@@ -1,7 +1,10 @@
 //! « Géolocalisation d'une adresse IP » : pays, région, ville approximative, fuseau horaire, fournisseur d'accès et réseau (ASN)
 //! d'une adresse IP publique (ou d'un nom de site, ou de votre propre adresse), d'après le service `ipwho.is`.
+//! L'analyse approfondie ajoute le type de réseau (hébergeur, VPN), la sortie Tor, la réputation (listes noires DNS) et une deuxième source
+//! de position (voir `signals.rs`).
 
 pub(crate) mod batch;
+pub(crate) mod signals;
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
 use std::time::Duration;
@@ -34,7 +37,9 @@ impl Utility for IpGeolocation {
             .optional(),
         Field::textarea("batch", "Plusieurs adresses, ou un journal à analyser (pare-feu, serveur…) : les adresses IP sont extraites du texte, les 40 plus fréquentes sont localisées (remplace le champ ci-dessus ; envoyées à ipwho.is)")
             .placeholder("8.8.8.8\n1.1.1.1:443\nou collez des lignes de journal")
-            .optional()]
+            .optional(),
+        Field::checkbox("deep", "Analyse approfondie : sortie Tor, listes de réputation et deuxième source de position (contacte check.torproject.org, ipinfo.io et des listes noires DNS ; une seule adresse)")
+            .default_value(serde_json::json!(false))]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
@@ -47,7 +52,8 @@ impl Utility for IpGeolocation {
         let raw = raw.trim();
         let (target, resolved_from) = resolve_target(raw).map_err(UtilityError::InvalidInput)?;
         let geo = fetch_geo(&base, target.as_deref()).map_err(UtilityError::Failed)?;
-        Ok(render(&geo, resolved_from.as_deref(), raw.is_empty()))
+        let deep = input.bool("deep").then(|| signals::Deep::gather(&geo));
+        Ok(render(&geo, resolved_from.as_deref(), raw.is_empty(), deep.as_ref()))
     }
 }
 
@@ -209,7 +215,7 @@ pub fn map_link(lat: f64, lon: f64) -> String {
 }
 
 /// Présente le résultat : lieu, fuseau horaire, réseau et fournisseur, avec la carte et un lien vers elle.
-fn render(geo: &Geo, resolved_from: Option<&str>, own: bool) -> Output {
+fn render(geo: &Geo, resolved_from: Option<&str>, own: bool, deep: Option<&signals::Deep>) -> Output {
     let mut rows: Vec<(String, String)> = Vec::new();
     let mut push = |label: &str, value: String| {
         if !value.trim().is_empty() {
@@ -249,9 +255,23 @@ fn render(geo: &Geo, resolved_from: Option<&str>, own: bool) -> Output {
         push("Réseau (ASN)", format!("AS{asn}"));
     }
     push("Domaine du fournisseur", geo.domain.clone());
-    Output::table(rows).with_text(
+    let kind = signals::network_kind(&geo.isp, &geo.org, &geo.domain);
+    push("Type de réseau", signals::network_kind_text(&kind));
+    if let Some(deep) = deep {
+        for (label, value) in signals::deep_rows(&kind, deep, geo) {
+            push(&label, value);
+        }
+    }
+    let mut text = String::from(
         "Une adresse IP ne donne pas l'adresse d'une personne : la position est celle du point d'accès du fournisseur, en général à l'échelle de la ville ou de la région, et peut être fausse (VPN, réseau mobile, entreprise, adresse déplacée). Données fournies par ipwho.is.",
-    )
+    );
+    text.push_str("\nLe type de réseau se déduit du NOM du réseau : c'est une indication, pas une preuve.");
+    if deep.is_some() {
+        text.push_str(" Être listé n'est pas une condamnation : une adresse partagée ou récemment réattribuée peut l'être à tort ; ne conclure qu'avec d'autres éléments.");
+    } else {
+        text.push_str(" Cochez « Analyse approfondie » pour vérifier aussi la sortie Tor, la réputation et une deuxième source.");
+    }
+    Output::table(rows).with_text(text)
 }
 
 #[cfg(test)]
@@ -267,7 +287,7 @@ mod tests {
         let geo = parse_geo(SAMPLE).unwrap();
         assert_eq!(geo.city, "Mountain View");
         assert_eq!(geo.asn, Some(15169));
-        let out = render(&geo, Some("dns.google"), false);
+        let out = render(&geo, Some("dns.google"), false, None);
         let value = |label: &str| out.table.iter().find(|e| e.label == label).map(|e| e.value.clone()).unwrap_or_default();
         assert_eq!(value("Pays"), "🇺🇸 United States (US)");
         assert_eq!(value("Coordonnées"), "37.3861, -122.0839");
