@@ -1,0 +1,75 @@
+Package: multitool
+Version: 0.17.0
+Architecture: amd64
+Maintainer: multitool
+Installed-Size: 24540
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/Multitool_0.17.0_amd64.deb
+Size: 10076232
+MD5sum: 644d2e20f7616aac5c6ae8ae54b58572
+SHA1: b0dcbfb3ab4ef09d7cd31819ce4f6647a65e7495
+SHA256: 85fa01392fee8bbb1a329d9b2d0b9bcc2a5a9c619e5fc536d93e678f6189894f
+Priority: optional
+Description: Plusieurs utilitaires dans un seul logiciel
+ Multitool regroupe plusieurs utilitaires (texte, téléchargement de vidéo…) dans une seule application, avec un mode contraste élevé.
+
+Package: multitool
+Version: 0.17.2
+Architecture: amd64
+Maintainer: multitool
+Installed-Size: 24760
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/Multitool_0.17.2_amd64.deb
+Size: 10298990
+MD5sum: e17f0153a6196f193d4e4c30872a5fcf
+SHA1: fb611eb5cd3529fad1b5dc2d043cd1914bb381b4
+SHA256: 05f6dec0c1a878c53a92f06243b69f53f619c6442215a79fcaae852debc992d2
+Priority: optional
+Description: Plusieurs utilitaires dans un seul logiciel
+ Multitool regroupe plusieurs utilitaires (texte, téléchargement de vidéo…) dans une seule application, avec un mode contraste élevé.
+
+Package: multitool
+Version: 0.53.0
+Architecture: amd64
+Maintainer: multitool
+Installed-Size: 32975
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/Multitool_0.53.0_amd64.deb
+Size: 15274630
+MD5sum: d34b397cfc064efea52f016f18511142
+SHA1: 514582671b8ff2613e437a35a4b8a3d7797fca50
+SHA256: 8a33c7ac297197379f942a36a93a3829cf1aab9dfe6f82ed1c3f8e8536a23835
+Priority: optional
+Description: Plusieurs utilitaires dans un seul logiciel
+ Multitool regroupe plusieurs utilitaires (texte, téléchargement de vidéo…) dans une seule application, avec un mode contraste élevé.
+
+Package: multitool
+Version: 0.75.0
+Architecture: amd64
+Maintainer: multitool
+Installed-Size: 38664
+Depends: libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/Multitool_0.75.0_amd64.deb
+Size: 19738460
+MD5sum: 6967e94f65cd1a4a98839d549bf0801d
+SHA1: ec1bfc740d0818aa5bf72a97191ca47447f3da77
+SHA256: e617213c885ad749c25c3f204e42a1d9880a44ea2fb75ee010c13e732dd7d630
+Priority: optional
+Description: Plusieurs utilitaires dans un seul logiciel
+ Multitool regroupe plusieurs utilitaires (texte, téléchargement de vidéo…) dans une seule application, avec un mode contraste élevé.
+
+Package: multitool
+Version: 0.81.0
+Architecture: amd64
+Maintainer: multitool
+Installed-Size: 39171
+Depends: libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/Multitool_0.81.0_amd64.deb
+Size: 19998320
+MD5sum: 76823554bff8958a0976b8dc70cc8fe1
+SHA1: ef988b0e33e1cb2adfc94fd4a8a6cdf1e1fdf362
+SHA256: 41879df8a57379b361a618b0609e22f477994dfa8fc88b50f3e41757db36389a
+Priority: optional
+Description: Plusieurs utilitaires dans un seul logiciel
+ Multitool regroupe plusieurs utilitaires (texte, téléchargement de vidéo…) dans une seule application, avec un mode contraste élevé.
+

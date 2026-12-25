@@ -1,0 +1,29 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: Multitool
+Label: Multitool
+Suite: stable
+Codename: stable
+Architectures: amd64
+Components: main
+Date: Fri, 25 Dec 2026 17:02:09 UTC
+SHA256:
+ 46599764863124713866011d53e3b62103887bba82431f7c3601dbb4fbc94c4e             2961 main/binary-amd64/Packages
+ f15dc795c67ce491ec66ad3d7e286670a75f3f640dc33e0229ddbf7f6a7db2f4              911 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEErXOSwR77A2WOrQ1Xa7zbtPWSBM0FAmsuoZEACgkQa7zbtPWS
+BM076Q//S0MLrEMnkCKulfnqWUXjfB00lTkhZPATYBbvXaks8PVooTreHEHt1NT1
+LnflYYXxtYuSR6MkMUIhbrUCQzoxYpfj2RZNN9GyFom+lADZx4xAUAMTx3eXLLEE
+J3etPk7nHH6UynNVIq/Oc/teOLfWHg60CMky/FsG6Nd+zS+Lh6f9qies46l1FsA+
+gGhhPe3Xk9tNSwOoDEf2f7kbqysdLpHwDcwV56W9lPdVMNQQXfHav/ZZMuaoBbkd
+x7E/GgD3AChLPCQExqO8LM5+iGfVmxAJhFB62xujplYYaOaXx4VVd+T71BdNdTtV
+B8GF/MCPa0P6wp2VBa9VJ6F6KjuNa+FyF0X1HO6pxM7S9yp4ZNvkbx1DINUSBE5b
+ZcrcHb/f5loL4e7W+FYsUABFkzgnGkDf+WNy/pXHphBfJyACv5H261baqyCP7Uvf
+pImPk9aDS5hVWnAmmnPCRFPSNSThmyiAXcONp9nhWjGCSvUGMHF2gdI/2ciD1/pK
+Mebjduk6X8avsHxUpT2Qvuaxfya+iSsoD+kEJ1IOyBqmlqcNj2yIRiy6Q5ujsN2H
+N0ZQnF4CBqupUOEA8YXc+cbv+zjBCdxAKVPL9C2nwr40VwUtqqbHJO6LiVuLIrt+
+3rBO2pvcWfh30xCSNCkWz1pKPs02KQ7aEw6FRHKV9EVKRN3FSVA=
+=IiWp
+-----END PGP SIGNATURE-----
