@@ -2,6 +2,13 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.75.0)
+
+- **Vérificateur de fichiers : réputation de l'empreinte** (idée A14, fin ; `file_scanner/reputation.rs`). Nouvelle case « Un seul fichier : demander à CIRCL hashlookup si son empreinte est connue » (décochée par défaut) : le service public **CIRCL hashlookup** (sans clé ni compte, `GET /lookup/sha256/<empreinte>`) est interrogé. **Seule l'empreinte SHA-256 part**, jamais le fichier ni son nom ; refusé en mode dossier (on n'envoie pas toutes les empreintes d'un dossier à un service public).
+  - **Connu** (base de fichiers courants comme la NSRL du NIST) : constat d'information avec nom et taille connus, source et indice de confiance, qui **ne change pas le verdict** et rappelle que ce n'est pas une garantie. **Inconnu** : « ni bon ni mauvais signe » (fichier récent, rare ou à vous). **Signalé malveillant** (champ `KnownMalicious`, lu s'il existe) : constat **critique**, donc verdict « très suspect ». Service injoignable, limite de débit ou réponse illisible : « Réputation indisponible », l'analyse locale n'en dépend pas ; une réponse d'un format inattendu ne produit jamais un faux « malveillant ».
+  - Ligne « Réputation (CIRCL hashlookup) » dans le résumé ; variable d'essai `MULTITOOL_HASHLOOKUP_URL` ; aide « ? », docs et en-tête du module (« rien n'est envoyé, sauf l'empreinte si vous le demandez ») mis à jour. Les services qui demandent une clé (VirusTotal et équivalents) ne sont pas utilisés.
+- Vérifications : 4 nouveaux tests (réponses connu / inconnu / malveillant / erreurs 404, 429, 500, JSON illisible, constats et résumés, requête réellement envoyée à un faux service local avec la seule empreinte (le nom du fichier ne part pas), empreinte invalide refusée avant tout envoi, refus avec un dossier, verdict inchangé pour un fichier connu). **Non essayé sur le vrai service** : le format de réponse vient de sa documentation publique.
+
 ## 2026-12-25 (v0.74.0)
 
 - **Géolocalisation d'une adresse IP : type de réseau, sortie Tor, réputation et deuxième source** (idée A8, fin). Tout est **sans clé ni compte** ; le code est dans `ip_geolocation/signals.rs`.

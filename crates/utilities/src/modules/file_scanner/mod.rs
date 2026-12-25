@@ -2,8 +2,9 @@
 //! l'ouvrir. Vrai type du fichier, double extension, programmes déguisés, macros Office, PDF piégés, scripts obfusqués,
 //! archives piégées, instructions SQL cachées, web shells, signature numérique et marque « téléchargé depuis Internet ».
 //!
-//! Tout se passe sur la machine : aucune donnée n'est envoyée, le fichier n'est **jamais exécuté**. Ce n'est pas un
-//! antivirus : il n'a aucune base de signatures. Il donne une note de risque et ne dit donc jamais « sûr ».
+//! Tout se passe sur la machine : aucune donnée n'est envoyée (sauf si vous cochez la vérification de réputation : seule l'empreinte
+//! SHA-256 part alors, jamais le fichier), le fichier n'est **jamais exécuté**. Ce n'est pas un antivirus : il n'a aucune base de
+//! signatures. Il donne une note de risque et ne dit donc jamais « sûr ».
 
 mod archive;
 mod binary;
@@ -11,6 +12,7 @@ mod content;
 mod folder;
 mod kinds;
 mod model;
+mod reputation;
 mod rules;
 
 use std::fs::File;
@@ -45,7 +47,7 @@ impl Utility for FileScanner {
         UtilityInfo::new(
             "file_scanner",
             "Vérificateur de fichiers",
-            "Analyse un fichier téléchargé ou venu d'une clé avant de l'ouvrir : vrai type, double extension, macros, scripts piégés, injections SQL, archives, signature. Rien n'est exécuté ni envoyé.",
+            "Analyse un fichier téléchargé ou venu d'une clé avant de l'ouvrir : vrai type, double extension, macros, scripts piégés, injections SQL, archives, signature. Rien n'est exécuté ni envoyé (sauf l'empreinte, si vous demandez la réputation).",
             "Sécurité",
         ).order(20)
     }
@@ -63,6 +65,8 @@ impl Utility for FileScanner {
                 .optional(),
             Field::textarea("known_hashes", "Empreintes connues à signaler : SHA-256, SHA-1 ou MD5, une par ligne, nom facultatif ensuite (facultatif)")
                 .optional(),
+            Field::checkbox("reputation", "Un seul fichier : demander à CIRCL hashlookup si son empreinte est connue (envoie l'empreinte SHA-256, jamais le fichier)")
+                .default_value(json!(false)),
         ]
     }
 
@@ -82,7 +86,11 @@ impl Utility for FileScanner {
             return Err(UtilityError::InvalidInput("Remplissez un seul des deux champs : un fichier ou un dossier.".into()));
         }
         let custom = Custom::from_input(input)?;
+        let ask_reputation = input.bool("reputation");
         if !folder.is_empty() {
+            if ask_reputation {
+                return Err(UtilityError::InvalidInput("La réputation s'interroge pour un seul fichier (on n'envoie pas toutes les empreintes d'un dossier à un service public) : décochez la case ou choisissez un fichier.".into()));
+            }
             let options = folder::Options {
                 recursive: input.bool("recursive"),
                 max_files: (input.number("max_files").unwrap_or(folder::DEFAULT_FILES as f64).round() as usize).clamp(1, folder::MAX_FILES),
@@ -116,8 +124,14 @@ impl Utility for FileScanner {
                 analysis.findings.extend(parse_signature(&out));
             }
         }
+        let mut extra = custom.summary(&analysis.findings);
+        if ask_reputation {
+            progress(ProgressUpdate::indeterminate("Interrogation de CIRCL hashlookup…"));
+            let reputation = reputation::lookup(&reputation::service(), &hashes.sha256);
+            analysis.findings.push(reputation::finding(&reputation));
+            extra.push(("Réputation (CIRCL hashlookup)", reputation::summary(&reputation)));
+        }
         analysis.findings.sort_by_key(|f| f.level);
-        let extra = custom.summary(&analysis.findings);
         Ok(report(&name, size, &analysis, &hashes, extra))
     }
 }
@@ -552,6 +566,43 @@ mod tests {
         let med = vec![Finding::new(Level::Medium, "a", "b", "c"); 2];
         assert!(risk(&med).1.starts_with("SUSPECT"));
         assert!(risk(&[Finding::info("a", "b")]).1.starts_with("Aucun signe"));
+    }
+
+    #[test]
+    fn the_reputation_is_asked_for_one_file_only_and_only_the_hash_is_sent() {
+        use std::io::Read;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buffer = [0u8; 4096];
+            let n = stream.read(&mut buffer).unwrap();
+            let body = r#"{"FileName":"abc.txt","FileSize":"3","hashlookup:trust":80,"source":"NSRL"}"#;
+            let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            String::from_utf8_lossy(&buffer[..n]).into_owned()
+        });
+        let dir = std::env::temp_dir().join(format!("mt-scan-rep-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("secret-interne.txt");
+        std::fs::File::create(&file).unwrap().write_all(b"abc").unwrap();
+        // Dossier + réputation : refusé avant tout envoi.
+        let refused = FileScanner.run(&Input::new().with("folder", dir.to_string_lossy().to_string()).with("reputation", true)).unwrap_err().to_string();
+        assert!(refused.contains("un seul fichier"), "{refused}");
+        std::env::set_var("MULTITOOL_HASHLOOKUP_URL", &base);
+        let result = FileScanner.run(&Input::new().with("path", file.to_string_lossy().to_string()).with("reputation", true));
+        std::env::remove_var("MULTITOOL_HASHLOOKUP_URL");
+        let out = result.unwrap();
+        let request = server.join().unwrap();
+        assert!(request.starts_with("GET /lookup/sha256/ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad "), "{request}");
+        assert!(!request.contains("secret-interne"), "le nom du fichier ne doit pas partir");
+        let get = |k: &str| out.table.iter().find(|e| e.label == k).map(|e| e.value.clone()).unwrap_or_default();
+        assert_eq!(get("Réputation (CIRCL hashlookup)"), "connu (NSRL)");
+        assert!(get("Verdict").starts_with("Aucun signe"), "un fichier connu ne change pas le verdict : {}", get("Verdict"));
+        assert!(out.grid.as_ref().is_some_and(|g| g.rows.iter().any(|r| r.iter().any(|c| c.contains("Fichier connu (CIRCL hashlookup)")))) || out.text.contains("Fichier connu (CIRCL hashlookup)"), "constat absent");
+        // Sans la case, aucune ligne de réputation.
+        let plain = FileScanner.run(&Input::new().with("path", file.to_string_lossy().to_string())).unwrap();
+        assert!(!plain.table.iter().any(|e| e.label.starts_with("Réputation")));
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
