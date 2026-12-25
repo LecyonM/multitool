@@ -9,6 +9,8 @@
 //! L'analyse (lecture des sorties, encombrement, conseil) est indépendante du système et testée sur des
 //! sorties écrites à la main ; l'appel réel aux commandes n'a pu être vérifié que sous Linux sans carte Wi-Fi.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{command_text, Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 
 /// Enregistre l'utilitaire dans le registre.
@@ -55,7 +57,7 @@ impl Band {
     /// Libellé affiché.
     pub fn label(self) -> &'static str {
         match self {
-            Band::Ghz24 => "2,4 GHz",
+            Band::Ghz24 => tr("2,4 GHz", "2.4 GHz"),
             Band::Ghz5 => "5 GHz",
             Band::Ghz6 => "6 GHz",
         }
@@ -227,13 +229,18 @@ pub fn dbm(signal: u32) -> i32 {
     -100 + (signal.min(100) / 2) as i32
 }
 
+/// Sécurité à afficher : « Ouvert » est la clé interne d'un réseau sans mot de passe, les autres valeurs viennent du système.
+fn security_label(security: &str) -> String {
+    if security == "Ouvert" { tr("Ouvert", "Open").to_string() } else { security.to_string() }
+}
+
 /// Qualité en mots d'un signal en pourcentage.
 pub fn quality(signal: u32) -> &'static str {
     match signal {
-        75.. => "Excellent",
-        55..=74 => "Bon",
-        35..=54 => "Moyen",
-        _ => "Faible",
+        75.. => tr("Excellent", "Excellent"),
+        55..=74 => tr("Bon", "Good"),
+        35..=54 => tr("Moyen", "Fair"),
+        _ => tr("Faible", "Weak"),
     }
 }
 
@@ -273,19 +280,19 @@ pub fn report(mut networks: Vec<Network>) -> Output {
     networks.sort_by(|a, b| b.connected.cmp(&a.connected).then(b.signal.cmp(&a.signal)));
     // La colonne « Norme » n'apparaît que si le système la fournit (ce n'est pas le cas de nmcli).
     let with_standard = networks.iter().any(|n| !n.standard.is_empty());
-    let mut columns = vec!["Réseau", "Signal", "Qualité", "Canal", "Bande", "Sécurité", "Norme", "Adresse (BSSID)"];
+    let mut columns = vec![tr("Réseau", "Network"), tr("Signal", "Signal"), tr("Qualité", "Quality"), tr("Canal", "Channel"), tr("Bande", "Band"), tr("Sécurité", "Security"), tr("Norme", "Standard"), tr("Adresse (BSSID)", "Address (BSSID)")];
     if !with_standard {
         columns.remove(6);
     }
     let mut grid = Grid::new(&columns);
     for n in &networks {
         let mut cells = vec![
-            format!("{}{}", if n.connected { "▶ " } else { "" }, if n.ssid.is_empty() { "(masqué)" } else { &n.ssid }),
+            format!("{}{}", if n.connected { "▶ " } else { "" }, if n.ssid.is_empty() { tr("(masqué)", "(hidden)") } else { &n.ssid }),
             format!("{} % ({} dBm)", n.signal, dbm(n.signal)),
             quality(n.signal).to_string(),
             if n.channel == 0 { "?".into() } else { n.channel.to_string() },
             band_of(n).label().to_string(),
-            n.security.clone(),
+            security_label(&n.security),
             n.standard.clone(),
             n.bssid.clone(),
         ];
@@ -294,25 +301,25 @@ pub fn report(mut networks: Vec<Network>) -> Output {
         }
         grid.push(cells);
     }
-    let mut rows: Vec<(String, String)> = vec![("Réseaux visibles".into(), networks.len().to_string())];
+    let mut rows: Vec<(String, String)> = vec![(tr("Réseaux visibles", "Visible networks").into(), networks.len().to_string())];
     if let Some(me) = networks.iter().find(|n| n.connected) {
-        rows.push(("Connecté à".into(), format!("{} — {} %, canal {} ({})", me.ssid, me.signal, me.channel, band_of(me).label())));
+        rows.push((tr("Connecté à", "Connected to").into(), tf!("{} — {} %, canal {} ({})", "{} — {} %, channel {} ({})", me.ssid, me.signal, me.channel, band_of(me).label())));
         let load = congestion(&networks, band_of(me), me.channel).saturating_sub(me.signal);
-        rows.push(("Encombrement de mon canal".into(), format!("{load} (autres réseaux ; moins de 60 = confortable)")));
+        rows.push((tr("Encombrement de mon canal", "Congestion of my channel").into(), tf!("{load} (autres réseaux ; moins de 60 = confortable)", "{load} (other networks; under 60 = comfortable)")));
     }
     for band in [Band::Ghz24, Band::Ghz5, Band::Ghz6] {
         if let Some((channel, load)) = best_channel(&networks, band) {
-            rows.push((format!("Canal conseillé en {}", band.label()), format!("{channel} (encombrement {load})")));
+            rows.push((tf!("Canal conseillé en {}", "Recommended channel in {}", band.label()), tf!("{channel} (encombrement {load})", "{channel} (congestion {load})")));
         }
     }
     let open = networks.iter().filter(|n| n.security == "Ouvert" && !n.ssid.is_empty()).count();
     if open > 0 {
-        rows.push(("Réseaux ouverts à proximité".into(), format!("{open} (sans mot de passe : à éviter pour des données sensibles)")));
+        rows.push((tr("Réseaux ouverts à proximité", "Open networks nearby").into(), tf!("{open} (sans mot de passe : à éviter pour des données sensibles)", "{open} (no password: avoid for sensitive data)")));
     }
     Output::table(rows).with_grid(grid).with_text(
-        "Le signal est exprimé en pourcentage (le système n'indique pas toujours les dBm : l'équivalent est estimé). \
+        tr("Le signal est exprimé en pourcentage (le système n'indique pas toujours les dBm : l'équivalent est estimé). \
          En 2,4 GHz, seuls les canaux 1, 6 et 11 ne se chevauchent pas : choisissez-en un peu utilisé dans la configuration de votre box. \
-         Un signal sous 35 % entraîne des coupures et un débit faible : rapprochez-vous du point d'accès ou ajoutez un répéteur.",
+         Un signal sous 35 % entraîne des coupures et un débit faible : rapprochez-vous du point d'accès ou ajoutez un répéteur.", "The signal is expressed as a percentage (the system does not always report dBm: the equivalent is estimated). In 2.4 GHz, only channels 1, 6 and 11 do not overlap: pick a little-used one in your router's settings. A signal below 35 % causes dropouts and low speed: move closer to the access point or add a repeater."),
     )
 }
 
@@ -320,9 +327,9 @@ impl Utility for WifiAnalyzer {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "wifi_analyzer",
-            "Analyseur Wi-Fi",
-            "Liste les réseaux Wi-Fi à proximité (signal, canal, bande, sécurité), repère le vôtre, mesure l'encombrement des canaux et conseille le moins chargé.",
-            "Réseau",
+            tr("Analyseur Wi-Fi", "Wi-Fi analyzer"),
+            tr("Liste les réseaux Wi-Fi à proximité (signal, canal, bande, sécurité), repère le vôtre, mesure l'encombrement des canaux et conseille le moins chargé.", "Lists the nearby Wi-Fi networks (signal, channel, band, security), spots yours, measures channel congestion and recommends the least loaded one."),
+            tr("Réseau", "Network"),
         ).watchable()
         .order(25)
     }
@@ -334,7 +341,7 @@ impl Utility for WifiAnalyzer {
     fn run(&self, _input: &Input) -> Result<Output, UtilityError> {
         let networks = scan()?;
         if networks.is_empty() {
-            return Err(UtilityError::Failed("Aucun réseau Wi-Fi détecté : la carte est peut-être éteinte, absente ou en mode avion.".into()));
+            return Err(UtilityError::Failed(tr("Aucun réseau Wi-Fi détecté : la carte est peut-être éteinte, absente ou en mode avion.", "No Wi-Fi network detected: the adapter may be turned off, missing or in airplane mode.").into()));
         }
         Ok(report(networks))
     }
@@ -342,7 +349,7 @@ impl Utility for WifiAnalyzer {
 
 /// Interroge le système (voir l'en-tête du module).
 fn scan() -> Result<Vec<Network>, UtilityError> {
-    let missing = || UtilityError::Failed("Cet outil ne peut pas lire le Wi-Fi sur ce système (commande introuvable).".into());
+    let missing = || UtilityError::Failed(tr("Cet outil ne peut pas lire le Wi-Fi sur ce système (commande introuvable).", "This tool cannot read Wi-Fi on this system (command not found).").into());
     if cfg!(target_os = "windows") {
         let text = command_text("netsh", &["wlan", "show", "networks", "mode=bssid"]).ok_or_else(missing)?;
         return Ok(parse_netsh(&text));
@@ -350,7 +357,7 @@ fn scan() -> Result<Vec<Network>, UtilityError> {
     if cfg!(target_os = "macos") {
         let airport = "/System/Library/PrivateFrameworks/Apple80211.framework/Versions/Current/Resources/airport";
         let text = command_text(airport, &["-s"]).ok_or_else(|| {
-            UtilityError::Failed("macOS récent ne fournit plus l'outil de balayage Wi-Fi utilisé ici : l'analyse n'est pas disponible sur ce système.".into())
+            UtilityError::Failed(tr("macOS récent ne fournit plus l'outil de balayage Wi-Fi utilisé ici : l'analyse n'est pas disponible sur ce système.", "Recent macOS no longer provides the Wi-Fi scanning tool used here: the analysis is not available on this system.").into())
         })?;
         return Ok(parse_airport(&text));
     }
@@ -462,4 +469,16 @@ mod tests {
         assert_eq!(dbm(100), -50);
         assert_eq!(dbm(0), -100);
     }
+
+    #[test]
+    fn security_and_quality_follow_the_language() {
+        multitool_core::with_lang(multitool_core::Lang::En, || {
+            assert_eq!(security_label("Ouvert"), "Open");
+            assert_eq!(security_label("WPA2-Personnel"), "WPA2-Personnel");
+            assert_eq!([90, 60, 40, 10].map(quality), ["Excellent", "Good", "Fair", "Weak"]);
+            assert_eq!(Band::Ghz24.label(), "2.4 GHz");
+        });
+        assert_eq!(security_label("Ouvert"), "Ouvert");
+    }
+
 }

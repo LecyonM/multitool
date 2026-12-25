@@ -11,6 +11,8 @@ use std::hash::{Hash, Hasher};
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Input, Output, ProgressUpdate, Registry, ResultAction, Selection, Utility, UtilityError, UtilityInfo};
 
 pub fn register(registry: &mut Registry) {
@@ -41,8 +43,8 @@ impl Utility for HostsEditor {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "hosts_editor",
-            "Éditeur du fichier hosts",
-            "Affiche le fichier hosts du système et permet d'ajouter, désactiver, réactiver ou supprimer des lignes (bloquer un site, tester un serveur) avec copie de sécurité.",
+            tr("Éditeur du fichier hosts", "Hosts file editor"),
+            tr("Affiche le fichier hosts du système et permet d'ajouter, désactiver, réactiver ou supprimer des lignes (bloquer un site, tester un serveur) avec copie de sécurité.", "Shows the system hosts file and lets you add, disable, re-enable or delete lines (block a site, test a server) with a safety copy."),
             "Réseau",
         )
         .order(125)
@@ -50,9 +52,9 @@ impl Utility for HostsEditor {
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("ip", "Adresse IP à associer (pour « Ajouter »)").placeholder("ex. 127.0.0.1 ou 0.0.0.0 pour bloquer").optional(),
-            Field::text("names", "Noms de machine (séparés par des espaces)").placeholder("ex. publicite.exemple.com").optional(),
-            Field::text("comment", "Commentaire").optional(),
+            Field::text("ip", tr("Adresse IP à associer (pour « Ajouter »)", "IP address to map (for “Add”)")).placeholder(tr("ex. 127.0.0.1 ou 0.0.0.0 pour bloquer", "e.g. 127.0.0.1 or 0.0.0.0 to block")).optional(),
+            Field::text("names", tr("Noms de machine (séparés par des espaces)", "Host names (separated by spaces)")).placeholder(tr("ex. publicite.exemple.com", "e.g. ads.example.com")).optional(),
+            Field::text("comment", tr("Commentaire", "Comment")).optional(),
         ]
     }
 
@@ -69,25 +71,25 @@ impl Utility for HostsEditor {
         input: &Input,
         progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
-        progress(ProgressUpdate::indeterminate("Modification du fichier hosts…"));
+        progress(ProgressUpdate::indeterminate(tr("Modification du fichier hosts…", "Modifying the hosts file…")));
         let mut doc = Doc::load(&self.path)?;
         let report = match action {
             "refresh" => return Ok(list_output(&self.path, &doc, None)),
             "add" => {
                 let line = add_entry(&mut doc, &input.string("ip"), &input.string("names"), &input.string("comment"))?;
-                format!("Ligne ajoutée : {line}")
+                tf!("Ligne ajoutée : {line}", "Line added: {line}")
             }
             "enable" | "disable" | "delete" => {
                 if keys.is_empty() {
-                    return Err(UtilityError::InvalidInput("Cochez au moins une ligne.".into()));
+                    return Err(UtilityError::InvalidInput(tr("Cochez au moins une ligne.", "Tick at least one line.").into()));
                 }
                 if context != doc.fingerprint() {
-                    return Err(UtilityError::Failed("Le fichier hosts a changé depuis l'affichage : actualisez la liste avant de modifier.".into()));
+                    return Err(UtilityError::Failed(tr("Le fichier hosts a changé depuis l'affichage : actualisez la liste avant de modifier.", "The hosts file has changed since it was displayed: refresh the list before changing it.").into()));
                 }
                 let indexes = parse_keys(keys, &doc)?;
                 change_lines(&mut doc, action, &indexes)
             }
-            other => return Err(UtilityError::NotFound(format!("action « {other} »"))),
+            other => return Err(UtilityError::NotFound(tf!("action « {other} »", "action “{other}”"))),
         };
         doc.save(&self.path)?;
         let reloaded = Doc::load(&self.path)?;
@@ -143,12 +145,12 @@ impl Doc {
         match fs::read(path) {
             Ok(bytes) => {
                 let text = String::from_utf8(bytes).map_err(|_| {
-                    UtilityError::Failed("Le fichier hosts n'est pas en UTF-8 : pour ne pas l'abîmer, Multitool refuse de le lire ou de le modifier.".into())
+                    UtilityError::Failed(tr("Le fichier hosts n'est pas en UTF-8 : pour ne pas l'abîmer, Multitool refuse de le lire ou de le modifier.", "The hosts file is not UTF-8: to avoid damaging it, Multitool refuses to read or change it.").into())
                 })?;
                 Ok(Self::parse(&text))
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::parse("")),
-            Err(e) => Err(UtilityError::Failed(io_message("lire", path, &e))),
+            Err(e) => Err(UtilityError::Failed(io_message(tr("lire", "read"), path, &e))),
         }
     }
 
@@ -165,17 +167,17 @@ impl Doc {
         if path.exists() {
             let original = path.with_file_name(format!("{name}.multitool-original"));
             if !original.exists() {
-                fs::copy(path, &original).map_err(|e| UtilityError::Failed(io_message("sauvegarder", &original, &e)))?;
+                fs::copy(path, &original).map_err(|e| UtilityError::Failed(io_message(tr("sauvegarder", "back up"), &original, &e)))?;
             }
             let previous = path.with_file_name(format!("{name}.multitool-precedent"));
-            fs::copy(path, &previous).map_err(|e| UtilityError::Failed(io_message("sauvegarder", &previous, &e)))?;
+            fs::copy(path, &previous).map_err(|e| UtilityError::Failed(io_message(tr("sauvegarder", "back up"), &previous, &e)))?;
         }
         let content = self.render();
         let temp = path.with_file_name(format!("{name}.multitool-tmp"));
         let renamed = fs::write(&temp, &content).and_then(|()| fs::rename(&temp, path));
         if renamed.is_err() {
             let _ = fs::remove_file(&temp);
-            fs::write(path, content).map_err(|e| UtilityError::Failed(io_message("écrire", path, &e)))?;
+            fs::write(path, content).map_err(|e| UtilityError::Failed(io_message(tr("écrire", "write"), path, &e)))?;
         }
         Ok(())
     }
@@ -189,12 +191,12 @@ impl Doc {
 /// Message d'erreur de lecture ou d'écriture ; explique qu'il faut les droits administrateur quand l'accès est refusé.
 fn io_message(verb: &str, path: &Path, error: &std::io::Error) -> String {
     if error.kind() == std::io::ErrorKind::PermissionDenied {
-        format!(
-            "Droits insuffisants pour {verb} {} : modifier le fichier hosts demande les droits administrateur (Windows : lancez Multitool en tant qu'administrateur ; Linux et macOS : avec sudo).",
+        tf!(
+            "Droits insuffisants pour {verb} {} : modifier le fichier hosts demande les droits administrateur (Windows : lancez Multitool en tant qu'administrateur ; Linux et macOS : avec sudo).", "Insufficient rights to {verb} {}: changing the hosts file requires administrator rights (Windows: run Multitool as administrator; Linux and macOS: with sudo).",
             path.display()
         )
     } else {
-        format!("Impossible de {verb} {} : {error}", path.display())
+        tf!("Impossible de {verb} {} : {error}", "Cannot {verb} {}: {error}", path.display())
     }
 }
 
@@ -230,21 +232,21 @@ pub fn valid_hostname(name: &str) -> bool {
 fn add_entry(doc: &mut Doc, ip: &str, names: &str, comment: &str) -> Result<String, UtilityError> {
     let ip = ip.trim();
     if ip.is_empty() || names.trim().is_empty() {
-        return Err(UtilityError::InvalidInput("Renseignez l'adresse IP et au moins un nom de machine dans les champs ci-dessus.".into()));
+        return Err(UtilityError::InvalidInput(tr("Renseignez l'adresse IP et au moins un nom de machine dans les champs ci-dessus.", "Fill in the IP address and at least one host name in the fields above.").into()));
     }
-    let parsed: IpAddr = ip.parse().map_err(|_| UtilityError::InvalidInput(format!("« {ip} » n'est pas une adresse IP valide.")))?;
+    let parsed: IpAddr = ip.parse().map_err(|_| UtilityError::InvalidInput(tf!("« {ip} » n'est pas une adresse IP valide.", "“{ip}” is not a valid IP address.")))?;
     let names: Vec<String> = names.split([' ', ',', ';', '\t']).filter(|n| !n.is_empty()).map(str::to_lowercase).collect();
     if let Some(bad) = names.iter().find(|n| !valid_hostname(n)) {
-        return Err(UtilityError::InvalidInput(format!("« {bad} » n'est pas un nom de machine valable (lettres, chiffres, tirets, points ; pas d'espace ni de barre).")));
+        return Err(UtilityError::InvalidInput(tf!("« {bad} » n'est pas un nom de machine valable (lettres, chiffres, tirets, points ; pas d'espace ni de barre).", "“{bad}” is not a valid host name (letters, digits, hyphens, dots; no spaces or slashes).")));
     }
     let comment = comment.trim();
     if comment.contains(['\n', '\r']) {
-        return Err(UtilityError::InvalidInput("Le commentaire doit tenir sur une ligne.".into()));
+        return Err(UtilityError::InvalidInput(tr("Le commentaire doit tenir sur une ligne.", "The comment must fit on one line.").into()));
     }
     for (line, entry) in doc.entries() {
         if entry.ip.parse::<IpAddr>().ok() == Some(parsed) && names.iter().all(|n| entry.names.iter().any(|e| e.eq_ignore_ascii_case(n))) {
-            let state = if entry.enabled { "déjà présente" } else { "présente mais désactivée : cochez-la puis « Activer »" };
-            return Err(UtilityError::InvalidInput(format!("Cette association est {state} (ligne {}).", line + 1)));
+            let state = if entry.enabled { tr("déjà présente", "already present") } else { tr("présente mais désactivée : cochez-la puis « Activer »", "present but disabled: tick it then click “Enable”") };
+            return Err(UtilityError::InvalidInput(tf!("Cette association est {state} (ligne {}).", "This mapping is {state} (line {}).", line + 1)));
         }
     }
     let mut text = format!("{parsed}\t{}", names.join(" "));
@@ -260,9 +262,9 @@ fn add_entry(doc: &mut Doc, ip: &str, names: &str, comment: &str) -> Result<Stri
 fn parse_keys(keys: &[String], doc: &Doc) -> Result<Vec<usize>, UtilityError> {
     let mut indexes: Vec<usize> = Vec::new();
     for key in keys {
-        let index: usize = key.parse().map_err(|_| UtilityError::InvalidInput("Ligne inconnue : actualisez la liste.".into()))?;
-        if parse_line(doc.lines.get(index).ok_or_else(|| UtilityError::InvalidInput("Une ligne n'existe plus : actualisez la liste.".into()))?).is_none() {
-            return Err(UtilityError::InvalidInput("Une ligne n'est plus une entrée : actualisez la liste.".into()));
+        let index: usize = key.parse().map_err(|_| UtilityError::InvalidInput(tr("Ligne inconnue : actualisez la liste.", "Unknown line: refresh the list.").into()))?;
+        if parse_line(doc.lines.get(index).ok_or_else(|| UtilityError::InvalidInput(tr("Une ligne n'existe plus : actualisez la liste.", "A line no longer exists: refresh the list.").into()))?).is_none() {
+            return Err(UtilityError::InvalidInput(tr("Une ligne n'est plus une entrée : actualisez la liste.", "A line is no longer an entry: refresh the list.").into()));
         }
         indexes.push(index);
     }
@@ -295,13 +297,13 @@ fn change_lines(doc: &mut Doc, action: &str, indexes: &[usize]) -> String {
     }
     let skipped = indexes.len() - changed;
     let verb = match action {
-        "delete" => "supprimée(s)",
-        "disable" => "désactivée(s)",
-        _ => "activée(s)",
+        "delete" => tr("supprimée(s)", "deleted"),
+        "disable" => tr("désactivée(s)", "disabled"),
+        _ => tr("activée(s)", "enabled"),
     };
-    let mut report = format!("{changed} ligne(s) {verb}.");
+    let mut report = tf!("{changed} ligne(s) {verb}.", "{changed} line(s) {verb}.");
     if skipped > 0 {
-        report.push_str(&format!(" {skipped} déjà dans cet état."));
+        report.push_str(&tf!(" {skipped} déjà dans cet état.", " {skipped} already in that state."));
     }
     report
 }
@@ -346,9 +348,9 @@ fn warning_for(entries: &[(usize, Entry)], position: usize) -> Option<Warning> {
     if !is_local_or_blocking(&entry.ip) {
         if let Some(name) = watched_name(entry) {
             return Some(Warning {
-                state: "À vérifier",
-                short: "Site connu redirigé".into(),
-                long: format!("Ligne {} : « {name} » est un site très connu redirigé vers {} ; vérifiez que c'est voulu (les logiciels malveillants utilisent cette astuce).", line + 1, entry.ip),
+                state: tr("À vérifier", "To check"),
+                short: tr("Site connu redirigé", "Well-known site redirected").into(),
+                long: tf!("Ligne {} : « {name} » est un site très connu redirigé vers {} ; vérifiez que c'est voulu (les logiciels malveillants utilisent cette astuce).", "Line {}: “{name}” is a very well-known site redirected to {}; check that this is intended (malware uses this trick).", line + 1, entry.ip),
             });
         }
     }
@@ -356,9 +358,9 @@ fn warning_for(entries: &[(usize, Entry)], position: usize) -> Option<Warning> {
         let earlier = entries[..position].iter().find(|(_, e)| e.enabled && e.ip != entry.ip && same_family(&e.ip, &entry.ip) && e.names.iter().any(|n| n.eq_ignore_ascii_case(name)));
         if let Some((first, _)) = earlier {
             return Some(Warning {
-                state: "Ignorée",
-                short: format!("Déjà défini ligne {}", first + 1),
-                long: format!("Ligne {} : « {name} » est déjà défini ligne {} avec une autre adresse ; la première ligne l'emporte, celle-ci est ignorée.", line + 1, first + 1),
+                state: tr("Ignorée", "Ignored"),
+                short: tf!("Déjà défini ligne {}", "Already defined on line {}", first + 1),
+                long: tf!("Ligne {} : « {name} » est déjà défini ligne {} avec une autre adresse ; la première ligne l'emporte, celle-ci est ignorée.", "Line {}: “{name}” is already defined on line {} with another address; the first line wins, this one is ignored.", line + 1, first + 1),
             });
         }
     }
@@ -369,14 +371,14 @@ fn warning_for(entries: &[(usize, Entry)], position: usize) -> Option<Warning> {
 fn list_output(path: &Path, doc: &Doc, report: Option<String>) -> Output {
     let entries = doc.entries();
     let active = entries.iter().filter(|(_, e)| e.enabled).count();
-    let mut selection = Selection::new(&format!("Entrées de {}", path.display()), &["Ligne", "Adresse", "Noms", "Commentaire", "État", "Remarque"]);
-    selection.empty_message = "Aucune entrée : le fichier ne contient que des commentaires.".into();
+    let mut selection = Selection::new(&tf!("Entrées de {}", "Entries of {}", path.display()), &[tr("Ligne", "Line"), tr("Adresse", "Address"), tr("Noms", "Names"), tr("Commentaire", "Comment"), tr("État", "State"), tr("Remarque", "Note")]);
+    selection.empty_message = tr("Aucune entrée : le fichier ne contient que des commentaires.", "No entries: the file only contains comments.").into();
     let mut details: Vec<String> = Vec::new();
     for (position, (line, entry)) in entries.iter().enumerate() {
         let warning = warning_for(&entries, position);
         let (state, short) = match (&warning, entry.enabled) {
-            (_, false) => ("Désactivée", String::new()),
-            (None, true) => ("Active", String::new()),
+            (_, false) => (tr("Désactivée", "Disabled"), String::new()),
+            (None, true) => (tr("Active", "Active"), String::new()),
             (Some(w), true) => (w.state, w.short.clone()),
         };
         if let Some(w) = warning {
@@ -390,14 +392,14 @@ fn list_output(path: &Path, doc: &Doc, report: Option<String>) -> Output {
     }
     selection.context = doc.fingerprint();
     selection.actions = vec![
-        ResultAction::new("add", "Ajouter l'entrée saisie ci-dessus"),
-        ResultAction::new("disable", "Désactiver les lignes cochées").selecting(1, None),
-        ResultAction::new("enable", "Activer les lignes cochées").selecting(1, None),
-        ResultAction::new("delete", "Supprimer les lignes cochées")
+        ResultAction::new("add", tr("Ajouter l'entrée saisie ci-dessus", "Add the entry entered above")),
+        ResultAction::new("disable", tr("Désactiver les lignes cochées", "Disable the ticked lines")).selecting(1, None),
+        ResultAction::new("enable", tr("Activer les lignes cochées", "Enable the ticked lines")).selecting(1, None),
+        ResultAction::new("delete", tr("Supprimer les lignes cochées", "Delete the ticked lines"))
             .danger()
             .selecting(1, None)
-            .confirm("Supprimer {n} ligne(s) du fichier hosts ? Une copie du fichier d'avant est gardée à côté (extension .multitool-precedent)."),
-        ResultAction::new("refresh", "Actualiser"),
+            .confirm(tr("Supprimer {n} ligne(s) du fichier hosts ? Une copie du fichier d'avant est gardée à côté (extension .multitool-precedent).", "Delete {n} line(s) from the hosts file? A copy of the previous file is kept next to it (extension .multitool-precedent).")),
+        ResultAction::new("refresh", tr("Actualiser", "Refresh")),
     ];
     let mut text = report.unwrap_or_default();
     if !text.is_empty() {
@@ -407,16 +409,16 @@ fn list_output(path: &Path, doc: &Doc, report: Option<String>) -> Output {
         text.push_str(detail);
         text.push('\n');
     }
-    text.push_str("Rien n'est écrit tant que vous ne cliquez pas sur un bouton. Seules les lignes touchées changent : commentaires et mise en forme restent tels quels. Deux copies sont gardées à côté du fichier : « .multitool-original » (avant la toute première modification, jamais écrasée) et « .multitool-precedent » (avant la dernière).");
-    text.push_str("\nUne ligne désactivée par Multitool est mise en commentaire avec la marque « #MULTITOOL-OFF# » ; les autres commentaires du fichier ne sont pas listés. Si un changement ne semble pas pris en compte, videz le cache DNS (Windows : ipconfig /flushdns) ou redémarrez le navigateur.");
+    text.push_str(tr("Rien n'est écrit tant que vous ne cliquez pas sur un bouton. Seules les lignes touchées changent : commentaires et mise en forme restent tels quels. Deux copies sont gardées à côté du fichier : « .multitool-original » (avant la toute première modification, jamais écrasée) et « .multitool-precedent » (avant la dernière).", "Nothing is written until you click a button. Only the lines touched change: comments and formatting stay as they are. Two copies are kept next to the file: “.multitool-original” (before the very first change, never overwritten) and “.multitool-precedent” (before the last one)."));
+    text.push_str(tr("\nUne ligne désactivée par Multitool est mise en commentaire avec la marque « #MULTITOOL-OFF# » ; les autres commentaires du fichier ne sont pas listés. Si un changement ne semble pas pris en compte, videz le cache DNS (Windows : ipconfig /flushdns) ou redémarrez le navigateur.", "\nA line disabled by Multitool is turned into a comment with the mark “#MULTITOOL-OFF#”; the other comments in the file are not listed. If a change does not seem to be taken into account, flush the DNS cache (Windows: ipconfig /flushdns) or restart the browser."));
     if !multitool_core::is_elevated() {
-        text.push_str("\nMultitool n'a pas les droits administrateur : la lecture marche, mais les modifications seront probablement refusées (relancez-le en administrateur, ou avec sudo).");
+        text.push_str(tr("\nMultitool n'a pas les droits administrateur : la lecture marche, mais les modifications seront probablement refusées (relancez-le en administrateur, ou avec sudo).", "\nMultitool does not have administrator rights: reading works, but changes will probably be refused (run it again as administrator, or with sudo)."));
     }
     Output::table(vec![
-        ("Fichier".to_string(), path.display().to_string()),
-        ("Entrées actives".to_string(), active.to_string()),
-        ("Entrées désactivées".to_string(), (entries.len() - active).to_string()),
-        ("À vérifier".to_string(), details.len().to_string()),
+        (tr("Fichier", "File").to_string(), path.display().to_string()),
+        (tr("Entrées actives", "Active entries").to_string(), active.to_string()),
+        (tr("Entrées désactivées", "Disabled entries").to_string(), (entries.len() - active).to_string()),
+        (tr("À vérifier", "To check").to_string(), details.len().to_string()),
     ])
     .with_selection(selection)
     .with_text(text)

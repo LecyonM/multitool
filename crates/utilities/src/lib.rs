@@ -125,30 +125,21 @@ mod tests {
     /// Outils dont les textes anglais ne sont pas encore écrits (chantier B9) : la liste ne fait que rétrécir, et doit
     /// être vide à la fin. Un outil retiré d'ici est contrôlé par `english_descriptors_contain_no_french`.
     const NOT_YET_TRANSLATED: &[&str] = &[
-        "full_report",
+        "program_uninstaller",
         "connection_info",
         "network_diagnosis",
         "dns_test",
-        "wifi_analyzer",
         "latency_test",
         "ping_monitor",
         "traceroute",
-        "ntp_test",
-        "dhcp_check",
         "network_scanner",
-        "arp_neighbors",
-        "mac_vendor",
         "port_scanner",
-        "listening_ports",
-        "internet_port_check",
         "dns_lookup",
         "mail_tester",
-        "hosts_editor",
         "service_discovery",
         "snmp_client",
         "wake_on_lan",
         "packet_capture",
-        "bandwidth_by_app",
         "syslog_receiver",
         "encoding_toolbox",
         "http_headers",
@@ -215,6 +206,8 @@ mod tests {
     }
 
     /// La liste « pas encore traduits » ne doit citer que des outils qui existent (sinon elle ne rétrécirait jamais).
+    /// Contrôle fait sous Linux seulement : certains outils (gestionnaire de démarrage…) n'existent pas partout.
+    #[cfg(target_os = "linux")]
     #[test]
     fn untranslated_list_only_names_existing_tools() {
         let ids: HashSet<String> = registry()
@@ -222,9 +215,11 @@ mod tests {
             .iter()
             .map(|d| d.info.id.clone())
             .collect();
+        // Outils qui n'existent que sur certains systèmes (désinstalleur : Windows).
+        const OTHER_SYSTEMS_ONLY: &[&str] = &["program_uninstaller"];
         for id in NOT_YET_TRANSLATED {
             assert!(
-                ids.contains(*id),
+                ids.contains(*id) || OTHER_SYSTEMS_ONLY.contains(id),
                 "{id} : outil inconnu dans NOT_YET_TRANSLATED"
             );
         }

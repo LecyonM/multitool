@@ -7,6 +7,7 @@
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use multitool_core::i18n::tr;
 use multitool_core::i18n::LocalDecimal;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 
@@ -26,16 +27,16 @@ impl Utility for NtpTest {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "ntp_test",
-            "Test de l'heure (NTP)",
-            "Compare l'horloge de cette machine à celle de serveurs de temps et dit de combien elle avance ou retarde : une horloge fausse casse les certificats, la double authentification et les journaux.",
+            tr("Test de l'heure (NTP)", "Time test (NTP)"),
+            tr("Compare l'horloge de cette machine à celle de serveurs de temps et dit de combien elle avance ou retarde : une horloge fausse casse les certificats, la double authentification et les journaux.", "Compares this machine's clock with time servers and tells you how far ahead or behind it is: a wrong clock breaks certificates, two-factor authentication and logs."),
             "Réseau",
         ).watchable()
         .order(55)
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::text("custom", "Autre serveur de temps")
-            .placeholder("ex. ntp.exemple.fr ou 192.168.1.1")
+        vec![Field::text("custom", tr("Autre serveur de temps", "Another time server"))
+            .placeholder(tr("ex. ntp.exemple.fr ou 192.168.1.1", "e.g. ntp.example.com or 192.168.1.1"))
             .optional()]
     }
 
@@ -45,13 +46,13 @@ impl Utility for NtpTest {
         let custom = custom.trim();
         if !custom.is_empty() {
             if custom.len() > 253 || !custom.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '_')) {
-                return Err(UtilityError::InvalidInput("Saisissez un nom de serveur ou une adresse valide, par exemple pool.ntp.org.".into()));
+                return Err(UtilityError::InvalidInput(tr("Saisissez un nom de serveur ou une adresse valide, par exemple pool.ntp.org.", "Enter a valid server name or address, for example pool.ntp.org.").into()));
             }
             names.insert(0, custom.to_string());
         }
         let results: Vec<Result<Sample, String>> = std::thread::scope(|scope| {
             let handles: Vec<_> = names.iter().map(|name| scope.spawn(move || ask(name, TIMEOUT))).collect();
-            handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("erreur interne".into()))).collect()
+            handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(tr("erreur interne", "internal error").into()))).collect()
         });
         Ok(report(&names, &results))
     }
@@ -70,8 +71,8 @@ pub struct Sample {
 /// Interroge un serveur (adresse IPv4 de préférence) et mesure l'écart d'horloge.
 pub fn ask(name: &str, timeout: Duration) -> Result<Sample, String> {
     let target = if name.contains(':') && name.parse::<SocketAddr>().is_ok() { name.to_string() } else { format!("{name}:123") };
-    let addresses: Vec<SocketAddr> = target.to_socket_addrs().map_err(|_| "introuvable (nom inconnu ou pas de connexion)".to_string())?.collect();
-    let address = addresses.iter().find(|a| a.is_ipv4()).or(addresses.first()).copied().ok_or("aucune adresse")?;
+    let addresses: Vec<SocketAddr> = target.to_socket_addrs().map_err(|_| tr("introuvable (nom inconnu ou pas de connexion)", "not found (unknown name or no connection)").to_string())?.collect();
+    let address = addresses.iter().find(|a| a.is_ipv4()).or(addresses.first()).copied().ok_or(tr("aucune adresse", "no address"))?;
     let socket = UdpSocket::bind(if address.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" }).map_err(|e| e.to_string())?;
     socket.set_read_timeout(Some(timeout)).map_err(|e| e.to_string())?;
     let t1 = unix_now();
@@ -80,7 +81,7 @@ pub fn ask(name: &str, timeout: Duration) -> Result<Sample, String> {
     let mut buffer = [0u8; 128];
     loop {
         let (length, from) = socket.recv_from(&mut buffer).map_err(|e| match e.kind() {
-            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => "pas de réponse (délai dépassé ou port 123 bloqué)".to_string(),
+            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => tr("pas de réponse (délai dépassé ou port 123 bloqué)", "no reply (timed out or port 123 blocked)").to_string(),
             _ => e.to_string(),
         })?;
         if from.ip() != address.ip() {
@@ -125,23 +126,23 @@ fn from_ntp(bytes: &[u8]) -> f64 {
 /// Lit une réponse : renvoie (strate, écart, délai). Refuse un paquet trop court, qui ne répond pas à notre requête, ou « kiss-o'-death ».
 pub fn parse_reply(data: &[u8], t1: f64, t4: f64) -> Result<(u8, f64, f64), String> {
     if data.len() < 48 {
-        return Err("réponse trop courte".into());
+        return Err(tr("réponse trop courte", "reply too short").into());
     }
     let mode = data[0] & 0b111;
     let leap = data[0] >> 6;
     let stratum = data[1];
     if mode != 4 && mode != 5 {
-        return Err("ce n'est pas une réponse de serveur de temps".into());
+        return Err(tr("ce n'est pas une réponse de serveur de temps", "this is not a time server reply").into());
     }
     if stratum == 0 {
-        return Err("le serveur refuse de répondre (limitation de débit)".into());
+        return Err(tr("le serveur refuse de répondre (limitation de débit)", "the server refuses to answer (rate limiting)").into());
     }
     if leap == 3 {
-        return Err("le serveur n'est pas synchronisé lui-même".into());
+        return Err(tr("le serveur n'est pas synchronisé lui-même", "the server is not synchronized itself").into());
     }
     // L'« originate timestamp » rappelle notre T1 : une réponse à une autre requête est écartée.
     if (from_ntp(&data[24..32]) - t1).abs() > 1.0 {
-        return Err("réponse qui ne correspond pas à la requête".into());
+        return Err(tr("réponse qui ne correspond pas à la requête", "reply that does not match the request").into());
     }
     let t2 = from_ntp(&data[32..40]);
     let t3 = from_ntp(&data[40..48]);
@@ -165,13 +166,13 @@ pub fn format_offset(seconds: f64) -> String {
 pub fn judge(offset: f64) -> &'static str {
     let abs = offset.abs();
     if abs < 0.1 {
-        "horloge exacte"
+        tr("horloge exacte", "exact clock")
     } else if abs < 1.0 {
-        "écart faible, sans conséquence en général"
+        tr("écart faible, sans conséquence en général", "small offset, usually harmless")
     } else if abs < 30.0 {
-        "écart gênant : les codes à usage unique (2FA) et Kerberos peuvent échouer"
+        tr("écart gênant : les codes à usage unique (2FA) et Kerberos peuvent échouer", "annoying offset: one-time codes (2FA) and Kerberos may fail")
     } else {
-        "horloge fausse : les certificats HTTPS, la 2FA et les journaux seront faussés, resynchronisez-la"
+        tr("horloge fausse : les certificats HTTPS, la 2FA et les journaux seront faussés, resynchronisez-la", "wrong clock: HTTPS certificates, 2FA and logs will be disrupted, resynchronize it")
     }
 }
 
@@ -188,7 +189,7 @@ fn median(values: &mut [f64]) -> f64 {
 
 /// Présente le résultat de chaque serveur : strate, écart de l'horloge, délai réseau et état, avec un texte de synthèse sur l'écart de la machine.
 fn report(names: &[String], results: &[Result<Sample, String>]) -> Output {
-    let mut grid = Grid::new(&["Serveur", "Adresse", "Strate", "Écart de cette machine", "Délai réseau", "État"]);
+    let mut grid = Grid::new(&[tr("Serveur", "Server"), tr("Adresse", "Address"), tr("Strate", "Stratum"), tr("Écart de cette machine", "Offset of this machine"), tr("Délai réseau", "Network delay"), tr("État", "Status")]);
     let mut offsets: Vec<f64> = Vec::new();
     for (name, result) in names.iter().zip(results) {
         match result {
@@ -202,21 +203,21 @@ fn report(names: &[String], results: &[Result<Sample, String>]) -> Output {
                     sample.stratum.to_string(),
                     format_offset(machine),
                     format!("{:.0} ms", sample.delay * 1000.0),
-                    "Répond".into(),
+                    tr("Répond", "Responds").into(),
                 ]);
             }
             Err(reason) => grid.push(vec![name.clone(), "—".into(), "—".into(), "—".into(), "—".into(), reason.clone()]),
         }
     }
-    let mut rows = vec![("Serveurs interrogés".to_string(), names.len().to_string()), ("Ont répondu".into(), offsets.len().to_string())];
+    let mut rows = vec![(tr("Serveurs interrogés", "Servers queried").to_string(), names.len().to_string()), (tr("Ont répondu", "Responded").into(), offsets.len().to_string())];
     let text = if offsets.is_empty() {
-        rows.push(("Verdict".into(), "aucun serveur de temps n'a répondu : port UDP 123 bloqué ou pas d'accès à internet".into()));
-        "Le protocole NTP utilise le port UDP 123 : certains pare-feu ou réseaux d'entreprise le bloquent. Essayez le serveur de temps de votre entreprise ou de votre box.".to_string()
+        rows.push((tr("Verdict", "Verdict").into(), tr("aucun serveur de temps n'a répondu : port UDP 123 bloqué ou pas d'accès à internet", "no time server answered: UDP port 123 blocked or no internet access").into()));
+        tr("Le protocole NTP utilise le port UDP 123 : certains pare-feu ou réseaux d'entreprise le bloquent. Essayez le serveur de temps de votre entreprise ou de votre box.", "The NTP protocol uses UDP port 123: some firewalls or company networks block it. Try your company's or your router's time server.").to_string()
     } else {
         let middle = median(&mut offsets);
-        rows.push(("Écart médian de l'horloge".into(), format!("{} ({})", format_offset(middle), if middle < 0.0 { "en retard" } else { "en avance" })));
-        rows.push(("Verdict".into(), judge(middle).into()));
-        "« Écart » : + = l'horloge de cette machine avance, − = elle retarde. Le délai réseau est retiré du calcul ; un écart de quelques millisecondes est normal. Pour corriger : Windows « Paramètres > Heure et langue > Synchroniser maintenant », Linux `timedatectl set-ntp true`, macOS « Réglages > Général > Date et heure ».".to_string()
+        rows.push((tr("Écart médian de l'horloge", "Median clock offset").into(), format!("{} ({})", format_offset(middle), if middle < 0.0 { tr("en retard", "behind") } else { tr("en avance", "ahead") })));
+        rows.push((tr("Verdict", "Verdict").into(), judge(middle).into()));
+        tr("« Écart » : + = l'horloge de cette machine avance, − = elle retarde. Le délai réseau est retiré du calcul ; un écart de quelques millisecondes est normal. Pour corriger : Windows « Paramètres > Heure et langue > Synchroniser maintenant », Linux `timedatectl set-ntp true`, macOS « Réglages > Général > Date et heure ».", "“Offset”: + = this machine's clock is ahead, − = it is behind. The network delay is removed from the calculation; an offset of a few milliseconds is normal. To fix it: Windows “Settings > Time & language > Sync now”, Linux `timedatectl set-ntp true`, macOS “Settings > General > Date & Time”.").to_string()
     };
     Output::table(rows).with_grid(grid).with_text(text)
 }

@@ -10,10 +10,24 @@ use std::net::IpAddr;
 use super::super::listening_ports::Socket;
 use super::super::packet_capture::flow::Datagram;
 
+use multitool_core::i18n::tr;
+
 /// Nom affiché quand le système ne dit pas à quel programme appartient la connexion (droits insuffisants).
 pub const UNREADABLE: &str = "(programme non lisible : droits administrateur nécessaires)";
 /// Nom de la ligne des octets qu'aucune connexion connue n'explique.
 pub const UNKNOWN: &str = "Non attribué (connexion trop brève ou inconnue)";
+
+/// Nom d'un programme tel qu'on l'affiche : les deux noms spéciaux ci-dessus (clés françaises) sont traduits,
+/// les autres noms viennent du système.
+pub fn display_name(name: &str) -> String {
+    if name == UNREADABLE {
+        tr(UNREADABLE, "(program unreadable: administrator rights needed)").to_string()
+    } else if name == UNKNOWN {
+        tr(UNKNOWN, "Unassigned (connection too short-lived or unknown)").to_string()
+    } else {
+        name.to_string()
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Proto {

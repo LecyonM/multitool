@@ -9,6 +9,8 @@ mod attribution;
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::i18n::LocalDecimal;
 use multitool_core::{Field, Grid, Input, Output, ProgressUpdate, Treemap, TreemapNode, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
@@ -35,8 +37,8 @@ impl Utility for BandwidthByApp {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "bandwidth_by_app",
-            "Bande passante par application",
-            "Écoute le réseau quelques secondes et indique quel programme envoie et reçoit combien (octets, débit, connexions, correspondant principal).",
+            tr("Bande passante par application", "Bandwidth by application"),
+            tr("Écoute le réseau quelques secondes et indique quel programme envoie et reçoit combien (octets, débit, connexions, correspondant principal).", "Listens to the network for a few seconds and shows which program sends and receives how much (bytes, rate, connections, main peer)."),
             "Réseau",
         )
         .order(145)
@@ -46,19 +48,19 @@ impl Utility for BandwidthByApp {
         let interfaces = pcap::list_interfaces().map(|list| pcap::arrange(list, pcap::outgoing_address()));
         let (options, default): (Vec<(String, String)>, Option<String>) = match &interfaces {
             Ok((list, default)) if !list.is_empty() => (list.iter().map(|i| (i.name.clone(), i.label())).collect(), default.clone()),
-            _ => (vec![(String::new(), "(aucune interface : libpcap / Npcap manquant ou droits insuffisants)".into())], None),
+            _ => (vec![(String::new(), tr("(aucune interface : libpcap / Npcap manquant ou droits insuffisants)", "(no interface: libpcap / Npcap missing or insufficient rights)").into())], None),
         };
         let refs: Vec<(&str, &str)> = options.iter().map(|(v, l)| (v.as_str(), l.as_str())).collect();
-        let mut interface = Field::select("interface", "Interface à écouter", &refs);
+        let mut interface = Field::select("interface", tr("Interface à écouter", "Interface to listen on"), &refs);
         if let Some(default) = default {
             interface = interface.default_value(json!(default));
         }
         vec![
             interface,
-            Field::number("seconds", "Durée de la mesure (secondes, de 3 à 120)")
+            Field::number("seconds", tr("Durée de la mesure (secondes, de 3 à 120)", "Measurement duration (seconds, from 3 to 120)"))
                 .range(MIN_SECONDS as f64, MAX_SECONDS as f64)
                 .default_value(json!(DEFAULT_SECONDS)),
-            Field::checkbox("internal", "Compter aussi les échanges entre programmes de cette machine (boucle locale, 127.0.0.1)").default_value(json!(false)),
+            Field::checkbox("internal", tr("Compter aussi les échanges entre programmes de cette machine (boucle locale, 127.0.0.1)", "Also count exchanges between programs on this machine (loopback, 127.0.0.1)")).default_value(json!(false)),
         ]
     }
 
@@ -71,13 +73,13 @@ impl Utility for BandwidthByApp {
         if interface.is_empty() {
             return Err(UtilityError::InvalidInput(match pcap::list_interfaces() {
                 Err(e) => e,
-                Ok(_) => format!("Aucune interface disponible. {}", pcap::install_hint()),
+                Ok(_) => tf!("Aucune interface disponible. {}", "No interface available. {}", pcap::install_hint()),
             }));
         }
         let seconds = match input.number("seconds") {
             None => DEFAULT_SECONDS,
             Some(n) if n.is_finite() && n >= MIN_SECONDS as f64 && n <= MAX_SECONDS as f64 => n as u64,
-            Some(_) => return Err(UtilityError::InvalidInput(format!("La durée doit être comprise entre {MIN_SECONDS} et {MAX_SECONDS} secondes."))),
+            Some(_) => return Err(UtilityError::InvalidInput(tf!("La durée doit être comprise entre {MIN_SECONDS} et {MAX_SECONDS} secondes.", "The duration must be between {MIN_SECONDS} and {MAX_SECONDS} seconds."))),
         };
         // « tcp or udp » : le reste (ARP, ICMP…) ne pèse presque rien et n'a pas de port à rattacher.
         let mut capture = Capture::open(&interface, false, "tcp or udp").map_err(UtilityError::Failed)?;
@@ -142,7 +144,7 @@ fn measure(
         if last_progress.elapsed() >= Duration::from_millis(250) {
             progress(ProgressUpdate::new(
                 elapsed.as_secs_f64() / duration.as_secs_f64(),
-                format!("Mesure en cours : {packets} paquets lus, {} vus passer", bytes_text(tally.total_up + tally.total_down)),
+                tf!("Mesure en cours : {packets} paquets lus, {} vus passer", "Measuring: {packets} packets read, {} seen going by", bytes_text(tally.total_up + tally.total_down)),
             ));
             last_progress = Instant::now();
         }
@@ -155,7 +157,7 @@ fn measure(
             }
             Next::Timeout => std::thread::sleep(Duration::from_millis(5)),
             Next::End => return Ok(finish(tally, sockets, &mut reload, elapsed)),
-            Next::Failed(message) => return Err(format!("Lecture de l'interface interrompue : {message}")),
+            Next::Failed(message) => return Err(tf!("Lecture de l'interface interrompue : {message}", "Reading of the interface interrupted: {message}")),
         }
     }
 }
@@ -169,19 +171,19 @@ fn finish(mut tally: Tally, sockets: &mut Sockets, reload: &mut impl FnMut() -> 
     Measured { tally, elapsed }
 }
 
-/// « 1,5 Mo » : octets en unités françaises (o, Ko, Mo, Go), une décimale à partir du Ko.
+/// « 1,5 Mo » / « 1.5 MB » : octets avec les unités de la langue, une décimale à partir du Ko.
 fn bytes_text(bytes: u64) -> String {
-    const UNITS: [&str; 4] = ["Ko", "Mo", "Go", "To"];
+    let units: [&str; 4] = if multitool_core::is_en() { ["KB", "MB", "GB", "TB"] } else { ["Ko", "Mo", "Go", "To"] };
     if bytes < 1024 {
-        return format!("{bytes} o");
+        return format!("{bytes} {}", tr("o", "B"));
     }
     let mut value = bytes as f64 / 1024.0;
     let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
+    while value >= 1024.0 && unit < units.len() - 1 {
         value /= 1024.0;
         unit += 1;
     }
-    format!("{value:.1} {}", UNITS[unit]).local_decimal()
+    format!("{value:.1} {}", units[unit]).local_decimal()
 }
 
 /// Débit moyen : « 12,3 Ko/s ».
@@ -193,10 +195,11 @@ fn rate_text(bytes: u64, seconds: f64) -> String {
 }
 
 fn program_text(name: &str, pids: &std::collections::BTreeSet<u32>) -> String {
+    let name = attribution::display_name(name);
     match pids.len() {
-        0 => name.to_string(),
-        1 => format!("{name} (PID {})", pids.iter().next().unwrap_or(&0)),
-        n => format!("{name} ({n} processus)"),
+        0 => name,
+        1 => tf!("{name} (PID {})", "{name} (PID {})", pids.iter().next().unwrap_or(&0)),
+        n => tf!("{name} ({n} processus)", "{name} ({n} processes)"),
     }
 }
 
@@ -204,7 +207,7 @@ fn program_text(name: &str, pids: &std::collections::BTreeSet<u32>) -> String {
 fn report(tally: &Tally, elapsed: Duration, interface: &str, drops: u64) -> Output {
     let seconds = elapsed.as_secs_f64().max(0.001);
     let ranking = tally.ranking();
-    let mut grid = Grid::new(&["Programme", "Envoyé", "Reçu", "Débit d'envoi", "Débit de réception", "Paquets", "Connexions", "Correspondant principal"]);
+    let mut grid = Grid::new(&[tr("Programme", "Program"), tr("Envoyé", "Sent"), tr("Reçu", "Received"), tr("Débit d'envoi", "Send rate"), tr("Débit de réception", "Receive rate"), tr("Paquets", "Packets"), tr("Connexions", "Connections"), tr("Correspondant principal", "Main peer")]);
     let mut nodes = Vec::new();
     for (name, usage) in &ranking {
         let label = program_text(name, &usage.pids);
@@ -222,7 +225,7 @@ fn report(tally: &Tally, elapsed: Duration, interface: &str, drops: u64) -> Outp
             label: label.clone(),
             size: usage.total(),
             group: usize::from(usage.up > usage.down),
-            detail: format!("{label} : {} envoyés, {} reçus", bytes_text(usage.up), bytes_text(usage.down)),
+            detail: tf!("{label} : {} envoyés, {} reçus", "{label}: {} sent, {} received", bytes_text(usage.up), bytes_text(usage.down)),
             ..TreemapNode::default()
         });
     }
@@ -230,40 +233,40 @@ fn report(tally: &Tally, elapsed: Duration, interface: &str, drops: u64) -> Outp
     let attributed = total.saturating_sub(tally.unattributed.total());
     let share = (attributed * 100).checked_div(total).unwrap_or(100);
     let mut rows = vec![
-        ("Interface", interface.to_string()),
-        ("Durée de la mesure", format!("{seconds:.1} s").local_decimal()),
-        ("Envoyé", format!("{} ({})", bytes_text(tally.total_up), rate_text(tally.total_up, seconds))),
-        ("Reçu", format!("{} ({})", bytes_text(tally.total_down), rate_text(tally.total_down, seconds))),
-        ("Programmes vus", tally.apps.len().to_string()),
-        ("Part rattachée à un programme", format!("{share} %")),
+        (tr("Interface", "Interface"), interface.to_string()),
+        (tr("Durée de la mesure", "Measurement duration"), format!("{seconds:.1} s").local_decimal()),
+        (tr("Envoyé", "Sent"), format!("{} ({})", bytes_text(tally.total_up), rate_text(tally.total_up, seconds))),
+        (tr("Reçu", "Received"), format!("{} ({})", bytes_text(tally.total_down), rate_text(tally.total_down, seconds))),
+        (tr("Programmes vus", "Programs seen"), tally.apps.len().to_string()),
+        (tr("Part rattachée à un programme", "Share attributed to a program"), format!("{share} %")),
     ];
     if tally.internal_bytes > 0 {
-        rows.push(("Échanges internes laissés de côté", bytes_text(tally.internal_bytes)));
+        rows.push((tr("Échanges internes laissés de côté", "Internal exchanges left out"), bytes_text(tally.internal_bytes)));
     }
     let mut out = Output::table(rows).with_grid(grid);
     nodes.retain(|node| node.size > 0);
     if !nodes.is_empty() {
         out = out.with_treemap(Treemap {
-            caption: format!("Carte du trafic par programme pendant {seconds:.0} secondes : la surface est proportionnelle aux octets envoyés et reçus"),
-            groups: vec!["Surtout reçu".into(), "Surtout envoyé".into()],
+            caption: tf!("Carte du trafic par programme pendant {seconds:.0} secondes : la surface est proportionnelle aux octets envoyés et reçus", "Traffic map by program over {seconds:.0} seconds: the area is proportional to the bytes sent and received"),
+            groups: vec![tr("Surtout reçu", "Mostly received").into(), tr("Surtout envoyé", "Mostly sent").into()],
             action: String::new(),
             nodes,
         });
     }
     let mut notes = Vec::new();
     if total == 0 {
-        notes.push("Aucun trafic vu pendant la mesure : lancez un téléchargement ou ouvrez une page pendant que l'outil écoute, ou vérifiez l'interface choisie.".to_string());
+        notes.push(tr("Aucun trafic vu pendant la mesure : lancez un téléchargement ou ouvrez une page pendant que l'outil écoute, ou vérifiez l'interface choisie.", "No traffic seen during the measurement: start a download or open a page while the tool is listening, or check the chosen interface.").to_string());
     }
     if tally.apps.contains_key(attribution::UNREADABLE) {
-        notes.push("Programme non lisible pour certaines connexions : relancez Multitool en administrateur (ou avec sudo) pour voir ceux des autres comptes.".to_string());
+        notes.push(tr("Programme non lisible pour certaines connexions : relancez Multitool en administrateur (ou avec sudo) pour voir ceux des autres comptes.", "Program unreadable for some connections: run Multitool again as administrator (or with sudo) to see those of other accounts.").to_string());
     }
     if tally.unattributed.packets > 0 {
-        notes.push("« Non attribué » : connexions apparues et disparues entre deux relevés de la table du système (très brèves), ou trafic que le système ne rattache pas à un programme.".to_string());
+        notes.push(tr("« Non attribué » : connexions apparues et disparues entre deux relevés de la table du système (très brèves), ou trafic que le système ne rattache pas à un programme.", "“Unassigned”: connections that appeared and disappeared between two readings of the system table (very short-lived), or traffic the system does not tie to a program.").to_string());
     }
     if drops > 0 {
-        notes.push(format!("Le système a perdu {drops} paquets faute de temps : les chiffres sont un peu en dessous de la réalité."));
+        notes.push(tf!("Le système a perdu {drops} paquets faute de temps : les chiffres sont un peu en dessous de la réalité.", "The system dropped {drops} packets for lack of time: the figures are slightly below reality."));
     }
-    notes.push("Octets comptés : couche IP (en-têtes compris), sans la trame Ethernet ; les paquets ICMP et ARP ne sont pas comptés. Le trafic chiffré (VPN) apparaît sous le programme du VPN.".to_string());
+    notes.push(tr("Octets comptés : couche IP (en-têtes compris), sans la trame Ethernet ; les paquets ICMP et ARP ne sont pas comptés. Le trafic chiffré (VPN) apparaît sous le programme du VPN.", "Bytes counted: IP layer (headers included), without the Ethernet frame; ICMP and ARP packets are not counted. Encrypted traffic (VPN) appears under the VPN program.").to_string());
     out.with_text(notes.join("\n"))
 }
 

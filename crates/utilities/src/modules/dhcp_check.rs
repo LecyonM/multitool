@@ -7,6 +7,8 @@
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 use socket2::{Domain, Protocol, Socket, Type};
@@ -28,8 +30,8 @@ impl Utility for DhcpCheck {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "dhcp_check",
-            "Détecteur de serveurs DHCP",
-            "Liste les serveurs DHCP qui répondent sur le réseau local et repère un serveur pirate ou en double.",
+            tr("Détecteur de serveurs DHCP", "DHCP server detector"),
+            tr("Liste les serveurs DHCP qui répondent sur le réseau local et repère un serveur pirate ou en double.", "Lists the DHCP servers that answer on the local network and spots a rogue or duplicate server."),
             "Réseau",
         ).watchable().order(60)
     }
@@ -38,9 +40,9 @@ impl Utility for DhcpCheck {
     /// adresse IPv4 locale facultative pour choisir l'interface à tester.
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::number("wait", "Durée d'écoute (secondes)").default_value(json!(5)).range(2.0, 30.0),
-            Field::text("known", "Serveurs DHCP autorisés (facultatif)").placeholder("192.168.1.1, 192.168.1.2 : les autres seront signalés").optional(),
-            Field::text("local", "Adresse IPv4 de cette machine sur le réseau à tester (facultatif)").placeholder("vide = interface par défaut").optional(),
+            Field::number("wait", tr("Durée d'écoute (secondes)", "Listening time (seconds)")).default_value(json!(5)).range(2.0, 30.0),
+            Field::text("known", tr("Serveurs DHCP autorisés (facultatif)", "Authorized DHCP servers (optional)")).placeholder(tr("192.168.1.1, 192.168.1.2 : les autres seront signalés", "192.168.1.1, 192.168.1.2: any others will be flagged")).optional(),
+            Field::text("local", tr("Adresse IPv4 de cette machine sur le réseau à tester (facultatif)", "IPv4 address of this machine on the network to test (optional)")).placeholder(tr("vide = interface par défaut", "empty = default interface")).optional(),
         ]
     }
 
@@ -54,7 +56,7 @@ impl Utility for DhcpCheck {
         let local_ip = if local.trim().is_empty() {
             Ipv4Addr::UNSPECIFIED
         } else {
-            local.trim().parse::<Ipv4Addr>().map_err(|_| UtilityError::InvalidInput("Adresse locale invalide : saisissez une adresse IPv4 comme 192.168.1.20.".into()))?
+            local.trim().parse::<Ipv4Addr>().map_err(|_| UtilityError::InvalidInput(tr("Adresse locale invalide : saisissez une adresse IPv4 comme 192.168.1.20.", "Invalid local address: enter an IPv4 address such as 192.168.1.20.").into()))?
         };
         let offers = probe(SocketAddr::from((local_ip, 68)), SocketAddr::from((Ipv4Addr::BROADCAST, 67)), wait).map_err(UtilityError::Failed)?;
         Ok(render(&offers, &known))
@@ -67,7 +69,7 @@ pub fn parse_known(text: &str) -> Result<Vec<Ipv4Addr>, String> {
     text.split([',', ';', ' '])
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|s| s.parse::<Ipv4Addr>().map_err(|_| format!("« {s} » n'est pas une adresse IPv4 valide.")))
+        .map(|s| s.parse::<Ipv4Addr>().map_err(|_| tf!("« {s} » n'est pas une adresse IPv4 valide.", "“{s}” is not a valid IPv4 address.")))
         .collect()
 }
 
@@ -176,14 +178,14 @@ pub fn parse_reply(data: &[u8], xid: u32, mac: [u8; 6]) -> Option<Offer> {
 
 /// Envoie un DISCOVER à `dest` depuis `local` et recueille pendant `wait` toutes les réponses.
 pub fn probe(local: SocketAddr, dest: SocketAddr, wait: Duration) -> Result<Vec<Offer>, String> {
-    let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)).map_err(|e| format!("Socket impossible : {e}"))?;
+    let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)).map_err(|e| tf!("Socket impossible : {e}", "Cannot create the socket: {e}"))?;
     socket.set_reuse_address(true).ok();
-    socket.set_broadcast(true).map_err(|e| format!("Diffusion impossible : {e}"))?;
+    socket.set_broadcast(true).map_err(|e| tf!("Diffusion impossible : {e}", "Cannot broadcast: {e}"))?;
     socket.bind(&local.into()).map_err(|e| match e.kind() {
-        std::io::ErrorKind::PermissionDenied => "Droits insuffisants : l'écoute du port 68 demande les droits administrateur (lancez Multitool en tant qu'administrateur, ou avec sudo sous Linux et macOS).".to_string(),
-        std::io::ErrorKind::AddrInUse => "Le port UDP 68 est déjà utilisé par un programme qui refuse de le partager.".to_string(),
-        std::io::ErrorKind::AddrNotAvailable => "Cette adresse locale n'existe pas sur cette machine.".to_string(),
-        _ => format!("Écoute impossible sur le port {} : {e}", local.port()),
+        std::io::ErrorKind::PermissionDenied => tr("Droits insuffisants : l'écoute du port 68 demande les droits administrateur (lancez Multitool en tant qu'administrateur, ou avec sudo sous Linux et macOS).", "Insufficient rights: listening on port 68 requires administrator rights (run Multitool as administrator, or with sudo on Linux and macOS).").to_string(),
+        std::io::ErrorKind::AddrInUse => tr("Le port UDP 68 est déjà utilisé par un programme qui refuse de le partager.", "UDP port 68 is already used by a program that refuses to share it.").to_string(),
+        std::io::ErrorKind::AddrNotAvailable => tr("Cette adresse locale n'existe pas sur cette machine.", "This local address does not exist on this machine.").to_string(),
+        _ => tf!("Écoute impossible sur le port {} : {e}", "Cannot listen on port {}: {e}", local.port()),
     })?;
     let socket: UdpSocket = socket.into();
     socket.set_read_timeout(Some(Duration::from_millis(200))).map_err(|e| e.to_string())?;
@@ -192,7 +194,7 @@ pub fn probe(local: SocketAddr, dest: SocketAddr, wait: Duration) -> Result<Vec<
     let start = Instant::now();
     let mut resent = false;
     let mut found: Vec<Offer> = Vec::new();
-    socket.send_to(&packet, dest).map_err(|e| format!("Envoi impossible (pas de réseau ?) : {e}"))?;
+    socket.send_to(&packet, dest).map_err(|e| tf!("Envoi impossible (pas de réseau ?) : {e}", "Cannot send (no network?): {e}"))?;
     let mut buf = [0u8; 1500];
     while start.elapsed() < wait {
         if !resent && start.elapsed() > wait / 2 {
@@ -222,7 +224,7 @@ pub fn probe(local: SocketAddr, dest: SocketAddr, wait: Duration) -> Result<Vec<
                         | std::io::ErrorKind::ConnectionReset
                         | std::io::ErrorKind::ConnectionRefused
                 ) => {}
-            Err(e) => return Err(format!("Lecture impossible : {e}")),
+            Err(e) => return Err(tf!("Lecture impossible : {e}", "Cannot read: {e}")),
         }
     }
     Ok(found)
@@ -236,7 +238,7 @@ fn list(ips: &[Ipv4Addr]) -> String {
 /// Durée de bail lisible : jours entiers, sinon heures et minutes, sinon minutes.
 fn lease_text(secs: u32) -> String {
     match secs {
-        s if s >= 86_400 && s % 86_400 == 0 => format!("{} jour(s)", s / 86_400),
+        s if s >= 86_400 && s % 86_400 == 0 => tf!("{} jour(s)", "{} day(s)", s / 86_400),
         s if s >= 3600 => format!("{} h {:02} min", s / 3600, s % 3600 / 60),
         s => format!("{} min", s / 60),
     }
@@ -255,33 +257,33 @@ pub fn render(offers: &[Offer], known: &[Ipv4Addr]) -> Output {
     };
     let unknown: Vec<&Offer> = if known.is_empty() { Vec::new() } else { offers.iter().filter(|o| !identity(o).is_some_and(|s| known.contains(&s))).collect() };
     let verdict = if offers.is_empty() {
-        "Aucun serveur DHCP n'a répondu.".to_string()
+        tr("Aucun serveur DHCP n'a répondu.", "No DHCP server answered.").to_string()
     } else if !unknown.is_empty() {
-        format!("ALERTE : {} serveur(s) non autorisé(s) ont répondu ({}).", unknown.len(), list(&unknown.iter().filter_map(|o| identity(o)).collect::<Vec<_>>()))
+        tf!("ALERTE : {} serveur(s) non autorisé(s) ont répondu ({}).", "ALERT: {} unauthorized server(s) answered ({}).", unknown.len(), list(&unknown.iter().filter_map(|o| identity(o)).collect::<Vec<_>>()))
     } else if servers.len() > 1 {
-        format!("ATTENTION : {} serveurs DHCP différents ont répondu. Sur un réseau simple, il ne devrait y en avoir qu'un : l'un d'eux est peut-être un routeur branché par erreur ou un serveur pirate.", servers.len())
+        tf!("ATTENTION : {} serveurs DHCP différents ont répondu. Sur un réseau simple, il ne devrait y en avoir qu'un : l'un d'eux est peut-être un routeur branché par erreur ou un serveur pirate.", "WARNING: {} different DHCP servers answered. On a simple network there should only be one: one of them may be a router plugged in by mistake or a rogue server.", servers.len())
     } else if known.is_empty() {
-        "Un seul serveur a répondu. Renseignez les serveurs autorisés pour être alerté si un autre apparaît.".to_string()
+        tr("Un seul serveur a répondu. Renseignez les serveurs autorisés pour être alerté si un autre apparaît.", "Only one server answered. Fill in the authorized servers to be alerted if another one appears.").to_string()
     } else {
-        "Un seul serveur a répondu, et il est autorisé.".to_string()
+        tr("Un seul serveur a répondu, et il est autorisé.", "Only one server answered, and it is authorized.").to_string()
     };
     let summary = vec![
-        ("Serveurs DHCP distincts".to_string(), servers.len().to_string()),
-        ("Réponses reçues".to_string(), offers.len().to_string()),
-        ("Verdict".to_string(), verdict),
+        (tr("Serveurs DHCP distincts", "Distinct DHCP servers").to_string(), servers.len().to_string()),
+        (tr("Réponses reçues", "Replies received").to_string(), offers.len().to_string()),
+        (tr("Verdict", "Verdict").to_string(), verdict),
     ];
-    let mut grid = Grid::new(&["Serveur", "Statut", "Adresse proposée", "Masque", "Passerelle", "Serveurs DNS", "Domaine", "Bail"]);
+    let mut grid = Grid::new(&[tr("Serveur", "Server"), tr("Statut", "Status"), tr("Adresse proposée", "Offered address"), tr("Masque", "Mask"), tr("Passerelle", "Gateway"), tr("Serveurs DNS", "DNS servers"), tr("Domaine", "Domain"), tr("Bail", "Lease")]);
     for o in offers {
         let server = identity(o);
         let status = if known.is_empty() {
-            "non vérifié"
+            tr("non vérifié", "not checked")
         } else if server.is_some_and(|s| known.contains(&s)) {
-            "autorisé"
+            tr("autorisé", "authorized")
         } else {
-            "NON AUTORISÉ"
+            tr("NON AUTORISÉ", "NOT AUTHORIZED")
         };
         grid.push(vec![
-            server.map(|s| s.to_string()).unwrap_or_else(|| "inconnu".into()),
+            server.map(|s| s.to_string()).unwrap_or_else(|| tr("inconnu", "unknown").into()),
             status.into(),
             o.offered.to_string(),
             o.mask.map(|m| m.to_string()).unwrap_or_else(|| "—".into()),
@@ -293,10 +295,10 @@ pub fn render(offers: &[Offer], known: &[Ipv4Addr]) -> Output {
     }
     let mut out = Output::table(summary);
     if offers.is_empty() {
-        out.text = "Pas de réponse dans le temps imparti. Causes possibles : réseau sans DHCP (adresses fixes), pare-feu qui bloque le port UDP 68, ou mauvaise interface (renseignez l'adresse IPv4 de cette machine sur le réseau à tester). Un réseau sans réponse n'est pas une preuve d'absence de serveur.".into();
+        out.text = tr("Pas de réponse dans le temps imparti. Causes possibles : réseau sans DHCP (adresses fixes), pare-feu qui bloque le port UDP 68, ou mauvaise interface (renseignez l'adresse IPv4 de cette machine sur le réseau à tester). Un réseau sans réponse n'est pas une preuve d'absence de serveur.", "No reply within the time allowed. Possible causes: a network without DHCP (fixed addresses), a firewall blocking UDP port 68, or the wrong interface (fill in the IPv4 address of this machine on the network to test). No reply is not proof that there is no server.").into();
         out
     } else {
-        out.with_grid(grid).with_text("Cet outil ne prend aucun bail : les adresses proposées sont simplement ignorées par cette machine.")
+        out.with_grid(grid).with_text(tr("Cet outil ne prend aucun bail : les adresses proposées sont simplement ignorées par cette machine.", "This tool does not take any lease: the offered addresses are simply ignored by this machine."))
     }
 }
 

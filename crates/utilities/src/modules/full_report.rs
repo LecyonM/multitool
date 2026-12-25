@@ -6,6 +6,8 @@
 //! légers (pas de test de débit, pas de scan). Si une section échoue (pas d'internet, droits manquants), elle est
 //! signalée « non disponible » et les autres continuent.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -43,7 +45,8 @@ struct Section {
     unit: &'static str,
 }
 
-/// Les sections, dans l'ordre d'affichage. `site` est le site de référence pour les tests réseau.
+/// Les sections, dans l'ordre d'affichage. Les `keys` sont des fragments de libellés en minuscules, dans les deux langues
+/// (les libellés des autres outils suivent la langue courante). `site` est le site de référence pour les tests réseau.
 fn sections() -> Vec<Section> {
     /// Prépare l'exécution d'un outil avec ses réglages, pour la lancer plus tard dans le rapport.
     fn run_utility(utility: impl Utility + 'static, input: Input) -> Runner {
@@ -51,58 +54,58 @@ fn sections() -> Vec<Section> {
     }
     vec![
         Section {
-            title: "Diagnostic de la connexion",
+            title: tr("Diagnostic de la connexion", "Connection diagnosis"),
             run: Box::new(|site| NetworkDiagnosis.run(&Input::new().with("site", site))),
             keys: &["conclusion", "verdict"],
             unit: "",
         },
         Section {
-            title: "Cartes réseau et adresse publique",
+            title: tr("Cartes réseau et adresse publique", "Network cards and public address"),
             run: run_utility(ConnectionInfo, Input::new().with("public_ip", true)),
-            keys: &["adresse publique"],
+            keys: &["adresse publique", "public address"],
             unit: "",
         },
         Section {
-            title: "Position de l'adresse publique",
+            title: tr("Position de l'adresse publique", "Location of the public address"),
             run: run_utility(IpGeolocation, Input::new().with("ip", "")),
-            keys: &["pays", "ville (approximative)"],
+            keys: &["pays", "ville (approximative)", "country", "city (approximate)"],
             unit: "",
         },
         Section {
-            title: "Serveurs DNS",
+            title: tr("Serveurs DNS", "DNS servers"),
             run: Box::new(|site| DnsTest.run(&Input::new().with("name", site).with("system", true))),
             keys: &["verdict", "conclusion"],
             unit: "",
         },
         Section {
-            title: "Latence",
+            title: tr("Latence", "Latency"),
             run: run_utility(LatencyTest, Input::new().with("count", 5)),
             keys: &["verdict"],
             unit: "",
         },
         Section {
-            title: "Fiche de la machine",
+            title: tr("Fiche de la machine", "Machine sheet"),
             run: run_utility(MachineInfo, Input::new()),
-            keys: &["système", "processeur"],
+            keys: &["système", "processeur", "system", "processor"],
             unit: "",
         },
         Section {
-            title: "Audit de sécurité",
+            title: tr("Audit de sécurité", "Security audit"),
             run: Box::new(|_| Ok(security_audit::default_report())),
-            keys: &["score de sécurité"],
+            keys: &["score de sécurité", "security score"],
             unit: "",
         },
         Section {
-            title: "Ports en écoute",
+            title: tr("Ports en écoute", "Listening ports"),
             run: run_utility(ListeningPorts, Input::new()),
             keys: &[],
-            unit: "port(s) en écoute",
+            unit: tr("port(s) en écoute", "listening port(s)"),
         },
         Section {
-            title: "Voisins du réseau local",
+            title: tr("Voisins du réseau local", "Local network neighbors"),
             run: run_utility(ArpNeighbors, Input::new()),
             keys: &[],
-            unit: "appareil(s) voisin(s)",
+            unit: tr("appareil(s) voisin(s)", "neighboring device(s)"),
         },
     ]
 }
@@ -111,15 +114,15 @@ impl Utility for FullReport {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "full_report",
-            "Rapport complet de diagnostic",
-            "Enchaîne en un clic le diagnostic de connexion, l'adresse publique et sa position, le DNS, la latence, la fiche de la machine, l'audit de sécurité, les ports en écoute et les voisins du réseau, puis réunit tout dans un seul rapport exportable en PDF pour le support.",
-            "Réseau",
+            tr("Rapport complet de diagnostic", "Full diagnostic report"),
+            tr("Enchaîne en un clic le diagnostic de connexion, l'adresse publique et sa position, le DNS, la latence, la fiche de la machine, l'audit de sécurité, les ports en écoute et les voisins du réseau, puis réunit tout dans un seul rapport exportable en PDF pour le support.", "Chains the connection diagnosis, the public address and its location, DNS, latency, the machine sheet, the security audit, the listening ports and the network neighbors in one click, then gathers everything into a single report that can be exported as PDF for support."),
+            tr("Réseau", "Network"),
         )
         .order(1)
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::text("site", "Site de référence pour les tests")
+        vec![Field::text("site", tr("Site de référence pour les tests", "Reference site for the tests"))
             .default_value(json!("www.wikipedia.org"))
             .placeholder("exemple.com")]
     }
@@ -161,9 +164,9 @@ pub fn headline(output: &Output, keys: &[&str], unit: &str) -> String {
         return format!("{} : {}", entry.label, entry.value);
     }
     if let Some(grid) = &output.grid {
-        return format!("{} ligne(s)", grid.rows.len());
+        return tf!("{} ligne(s)", "{} line(s)", grid.rows.len());
     }
-    "Aucune donnée".to_string()
+    tr("Aucune donnée", "No data").to_string()
 }
 
 /// Recopie un résultat en texte lisible : texte libre, lignes « libellé : valeur », puis tableau (tronqué).
@@ -183,7 +186,7 @@ pub fn flatten(output: &Output) -> String {
             out.push('\n');
         }
         if grid.rows.len() > MAX_GRID_ROWS {
-            out.push_str(&format!("… et {} autre(s) ligne(s) (voir l'outil concerné).\n", grid.rows.len() - MAX_GRID_ROWS));
+            out.push_str(&tf!("… et {} autre(s) ligne(s) (voir l'outil concerné).\n", "… and {} more line(s) (see the tool concerned).\n", grid.rows.len() - MAX_GRID_ROWS));
         }
     }
     out
@@ -207,13 +210,13 @@ fn assemble(results: &[Done]) -> Output {
             }
             Err(error) => {
                 failed += 1;
-                summary.push((title.to_string(), format!("non disponible ({error})")));
-                detail.push_str(&format!("Non disponible : {error}\n"));
+                summary.push((title.to_string(), tf!("non disponible ({error})", "not available ({error})")));
+                detail.push_str(&tf!("Non disponible : {error}\n", "Not available: {error}\n"));
             }
         }
         detail.push('\n');
     }
-    let mut table = vec![("Sections".to_string(), format!("{} réalisée(s) sur {}", results.len() - failed, results.len()))];
+    let mut table = vec![(tr("Sections", "Sections").to_string(), tf!("{} réalisée(s) sur {}", "{} completed out of {}", results.len() - failed, results.len()))];
     table.extend(summary);
     Output::table(table).with_text(detail.trim_end().to_string())
 }

@@ -11,6 +11,8 @@
 use std::net::IpAddr;
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::{json, Value};
 
@@ -35,8 +37,8 @@ impl Utility for InternetPortCheck {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "internet_port_check",
-            "Port ouvert depuis Internet",
-            "Vérifie, depuis un serveur sur Internet, quels ports de votre connexion sont joignables, et les rapproche des programmes qui écoutent sur cette machine.",
+            tr("Port ouvert depuis Internet", "Port open from the Internet"),
+            tr("Vérifie, depuis un serveur sur Internet, quels ports de votre connexion sont joignables, et les rapproche des programmes qui écoutent sur cette machine.", "Checks, from a server on the Internet, which ports of your connection can be reached, and matches them with the programs listening on this machine."),
             "Réseau",
         )
         .order(112)
@@ -44,9 +46,9 @@ impl Utility for InternetPortCheck {
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("host", "Adresse à tester").placeholder("Vide : l'adresse publique de cette connexion").optional(),
-            Field::text("ports", "Ports à tester").placeholder("ex. 22, 80, 443 ou 8000-8010 (20 au plus)").optional(),
-            Field::checkbox("listening", "Ajouter les ports en écoute sur cette machine (pour l'adresse de cette connexion seulement)")
+            Field::text("host", tr("Adresse à tester", "Address to test")).placeholder(tr("Vide : l'adresse publique de cette connexion", "Empty: the public address of this connection")).optional(),
+            Field::text("ports", tr("Ports à tester", "Ports to test")).placeholder(tr("ex. 22, 80, 443 ou 8000-8010 (20 au plus)", "e.g. 22, 80, 443 or 8000-8010 (20 at most)")).optional(),
+            Field::checkbox("listening", tr("Ajouter les ports en écoute sur cette machine (pour l'adresse de cette connexion seulement)", "Add the ports listening on this machine (for this connection's address only)"))
                 .default_value(json!(true)),
         ]
     }
@@ -57,8 +59,8 @@ impl Utility for InternetPortCheck {
         let ports_text = input.string("ports");
         let wanted = if ports_text.trim().is_empty() { Vec::new() } else { targets::parse_ports(&ports_text)? };
         if wanted.len() > MAX_PORTS {
-            return Err(UtilityError::InvalidInput(format!(
-                "{} ports demandés : un essai en accepte {MAX_PORTS} au plus. Gardez les plus importants (22, 80, 443, 3389…).",
+            return Err(UtilityError::InvalidInput(tf!(
+                "{} ports demandés : un essai en accepte {MAX_PORTS} au plus. Gardez les plus importants (22, 80, 443, 3389…).", "{} ports requested: one run accepts {MAX_PORTS} at most. Keep the most important ones (22, 80, 443, 3389…).",
                 wanted.len()
             )));
         }
@@ -76,15 +78,15 @@ impl Utility for InternetPortCheck {
         let plan = plan_ports(&wanted, if add_listening { sockets.as_deref().unwrap_or(&[]) } else { &[] });
         if plan.ports.is_empty() {
             return Err(UtilityError::InvalidInput(if add_listening && sockets.is_some() {
-                "Aucun port n'écoute sur le réseau : indiquez les ports à tester (ex. 22, 80, 443), par exemple pour vérifier une redirection de la box.".into()
+                tr("Aucun port n'écoute sur le réseau : indiquez les ports à tester (ex. 22, 80, 443), par exemple pour vérifier une redirection de la box.", "No port is listening on the network: enter the ports to test (e.g. 22, 80, 443), for example to check a router port forward.").into()
             } else {
-                "Indiquez les ports à tester (ex. 22, 80, 443 ou 8000-8010).".into()
+                tr("Indiquez les ports à tester (ex. 22, 80, 443 ou 8000-8010).", "Enter the ports to test (e.g. 22, 80, 443 or 8000-8010).").into()
             }));
         }
         let target = if own {
             let ip = public_address().map_err(UtilityError::Failed)?;
             if !is_public(ip) {
-                return Err(UtilityError::Failed(format!("L'adresse publique relevée ({ip}) n'est pas une adresse d'Internet : le test est impossible.")));
+                return Err(UtilityError::Failed(tf!("L'adresse publique relevée ({ip}) n'est pas une adresse d'Internet : le test est impossible.", "The public address found ({ip}) is not an Internet address: the test is impossible.")));
             }
             ip.to_string()
         } else {
@@ -158,8 +160,8 @@ pub fn check_host(text: &str) -> Result<String, String> {
         return if is_public(ip) {
             Ok(ip.to_string())
         } else {
-            Err(format!(
-                "« {bare} » est une adresse privée, locale ou réservée : le service, sur Internet, ne peut pas l'atteindre. Pour tester une machine de votre réseau, utilisez « Scanner de ports »."
+            Err(tf!(
+                "« {bare} » est une adresse privée, locale ou réservée : le service, sur Internet, ne peut pas l'atteindre. Pour tester une machine de votre réseau, utilisez « Scanner de ports ».", "“{bare}” is a private, local or reserved address: the service, on the Internet, cannot reach it. To test a machine on your network, use “Port scanner”."
             ))
         };
     }
@@ -168,8 +170,8 @@ pub fn check_host(text: &str) -> Result<String, String> {
         .split('.')
         .all(|label| !label.is_empty() && label.len() <= 63 && !label.starts_with('-') && !label.ends_with('-') && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
     if host.len() > 253 || !host.contains('.') || !labels_ok || local_suffix {
-        return Err(format!(
-            "« {} » n'est pas une adresse publique ni un nom de domaine (ex. 8.8.8.8 ou exemple.fr). Laissez vide pour tester votre propre connexion.",
+        return Err(tf!(
+            "« {} » n'est pas une adresse publique ni un nom de domaine (ex. 8.8.8.8 ou exemple.fr). Laissez vide pour tester votre propre connexion.", "“{}” is neither a public address nor a domain name (e.g. 8.8.8.8 or example.com). Leave empty to test your own connection.",
             text.trim()
         ));
     }
@@ -180,14 +182,14 @@ pub fn check_host(text: &str) -> Result<String, String> {
 fn public_address() -> Result<IpAddr, String> {
     let url = std::env::var("MULTITOOL_PUBLIC_IP_URL").unwrap_or_else(|_| IP_SERVICE.to_string());
     let agent = agent(Duration::from_secs(8));
-    let mut response = agent.get(&url).call().map_err(|_| "Adresse publique introuvable : pas d'accès à internet ?".to_string())?;
-    let text = response.body_mut().read_to_string().map_err(|_| "Réponse illisible du service d'adresse publique.".to_string())?;
-    text.trim().parse::<IpAddr>().map_err(|_| "Le service d'adresse publique a répondu autre chose qu'une adresse.".to_string())
+    let mut response = agent.get(&url).call().map_err(|_| tr("Adresse publique introuvable : pas d'accès à internet ?", "Public address not found: no internet access?").to_string())?;
+    let text = response.body_mut().read_to_string().map_err(|_| tr("Réponse illisible du service d'adresse publique.", "Unreadable reply from the public address service.").to_string())?;
+    text.trim().parse::<IpAddr>().map_err(|_| tr("Le service d'adresse publique a répondu autre chose qu'une adresse.", "The public address service answered something other than an address.").to_string())
 }
 
 fn agent(timeout: Duration) -> ureq::Agent {
     let config = ureq::Agent::config_builder()
-        .user_agent("Multitool (port ouvert depuis Internet)")
+        .user_agent(tr("Multitool (port ouvert depuis Internet)", "Multitool (port open from the Internet)"))
         .http_status_as_error(false)
         .timeout_global(Some(timeout))
         .build();
@@ -213,18 +215,18 @@ pub fn query(url: &str, host: &str, ports: &[u16]) -> Result<Answers, String> {
         .header("Content-Type", "application/json")
         .send(body)
         .map_err(|e| match e {
-            ureq::Error::HostNotFound => "Service de test introuvable (pas de connexion internet ?).".to_string(),
-            ureq::Error::Timeout(_) => "Le service de test ne répond pas (délai dépassé) : réessayez dans un moment.".to_string(),
-            other => format!("Requête impossible : {other}"),
+            ureq::Error::HostNotFound => tr("Service de test introuvable (pas de connexion internet ?).", "Test service not found (no internet connection?).").to_string(),
+            ureq::Error::Timeout(_) => tr("Le service de test ne répond pas (délai dépassé) : réessayez dans un moment.", "The test service is not responding (timed out): try again in a moment.").to_string(),
+            other => tf!("Requête impossible : {other}", "Request impossible: {other}"),
         })?;
     let status = response.status().as_u16();
     let text = response.body_mut().read_to_string().unwrap_or_default();
     if status == 429 {
-        return Err("Trop de demandes au service de test : réessayez dans quelques minutes.".into());
+        return Err(tr("Trop de demandes au service de test : réessayez dans quelques minutes.", "Too many requests to the test service: try again in a few minutes.").into());
     }
     if status != 200 {
         let detail = parse_error(&text).map(|m| format!(" : {m}")).unwrap_or_default();
-        return Err(format!("Le service de test a répondu par une erreur (code {status}){detail}."));
+        return Err(tf!("Le service de test a répondu par une erreur (code {status}){detail}.", "The test service answered with an error (code {status}){detail}."));
     }
     let found = parse_response(&text)?;
     Ok(ports.iter().map(|port| (*port, found.iter().find(|(p, _)| p == port).map(|(_, open)| *open))).collect())
@@ -238,12 +240,12 @@ fn parse_error(body: &str) -> Option<String> {
 
 /// Lit la réponse du service : `{"error": false, "check": [{"port": 443, "status": true}], …}`.
 pub fn parse_response(body: &str) -> Result<Vec<(u16, bool)>, String> {
-    let value: Value = serde_json::from_str(body).map_err(|_| "Réponse inattendue du service de test (ce n'est pas du JSON).".to_string())?;
+    let value: Value = serde_json::from_str(body).map_err(|_| tr("Réponse inattendue du service de test (ce n'est pas du JSON).", "Unexpected reply from the test service (it is not JSON).").to_string())?;
     if value["error"].as_bool() == Some(true) {
-        let message = value["msg"].as_str().map(str::trim).filter(|m| !m.is_empty()).unwrap_or("sans détail");
-        return Err(format!("Le service de test a refusé la demande : {}.", message.trim_end_matches('.')));
+        let message = value["msg"].as_str().map(str::trim).filter(|m| !m.is_empty()).unwrap_or(tr("sans détail", "no detail"));
+        return Err(tf!("Le service de test a refusé la demande : {}.", "The test service refused the request: {}.", message.trim_end_matches('.')));
     }
-    let checks = value["check"].as_array().ok_or_else(|| "Réponse inattendue du service de test (pas de résultat par port).".to_string())?;
+    let checks = value["check"].as_array().ok_or_else(|| tr("Réponse inattendue du service de test (pas de résultat par port).", "Unexpected reply from the test service (no per-port result).").to_string())?;
     let mut out = Vec::new();
     for check in checks {
         let Some(port) = check["port"].as_u64().and_then(|p| u16::try_from(p).ok()).filter(|p| *p > 0) else { continue };
@@ -255,7 +257,7 @@ pub fn parse_response(body: &str) -> Result<Vec<(u16, bool)>, String> {
         out.push((port, open));
     }
     if out.is_empty() {
-        return Err("Réponse inattendue du service de test (aucun port dans la réponse).".into());
+        return Err(tr("Réponse inattendue du service de test (aucun port dans la réponse).", "Unexpected reply from the test service (no port in the reply).").into());
     }
     Ok(out)
 }
@@ -284,7 +286,7 @@ enum Listener {
 fn listener_for(sockets: &[Socket], port: u16) -> Listener {
     let mut local_only = None;
     for s in sockets.iter().filter(|s| s.proto == "TCP" && s.state == "En écoute" && s.port == port) {
-        let process = if s.process.is_empty() { "— (non lisible)".to_string() } else { s.process.clone() };
+        let process = if s.process.is_empty() { tr("— (non lisible)", "— (unreadable)").to_string() } else { s.process.clone() };
         if !s.local.is_loopback() {
             return Listener::Network { process, all: s.local.is_unspecified() };
         }
@@ -298,25 +300,25 @@ fn listener_for(sockets: &[Socket], port: u16) -> Listener {
 
 /// Phrase d'avis sur un port (ouvert ou non) d'après ce qui écoute ici.
 fn verdict(port: u16, open: Option<bool>, listener: Option<&Listener>) -> String {
-    let risk = services::risk(port).map(|(level, advice)| (level.to_lowercase(), advice));
+    let risk = services::risk(port).map(|(level, advice)| (services::level_label(level).to_lowercase(), advice));
     match (open, listener) {
-        (None, _) => "Pas de réponse du service pour ce port : relancez le test.".into(),
+        (None, _) => tr("Pas de réponse du service pour ce port : relancez le test.", "No reply from the service for this port: run the test again.").into(),
         (Some(true), Some(Listener::Network { .. })) | (Some(true), None) => {
-            let exposed = if listener.is_some() { "Exposé à Internet" } else { "Joignable depuis Internet" };
+            let exposed = if listener.is_some() { tr("Exposé à Internet", "Exposed to the Internet") } else { tr("Joignable depuis Internet", "Reachable from the Internet") };
             match risk {
-                Some((level, advice)) => format!("{exposed} (risque {level}) : {advice}"),
-                None => format!("{exposed} : n'importe qui peut s'y connecter, vérifiez que c'est voulu."),
+                Some((level, advice)) => tf!("{exposed} (risque {level}) : {advice}", "{exposed} ({level} risk): {advice}"),
+                None => tf!("{exposed} : n'importe qui peut s'y connecter, vérifiez que c'est voulu.", "{exposed}: anyone can connect to it, check that this is intended."),
             }
         }
         (Some(true), Some(_)) => {
-            "Ouvert alors que rien n'écoute sur le réseau ici : une redirection de port de la box mène vers une autre machine, ou un autre appareil répond à sa place.".into()
+            tr("Ouvert alors que rien n'écoute sur le réseau ici : une redirection de port de la box mène vers une autre machine, ou un autre appareil répond à sa place.", "Open while nothing is listening on the network here: a router port forward leads to another machine, or another device answers in its place.").into()
         }
         (Some(false), Some(Listener::Network { .. })) => {
-            "Protégé : un programme écoute ici, mais Internet n'y accède pas (box, pare-feu ou opérateur).".into()
+            tr("Protégé : un programme écoute ici, mais Internet n'y accède pas (box, pare-feu ou opérateur).", "Protected: a program is listening here, but the Internet cannot reach it (router, firewall or provider).").into()
         }
-        (Some(false), Some(Listener::LocalOnly { .. })) => "Fermé : le programme n'écoute qu'en local.".into(),
-        (Some(false), Some(Listener::Nothing)) => "Fermé : rien n'écoute sur ce port.".into(),
-        (Some(false), None) => "Fermé ou filtré (un pare-feu qui ignore la demande ressemble à un port fermé).".into(),
+        (Some(false), Some(Listener::LocalOnly { .. })) => tr("Fermé : le programme n'écoute qu'en local.", "Closed: the program only listens locally.").into(),
+        (Some(false), Some(Listener::Nothing)) => tr("Fermé : rien n'écoute sur ce port.", "Closed: nothing is listening on this port.").into(),
+        (Some(false), None) => tr("Fermé ou filtré (un pare-feu qui ignore la demande ressemble à un port fermé).", "Closed or filtered (a firewall that ignores the request looks like a closed port).").into(),
     }
 }
 
@@ -333,7 +335,7 @@ fn report(context: &Context, plan: &Plan, answers: &Answers) -> Output {
         answers.iter().map(|(port, open)| (*port, *open, crossed.map(|s| listener_for(s, *port)))).collect();
     // Les ports joignables d'abord, puis ceux sans réponse, puis les fermés.
     rows.sort_by_key(|(port, open, _)| (match open { Some(true) => 0, None => 1, Some(false) => 2 }, *port));
-    let mut grid = Grid::new(&["Port", "Service", "Depuis Internet", "Sur cette machine", "Programme", "Avis"]);
+    let mut grid = Grid::new(&[tr("Port", "Port"), tr("Service", "Service"), tr("Depuis Internet", "From the Internet"), tr("Sur cette machine", "On this machine"), tr("Programme", "Program"), tr("Avis", "Verdict")]);
     let (mut open_list, mut closed, mut unanswered, mut dangerous) = (Vec::new(), 0, 0, 0);
     for (port, open, listener) in &rows {
         match open {
@@ -347,9 +349,9 @@ fn report(context: &Context, plan: &Plan, answers: &Answers) -> Output {
             None => unanswered += 1,
         }
         let (here, program) = match listener {
-            Some(Listener::Network { process, all }) => (if *all { "Écoute sur toutes les interfaces" } else { "Écoute sur une interface" }.to_string(), process.clone()),
-            Some(Listener::LocalOnly { process }) => ("Écoute en local seulement".into(), process.clone()),
-            Some(Listener::Nothing) => ("Rien n'écoute".into(), "—".into()),
+            Some(Listener::Network { process, all }) => (if *all { tr("Écoute sur toutes les interfaces", "Listening on all interfaces") } else { tr("Écoute sur une interface", "Listening on one interface") }.to_string(), process.clone()),
+            Some(Listener::LocalOnly { process }) => (tr("Écoute en local seulement", "Listening locally only").into(), process.clone()),
+            Some(Listener::Nothing) => (tr("Rien n'écoute", "Nothing is listening").into(), "—".into()),
             None => ("—".into(), "—".into()),
         };
         grid.push(vec![
@@ -357,8 +359,8 @@ fn report(context: &Context, plan: &Plan, answers: &Answers) -> Output {
             match services::service_name(*port) { "" => "—".into(), name => name.into() },
             match open {
                 Some(true) => "OUVERT".into(),
-                Some(false) => "fermé ou filtré".into(),
-                None => "pas de réponse".into(),
+                Some(false) => tr("fermé ou filtré", "closed or filtered").into(),
+                None => tr("pas de réponse", "no reply").into(),
             },
             here,
             program,
@@ -366,44 +368,49 @@ fn report(context: &Context, plan: &Plan, answers: &Answers) -> Output {
         ]);
     }
     let mut table = vec![
-        ("Adresse testée".to_string(), if context.own { format!("{} (adresse publique de cette connexion)", context.target) } else { context.target.clone() }),
-        ("Ports testés".into(), answers.len().to_string()),
-        ("Joignables depuis Internet".into(), if open_list.is_empty() { "aucun".into() } else { format!("{} ({})", open_list.len(), open_list.join(", ")) }),
-        ("Fermés ou filtrés".into(), closed.to_string()),
+        (tr("Adresse testée", "Address tested").to_string(), if context.own { tf!("{} (adresse publique de cette connexion)", "{} (public address of this connection)", context.target) } else { context.target.clone() }),
+        (tr("Ports testés", "Ports tested").into(), answers.len().to_string()),
+        (tr("Joignables depuis Internet", "Reachable from the Internet").into(), if open_list.is_empty() { tr("aucun", "none").into() } else { format!("{} ({})", open_list.len(), open_list.join(", ")) }),
+        (tr("Fermés ou filtrés", "Closed or filtered").into(), closed.to_string()),
     ];
     if unanswered > 0 {
-        table.push(("Sans réponse".into(), unanswered.to_string()));
+        table.push((tr("Sans réponse", "No reply").into(), unanswered.to_string()));
     }
-    table.push(("Service interrogé".into(), context.service.clone()));
+    table.push((tr("Service interrogé", "Service queried").into(), context.service.clone()));
 
     let mut notes = Vec::new();
     if !open_list.is_empty() {
         notes.push(if dangerous > 0 {
-            "ATTENTION : un service sensible (bureau à distance, VNC, base de données, Telnet…) est joignable depuis Internet. Fermez-le tout de suite, ou placez-le derrière un VPN : ces ports sont attaqués en permanence.".to_string()
+            tr("ATTENTION : un service sensible (bureau à distance, VNC, base de données, Telnet…) est joignable depuis Internet. Fermez-le tout de suite, ou placez-le derrière un VPN : ces ports sont attaqués en permanence.", "WARNING: a sensitive service (remote desktop, VNC, database, Telnet…) is reachable from the Internet. Close it right away, or put it behind a VPN: these ports are attacked constantly.").to_string()
         } else {
-            "Un port ouvert n'est pas forcément un problème (un serveur web voulu, par exemple) : il l'est quand vous ne saviez pas qu'il était joignable. Pour le fermer : arrêtez le service, supprimez la redirection de port de la box ou ajoutez une règle de pare-feu.".to_string()
+            tr("Un port ouvert n'est pas forcément un problème (un serveur web voulu, par exemple) : il l'est quand vous ne saviez pas qu'il était joignable. Pour le fermer : arrêtez le service, supprimez la redirection de port de la box ou ajoutez une règle de pare-feu.", "An open port is not necessarily a problem (a web server you set up, for example): it becomes one when you did not know it was reachable. To close it: stop the service, remove the router's port forward or add a firewall rule.").to_string()
         });
     } else if context.own {
-        notes.push("Aucun des ports testés n'est joignable depuis Internet : c'est le résultat attendu pour une connexion normale. Si vous espériez un serveur joignable (jeu, NAS, caméra…), vérifiez la redirection de port de la box, le pare-feu de la machine et que votre opérateur ne partage pas une adresse entre plusieurs abonnés (CGNAT : l'adresse publique vue ici diffère alors de celle de la box).".to_string());
+        notes.push(tr("Aucun des ports testés n'est joignable depuis Internet : c'est le résultat attendu pour une connexion normale. Si vous espériez un serveur joignable (jeu, NAS, caméra…), vérifiez la redirection de port de la box, le pare-feu de la machine et que votre opérateur ne partage pas une adresse entre plusieurs abonnés (CGNAT : l'adresse publique vue ici diffère alors de celle de la box).", "None of the tested ports can be reached from the Internet: this is the expected result for a normal connection. If you were hoping for a reachable server (game, NAS, camera…), check the router's port forward, the machine's firewall and that your provider does not share one address between several subscribers (CGNAT: the public address seen here then differs from the router's).").to_string());
     }
     if plan.skipped > 0 {
-        notes.push(format!(
-            "{} port{} en écoute n'{} pas été testé{} (limite de {MAX_PORTS} par essai) : indiquez-{} dans « Ports à tester ».",
-            plan.skipped,
-            if plan.skipped > 1 { "s" } else { "" },
-            if plan.skipped > 1 { "ont" } else { "a" },
-            if plan.skipped > 1 { "s" } else { "" },
-            if plan.skipped > 1 { "les" } else { "le" }
-        ));
+        notes.push(if plan.skipped > 1 {
+            tf!(
+                "{} ports en écoute n'ont pas été testés (limite de {MAX_PORTS} par essai) : indiquez-les dans « Ports à tester ».",
+                "{} listening ports were not tested (limit of {MAX_PORTS} per run): add them in “Ports to test”.",
+                plan.skipped
+            )
+        } else {
+            tf!(
+                "{} port en écoute n'a pas été testé (limite de {MAX_PORTS} par essai) : indiquez-le dans « Ports à tester ».",
+                "{} listening port was not tested (limit of {MAX_PORTS} per run): add it in “Ports to test”.",
+                plan.skipped
+            )
+        });
     }
     if let Some(message) = &context.sockets_error {
-        notes.push(format!("Les ports en écoute de cette machine n'ont pas pu être lus ({message}) : le test a eu lieu sans les rapprocher."));
+        notes.push(tf!("Les ports en écoute de cette machine n'ont pas pu être lus ({message}) : le test a eu lieu sans les rapprocher.", "The listening ports of this machine could not be read ({message}): the test was done without matching them."));
     }
     if !context.own {
-        notes.push("Les programmes en écoute de cette machine ne sont pas rapprochés : l'adresse testée n'est pas celle de cette connexion.".into());
+        notes.push(tr("Les programmes en écoute de cette machine ne sont pas rapprochés : l'adresse testée n'est pas celle de cette connexion.", "The listening programs of this machine are not matched: the address tested is not the one of this connection.").into());
     }
-    notes.push(format!(
-        "Seul TCP est testé (UDP ne peut pas l'être ainsi). Le test vient du service {} : il reçoit l'adresse testée et la liste des ports, rien d'autre. Un port qui répond à ce serveur répond à n'importe qui.",
+    notes.push(tf!(
+        "Seul TCP est testé (UDP ne peut pas l'être ainsi). Le test vient du service {} : il reçoit l'adresse testée et la liste des ports, rien d'autre. Un port qui répond à ce serveur répond à n'importe qui.", "Only TCP is tested (UDP cannot be tested this way). The test comes from the {} service: it receives the address tested and the list of ports, nothing else. A port that answers this server answers anyone.",
         context.service
     ));
     Output::table(table).with_grid(grid).with_text(notes.join("\n"))

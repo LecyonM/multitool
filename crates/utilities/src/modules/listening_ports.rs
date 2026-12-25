@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::net::IpAddr;
 
+use multitool_core::i18n::tr;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -30,16 +31,16 @@ impl Utility for ListeningPorts {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "listening_ports",
-            "Ports en écoute",
-            "Liste les ports ouverts sur cette machine avec le programme qui les utilise, et indique lesquels sont joignables depuis le réseau.",
+            tr("Ports en écoute", "Listening ports"),
+            tr("Liste les ports ouverts sur cette machine avec le programme qui les utilise, et indique lesquels sont joignables depuis le réseau.", "Lists the open ports on this machine with the program that uses them, and shows which ones can be reached from the network."),
             "Réseau",
         ).watchable().order(110)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::checkbox("established", "Afficher aussi les connexions en cours (établies)").default_value(json!(false)),
-            Field::text("filter", "Filtrer (port, programme ou service)").placeholder("ex. 22, nginx, ssh").optional(),
+            Field::checkbox("established", tr("Afficher aussi les connexions en cours (établies)", "Also show current (established) connections")).default_value(json!(false)),
+            Field::text("filter", tr("Filtrer (port, programme ou service)", "Filter (port, program or service)")).placeholder(tr("ex. 22, nginx, ssh", "e.g. 22, nginx, ssh")).optional(),
         ]
     }
 
@@ -63,19 +64,19 @@ pub fn report(mut sockets: Vec<Socket>, established: bool, filter: &str) -> Outp
     let exposed = |s: &Socket| s.local.is_unspecified() || (!s.local.is_loopback() && s.state == "En écoute");
     sockets.sort_by(|a, b| exposed(b).cmp(&exposed(a)).then(a.port.cmp(&b.port)).then(a.proto.cmp(b.proto)));
     sockets.dedup();
-    let mut grid = Grid::new(&["Protocole", "Adresse locale", "Port", "Service", "État", "Joignable depuis", "PID", "Programme", "Risque", "Chemin du programme"]);
+    let mut grid = Grid::new(&[tr("Protocole", "Protocol"), tr("Adresse locale", "Local address"), tr("Port", "Port"), tr("Service", "Service"), tr("État", "State"), tr("Joignable depuis", "Reachable from"), "PID", tr("Programme", "Program"), tr("Risque", "Risk"), tr("Chemin du programme", "Program path")]);
     let mut risky = 0;
     let (mut open_network, mut local_only, mut unknown_owner) = (0, 0, 0);
     for s in &sockets {
         let reach = if s.local.is_loopback() {
             local_only += 1;
-            "Cette machine seulement"
+            tr("Cette machine seulement", "This machine only")
         } else if s.local.is_unspecified() {
             open_network += 1;
-            "Tout le réseau (toutes les interfaces)"
+            tr("Tout le réseau (toutes les interfaces)", "The whole network (all interfaces)")
         } else {
             open_network += 1;
-            "Une seule interface"
+            tr("Une seule interface", "A single interface")
         };
         if s.pid.is_none() {
             unknown_owner += 1;
@@ -86,35 +87,35 @@ pub fn report(mut sockets: Vec<Socket>, established: bool, filter: &str) -> Outp
             s.local.to_string(),
             s.port.to_string(),
             if service.is_empty() { "—".into() } else { service.into() },
-            if s.remote.is_empty() || s.state == "En écoute" { s.state.clone() } else { format!("{} ({})", s.state, s.remote) },
+            if s.remote.is_empty() || s.state == "En écoute" { state_label(&s.state).to_string() } else { format!("{} ({})", state_label(&s.state), s.remote) },
             reach.into(),
             s.pid.map(|p| p.to_string()).unwrap_or_else(|| "—".into()),
-            if s.process.is_empty() { "— (non lisible)".into() } else { s.process.clone() },
+            if s.process.is_empty() { tr("— (non lisible)", "— (unreadable)").into() } else { s.process.clone() },
             exposure_risk(s),
             s.pid.and_then(program_path).unwrap_or_else(|| "—".into()),
         ]);
-        if exposure_risk(s).starts_with("Élevé") {
+        if exposure(s).is_some_and(|(level, _)| level == "Élevé") {
             risky += 1;
         }
     }
     let mut out = Output::table(vec![
-        ("Ports affichés", sockets.len().to_string()),
-        ("Joignables depuis le réseau", open_network.to_string()),
-        ("Cette machine seulement", local_only.to_string()),
+        (tr("Ports affichés", "Ports shown"), sockets.len().to_string()),
+        (tr("Joignables depuis le réseau", "Reachable from the network"), open_network.to_string()),
+        (tr("Cette machine seulement", "This machine only"), local_only.to_string()),
     ])
     .with_grid(grid);
     let mut notes = Vec::new();
     if open_network > 0 {
-        notes.push("Les ports « joignables depuis le réseau » sont ceux à surveiller : fermez ce qui ne sert pas (service à arrêter ou règle de pare-feu).");
+        notes.push(tr("Les ports « joignables depuis le réseau » sont ceux à surveiller : fermez ce qui ne sert pas (service à arrêter ou règle de pare-feu).", "The ports “reachable from the network” are the ones to watch: close whatever is not needed (service to stop or firewall rule)."));
     }
     if risky > 0 {
-        notes.push("« Élevé » : un service sensible (Telnet, bureau à distance, VNC, base de données…) écoute sur le réseau : limitez-le à cette machine ou protégez-le par un pare-feu.");
+        notes.push(tr("« Élevé » : un service sensible (Telnet, bureau à distance, VNC, base de données…) écoute sur le réseau : limitez-le à cette machine ou protégez-le par un pare-feu.", "“High”: a sensitive service (Telnet, remote desktop, VNC, database…) is listening on the network: restrict it to this machine or protect it with a firewall."));
     }
     if unknown_owner > 0 {
-        notes.push("Programme non lisible pour certains ports : relancez Multitool en administrateur (ou avec sudo) pour voir ceux des autres comptes.");
+        notes.push(tr("Programme non lisible pour certains ports : relancez Multitool en administrateur (ou avec sudo) pour voir ceux des autres comptes.", "Program unreadable for some ports: run Multitool again as administrator (or with sudo) to see those of other accounts."));
     }
     if sockets.is_empty() {
-        notes.push("Aucun port ne correspond.");
+        notes.push(tr("Aucun port ne correspond.", "No port matches."));
     }
     if !notes.is_empty() {
         out = out.with_text(notes.join("\n"));
@@ -122,13 +123,31 @@ pub fn report(mut sockets: Vec<Socket>, established: bool, filter: &str) -> Outp
     out
 }
 
-/// Risque d'un port en écoute : seuls les ports joignables depuis le réseau comptent.
-pub fn exposure_risk(s: &Socket) -> String {
-    if s.local.is_loopback() || s.state != "En écoute" && !(s.proto == "UDP" && s.remote.is_empty()) {
-        return "—".into();
+/// État d'une connexion dans la langue courante (en interne, l'état reste sa clé française : « En écoute », « Établie »…).
+fn state_label(state: &str) -> &'static str {
+    match state {
+        "En écoute" => tr("En écoute", "Listening"),
+        "Établie" => tr("Établie", "Established"),
+        "Fermeture (TIME_WAIT)" => tr("Fermeture (TIME_WAIT)", "Closing (TIME_WAIT)"),
+        "Fermeture (CLOSE_WAIT)" => tr("Fermeture (CLOSE_WAIT)", "Closing (CLOSE_WAIT)"),
+        "Connexion (SYN envoyé)" => tr("Connexion (SYN envoyé)", "Connecting (SYN sent)"),
+        "Fermeture" => tr("Fermeture", "Closing"),
+        _ => tr("Autre", "Other"),
     }
-    match super::network_tools::services::risk(s.port) {
-        Some((level, advice)) => format!("{level} : {advice}"),
+}
+
+/// Niveau de risque et conseil d'un port en écoute : seuls les ports joignables depuis le réseau comptent.
+fn exposure(s: &Socket) -> Option<(&'static str, &'static str)> {
+    if s.local.is_loopback() || s.state != "En écoute" && !(s.proto == "UDP" && s.remote.is_empty()) {
+        return None;
+    }
+    super::network_tools::services::risk(s.port)
+}
+
+/// Risque d'un port en écoute, en une phrase (« Élevé : Telnet n'est pas chiffré… »), ou « — ».
+pub fn exposure_risk(s: &Socket) -> String {
+    match exposure(s) {
+        Some((level, advice)) => format!("{} : {advice}", super::network_tools::services::level_label(level)),
         None => "—".into(),
     }
 }
@@ -321,7 +340,7 @@ pub(crate) fn read_sockets() -> Result<Vec<Socket>, String> {
             }
         }
         if all.is_empty() {
-            return Err("Impossible de lire /proc/net : les ports ne peuvent pas être listés ici.".into());
+            return Err(tr("Impossible de lire /proc/net : les ports ne peuvent pas être listés ici.", "Cannot read /proc/net: the ports cannot be listed here.").into());
         }
         Ok(all)
     }
@@ -331,7 +350,7 @@ pub(crate) fn read_sockets() -> Result<Vec<Socket>, String> {
             multitool_core::hidden_command(program).args(args).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         };
         if cfg!(windows) {
-            let text = run("netstat", &["-ano"]).ok_or("La commande netstat est introuvable.")?;
+            let text = run("netstat", &["-ano"]).ok_or(tr("La commande netstat est introuvable.", "The netstat command was not found."))?;
             let names = run("tasklist", &["/fo", "csv", "/nh"]).map(|t| parse_tasklist(&t)).unwrap_or_default();
             let mut sockets = parse_netstat(&text);
             for s in &mut sockets {
@@ -341,7 +360,7 @@ pub(crate) fn read_sockets() -> Result<Vec<Socket>, String> {
             }
             Ok(sockets)
         } else {
-            let text = run("lsof", &["-nP", "-iTCP", "-iUDP"]).ok_or("La commande lsof est introuvable.")?;
+            let text = run("lsof", &["-nP", "-iTCP", "-iUDP"]).ok_or(tr("La commande lsof est introuvable.", "The lsof command was not found."))?;
             Ok(parse_lsof(&text))
         }
     }
@@ -452,4 +471,18 @@ mod tests {
         assert!(out.text.contains("service sensible"));
         assert_eq!(out.grid.unwrap().columns.len(), 10);
     }
+
+    #[test]
+    fn states_and_risks_follow_the_language() {
+        let sock = |local: &str, port: u16| Socket { proto: "TCP", local: local.parse().unwrap(), port, remote: String::new(), state: "En écoute".into(), pid: None, process: String::new() };
+        multitool_core::with_lang(multitool_core::Lang::En, || {
+            assert_eq!(state_label("En écoute"), "Listening");
+            assert_eq!(state_label("Établie"), "Established");
+            assert!(exposure_risk(&sock("0.0.0.0", 3389)).starts_with("High : Remote desktop"));
+            // Le niveau reste reconnu en interne, quelle que soit la langue (comptage des ports à risque élevé).
+            assert!(exposure(&sock("0.0.0.0", 3389)).is_some_and(|(level, _)| level == "Élevé"));
+        });
+        assert!(exposure_risk(&sock("0.0.0.0", 3389)).starts_with("Élevé"));
+    }
+
 }

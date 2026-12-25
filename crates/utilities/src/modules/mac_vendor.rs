@@ -1,6 +1,7 @@
 //! « Fabricant d'une adresse MAC » : retrouve le constructeur d'après les 3 premiers octets (base officielle de l'IEEE,
 //! embarquée : fonctionne hors connexion) et dit si l'adresse est « aléatoire » (confidentialité des téléphones) ou de groupe.
 
+use multitool_core::i18n::tr;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 
 /// Enregistre l'utilitaire dans le registre ; appelée par la découverte des modules.
@@ -25,9 +26,9 @@ pub(crate) fn vendor_of(mac: &str) -> Option<&'static str> {
 pub(crate) fn address_kind(first_octet: u8) -> &'static str {
     match (first_octet & 1 != 0, first_octet & 2 != 0) {
         // Bit 0 du premier octet = groupe (multicast) ; bit 1 = administrée localement (U/L). Le bit « groupe » l'emporte.
-        (true, _) => "Groupe (diffusion / multicast), pas une machine",
-        (false, true) => "Administrée localement (adresse aléatoire ou virtuelle : téléphone en Wi-Fi privé, machine virtuelle, conteneur…)",
-        (false, false) => "Unique, attribuée par le constructeur",
+        (true, _) => tr("Groupe (diffusion / multicast), pas une machine", "Group address (broadcast / multicast), not a machine"),
+        (false, true) => tr("Administrée localement (adresse aléatoire ou virtuelle : téléphone en Wi-Fi privé, machine virtuelle, conteneur…)", "Locally administered (random or virtual address: phone on private Wi-Fi, virtual machine, container…)"),
+        (false, false) => tr("Unique, attribuée par le constructeur", "Unique, assigned by the manufacturer"),
     }
 }
 
@@ -46,13 +47,13 @@ pub(crate) fn origin(bytes: &[u8]) -> &'static str {
     let local = bytes[0] & 2 != 0 && bytes[0] & 1 == 0;
     match (bytes[0], bytes[1], bytes.get(2).copied()) {
         _ if bytes[0] & 1 != 0 => "—",
-        (0x02, 0x42, _) => "Conteneur Docker",
-        (0x52, 0x54, Some(0x00)) => "Machine virtuelle QEMU / KVM",
-        (0x0a, 0x00, Some(0x27)) => "VirtualBox (réseau privé hôte)",
-        (0x00, 0x50, Some(0x56)) | (0x00, 0x0c, Some(0x29)) | (0x00, 0x05, Some(0x69)) => "Machine virtuelle VMware",
-        (0x00, 0x15, Some(0x5d)) => "Machine virtuelle Hyper-V",
-        _ if local => "Probablement le Wi-Fi privé d'un téléphone ou d'un ordinateur, ou une machine virtuelle",
-        _ => "Matériel réel",
+        (0x02, 0x42, _) => tr("Conteneur Docker", "Docker container"),
+        (0x52, 0x54, Some(0x00)) => tr("Machine virtuelle QEMU / KVM", "QEMU / KVM virtual machine"),
+        (0x0a, 0x00, Some(0x27)) => tr("VirtualBox (réseau privé hôte)", "VirtualBox (host-only network)"),
+        (0x00, 0x50, Some(0x56)) | (0x00, 0x0c, Some(0x29)) | (0x00, 0x05, Some(0x69)) => tr("Machine virtuelle VMware", "VMware virtual machine"),
+        (0x00, 0x15, Some(0x5d)) => tr("Machine virtuelle Hyper-V", "Hyper-V virtual machine"),
+        _ if local => tr("Probablement le Wi-Fi privé d'un téléphone ou d'un ordinateur, ou une machine virtuelle", "Probably the private Wi-Fi address of a phone or computer, or a virtual machine"),
+        _ => tr("Matériel réel", "Real hardware"),
     }
 }
 
@@ -81,15 +82,15 @@ impl Utility for MacVendor {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "mac_vendor",
-            "Fabricant d'une adresse MAC",
-            "Retrouve le constructeur d'une ou plusieurs adresses MAC (base IEEE intégrée, sans internet) et repère les adresses aléatoires.",
+            tr("Fabricant d'une adresse MAC", "MAC address vendor lookup"),
+            tr("Retrouve le constructeur d'une ou plusieurs adresses MAC (base IEEE intégrée, sans internet) et repère les adresses aléatoires.", "Finds the manufacturer of one or more MAC addresses (built-in IEEE database, no internet needed) and spots random addresses."),
             "Réseau",
         ).order(90)
     }
 
     /// Un seul champ : zone de texte multiligne contenant les adresses à examiner.
     fn fields(&self) -> Vec<Field> {
-        vec![Field::textarea("macs", "Adresses MAC (une par ligne ou séparées par des espaces)")
+        vec![Field::textarea("macs", tr("Adresses MAC (une par ligne ou séparées par des espaces)", "MAC addresses (one per line or separated by spaces)"))
             .placeholder("50:a6:d8:12:34:56\n00-1A-2B-3C-4D-5E\n001a.2b3c.4d5e")]
     }
 
@@ -111,16 +112,16 @@ impl Utility for MacVendor {
             }
         }
         if tokens.is_empty() {
-            return Err(UtilityError::InvalidInput("Saisissez au moins une adresse MAC, par exemple 50:a6:d8:12:34:56.".into()));
+            return Err(UtilityError::InvalidInput(tr("Saisissez au moins une adresse MAC, par exemple 50:a6:d8:12:34:56.", "Enter at least one MAC address, for example 50:a6:d8:12:34:56.").into()));
         }
         if tokens.len() > 500 {
-            return Err(UtilityError::InvalidInput("500 adresses au plus à la fois.".into()));
+            return Err(UtilityError::InvalidInput(tr("500 adresses au plus à la fois.", "At most 500 addresses at a time.").into()));
         }
-        let mut grid = Grid::new(&["Adresse", "Fabricant", "Nature", "Origine probable", "Autres écritures"]);
+        let mut grid = Grid::new(&[tr("Adresse", "Address"), tr("Fabricant", "Manufacturer"), tr("Nature", "Kind"), tr("Origine probable", "Probable origin"), tr("Autres écritures", "Other notations")]);
         let (mut found, mut random) = (0, 0);
         for token in &tokens {
             match normalize(token) {
-                None => grid.push(vec![token.clone(), "—".into(), "Adresse MAC invalide (6 octets hexadécimaux attendus)".into(), "—".into(), "—".into()]),
+                None => grid.push(vec![token.clone(), "—".into(), tr("Adresse MAC invalide (6 octets hexadécimaux attendus)", "Invalid MAC address (6 hexadecimal bytes expected)").into(), "—".into(), "—".into()]),
                 Some(bytes) => {
                     let vendor = vendor_of(&text(&bytes));
                     let local = bytes[0] & 2 != 0 && bytes[0] & 1 == 0;
@@ -132,7 +133,7 @@ impl Utility for MacVendor {
                     }
                     grid.push(vec![
                         text(&bytes),
-                        vendor.map(String::from).unwrap_or_else(|| if local { "— (adresse locale : pas de fabricant)".into() } else { "Inconnu dans la base".into() }),
+                        vendor.map(String::from).unwrap_or_else(|| if local { tr("— (adresse locale : pas de fabricant)", "— (local address: no manufacturer)").into() } else { tr("Inconnu dans la base", "Unknown in the database").into() }),
                         address_kind(bytes[0]).into(),
                         origin(&bytes).into(),
                         other_formats(&bytes),
@@ -141,13 +142,13 @@ impl Utility for MacVendor {
             }
         }
         let mut out = Output::table(vec![
-            ("Adresses examinées", tokens.len().to_string()),
-            ("Fabricant trouvé", found.to_string()),
-            ("Adresses aléatoires ou virtuelles", random.to_string()),
+            (tr("Adresses examinées", "Addresses examined"), tokens.len().to_string()),
+            (tr("Fabricant trouvé", "Manufacturer found"), found.to_string()),
+            (tr("Adresses aléatoires ou virtuelles", "Random or virtual addresses"), random.to_string()),
         ])
         .with_grid(grid);
         if random > 0 {
-            out = out.with_text("Une adresse « administrée localement » ne désigne aucun constructeur : les téléphones récents en changent par réseau Wi-Fi, et les machines virtuelles ou conteneurs en fabriquent une.");
+            out = out.with_text(tr("Une adresse « administrée localement » ne désigne aucun constructeur : les téléphones récents en changent par réseau Wi-Fi, et les machines virtuelles ou conteneurs en fabriquent une.", "A “locally administered” address does not designate any manufacturer: recent phones change it for each Wi-Fi network, and virtual machines or containers make one up."));
         }
         Ok(out)
     }

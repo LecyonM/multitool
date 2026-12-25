@@ -2,6 +2,15 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.77.0)
+
+- **Interface en anglais, étape 2 : dix outils de plus** (idée B9). Traduits (noms, champs, aide à la saisie, résultats, remarques, erreurs) : « Voisins réseau (table ARP) », « Fabricant d'une adresse MAC », « Test de l'heure (NTP) », « Détecteur de serveurs DHCP », « Analyseur Wi-Fi », « Ports en écoute », « Éditeur du fichier hosts », « Port ouvert depuis Internet », « Bande passante par application » et « Rapport complet de diagnostic » (avec « Calculateur de sous-réseaux » de la version précédente : **11 outils sur 55**).
+  - **Clés internes françaises, affichage traduit** : quand un texte sert aussi de clé (état « En écoute » / « Établie » des ports, sécurité « Ouvert » du Wi-Fi, niveaux de risque « Élevé » / « Moyen » / « Faible », noms spéciaux « Non attribué » du trafic), la valeur reste française dans le programme et seul l'affichage la traduit (`state_label`, `security_label`, `level_label`, `display_name`) : le comptage des ports à risque ou des réseaux ouverts ne dépend donc pas de la langue. Les noms de services (« Bureau à distance (RDP) » → « Remote Desktop (RDP) ») et les conseils de risque sont traduits dans `network_tools/services.rs`.
+  - **« Rapport complet »** cherche des libellés dans les résultats des autres outils (« adresse publique », « pays », « processeur »…) : ses fragments existent maintenant dans les deux langues.
+  - Unités d'octets selon la langue (Ko / Mo / Go ou KB / MB / GB) dans « Bande passante par application » ; plus aucun texte accentué dans le tableau de bord en anglais (tailles et durées).
+- **Correctif des garde-fous de la version précédente** : le contrôle « la liste des outils non traduits ne cite que des outils existants » ne s'exécute plus que sous Linux (le gestionnaire de démarrage n'existe pas sous macOS) et le désinstalleur de programmes, propre à Windows, figure dans la liste des outils à traduire (le test d'anglais échouait sous Windows et macOS).
+- Vérifications : un test d'anglais pour chaque libellé couplé (états, sécurité, niveaux de risque), la liste d'audit `NOT_YET_TRANSLATED` ne garde plus que les 44 outils restants ; essai en ligne de commande avec `--lang en` de chaque outil traduit (aucune lettre accentuée dans le résultat).
+
 ## 2026-12-25 (v0.76.0)
 
 - **Interface en anglais, fondations** (idée B9, étape 1 sur plusieurs : l'anglais arrive outil par outil, version après version). Un sélecteur « Langue / Language » (Français / English) apparaît dans le menu des réglages ; le français reste la langue par défaut et celle des données enregistrées.
