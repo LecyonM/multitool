@@ -2,6 +2,19 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.62.0)
+
+- **D3 : sept grandes fonctions découpées** (aucune nouvelle fonction pour l'utilisateur, sauf une correction signalée plus bas). Le but : des fonctions qui tiennent sur un écran, une étape par fonction, pour relire et corriger sans tout reprendre. Les plus longues passent de 115 à 229 lignes à des morceaux de 10 à 60 lignes.
+  - **Scanner de ports** (`network_tools/port_scan.rs`, `run_with_progress` 145 lignes) : `Request::from_input` (vérification de la saisie : machine, réseau privé, ports, délai), `scan` (balayage parallèle et avancement), `findings` (tableau des ports ouverts et risques), `notes` (remarques sous le tableau).
+  - **Audit de sécurité, secrets** (`security_audit/secrets.rs`, `checks` 119 lignes) : un contrôle par fonction (`ssh_key_findings`, `authorized_keys_finding`, `credential_files_finding`, `named_secret_files_finding`, `history_finding`) ; les constats sortent dans le même ordre qu'avant.
+  - **Traducteur** (`translator/mod.rs`, 126 lignes) : `given_source` (un seul des trois champs, longueur du texte), `languages_of`, `email_of`, `load_source` (fichier ou dossier vérifié avant tout envoi), `translate_text`, et le rapport de lot déjà séparé. Les messages d'erreur et leur ordre sont inchangés.
+  - **Informations machine** (`machine_info/mod.rs`, `describe_with` 117 lignes) : `system_rows`, `optional_checks` (santé des disques, mises à jour), `disks_grid`, `temperatures_text`. Sortie vérifiée en ligne de commande.
+  - **Analyseur de fichiers** (`file_scanner/kinds.rs`, `detect` 178 lignes) : `by_signature` (formats reconnus aux premiers octets), `windows_executable`, `text_kind` (texte, scripts, pages web). **Lexeur des règles** (`file_scanner/rules.rs`, `lex` 229 lignes) : une structure `Lexer` avec une méthode par sorte de jeton (commentaires, expression régulière, chaîne, motif hexadécimal, nombre, nom, `$` / `#`) ; messages d'erreur et numéros de ligne inchangés.
+  - **Téléchargeur de vidéos, mode direct** (`video_downloader/direct.rs`, `attempt` 115 lignes) : `announce` (message de connexion ou de reprise), `send` (requête avec `Range` / `If-Range`), `resume` (que faire de la réponse à une reprise : terminer, repartir de zéro ou traiter comme un nouveau téléchargement), `fresh` (erreurs, page web confiée à yt-dlp, nom et enregistrement du fichier).
+  - Reste volontairement telle quelle : `security_audit/windows.rs::evaluate` (130 lignes), propre à Windows et impossible à essayer sur la machine de développement ; plus aucune autre fonction hors tests ne dépasse 105 lignes.
+- **Correction (scanner de ports)** : quand plusieurs remarques s'appliquaient sous le tableau (ports à risque, versions à faille connue, ports sans réponse), seule la dernière s'affichait, les autres écrasaient les premières. Elles sont maintenant toutes affichées, séparées par une ligne vide. Un test couvre ce cas.
+- Vérifications : les tests existants de chacun de ces outils passent sans modification (scanner 13, audit 43, traducteur 51, fichiers suspects 67, téléchargeur 65, informations machine 15), plus un test nouveau (remarques cumulées).
+
 ## 2026-12-25 (v0.61.0)
 
 - **B4 : tableau de bord personnalisable** (`ui/js/dashboard.js`, `ui/index.html`, `ui/css/style.css`).

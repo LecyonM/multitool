@@ -69,8 +69,53 @@ impl Utility for PortScanner {
         input: &Input,
         progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
-        let host = input.string("host");
-        let host = host.trim();
+        let request = Request::from_input(input)?;
+        let started = Instant::now();
+        let started_at = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        let tally = scan(&request, progress);
+        let elapsed = started.elapsed().as_secs_f64();
+
+        let mut output = Output::table(vec![
+            ("Machine".to_string(), request.address.to_string()),
+            ("Ports testés".to_string(), request.ports.len().to_string()),
+            ("Ports ouverts".to_string(), tally.open.len().to_string()),
+            ("Ports fermés".to_string(), tally.closed.to_string()),
+            ("Sans réponse".to_string(), tally.no_answer.to_string()),
+            ("Durée".to_string(), format_duration(elapsed)),
+        ]);
+        if tally.open.is_empty() {
+            let reason = if tally.no_answer == request.ports.len() {
+                "Aucune réponse : la machine est éteinte, injoignable ou protégée par un pare-feu."
+            } else {
+                "Aucun port ouvert parmi ceux testés."
+            };
+            output = output.with_text(reason);
+        } else {
+            let findings = findings(&tally.open);
+            let notes = notes(&findings, tally.no_answer);
+            output = output.with_grid(findings.grid).with_text(notes.join("\n\n"));
+        }
+        let xml = nmap_xml::render(&request.nmap_scan(&tally, started_at, elapsed), &jiff::tz::TimeZone::system());
+        output = output.with_download("Exporter en XML Nmap", "xml", "Fichier XML au format Nmap", xml);
+        progress(ProgressUpdate::new(1.0, "Scan terminé"));
+        Ok(output)
+    }
+}
+
+/// Ce que l'utilisateur a demandé, une fois la saisie vérifiée.
+struct Request {
+    host: String,
+    address: IpAddr,
+    /// Texte des ports tel que saisi (repris dans le fichier Nmap).
+    spec: String,
+    ports: Vec<u16>,
+    timeout: Duration,
+}
+
+impl Request {
+    /// Vérifie la saisie : machine connue, réseau privé ou autorisation cochée, liste de ports valide.
+    fn from_input(input: &Input) -> Result<Self, UtilityError> {
+        let host = input.string("host").trim().to_string();
         if host.is_empty() {
             return Err(UtilityError::InvalidInput(
                 "Indiquez l'adresse IP ou le nom de la machine à scanner.".into(),
@@ -79,7 +124,7 @@ impl Utility for PortScanner {
         let address = host
             .parse::<IpAddr>()
             .ok()
-            .or_else(|| resolve(host))
+            .or_else(|| resolve(&host))
             .ok_or_else(|| {
                 UtilityError::InvalidInput(format!(
                     "« {host} » n'est ni une adresse IP ni un nom de machine connu."
@@ -90,6 +135,7 @@ impl Utility for PortScanner {
                 "{address} n'est pas dans un réseau privé. Scannez uniquement une machine qui vous appartient ou dont vous avez l'autorisation, puis cochez la case d'autorisation."
             )));
         }
+        let spec = input.string("ports").trim().to_string();
         let ports = parse_ports(&input.string("ports"))?;
         let timeout = Duration::from_millis(
             input
@@ -97,118 +143,120 @@ impl Utility for PortScanner {
                 .filter(|ms| (50.0..=10_000.0).contains(ms))
                 .unwrap_or(600.0) as u64,
         );
-
-        let total = ports.len();
-        let started = Instant::now();
-        let started_at = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        let open: Mutex<Vec<(u16, String)>> = Mutex::new(Vec::new());
-        let closed = AtomicUsize::new(0);
-        let no_answer = AtomicUsize::new(0);
-
-        progress(ProgressUpdate::new(0.0, format!("0 port testé sur {total}")));
-        run_parallel(
-            total,
-            WORKERS,
-            |index| {
-                let port = ports[index];
-                match check(SocketAddr::new(address, port), timeout) {
-                    Verdict::Open(banner) => open.lock().unwrap().push((port, banner)),
-                    Verdict::Closed => {
-                        closed.fetch_add(1, Ordering::Relaxed);
-                    }
-                    Verdict::NoAnswer => {
-                        no_answer.fetch_add(1, Ordering::Relaxed);
-                    }
-                }
-            },
-            |done| {
-                let count = open.lock().unwrap().len();
-                progress(ProgressUpdate::new(
-                    done as f64 / total as f64,
-                    format!("{done} ports testés sur {total} : {count} ouvert(s)"),
-                ));
-            },
-        );
-
-        let mut open = open.into_inner().unwrap();
-        open.sort_by_key(|(port, _)| *port);
-        let no_answer = no_answer.into_inner();
-        let closed = closed.into_inner();
-
-        let mut output = Output::table(vec![
-            ("Machine".to_string(), address.to_string()),
-            ("Ports testés".to_string(), total.to_string()),
-            ("Ports ouverts".to_string(), open.len().to_string()),
-            ("Ports fermés".to_string(), closed.to_string()),
-            ("Sans réponse".to_string(), no_answer.to_string()),
-            ("Durée".to_string(), format_duration(started.elapsed().as_secs_f64())),
-        ]);
-        if open.is_empty() {
-            let reason = if no_answer == total {
-                "Aucune réponse : la machine est éteinte, injoignable ou protégée par un pare-feu."
-            } else {
-                "Aucun port ouvert parmi ceux testés."
-            };
-            output = output.with_text(reason);
-        } else {
-            let mut grid = Grid::new(&["Port", "Service", "Aperçu", "Risque", "Conseil"]);
-            let mut risky = 0;
-            let mut outdated = 0;
-            for (port, banner) in &open {
-                let (level, advice) = risk(*port).unwrap_or(("—", ""));
-                let alert = versions::parse_banner(banner).and_then(|p| versions::check(&p));
-                let (level, advice) = merge_risk(level, advice, alert.as_ref());
-                if alert.is_some() {
-                    outdated += 1;
-                }
-                if matches!(level, "Élevé" | "Moyen") {
-                    risky += 1;
-                }
-                grid.push(vec![
-                    format!("{port}/tcp"),
-                    service_name(*port).to_string(),
-                    describe_banner(banner),
-                    level.to_string(),
-                    advice,
-                ]);
-            }
-            output = output.with_grid(grid);
-            if risky > 0 {
-                output = output.with_text(format!(
-                    "{risky} port(s) ouvert(s) méritent attention (risque moyen ou élevé) : voir la colonne « Conseil ». Un service utile reste acceptable sur un réseau local fermé ; il ne doit pas être joignable depuis internet."
-                ));
-            }
-            if outdated > 0 {
-                output = output.with_text(format!(
-                    "{outdated} service(s) annoncent une version connue pour une faille ou qui n'est plus maintenue. Une bannière ne montre pas les correctifs que votre distribution a pu rapporter : vérifiez la version réellement installée avant de conclure."
-                ));
-            }
-            if no_answer > 0 {
-                output = output.with_text(
-                    "Les ports « sans réponse » sont probablement filtrés par un pare-feu : ils ne sont pas forcément fermés.",
-                );
-            }
-        }
-        let hostname = (host.parse::<IpAddr>().is_err()).then_some(host);
-        let xml = nmap_xml::render(
-            &nmap_xml::Scan {
-                address,
-                hostname,
-                spec: input.string("ports").trim(),
-                tested: total,
-                open: &open,
-                closed,
-                filtered: no_answer,
-                started: started_at,
-                elapsed_secs: started.elapsed().as_secs_f64(),
-                version: env!("CARGO_PKG_VERSION"),
-            },
-            &jiff::tz::TimeZone::system(),
-        );
-        output = output.with_download("Exporter en XML Nmap", "xml", "Fichier XML au format Nmap", xml);
-        progress(ProgressUpdate::new(1.0, "Scan terminé"));
-        Ok(output)
+        Ok(Self { host, address, spec, ports, timeout })
     }
+
+    /// Description du scan pour le fichier au format Nmap.
+    fn nmap_scan<'a>(&'a self, tally: &'a Tally, started: i64, elapsed_secs: f64) -> nmap_xml::Scan<'a> {
+        nmap_xml::Scan {
+            address: self.address,
+            hostname: self.host.parse::<IpAddr>().is_err().then_some(self.host.as_str()),
+            spec: &self.spec,
+            tested: self.ports.len(),
+            open: &tally.open,
+            closed: tally.closed,
+            filtered: tally.no_answer,
+            started,
+            elapsed_secs,
+            version: env!("CARGO_PKG_VERSION"),
+        }
+    }
+}
+
+/// Résultat brut d'un scan : ports ouverts (avec leur bannière) triés, nombre de ports fermés et sans réponse.
+struct Tally {
+    open: Vec<(u16, String)>,
+    closed: usize,
+    no_answer: usize,
+}
+
+/// Teste tous les ports en parallèle en annonçant l'avancement.
+fn scan(request: &Request, progress: &dyn Fn(ProgressUpdate)) -> Tally {
+    let total = request.ports.len();
+    let open: Mutex<Vec<(u16, String)>> = Mutex::new(Vec::new());
+    let closed = AtomicUsize::new(0);
+    let no_answer = AtomicUsize::new(0);
+
+    progress(ProgressUpdate::new(0.0, format!("0 port testé sur {total}")));
+    run_parallel(
+        total,
+        WORKERS,
+        |index| {
+            let port = request.ports[index];
+            match check(SocketAddr::new(request.address, port), request.timeout) {
+                Verdict::Open(banner) => open.lock().unwrap().push((port, banner)),
+                Verdict::Closed => {
+                    closed.fetch_add(1, Ordering::Relaxed);
+                }
+                Verdict::NoAnswer => {
+                    no_answer.fetch_add(1, Ordering::Relaxed);
+                }
+            }
+        },
+        |done| {
+            let count = open.lock().unwrap().len();
+            progress(ProgressUpdate::new(
+                done as f64 / total as f64,
+                format!("{done} ports testés sur {total} : {count} ouvert(s)"),
+            ));
+        },
+    );
+
+    let mut open = open.into_inner().unwrap();
+    open.sort_by_key(|(port, _)| *port);
+    Tally { open, closed: closed.into_inner(), no_answer: no_answer.into_inner() }
+}
+
+/// Tableau des ports ouverts avec leur risque, et de quoi résumer : combien demandent attention, combien annoncent une version à problème.
+struct Findings {
+    grid: Grid,
+    risky: usize,
+    outdated: usize,
+}
+
+fn findings(open: &[(u16, String)]) -> Findings {
+    let mut grid = Grid::new(&["Port", "Service", "Aperçu", "Risque", "Conseil"]);
+    let (mut risky, mut outdated) = (0, 0);
+    for (port, banner) in open {
+        let (level, advice) = risk(*port).unwrap_or(("—", ""));
+        let alert = versions::parse_banner(banner).and_then(|p| versions::check(&p));
+        let (level, advice) = merge_risk(level, advice, alert.as_ref());
+        if alert.is_some() {
+            outdated += 1;
+        }
+        if matches!(level, "Élevé" | "Moyen") {
+            risky += 1;
+        }
+        grid.push(vec![
+            format!("{port}/tcp"),
+            service_name(*port).to_string(),
+            describe_banner(banner),
+            level.to_string(),
+            advice,
+        ]);
+    }
+    Findings { grid, risky, outdated }
+}
+
+/// Remarques affichées sous le tableau (séparées par une ligne vide), selon ce qui a été trouvé.
+fn notes(findings: &Findings, no_answer: usize) -> Vec<String> {
+    let mut notes = Vec::new();
+    if findings.risky > 0 {
+        notes.push(format!(
+            "{} port(s) ouvert(s) méritent attention (risque moyen ou élevé) : voir la colonne « Conseil ». Un service utile reste acceptable sur un réseau local fermé ; il ne doit pas être joignable depuis internet.",
+            findings.risky
+        ));
+    }
+    if findings.outdated > 0 {
+        notes.push(format!(
+            "{} service(s) annoncent une version connue pour une faille ou qui n'est plus maintenue. Une bannière ne montre pas les correctifs que votre distribution a pu rapporter : vérifiez la version réellement installée avant de conclure.",
+            findings.outdated
+        ));
+    }
+    if no_answer > 0 {
+        notes.push("Les ports « sans réponse » sont probablement filtrés par un pare-feu : ils ne sont pas forcément fermés.".to_string());
+    }
+    notes
 }
 
 /// Rang d'un niveau de risque, pour garder le plus élevé quand le port et la version en annoncent un chacun.
@@ -426,6 +474,25 @@ mod tests {
         assert_eq!(grid.rows[0][3], "Élevé");
         assert!(grid.rows[0][4].contains("Version : vsftpd 2.3.4") && grid.rows[0][4].contains("CVE-2011-2523"));
         assert!(output.text.contains("1 service(s) annoncent une version connue"), "{}", output.text);
+    }
+
+    #[test]
+    fn every_remark_is_kept_when_several_apply() {
+        // Un port à risque (Telnet), un service d'une version connue pour une faille (vsFTPd 2.3.4) et des ports sans réponse :
+        // les trois remarques doivent figurer, l'une après l'autre (elles s'écrasaient auparavant).
+        let open = vec![(23u16, String::new()), (21u16, "220 (vsFTPd 2.3.4)\r\n".to_string())];
+        let found = findings(&open);
+        assert_eq!((found.risky, found.outdated), (2, 1));
+        assert_eq!(found.grid.rows.len(), 2);
+        let all = notes(&found, 4);
+        assert_eq!(all.len(), 3, "{all:?}");
+        assert!(all[0].starts_with("2 port(s) ouvert(s) méritent attention"));
+        assert!(all[1].starts_with("1 service(s) annoncent une version connue"));
+        assert!(all[2].starts_with("Les ports « sans réponse »"));
+        // Rien à signaler : aucune remarque.
+        let calm = findings(&[(443u16, String::new())]);
+        assert!(notes(&calm, 0).is_empty());
+        assert_eq!((calm.risky, calm.outdated), (0, 0));
     }
 
     #[test]

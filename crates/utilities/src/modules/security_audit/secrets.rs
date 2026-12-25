@@ -85,8 +85,17 @@ pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let Some(home) = host.home() else {
         return vec![Finding::unknown("Secrets dans le dossier personnel", "Dossier personnel introuvable : contrôle non effectué.")];
     };
-    let mut out = Vec::new();
-    let ssh_dir = join(&home, ".ssh");
+    let mut out = ssh_key_findings(host, &home);
+    out.extend(authorized_keys_finding(host, &home));
+    out.extend(credential_files_finding(host, &home));
+    out.extend(named_secret_files_finding(host, &home));
+    out.extend(history_finding(host, &home));
+    out
+}
+
+/// Clés privées de `~/.ssh` : protégées ou non par une phrase secrète, et droits d'accès.
+fn ssh_key_findings(host: &dyn Host, home: &str) -> Vec<Finding> {
+    let ssh_dir = join(home, ".ssh");
     let mut plain = Vec::new();
     let mut loose = Vec::new();
     let mut seen_keys = 0;
@@ -96,23 +105,16 @@ pub fn checks(host: &dyn Host) -> Vec<Finding> {
         }
         let path = join(&ssh_dir, &name);
         let Some(text) = host.read(&path) else { continue };
-        match key_is_encrypted(&text) {
-            Some(false) => {
-                seen_keys += 1;
-                plain.push(name.clone());
-                if host.mode(&path).is_some_and(|m| m & 0o077 != 0) {
-                    loose.push(name);
-                }
-            }
-            Some(true) => {
-                seen_keys += 1;
-                if host.mode(&path).is_some_and(|m| m & 0o077 != 0) {
-                    loose.push(name);
-                }
-            }
-            None => {}
+        let Some(encrypted) = key_is_encrypted(&text) else { continue };
+        seen_keys += 1;
+        if !encrypted {
+            plain.push(name.clone());
+        }
+        if host.mode(&path).is_some_and(|m| m & 0o077 != 0) {
+            loose.push(name);
         }
     }
+    let mut out = Vec::new();
     if !plain.is_empty() {
         out.push(Finding::new(
             Level::Medium,
@@ -131,74 +133,88 @@ pub fn checks(host: &dyn Host) -> Vec<Finding> {
             "chmod 600 ~/.ssh/<clé> et chmod 700 ~/.ssh",
         ));
     }
-    if let Some(text) = host.read(&join(&ssh_dir, "authorized_keys")) {
-        let n = text.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#')).count();
-        if n > 0 {
-            out.push(Finding::new(
-                Level::Low,
-                "Clés autorisées à se connecter (authorized_keys)",
-                &format!("{n} clé(s) publique(s) permettent d'entrer sur ce compte sans mot de passe."),
-                "Vérifiez que vous reconnaissez chacune (commentaire en fin de ligne) et supprimez les autres dans ~/.ssh/authorized_keys.",
-            ));
-        }
-    }
-    // Fichiers d'identifiants des outils courants.
+    out
+}
+
+/// Clés publiques autorisées à entrer sur le compte sans mot de passe.
+fn authorized_keys_finding(host: &dyn Host, home: &str) -> Option<Finding> {
+    let text = host.read(&join(&join(home, ".ssh"), "authorized_keys"))?;
+    let n = text.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#')).count();
+    (n > 0).then(|| {
+        Finding::new(
+            Level::Low,
+            "Clés autorisées à se connecter (authorized_keys)",
+            &format!("{n} clé(s) publique(s) permettent d'entrer sur ce compte sans mot de passe."),
+            "Vérifiez que vous reconnaissez chacune (commentaire en fin de ligne) et supprimez les autres dans ~/.ssh/authorized_keys.",
+        )
+    })
+}
+
+/// Fichiers d'identifiants des outils courants (AWS, Git, Docker, npm…), avec ou sans droits trop ouverts.
+fn credential_files_finding(host: &dyn Host, home: &str) -> Option<Finding> {
     let mut creds = Vec::new();
     for (rel, marker) in [(".aws/credentials", "aws_secret_access_key"), (".git-credentials", "://"), (".netrc", "password"), (".pgpass", ":"), (".my.cnf", "password"), (".docker/config.json", "\"auth\""), (".npmrc", "_authtoken"), (".config/gh/hosts.yml", "oauth_token"), (".kube/config", "client-key-data")] {
-        let path = join(&home, rel);
+        let path = join(home, rel);
         if host.read(&path).is_some_and(|t| t.to_lowercase().contains(marker)) {
             let open = host.mode(&path).is_some_and(|m| m & 0o044 != 0);
             creds.push((rel, open));
         }
     }
-    if !creds.is_empty() {
-        let open: Vec<&str> = creds.iter().filter(|c| c.1).map(|c| c.0).collect();
-        let all: Vec<&str> = creds.iter().map(|c| c.0).collect();
-        out.push(if open.is_empty() {
-            Finding::new(Level::Low, "Identifiants stockés en clair", &format!("Fichiers contenant des mots de passe ou des jetons : {}. C'est courant mais ils sont lisibles par tout programme lancé sous votre compte.", all.join(", ")), "Préférez un gestionnaire d'identifiants (credential helper, trousseau) et révoquez les jetons inutiles.")
-        } else {
-            Finding::new(Level::High, "Identifiants lisibles par d'autres utilisateurs", &format!("Fichiers d'identifiants avec des droits trop ouverts : {}.", open.join(", ")), "chmod 600 sur ces fichiers, et changez les mots de passe ou jetons concernés.")
-        });
+    if creds.is_empty() {
+        return None;
     }
-    // Fichiers dont le nom promet des secrets.
+    let open: Vec<&str> = creds.iter().filter(|c| c.1).map(|c| c.0).collect();
+    let all: Vec<&str> = creds.iter().map(|c| c.0).collect();
+    Some(if open.is_empty() {
+        Finding::new(Level::Low, "Identifiants stockés en clair", &format!("Fichiers contenant des mots de passe ou des jetons : {}. C'est courant mais ils sont lisibles par tout programme lancé sous votre compte.", all.join(", ")), "Préférez un gestionnaire d'identifiants (credential helper, trousseau) et révoquez les jetons inutiles.")
+    } else {
+        Finding::new(Level::High, "Identifiants lisibles par d'autres utilisateurs", &format!("Fichiers d'identifiants avec des droits trop ouverts : {}.", open.join(", ")), "chmod 600 sur ces fichiers, et changez les mots de passe ou jetons concernés.")
+    })
+}
+
+/// Fichiers dont le nom promet des secrets, laissés dans les dossiers usuels.
+fn named_secret_files_finding(host: &dyn Host, home: &str) -> Option<Finding> {
     let mut named = Vec::new();
     for folder in FOLDERS {
-        let dir = join(&home, folder);
+        let dir = join(home, folder);
         for name in host.list(&dir) {
             if is_secret_name(&name) {
                 named.push(format!("{folder}/{name}"));
             }
         }
     }
-    if !named.is_empty() {
-        named.sort();
-        let shown: Vec<&str> = named.iter().take(6).map(String::as_str).collect();
-        out.push(Finding::new(
-            Level::Medium,
-            "Fichiers de mots de passe ou de clés laissés dans vos dossiers",
-            &format!("{} fichier(s) au nom évocateur : {}{}.", named.len(), shown.join(", "), if named.len() > 6 { "…" } else { "" }),
-            "Déplacez-les dans un gestionnaire de mots de passe chiffré (Bitwarden, KeePass) puis supprimez les copies en clair.",
-        ));
+    if named.is_empty() {
+        return None;
     }
-    // Historique des commandes.
+    named.sort();
+    let shown: Vec<&str> = named.iter().take(6).map(String::as_str).collect();
+    Some(Finding::new(
+        Level::Medium,
+        "Fichiers de mots de passe ou de clés laissés dans vos dossiers",
+        &format!("{} fichier(s) au nom évocateur : {}{}.", named.len(), shown.join(", "), if named.len() > 6 { "…" } else { "" }),
+        "Déplacez-les dans un gestionnaire de mots de passe chiffré (Bitwarden, KeePass) puis supprimez les copies en clair.",
+    ))
+}
+
+/// Mots de passe ou jetons tapés en clair dans l'historique des commandes.
+fn history_finding(host: &dyn Host, home: &str) -> Option<Finding> {
     let mut leaky = Vec::new();
     for rel in HISTORY {
-        if let Some(text) = host.read(&join(&home, rel)) {
+        if let Some(text) = host.read(&join(home, rel)) {
             let n = text.lines().filter(|l| leaks_secret(l)).count();
             if n > 0 {
                 leaky.push(format!("{} ({n} ligne(s))", rel.rsplit('/').next().unwrap_or(rel)));
             }
         }
     }
-    if !leaky.is_empty() {
-        out.push(Finding::new(
+    (!leaky.is_empty()).then(|| {
+        Finding::new(
             Level::Medium,
             "Mots de passe ou jetons dans l'historique des commandes",
             &format!("Des commandes tapées avec un secret en clair sont conservées : {}.", leaky.join(", ")),
             "Effacez ces lignes de l'historique, changez les secrets concernés, et saisissez-les à l'avenir via une invite ou une variable d'environnement.",
-        ));
-    }
-    out
+        )
+    })
 }
 
 #[cfg(test)]

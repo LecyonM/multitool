@@ -64,6 +64,32 @@ pub struct Options {
 pub fn describe_with(options: Options) -> Output {
     let mut system = System::new_all();
     system.refresh_cpu_all();
+    let mut rows = system_rows(&system);
+    rows.extend(hardware_rows());
+    let checks = optional_checks(options, &mut rows);
+
+    let disks = Disks::new_with_refreshed_list();
+    let grid = disks_grid(&disks);
+    let mut text = checks.text;
+    text.push_str(&temperatures_text());
+    let advice = advice(
+        (system.used_memory() * 100).checked_div(system.total_memory()).unwrap_or(0),
+        System::uptime(),
+        disks.list().iter().filter(|d| d.total_space() > 0 && !d.is_removable()).map(|d| (d.mount_point().display().to_string(), d.available_space() * 100 / d.total_space())).collect(),
+        rows.iter().find(|(k, _)| k == "Batterie (santé)").and_then(|(_, v)| v.split(' ').next().and_then(|n| n.trim_end_matches('%').parse().ok())),
+    );
+    let advice: Vec<String> = advice.into_iter().chain(checks.advice).collect();
+    if !advice.is_empty() {
+        text.push_str("\n\nÀ surveiller :\n");
+        for a in &advice {
+            text.push_str(&format!("  • {a}\n"));
+        }
+    }
+    Output::table(rows).with_grid(grid).with_text(text.trim_end())
+}
+
+/// Identité de la machine, processeur et mémoire.
+fn system_rows(system: &System) -> Vec<(String, String)> {
     let cpus = system.cpus();
     let brand = cpus.first().map(|c| c.brand().trim().to_string()).filter(|b| !b.is_empty());
     let mhz = cpus.iter().map(|c| c.frequency()).max().unwrap_or(0);
@@ -99,15 +125,25 @@ pub fn describe_with(options: Options) -> Output {
     if system.total_swap() > 0 {
         rows.push(("Mémoire d'échange".into(), format!("{} au total, {} utilisés", format_size(system.total_swap()), format_size(system.used_swap()))));
     }
+    rows
+}
 
-    rows.extend(hardware_rows());
-    let mut extra_advice = Vec::new();
-    let mut extra_text = String::new();
+/// Ce que rapportent les contrôles facultatifs (santé des disques, mises à jour) en plus des lignes du tableau.
+struct OptionalChecks {
+    /// Conseils à ajouter à la liste « À surveiller ».
+    advice: Vec<String>,
+    /// Texte à placer avant les températures.
+    text: String,
+}
+
+/// Lance les contrôles demandés et ajoute leurs lignes au tableau.
+fn optional_checks(options: Options, rows: &mut Vec<(String, String)>) -> OptionalChecks {
+    let mut checks = OptionalChecks { advice: Vec::new(), text: String::new() };
     if options.smart {
         let found = health::collect();
         for disk in &found.disks {
             rows.push(disk.row());
-            extra_advice.extend(disk.advice());
+            checks.advice.extend(disk.advice());
         }
         if let Some(note) = found.note {
             rows.push(("Santé des disques".into(), format!("non lue : {note}")));
@@ -117,16 +153,20 @@ pub fn describe_with(options: Options) -> Output {
         match updates::collect() {
             Ok(pending) => {
                 rows.push(("Mises à jour en attente".into(), pending.summary()));
-                extra_advice.extend(pending.advice());
+                checks.advice.extend(pending.advice());
                 if pending.total > 0 {
-                    extra_text = format!("Mises à jour en attente :\n{}\n\n", pending.list(25));
+                    checks.text = format!("Mises à jour en attente :\n{}\n\n", pending.list(25));
                 }
             }
             Err(reason) => rows.push(("Mises à jour en attente".into(), format!("non lues : {reason}"))),
         }
     }
-    let mut disks_grid = Grid::new(&["Disque", "Emplacement", "Type", "Système de fichiers", "Total", "Libre", "Occupé"]);
-    let disks = Disks::new_with_refreshed_list();
+    checks
+}
+
+/// Tableau des disques, triés par point de montage.
+fn disks_grid(disks: &Disks) -> Grid {
+    let mut grid = Grid::new(&["Disque", "Emplacement", "Type", "Système de fichiers", "Total", "Libre", "Occupé"]);
     let mut listed: Vec<_> = disks.list().iter().filter(|d| d.total_space() > 0).collect();
     listed.sort_by_key(|d| d.mount_point().to_path_buf());
     for disk in listed {
@@ -137,7 +177,7 @@ pub fn describe_with(options: Options) -> Output {
         };
         let name = disk.name().to_string_lossy().into_owned();
         let removable = if disk.is_removable() { " (amovible)" } else { "" };
-        disks_grid.push(vec![
+        grid.push(vec![
             if name.is_empty() { "(sans nom)".into() } else { name },
             disk.mount_point().display().to_string(),
             format!("{kind}{removable}"),
@@ -147,36 +187,25 @@ pub fn describe_with(options: Options) -> Output {
             percent(disk.total_space() - disk.available_space(), disk.total_space()),
         ]);
     }
+    grid
+}
 
+/// Températures relevées par le système, ou la raison de leur absence.
+fn temperatures_text() -> String {
     let components = Components::new_with_refreshed_list();
     let temps: Vec<String> = components
         .list()
         .iter()
         .filter_map(|c| c.temperature().filter(|t| t.is_finite() && *t > 0.0).map(|t| format!("{} : {t:.0} °C", c.label())))
         .collect();
-    let mut text = extra_text;
     if temps.is_empty() {
-        text.push_str("Températures : non disponibles sur ce système (Windows ne les expose pas sans pilote dédié).");
-    } else {
-        text.push_str("Températures :\n");
-        for line in temps.iter().take(12) {
-            text.push_str(&format!("  {line}\n"));
-        }
+        return "Températures : non disponibles sur ce système (Windows ne les expose pas sans pilote dédié).".to_string();
     }
-    let advice = advice(
-        (used * 100).checked_div(total).unwrap_or(0),
-        System::uptime(),
-        disks.list().iter().filter(|d| d.total_space() > 0 && !d.is_removable()).map(|d| (d.mount_point().display().to_string(), d.available_space() * 100 / d.total_space())).collect(),
-        rows.iter().find(|(k, _)| k == "Batterie (santé)").and_then(|(_, v)| v.split(' ').next().and_then(|n| n.trim_end_matches('%').parse().ok())),
-    );
-    let advice: Vec<String> = advice.into_iter().chain(extra_advice).collect();
-    if !advice.is_empty() {
-        text.push_str("\n\nÀ surveiller :\n");
-        for a in &advice {
-            text.push_str(&format!("  • {a}\n"));
-        }
+    let mut text = String::from("Températures :\n");
+    for line in temps.iter().take(12) {
+        text.push_str(&format!("  {line}\n"));
     }
-    Output::table(rows).with_grid(disks_grid).with_text(text.trim_end())
+    text
 }
 
 /// Constats utiles à partir des mesures : mémoire, disques presque pleins, longue durée sans redémarrage, batterie usée.

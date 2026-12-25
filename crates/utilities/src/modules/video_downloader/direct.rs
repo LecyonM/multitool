@@ -161,106 +161,149 @@ fn attempt(
                 empty.discard();
             }
         }
-        let mut request = agent.get(url);
-        match partial.as_ref() {
-            Some(old) => {
-                request = request
-                    .header("Range", format!("bytes={offset}-"))
-                    .header("If-Range", old.meta.validator.clone());
-                progress(match old.meta.total.filter(|t| *t > 0) {
-                    Some(total) => ProgressUpdate::new(
-                        offset as f64 / total as f64,
-                        format!("Reprise : {} déjà reçus sur {}", format::bytes(offset), format::bytes(total)),
-                    ),
-                    None => ProgressUpdate::indeterminate(format!("Reprise : {} déjà reçus", format::bytes(offset))),
-                });
-            }
-            None => progress(ProgressUpdate::indeterminate("Connexion au serveur…")),
-        }
-        let mut response = request.call().map_err(|err| {
-            let error = network_error(err);
-            if partial.is_some() {
-                Fail::Cut(error)
-            } else {
-                Fail::Fatal(error)
-            }
-        })?;
+        announce(partial.as_ref(), offset, progress);
+        let mut response = send(agent, url, partial.as_ref(), offset)?;
         let status = response.status().as_u16();
-
-        if let Some(old) = partial.as_ref() {
-            match status {
-                206 => match content_range(&response) {
-                    Some((start, _, total)) if start == offset => {
-                        return copy_response(&mut response, old.target.clone(), partial, offset, total.or(old.meta.total), progress);
-                    }
-                    // Réponse qui ne continue pas là où l'on s'est arrêté : on repart de zéro.
-                    _ => {}
-                },
-                // « Plage non satisfaisante » : soit le fichier est déjà complet, soit il a changé.
-                416 if old.meta.total == Some(offset) => {
-                    let target = old.target.clone();
-                    return finish(old.part.clone(), target, offset, offset, partial);
-                }
-                _ => {}
-            }
-            // Le serveur n'a pas pu ou voulu reprendre (fichier modifié, plage ignorée, erreur) : on recommence.
-            if let Some(old) = partial.take() {
-                old.discard();
-            }
-            if status == 206 || status == 416 {
-                continue;
-            }
+        match resume(&mut response, status, partial, offset, progress) {
+            Resume::Done(result) => return result,
+            Resume::Retry => continue,
+            Resume::Fresh => {}
         }
-
-        // 404 et 410 : la page n'existe pas, aucun extracteur n'y trouvera de vidéo.
-        if status == 404 || status == 410 {
-            return Err(Fail::Fatal(UtilityError::Failed(format!(
-                "Lien introuvable : le serveur a répondu avec l'erreur {status}. Vérifiez l'adresse."
-            ))));
-        }
-        // Autres erreurs (403, 429, 5xx…) : certains sites refusent les programmes
-        // mais restent accessibles à yt-dlp, qui prend alors le relais.
-        if status >= 400 {
-            return Ok(Outcome::NotAFile(format!("Le serveur a répondu avec l'erreur {status}.")));
-        }
-
-        // Le type MIME sert deux fois : repérer une page web (avant tout téléchargement), puis deviner l'extension.
-        let mime = response
-            .body()
-            .mime_type()
-            .map(str::to_ascii_lowercase)
-            .unwrap_or_default();
-        if needs_extractor(&mime) {
-            return Ok(Outcome::NotAFile("Ce lien mène à une page web et non à un fichier vidéo.".into()));
-        }
-
-        let total = response.body().content_length().filter(|&len| len > 0);
-        let header = |name: &str| response.headers().get(name).and_then(|value| value.to_str().ok()).map(str::to_string);
-        let disposition = header("content-disposition")
-            .as_deref()
-            .and_then(files::name_from_content_disposition);
-        // Adresse finale : un lien court qui redirige vers « …/video.mp4 » doit donner ce nom.
-        let final_url = response.get_uri().to_string();
-        let name = choose_name(disposition, files::name_from_url(&final_url), &mime);
-        // Jamais d'écrasement : un fichier du même nom reçoit un suffixe « (1) », « (2) »…
-        let target = files::unique_path(dir, &name);
-        let validator = partial::validator(header("etag").as_deref(), header("last-modified").as_deref());
-        if let Some(validator) = validator {
-            let tracker = Partial::new(
-                target.clone(),
-                partial::Meta {
-                    url: url.to_string(),
-                    name: target.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
-                    validator,
-                    total,
-                },
-            );
-            // La fiche est écrite avant le premier octet : une coupure ne la perd jamais.
-            tracker.save();
-            *partial = Some(tracker);
-        }
-        return copy_response(&mut response, target, partial, 0, total, progress);
+        return fresh(&mut response, status, url, dir, partial, progress);
     }
+}
+
+/// Annonce la connexion, ou la reprise d'un téléchargement interrompu.
+fn announce(partial: Option<&Partial>, offset: u64, progress: &dyn Fn(ProgressUpdate)) {
+    match partial {
+        Some(old) => progress(match old.meta.total.filter(|t| *t > 0) {
+            Some(total) => ProgressUpdate::new(
+                offset as f64 / total as f64,
+                format!("Reprise : {} déjà reçus sur {}", format::bytes(offset), format::bytes(total)),
+            ),
+            None => ProgressUpdate::indeterminate(format!("Reprise : {} déjà reçus", format::bytes(offset))),
+        }),
+        None => progress(ProgressUpdate::indeterminate("Connexion au serveur…")),
+    }
+}
+
+/// Envoie la requête, avec `Range` et `If-Range` si un début est conservé. Une erreur réseau pendant une reprise
+/// est une coupure (on réessaie) ; sinon elle est définitive.
+fn send(agent: &ureq::Agent, url: &str, partial: Option<&Partial>, offset: u64) -> Result<ureq::http::Response<ureq::Body>, Fail> {
+    let mut request = agent.get(url);
+    if let Some(old) = partial {
+        request = request
+            .header("Range", format!("bytes={offset}-"))
+            .header("If-Range", old.meta.validator.clone());
+    }
+    request.call().map_err(|err| {
+        let error = network_error(err);
+        if partial.is_some() {
+            Fail::Cut(error)
+        } else {
+            Fail::Fatal(error)
+        }
+    })
+}
+
+/// Ce qu'on fait d'une réponse quand un début de fichier est conservé.
+enum Resume {
+    /// La reprise est terminée (réussie ou non) : voici le résultat.
+    Done(Result<Outcome, Fail>),
+    /// Le début conservé est jeté : on relance une requête depuis zéro.
+    Retry,
+    /// Le début conservé est jeté (ou il n'y en avait pas) : la réponse est celle d'un téléchargement neuf.
+    Fresh,
+}
+
+fn resume(
+    response: &mut ureq::http::Response<ureq::Body>,
+    status: u16,
+    partial: &mut Option<Partial>,
+    offset: u64,
+    progress: &dyn Fn(ProgressUpdate),
+) -> Resume {
+    let Some(old) = partial.as_ref() else { return Resume::Fresh };
+    let (target, part, known_total) = (old.target.clone(), old.part.clone(), old.meta.total);
+    match status {
+        206 => {
+            // Réponse qui ne continue pas là où l'on s'est arrêté : on repart de zéro.
+            if let Some((_, _, total)) = content_range(response).filter(|range| range.0 == offset) {
+                return Resume::Done(copy_response(response, target, partial, offset, total.or(known_total), progress));
+            }
+        }
+        // « Plage non satisfaisante » : soit le fichier est déjà complet, soit il a changé.
+        416 if known_total == Some(offset) => return Resume::Done(finish(part, target, offset, offset, partial)),
+        _ => {}
+    }
+    // Le serveur n'a pas pu ou voulu reprendre (fichier modifié, plage ignorée, erreur) : on recommence.
+    if let Some(old) = partial.take() {
+        old.discard();
+    }
+    if status == 206 || status == 416 {
+        Resume::Retry
+    } else {
+        Resume::Fresh
+    }
+}
+
+/// Réponse d'un téléchargement neuf : erreurs, page web à confier à yt-dlp, ou fichier à enregistrer.
+fn fresh(
+    response: &mut ureq::http::Response<ureq::Body>,
+    status: u16,
+    url: &str,
+    dir: &Path,
+    partial: &mut Option<Partial>,
+    progress: &dyn Fn(ProgressUpdate),
+) -> Result<Outcome, Fail> {
+    // 404 et 410 : la page n'existe pas, aucun extracteur n'y trouvera de vidéo.
+    if status == 404 || status == 410 {
+        return Err(Fail::Fatal(UtilityError::Failed(format!(
+            "Lien introuvable : le serveur a répondu avec l'erreur {status}. Vérifiez l'adresse."
+        ))));
+    }
+    // Autres erreurs (403, 429, 5xx…) : certains sites refusent les programmes
+    // mais restent accessibles à yt-dlp, qui prend alors le relais.
+    if status >= 400 {
+        return Ok(Outcome::NotAFile(format!("Le serveur a répondu avec l'erreur {status}.")));
+    }
+
+    // Le type MIME sert deux fois : repérer une page web (avant tout téléchargement), puis deviner l'extension.
+    let mime = response
+        .body()
+        .mime_type()
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if needs_extractor(&mime) {
+        return Ok(Outcome::NotAFile("Ce lien mène à une page web et non à un fichier vidéo.".into()));
+    }
+
+    let total = response.body().content_length().filter(|&len| len > 0);
+    let header = |name: &str| response.headers().get(name).and_then(|value| value.to_str().ok()).map(str::to_string);
+    let disposition = header("content-disposition")
+        .as_deref()
+        .and_then(files::name_from_content_disposition);
+    // Adresse finale : un lien court qui redirige vers « …/video.mp4 » doit donner ce nom.
+    let final_url = response.get_uri().to_string();
+    let name = choose_name(disposition, files::name_from_url(&final_url), &mime);
+    // Jamais d'écrasement : un fichier du même nom reçoit un suffixe « (1) », « (2) »…
+    let target = files::unique_path(dir, &name);
+    let validator = partial::validator(header("etag").as_deref(), header("last-modified").as_deref());
+    if let Some(validator) = validator {
+        let tracker = Partial::new(
+            target.clone(),
+            partial::Meta {
+                url: url.to_string(),
+                name: target.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+                validator,
+                total,
+            },
+        );
+        // La fiche est écrite avant le premier octet : une coupure ne la perd jamais.
+        tracker.save();
+        *partial = Some(tracker);
+    }
+    copy_response(response, target, partial, 0, total, progress)
 }
 
 /// Copie le corps de `response` dans le fichier `.part` (à la suite de `offset` octets conservés, ou depuis

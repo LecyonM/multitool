@@ -67,237 +67,272 @@ enum Tok {
 
 type Spanned = (Tok, usize);
 
+/// Découpe le texte d'une règle en jetons, chacun avec son numéro de ligne.
 fn lex(text: &str) -> Result<Vec<Spanned>, String> {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out: Vec<Spanned> = Vec::new();
-    let (mut i, mut line) = (0usize, 1usize);
-    while i < chars.len() {
-        let c = chars[i];
-        let after_assign = matches!(out.last(), Some((Tok::Assign, _)));
-        match c {
-            '\n' => {
-                line += 1;
-                i += 1;
-            }
-            c if c.is_whitespace() => i += 1,
-            '/' if !after_assign && chars.get(i + 1) == Some(&'/') => {
-                while i < chars.len() && chars[i] != '\n' {
-                    i += 1;
+    Lexer { chars: text.chars().collect(), i: 0, line: 1, out: Vec::new() }.run()
+}
+
+/// Lecteur caractère par caractère : `i` est la position, `line` la ligne courante.
+struct Lexer {
+    chars: Vec<char>,
+    i: usize,
+    line: usize,
+    out: Vec<Spanned>,
+}
+
+impl Lexer {
+    /// Caractère situé `offset` positions après la position courante.
+    fn peek(&self, offset: usize) -> Option<char> {
+        self.chars.get(self.i + offset).copied()
+    }
+
+    /// Jeton d'un ou deux caractères, sans contenu : on l'ajoute et on avance de `len`.
+    fn simple(&mut self, token: Tok, len: usize) {
+        self.out.push((token, self.line));
+        self.i += len;
+    }
+
+    /// Erreur préfixée par le numéro de ligne.
+    fn error<T>(&self, message: impl std::fmt::Display) -> Result<T, String> {
+        Err(format!("ligne {} : {message}", self.line))
+    }
+
+    fn run(mut self) -> Result<Vec<Spanned>, String> {
+        while let Some(c) = self.peek(0) {
+            // Après « = », un « / » ouvre une expression régulière et un « { » un motif hexadécimal.
+            let after_assign = matches!(self.out.last(), Some((Tok::Assign, _)));
+            match c {
+                '\n' => {
+                    self.line += 1;
+                    self.i += 1;
                 }
+                c if c.is_whitespace() => self.i += 1,
+                '/' if !after_assign && self.peek(1) == Some('/') => self.line_comment(),
+                '/' if !after_assign && self.peek(1) == Some('*') => self.block_comment()?,
+                '/' if after_assign => self.regex()?,
+                '"' => self.string()?,
+                '{' if after_assign => self.hex_pattern()?,
+                '{' => self.simple(Tok::LBrace, 1),
+                '}' => self.simple(Tok::RBrace, 1),
+                '(' => self.simple(Tok::LParen, 1),
+                ')' => self.simple(Tok::RParen, 1),
+                ':' => self.simple(Tok::Colon, 1),
+                ',' => self.simple(Tok::Comma, 1),
+                '=' if self.peek(1) == Some('=') => self.simple(Tok::Cmp(Op::Eq), 2),
+                '=' => self.simple(Tok::Assign, 1),
+                '!' if self.peek(1) == Some('=') => self.simple(Tok::Cmp(Op::Ne), 2),
+                '<' | '>' => self.comparison(c),
+                '$' | '#' => self.reference(c)?,
+                c if c.is_ascii_digit() => self.number(c)?,
+                c if c.is_alphabetic() || c == '_' => self.identifier(),
+                other => return self.error(format!("caractère « {other} » inattendu")),
             }
-            '/' if !after_assign && chars.get(i + 1) == Some(&'*') => {
-                i += 2;
-                loop {
-                    match chars.get(i) {
-                        None => return Err(format!("ligne {line} : commentaire /* … */ jamais refermé")),
-                        Some('*') if chars.get(i + 1) == Some(&'/') => {
-                            i += 2;
-                            break;
-                        }
-                        Some('\n') => {
-                            line += 1;
-                            i += 1;
-                        }
-                        Some(_) => i += 1,
-                    }
-                }
-            }
-            '/' if after_assign => {
-                let mut pattern = String::new();
-                i += 1;
-                loop {
-                    match chars.get(i) {
-                        None | Some('\n') => return Err(format!("ligne {line} : expression régulière jamais refermée par « / »")),
-                        Some('\\') if chars.get(i + 1) == Some(&'/') => {
-                            pattern.push('/');
-                            i += 2;
-                        }
-                        Some('\\') => {
-                            pattern.push('\\');
-                            if let Some(next) = chars.get(i + 1) {
-                                pattern.push(*next);
-                            }
-                            i += 2;
-                        }
-                        Some('/') => {
-                            i += 1;
-                            break;
-                        }
-                        Some(other) => {
-                            pattern.push(*other);
-                            i += 1;
-                        }
-                    }
-                }
-                let mut flags = String::new();
-                while let Some(f) = chars.get(i).filter(|f| f.is_ascii_alphabetic()) {
-                    flags.push(*f);
-                    i += 1;
-                }
-                out.push((Tok::Regex(pattern, flags), line));
-            }
-            '"' => {
-                let mut bytes = Vec::new();
-                i += 1;
-                loop {
-                    match chars.get(i) {
-                        None | Some('\n') => return Err(format!("ligne {line} : chaîne entre guillemets jamais refermée")),
-                        Some('"') => {
-                            i += 1;
-                            break;
-                        }
-                        Some('\\') => {
-                            let Some(next) = chars.get(i + 1) else { return Err(format!("ligne {line} : séquence « \\ » incomplète")) };
-                            match next {
-                                '"' => bytes.push(b'"'),
-                                '\\' => bytes.push(b'\\'),
-                                'n' => bytes.push(b'\n'),
-                                'r' => bytes.push(b'\r'),
-                                't' => bytes.push(b'\t'),
-                                'x' => {
-                                    let hi = chars.get(i + 2).and_then(|c| c.to_digit(16));
-                                    let lo = chars.get(i + 3).and_then(|c| c.to_digit(16));
-                                    let (Some(hi), Some(lo)) = (hi, lo) else {
-                                        return Err(format!("ligne {line} : « \\x » doit être suivi de deux chiffres hexadécimaux"));
-                                    };
-                                    bytes.push((hi * 16 + lo) as u8);
-                                    i += 2;
-                                }
-                                other => return Err(format!("ligne {line} : séquence « \\{other} » inconnue dans une chaîne")),
-                            }
-                            i += 2;
-                        }
-                        Some(other) => {
-                            let mut buffer = [0u8; 4];
-                            bytes.extend_from_slice(other.encode_utf8(&mut buffer).as_bytes());
-                            i += 1;
-                        }
-                    }
-                }
-                out.push((Tok::Str(bytes), line));
-            }
-            '{' if after_assign => {
-                let mut content = String::new();
-                i += 1;
-                loop {
-                    match chars.get(i) {
-                        None => return Err(format!("ligne {line} : motif hexadécimal jamais refermé par « }} »")),
-                        Some('}') => {
-                            i += 1;
-                            break;
-                        }
-                        Some('\n') => {
-                            line += 1;
-                            i += 1;
-                        }
-                        Some(other) => {
-                            content.push(*other);
-                            i += 1;
-                        }
-                    }
-                }
-                out.push((Tok::Hex(parse_hex(&content).map_err(|e| format!("ligne {line} : {e}"))?), line));
-            }
-            '{' => {
-                out.push((Tok::LBrace, line));
-                i += 1;
-            }
-            '}' => {
-                out.push((Tok::RBrace, line));
-                i += 1;
-            }
-            '(' => {
-                out.push((Tok::LParen, line));
-                i += 1;
-            }
-            ')' => {
-                out.push((Tok::RParen, line));
-                i += 1;
-            }
-            ':' => {
-                out.push((Tok::Colon, line));
-                i += 1;
-            }
-            ',' => {
-                out.push((Tok::Comma, line));
-                i += 1;
-            }
-            '=' if chars.get(i + 1) == Some(&'=') => {
-                out.push((Tok::Cmp(Op::Eq), line));
-                i += 2;
-            }
-            '=' => {
-                out.push((Tok::Assign, line));
-                i += 1;
-            }
-            '!' if chars.get(i + 1) == Some(&'=') => {
-                out.push((Tok::Cmp(Op::Ne), line));
-                i += 2;
-            }
-            '<' | '>' => {
-                let or_equal = chars.get(i + 1) == Some(&'=');
-                let op = match (c, or_equal) {
-                    ('<', false) => Op::Lt,
-                    ('<', true) => Op::Le,
-                    ('>', false) => Op::Gt,
-                    _ => Op::Ge,
-                };
-                out.push((Tok::Cmp(op), line));
-                i += if or_equal { 2 } else { 1 };
-            }
-            '$' | '#' => {
-                let start = i + 1;
-                i += 1;
-                while chars.get(i).is_some_and(|c| c.is_alphanumeric() || *c == '_') {
-                    i += 1;
-                }
-                let mut name: String = chars[start..i].iter().collect();
-                if c == '$' && chars.get(i) == Some(&'*') {
-                    name.push('*');
-                    i += 1;
-                }
-                if name.is_empty() {
-                    return Err(format!("ligne {line} : nom de chaîne manquant après « {c} »"));
-                }
-                out.push((if c == '$' { Tok::StrId(name) } else { Tok::CountId(name) }, line));
-            }
-            c if c.is_ascii_digit() => {
-                let start = i;
-                let hex = c == '0' && matches!(chars.get(i + 1), Some('x' | 'X'));
-                if hex {
-                    i += 2;
-                }
-                while chars.get(i).is_some_and(|c| c.is_ascii_hexdigit() && (hex || c.is_ascii_digit())) {
-                    i += 1;
-                }
-                let digits: String = chars[start..i].iter().collect();
-                let value = if hex { u64::from_str_radix(&digits[2..], 16) } else { digits.parse::<u64>() }
-                    .map_err(|_| format!("ligne {line} : nombre « {digits} » invalide"))?;
-                let multiplier = match (chars.get(i), chars.get(i + 1)) {
-                    (Some('K' | 'k'), Some('B' | 'b')) => {
-                        i += 2;
-                        1024
-                    }
-                    (Some('M' | 'm'), Some('B' | 'b')) => {
-                        i += 2;
-                        1024 * 1024
-                    }
-                    _ => 1,
-                };
-                let value = value.checked_mul(multiplier).ok_or_else(|| format!("ligne {line} : nombre « {digits} » trop grand"))?;
-                out.push((Tok::Num(value), line));
-            }
-            c if c.is_alphabetic() || c == '_' => {
-                let start = i;
-                while chars.get(i).is_some_and(|c| c.is_alphanumeric() || *c == '_') {
-                    i += 1;
-                }
-                out.push((Tok::Ident(chars[start..i].iter().collect()), line));
-            }
-            other => return Err(format!("ligne {line} : caractère « {other} » inattendu")),
+        }
+        Ok(self.out)
+    }
+
+    /// `// …` jusqu'à la fin de la ligne.
+    fn line_comment(&mut self) {
+        while self.peek(0).is_some_and(|c| c != '\n') {
+            self.i += 1;
         }
     }
-    Ok(out)
+
+    /// `/* … */`, éventuellement sur plusieurs lignes.
+    fn block_comment(&mut self) -> Result<(), String> {
+        self.i += 2;
+        loop {
+            match self.peek(0) {
+                None => return self.error("commentaire /* … */ jamais refermé"),
+                Some('*') if self.peek(1) == Some('/') => {
+                    self.i += 2;
+                    return Ok(());
+                }
+                Some('\n') => {
+                    self.line += 1;
+                    self.i += 1;
+                }
+                Some(_) => self.i += 1,
+            }
+        }
+    }
+
+    /// `/motif/drapeaux` (après un « = »).
+    fn regex(&mut self) -> Result<(), String> {
+        let mut pattern = String::new();
+        self.i += 1;
+        loop {
+            match self.peek(0) {
+                None | Some('\n') => return self.error("expression régulière jamais refermée par « / »"),
+                Some('\\') if self.peek(1) == Some('/') => {
+                    pattern.push('/');
+                    self.i += 2;
+                }
+                Some('\\') => {
+                    pattern.push('\\');
+                    if let Some(next) = self.peek(1) {
+                        pattern.push(next);
+                    }
+                    self.i += 2;
+                }
+                Some('/') => {
+                    self.i += 1;
+                    break;
+                }
+                Some(other) => {
+                    pattern.push(other);
+                    self.i += 1;
+                }
+            }
+        }
+        let mut flags = String::new();
+        while let Some(f) = self.peek(0).filter(|f| f.is_ascii_alphabetic()) {
+            flags.push(f);
+            self.i += 1;
+        }
+        self.out.push((Tok::Regex(pattern, flags), self.line));
+        Ok(())
+    }
+
+    /// `"texte"` avec les séquences `\"`, `\\`, `\n`, `\r`, `\t` et `\xNN` ; le résultat est une suite d'octets.
+    fn string(&mut self) -> Result<(), String> {
+        let mut bytes = Vec::new();
+        self.i += 1;
+        loop {
+            match self.peek(0) {
+                None | Some('\n') => return self.error("chaîne entre guillemets jamais refermée"),
+                Some('"') => {
+                    self.i += 1;
+                    break;
+                }
+                Some('\\') => {
+                    let Some(next) = self.peek(1) else { return self.error("séquence « \\ » incomplète") };
+                    match next {
+                        '"' => bytes.push(b'"'),
+                        '\\' => bytes.push(b'\\'),
+                        'n' => bytes.push(b'\n'),
+                        'r' => bytes.push(b'\r'),
+                        't' => bytes.push(b'\t'),
+                        'x' => {
+                            let hi = self.peek(2).and_then(|c| c.to_digit(16));
+                            let lo = self.peek(3).and_then(|c| c.to_digit(16));
+                            let (Some(hi), Some(lo)) = (hi, lo) else {
+                                return self.error("« \\x » doit être suivi de deux chiffres hexadécimaux");
+                            };
+                            bytes.push((hi * 16 + lo) as u8);
+                            self.i += 2;
+                        }
+                        other => return self.error(format!("séquence « \\{other} » inconnue dans une chaîne")),
+                    }
+                    self.i += 2;
+                }
+                Some(other) => {
+                    let mut buffer = [0u8; 4];
+                    bytes.extend_from_slice(other.encode_utf8(&mut buffer).as_bytes());
+                    self.i += 1;
+                }
+            }
+        }
+        self.out.push((Tok::Str(bytes), self.line));
+        Ok(())
+    }
+
+    /// `{ 4D 5A ?? 00 }` (après un « = »), éventuellement sur plusieurs lignes.
+    fn hex_pattern(&mut self) -> Result<(), String> {
+        let mut content = String::new();
+        self.i += 1;
+        loop {
+            match self.peek(0) {
+                None => return self.error("motif hexadécimal jamais refermé par « } »"),
+                Some('}') => {
+                    self.i += 1;
+                    break;
+                }
+                Some('\n') => {
+                    self.line += 1;
+                    self.i += 1;
+                }
+                Some(other) => {
+                    content.push(other);
+                    self.i += 1;
+                }
+            }
+        }
+        match parse_hex(&content) {
+            Ok(bytes) => self.out.push((Tok::Hex(bytes), self.line)),
+            Err(e) => return self.error(e),
+        }
+        Ok(())
+    }
+
+    /// `<`, `<=`, `>` ou `>=`.
+    fn comparison(&mut self, c: char) {
+        let or_equal = self.peek(1) == Some('=');
+        let op = match (c, or_equal) {
+            ('<', false) => Op::Lt,
+            ('<', true) => Op::Le,
+            ('>', false) => Op::Gt,
+            _ => Op::Ge,
+        };
+        self.simple(Tok::Cmp(op), if or_equal { 2 } else { 1 });
+    }
+
+    /// `$nom` (chaîne, avec `$nom*` pour un préfixe) ou `#nom` (nombre d'occurrences).
+    fn reference(&mut self, c: char) -> Result<(), String> {
+        self.i += 1;
+        let start = self.i;
+        while self.peek(0).is_some_and(|c| c.is_alphanumeric() || c == '_') {
+            self.i += 1;
+        }
+        let mut name: String = self.chars[start..self.i].iter().collect();
+        if c == '$' && self.peek(0) == Some('*') {
+            name.push('*');
+            self.i += 1;
+        }
+        if name.is_empty() {
+            return self.error(format!("nom de chaîne manquant après « {c} »"));
+        }
+        self.out.push((if c == '$' { Tok::StrId(name) } else { Tok::CountId(name) }, self.line));
+        Ok(())
+    }
+
+    /// Nombre décimal ou `0x…`, avec le suffixe `KB` ou `MB`.
+    fn number(&mut self, first: char) -> Result<(), String> {
+        let start = self.i;
+        let hex = first == '0' && matches!(self.peek(1), Some('x' | 'X'));
+        if hex {
+            self.i += 2;
+        }
+        while self.peek(0).is_some_and(|c| c.is_ascii_hexdigit() && (hex || c.is_ascii_digit())) {
+            self.i += 1;
+        }
+        let digits: String = self.chars[start..self.i].iter().collect();
+        let parsed = if hex { u64::from_str_radix(&digits[2..], 16) } else { digits.parse::<u64>() };
+        let Ok(value) = parsed else { return self.error(format!("nombre « {digits} » invalide")) };
+        let multiplier = match (self.peek(0), self.peek(1)) {
+            (Some('K' | 'k'), Some('B' | 'b')) => {
+                self.i += 2;
+                1024
+            }
+            (Some('M' | 'm'), Some('B' | 'b')) => {
+                self.i += 2;
+                1024 * 1024
+            }
+            _ => 1,
+        };
+        let Some(value) = value.checked_mul(multiplier) else { return self.error(format!("nombre « {digits} » trop grand")) };
+        self.out.push((Tok::Num(value), self.line));
+        Ok(())
+    }
+
+    /// Mot-clé ou nom (lettres, chiffres et « _ »).
+    fn identifier(&mut self) {
+        let start = self.i;
+        while self.peek(0).is_some_and(|c| c.is_alphanumeric() || c == '_') {
+            self.i += 1;
+        }
+        self.out.push((Tok::Ident(self.chars[start..self.i].iter().collect()), self.line));
+    }
 }
 
 /// Octets d'un motif `{ 4D 5A ?? 00 }` ; `None` pour un joker.

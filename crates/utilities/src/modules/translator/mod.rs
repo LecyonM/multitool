@@ -121,84 +121,13 @@ impl Utility for Translator {
         input: &Input,
         progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
-        let text = input.string("text");
-        let file = input.string("file");
-        let file = file.trim().trim_matches('"');
-        let folder = input.string("folder");
-        let folder = folder.trim().trim_matches('"');
-        let given = [!text.trim().is_empty(), !file.is_empty(), !folder.is_empty()];
-        match given.iter().filter(|g| **g).count() {
-            0 => {
-                return Err(UtilityError::InvalidInput(
-                    "Saisissez le texte à traduire, ou choisissez un fichier ou un dossier.".into(),
-                ))
-            }
-            1 => {}
-            _ => {
-                return Err(UtilityError::InvalidInput(
-                    "Remplissez un seul des trois champs : le texte, le fichier ou le dossier.".into(),
-                ))
-            }
-        }
-        let length = text.chars().count();
-        if given[0] && length > MAX_CHARS {
-            return Err(UtilityError::InvalidInput(format!(
-                "Texte trop long ({length} caractères) : le maximum est {MAX_CHARS}. Traduisez-le en plusieurs fois, ou enregistrez-le dans un fichier."
-            )));
-        }
-        let from = input.string("from");
-        let from = if from.is_empty() { AUTO.to_string() } else { from };
-        let to = input.string("to");
-        if from != AUTO && !languages::is_known(&from) {
-            return Err(UtilityError::InvalidInput(format!("Langue d'origine inconnue : « {from} »."))); 
-        }
-        if !languages::is_known(&to) {
-            return Err(UtilityError::InvalidInput(
-                "Choisissez la langue dans laquelle traduire.".into(),
-            ));
-        }
-        if from == to {
-            return Err(UtilityError::InvalidInput(
-                "La langue d'origine et la langue de traduction sont identiques.".into(),
-            ));
-        }
-        let email = input.string("email");
-        let email = email.trim();
-        if !email.is_empty() && !email.contains('@') {
-            return Err(UtilityError::InvalidInput(
-                "L'adresse e-mail n'est pas valide (il manque le « @ »).".into(),
-            ));
-        }
+        let given = given_source(input)?;
+        let (from, to) = languages_of(input)?;
+        let email = email_of(input)?;
         // Les fichiers à traduire sont vérifiés avant tout envoi.
-        let files = if given[1] {
-            let path = Path::new(file);
-            let meta = std::fs::metadata(path).map_err(|_| UtilityError::InvalidInput("Fichier introuvable : vérifiez le chemin.".into()))?;
-            if !meta.is_file() {
-                return Err(UtilityError::InvalidInput("Ce chemin est un dossier : utilisez le champ « dossier ».".into()));
-            }
-            if batch::kind_of(path).is_none() {
-                return Err(UtilityError::InvalidInput("Format non géré : seuls les fichiers .txt, .md, .srt et .vtt se traduisent.".into()));
-            }
-            Some((vec![path.to_path_buf()], 0, 0))
-        } else if given[2] {
-            let path = Path::new(folder);
-            if !path.is_dir() {
-                return Err(UtilityError::InvalidInput("Dossier introuvable : vérifiez le chemin.".into()));
-            }
-            let listing = batch::list_folder(path, &to);
-            if listing.files.is_empty() {
-                return Err(UtilityError::InvalidInput(if listing.translations > 0 {
-                    format!("Ce dossier ne contient que des traductions « {to} » déjà faites : aucun fichier à traduire.")
-                } else {
-                    "Aucun fichier .txt, .md, .srt ou .vtt dans ce dossier.".into()
-                }));
-            }
-            Some((listing.files, listing.extra, listing.translations))
-        } else {
-            None
-        };
+        let source = load_source(given, &to)?;
 
-        let client = api::Client::new(&self.base_url, (!email.is_empty()).then(|| email.to_string()));
+        let client = api::Client::new(&self.base_url, email);
         let service_from = if from == AUTO { "Autodetect" } else { from.as_str() };
         let mut session = Session::new(&client, self.open_memory(input), &from, service_from, &to);
         let origin = if from == AUTO {
@@ -207,41 +136,176 @@ impl Utility for Translator {
             name_of(&from).to_string()
         };
 
-        if let Some((files, extra, translations)) = files {
-            let output = input.string("output");
-            let output = output.trim().trim_matches('"');
-            let out_dir = (!output.is_empty()).then(|| Path::new(output));
-            let results = batch::run(&mut session, &files, out_dir, &to, input.bool("overwrite"), progress);
-            session.save();
-            progress(ProgressUpdate::new(1.0, "Traduction terminée"));
-            return Ok(batch_report(&session, &results, Counts { extra, translations }, &origin, &to, out_dir));
-        }
-
-        let result = session.text(&text, progress);
-        session.save();
-        let translated = result?;
-
-        let guess = if from == AUTO { detect::detect(&text) } else { None };
-        let mut rows = vec![
-            ("Traduction".to_string(), format!("{origin} → {}", name_of(&to))),
-            ("Caractères traduits".to_string(), length.to_string()),
-            ("Parties envoyées".to_string(), session.sent.to_string()),
-        ];
-        if session.has_memory() {
-            rows.push(("Mémoire de traduction".to_string(), memory_line(&session)));
-        }
-        if let Some((code, confidence)) = guess {
-            let mut line = format!("{} (confiance estimée {confidence} %)", name_of(code));
-            if code == to {
-                line.push_str(" : le texte semble déjà être dans la langue demandée");
+        match source {
+            Source::Files(files) => {
+                let output = input.string("output");
+                let output = output.trim().trim_matches('"');
+                let out_dir = (!output.is_empty()).then(|| Path::new(output));
+                let results = batch::run(&mut session, &files.paths, out_dir, &to, input.bool("overwrite"), progress);
+                session.save();
+                progress(ProgressUpdate::new(1.0, "Traduction terminée"));
+                let counts = Counts { extra: files.extra, translations: files.translations };
+                Ok(batch_report(&session, &results, counts, &origin, &to, out_dir))
             }
-            rows.push(("Langue du texte (estimation locale)".to_string(), line));
+            Source::Text(text) => translate_text(&mut session, &text, &Languages { from: &from, to: &to, origin: &origin }, progress),
         }
-        if let Some(warning) = &session.memory_warning {
-            rows.push(("Mémoire de traduction : avertissement".to_string(), warning.clone()));
-        }
-        Ok(Output::table(rows).with_text(translated))
     }
+}
+
+/// Ce que l'utilisateur a rempli : un seul des trois champs, déjà vérifié (longueur du texte comprise).
+enum Given {
+    Text(String),
+    File(String),
+    Folder(String),
+}
+
+fn given_source(input: &Input) -> Result<Given, UtilityError> {
+    let text = input.string("text");
+    let file = input.string("file");
+    let file = file.trim().trim_matches('"');
+    let folder = input.string("folder");
+    let folder = folder.trim().trim_matches('"');
+    let given = [!text.trim().is_empty(), !file.is_empty(), !folder.is_empty()];
+    match given.iter().filter(|g| **g).count() {
+        0 => {
+            return Err(UtilityError::InvalidInput(
+                "Saisissez le texte à traduire, ou choisissez un fichier ou un dossier.".into(),
+            ))
+        }
+        1 => {}
+        _ => {
+            return Err(UtilityError::InvalidInput(
+                "Remplissez un seul des trois champs : le texte, le fichier ou le dossier.".into(),
+            ))
+        }
+    }
+    if given[0] {
+        let length = text.chars().count();
+        if length > MAX_CHARS {
+            return Err(UtilityError::InvalidInput(format!(
+                "Texte trop long ({length} caractères) : le maximum est {MAX_CHARS}. Traduisez-le en plusieurs fois, ou enregistrez-le dans un fichier."
+            )));
+        }
+        Ok(Given::Text(text))
+    } else if given[1] {
+        Ok(Given::File(file.to_string()))
+    } else {
+        Ok(Given::Folder(folder.to_string()))
+    }
+}
+
+/// Langue d'origine (ou détection automatique) et langue de traduction, vérifiées.
+fn languages_of(input: &Input) -> Result<(String, String), UtilityError> {
+    let from = input.string("from");
+    let from = if from.is_empty() { AUTO.to_string() } else { from };
+    let to = input.string("to");
+    if from != AUTO && !languages::is_known(&from) {
+        return Err(UtilityError::InvalidInput(format!("Langue d'origine inconnue : « {from} »."))); 
+    }
+    if !languages::is_known(&to) {
+        return Err(UtilityError::InvalidInput(
+            "Choisissez la langue dans laquelle traduire.".into(),
+        ));
+    }
+    if from == to {
+        return Err(UtilityError::InvalidInput(
+            "La langue d'origine et la langue de traduction sont identiques.".into(),
+        ));
+    }
+    Ok((from, to))
+}
+
+/// Adresse e-mail facultative (elle relève la limite quotidienne du service).
+fn email_of(input: &Input) -> Result<Option<String>, UtilityError> {
+    let email = input.string("email");
+    let email = email.trim();
+    if !email.is_empty() && !email.contains('@') {
+        return Err(UtilityError::InvalidInput(
+            "L'adresse e-mail n'est pas valide (il manque le « @ »).".into(),
+        ));
+    }
+    Ok((!email.is_empty()).then(|| email.to_string()))
+}
+
+/// Fichiers à traduire, avec ce qui a été laissé de côté.
+struct Files {
+    paths: Vec<PathBuf>,
+    extra: usize,
+    translations: usize,
+}
+
+/// Ce qu'il y a à traduire : le texte saisi, ou des fichiers dont l'existence et le format sont vérifiés.
+enum Source {
+    Text(String),
+    Files(Files),
+}
+
+fn load_source(given: Given, to: &str) -> Result<Source, UtilityError> {
+    match given {
+        Given::Text(text) => Ok(Source::Text(text)),
+        Given::File(file) => {
+            let path = Path::new(&file);
+            let meta = std::fs::metadata(path).map_err(|_| UtilityError::InvalidInput("Fichier introuvable : vérifiez le chemin.".into()))?;
+            if !meta.is_file() {
+                return Err(UtilityError::InvalidInput("Ce chemin est un dossier : utilisez le champ « dossier ».".into()));
+            }
+            if batch::kind_of(path).is_none() {
+                return Err(UtilityError::InvalidInput("Format non géré : seuls les fichiers .txt, .md, .srt et .vtt se traduisent.".into()));
+            }
+            Ok(Source::Files(Files { paths: vec![path.to_path_buf()], extra: 0, translations: 0 }))
+        }
+        Given::Folder(folder) => {
+            let path = Path::new(&folder);
+            if !path.is_dir() {
+                return Err(UtilityError::InvalidInput("Dossier introuvable : vérifiez le chemin.".into()));
+            }
+            let listing = batch::list_folder(path, to);
+            if listing.files.is_empty() {
+                return Err(UtilityError::InvalidInput(if listing.translations > 0 {
+                    format!("Ce dossier ne contient que des traductions « {to} » déjà faites : aucun fichier à traduire.")
+                } else {
+                    "Aucun fichier .txt, .md, .srt ou .vtt dans ce dossier.".into()
+                }));
+            }
+            Ok(Source::Files(Files { paths: listing.files, extra: listing.extra, translations: listing.translations }))
+        }
+    }
+}
+
+/// Langues de la traduction en cours, et comment les annoncer.
+struct Languages<'a> {
+    from: &'a str,
+    to: &'a str,
+    /// « langue détectée automatiquement » ou le nom de la langue d'origine.
+    origin: &'a str,
+}
+
+/// Traduit le texte saisi et résume la traduction (parties envoyées, mémoire, langue estimée).
+fn translate_text(session: &mut Session, text: &str, languages: &Languages, progress: &dyn Fn(ProgressUpdate)) -> Result<Output, UtilityError> {
+    let result = session.text(text, progress);
+    session.save();
+    let translated = result?;
+
+    let guess = if languages.from == AUTO { detect::detect(text) } else { None };
+    let mut rows = vec![
+        ("Traduction".to_string(), format!("{} → {}", languages.origin, name_of(languages.to))),
+        ("Caractères traduits".to_string(), text.chars().count().to_string()),
+        ("Parties envoyées".to_string(), session.sent.to_string()),
+    ];
+    if session.has_memory() {
+        rows.push(("Mémoire de traduction".to_string(), memory_line(session)));
+    }
+    if let Some((code, confidence)) = guess {
+        let mut line = format!("{} (confiance estimée {confidence} %)", name_of(code));
+        if code == languages.to {
+            line.push_str(" : le texte semble déjà être dans la langue demandée");
+        }
+        rows.push(("Langue du texte (estimation locale)".to_string(), line));
+    }
+    if let Some(warning) = &session.memory_warning {
+        rows.push(("Mémoire de traduction : avertissement".to_string(), warning.clone()));
+    }
+    Ok(Output::table(rows).with_text(translated))
 }
 
 /// « 3 reprise(s), 2 envoyée(s) au service ; 15 phrase(s) en mémoire (chemin) ».

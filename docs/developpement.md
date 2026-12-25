@@ -331,6 +331,19 @@ fn run_with_progress(
 - `ProgressUpdate::indeterminate(message)` : durée inconnue, barre sans pourcentage.
 - Limiter la fréquence des appels (environ 8 par seconde suffisent) : le téléchargeur de vidéo en donne un exemple.
 
+### Garder les fonctions courtes
+
+Une fonction `run` qui dépasse une centaine de lignes se découpe : une étape par fonction, dans l'ordre où elles s'enchaînent.
+Les utilitaires existants suivent le même plan, qu'on retrouve par exemple dans le scanner de ports (`network_tools/port_scan.rs`) :
+
+1. **vérifier la saisie** et la ranger dans une structure (`Request::from_input`), pour que les erreurs de saisie soient toutes au même endroit et avant tout travail ;
+2. **faire le travail** (`scan`), qui annonce l'avancement avec `progress(...)` ;
+3. **construire le résultat** (`findings`, `notes`), sans relire la saisie.
+
+Chaque étape se teste seule, sans serveur ni fenêtre. Pour un lecteur de texte caractère par caractère (comme le lexeur des règles
+dans `file_scanner/rules.rs`), une structure qui porte la position et une méthode par sorte de jeton remplacent un grand `match`.
+Attention : `Output::with_text` **remplace** le texte, il n'y ajoute pas ; pour plusieurs remarques, on les rassemble d'abord puis on appelle `with_text` une fois.
+
 ## Compiler et lancer
 
 ### Prérequis

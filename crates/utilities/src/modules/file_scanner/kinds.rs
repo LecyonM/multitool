@@ -23,91 +23,106 @@ fn printable_ratio(sample: &[u8]) -> f64 {
 
 /// Vrai type d'après le contenu ; l'extension (`ext`, en minuscules, sans point) ne sert que pour départager des textes.
 pub fn detect(bytes: &[u8], ext: &str) -> Detected {
-    let b = bytes;
+    by_signature(bytes, ext)
+        .or_else(|| text_kind(bytes, ext))
+        .unwrap_or_else(|| d(Format::Unknown, Class::Unknown, "Type non reconnu (données binaires)"))
+}
+
+/// Exécutable Windows : un vrai a une signature « PE\0\0 » à l'adresse donnée en 0x3C.
+fn windows_executable(b: &[u8], ext: &str) -> Detected {
+    let is_pe = b.get(0x3C..0x40).map(|o| u32::from_le_bytes([o[0], o[1], o[2], o[3]]) as usize).is_some_and(|off| b.get(off..off + 4) == Some(b"PE\0\0"));
+    if is_pe {
+        let dll = matches!(ext, "dll" | "ocx" | "cpl" | "sys");
+        d(Format::Pe, Class::Executable, if dll { "Bibliothèque ou pilote Windows (PE)" } else { "Exécutable Windows (PE)" })
+    } else {
+        d(Format::Pe, Class::Executable, "Exécutable DOS/Windows (MZ)")
+    }
+}
+
+/// Reconnaît un format par sa signature (les premiers octets, ou un repère à une adresse fixe).
+fn by_signature(b: &[u8], ext: &str) -> Option<Detected> {
     if b.starts_with(b"MZ") {
-        // Un vrai exécutable Windows a une signature « PE\0\0 » à l'adresse donnée en 0x3C.
-        let is_pe = b.get(0x3C..0x40).map(|o| u32::from_le_bytes([o[0], o[1], o[2], o[3]]) as usize).is_some_and(|off| b.get(off..off + 4) == Some(b"PE\0\0"));
-        return if is_pe {
-            let dll = matches!(ext, "dll" | "ocx" | "cpl" | "sys");
-            d(Format::Pe, Class::Executable, if dll { "Bibliothèque ou pilote Windows (PE)" } else { "Exécutable Windows (PE)" })
-        } else {
-            d(Format::Pe, Class::Executable, "Exécutable DOS/Windows (MZ)")
-        };
+        return Some(windows_executable(b, ext));
     }
     if b.starts_with(b"\x7fELF") {
-        return d(Format::Elf, Class::Executable, "Exécutable Linux (ELF)");
+        return Some(d(Format::Elf, Class::Executable, "Exécutable Linux (ELF)"));
     }
     // Mach-O 32/64 bits (little-endian) ou binaire universel (0xCAFEBABE, aussi la signature des `.class` Java, d'où l'exclusion).
     if b.starts_with(&[0xCF, 0xFA, 0xED, 0xFE]) || b.starts_with(&[0xCE, 0xFA, 0xED, 0xFE]) || b.starts_with(&[0xCA, 0xFE, 0xBA, 0xBE]) && ext != "class" {
-        return d(Format::MachO, Class::Executable, "Exécutable macOS (Mach-O)");
+        return Some(d(Format::MachO, Class::Executable, "Exécutable macOS (Mach-O)"));
     }
     if b.starts_with(b"PK\x03\x04") || b.starts_with(b"PK\x05\x06") {
-        return d(Format::Zip, Class::Archive, "Archive ZIP (ou document Office, JAR, APK…)");
+        return Some(d(Format::Zip, Class::Archive, "Archive ZIP (ou document Office, JAR, APK…)"));
     }
     if b.starts_with(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) {
-        return d(Format::Ole, Class::Document, "Document OLE (Office ancien, MSI…)");
+        return Some(d(Format::Ole, Class::Document, "Document OLE (Office ancien, MSI…)"));
     }
     // Les lecteurs PDF tolèrent du bruit avant l'en-tête : on le cherche dans le premier Kio.
     if b.starts_with(b"%PDF-") || b.get(..1024.min(b.len())).is_some_and(|h| h.windows(5).any(|w| w == b"%PDF-")) {
-        return d(Format::Pdf, Class::Document, "Document PDF");
+        return Some(d(Format::Pdf, Class::Document, "Document PDF"));
     }
     if b.starts_with(b"{\\rtf") {
-        return d(Format::Rtf, Class::Document, "Document RTF");
+        return Some(d(Format::Rtf, Class::Document, "Document RTF"));
     }
     // En-tête fixe d'un .lnk : taille 0x4C puis CLSID {00021401-0000-0000-C000-000000000046}.
     if b.starts_with(&[0x4C, 0, 0, 0, 0x01, 0x14, 0x02, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46]) {
-        return d(Format::Lnk, Class::Shortcut, "Raccourci Windows (.lnk)");
+        return Some(d(Format::Lnk, Class::Shortcut, "Raccourci Windows (.lnk)"));
     }
     if b.starts_with(b"Rar!\x1a\x07") {
-        return d(Format::Rar, Class::Archive, "Archive RAR");
+        return Some(d(Format::Rar, Class::Archive, "Archive RAR"));
     }
     if b.starts_with(&[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]) {
-        return d(Format::SevenZip, Class::Archive, "Archive 7-Zip");
+        return Some(d(Format::SevenZip, Class::Archive, "Archive 7-Zip"));
     }
     if b.starts_with(&[0x1F, 0x8B]) {
-        return d(Format::Gzip, Class::Archive, "Archive GZIP");
+        return Some(d(Format::Gzip, Class::Archive, "Archive GZIP"));
     }
     // Descripteur de volume ISO 9660 : « CD001 » à l'offset 0x8001.
     if b.get(0x8001..0x8006) == Some(b"CD001") {
-        return d(Format::Iso, Class::DiskImage, "Image disque ISO");
+        return Some(d(Format::Iso, Class::DiskImage, "Image disque ISO"));
     }
     if b.starts_with(b"SQLite format 3\0") {
-        return d(Format::Sqlite, Class::Database, "Base de données SQLite");
+        return Some(d(Format::Sqlite, Class::Database, "Base de données SQLite"));
     }
     if b.starts_with(&[0x89, b'P', b'N', b'G']) {
-        return d(Format::Png, Class::Image, "Image PNG");
+        return Some(d(Format::Png, Class::Image, "Image PNG"));
     }
     if b.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        return d(Format::Jpeg, Class::Image, "Image JPEG");
+        return Some(d(Format::Jpeg, Class::Image, "Image JPEG"));
     }
     if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") {
-        return d(Format::Gif, Class::Image, "Image GIF");
+        return Some(d(Format::Gif, Class::Image, "Image GIF"));
     }
     // Conteneurs audio/vidéo courants : RIFF (WAV/AVI), ID3 (MP3), `ftyp` (MP4/MOV), Ogg, EBML (MKV/WebM). Le format précis n'importe pas ici.
     if b.starts_with(b"RIFF") || b.starts_with(b"ID3") || b.get(4..8) == Some(b"ftyp") || b.starts_with(b"OggS") || b.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
-        return d(Format::Unknown, Class::Media, "Fichier audio ou vidéo");
+        return Some(d(Format::Unknown, Class::Media, "Fichier audio ou vidéo"));
     }
-    // Texte : on regarde le début. Critères : BOM UTF-16/UTF-8, ou majoritairement imprimable sans octets nuls, ou UTF-16 sans BOM (un octet sur deux nul).
+    None
+}
+
+/// Reconnaît un texte (brut, script ou page web) d'après son début et, en dernier recours, l'extension.
+fn text_kind(b: &[u8], ext: &str) -> Option<Detected> {
+    // On regarde le début. Critères : BOM UTF-16/UTF-8, ou majoritairement imprimable sans octets nuls, ou UTF-16 sans BOM (un octet sur deux nul).
     let head = &b[..b.len().min(4096)];
     let text_like = head.starts_with(&[0xFF, 0xFE]) || head.starts_with(&[0xFE, 0xFF]) || head.starts_with(&[0xEF, 0xBB, 0xBF]) || (!has_nul_ratio(head) && printable_ratio(head) > 0.93) || (has_nul_ratio(head) && head.len() > 2 && head.iter().skip(1).step_by(2).filter(|&&x| x == 0).count() * 2 > head.len() / 2);
-    if text_like {
-        let lower = String::from_utf8_lossy(head).to_lowercase();
-        let trimmed = lower.trim_start_matches('\u{feff}').trim_start();
-        if trimmed.starts_with("#!") {
-            return d(Format::Script, Class::Script, "Script (shebang)");
-        }
-        if trimmed.starts_with("<?php") || lower.contains("<?php") {
-            return d(Format::Script, Class::Script, "Script PHP");
-        }
-        if trimmed.starts_with("<!doctype html") || trimmed.starts_with("<html") || lower.contains("<script") {
-            return d(Format::Html, Class::Script, "Page HTML ou SVG avec contenu actif possible");
-        }
-        if matches!(ext, "ps1" | "psm1" | "psd1" | "vbs" | "vbe" | "js" | "jse" | "wsf" | "wsh" | "hta" | "bat" | "cmd" | "sh" | "py" | "pl" | "rb" | "php" | "asp" | "aspx" | "jsp" | "reg" | "inf" | "sct" | "vb") {
-            return d(Format::Script, Class::Script, "Script");
-        }
-        return d(Format::Text, Class::Text, "Texte");
+    if !text_like {
+        return None;
     }
-    d(Format::Unknown, Class::Unknown, "Type non reconnu (données binaires)")
+    let lower = String::from_utf8_lossy(head).to_lowercase();
+    let trimmed = lower.trim_start_matches('\u{feff}').trim_start();
+    if trimmed.starts_with("#!") {
+        return Some(d(Format::Script, Class::Script, "Script (shebang)"));
+    }
+    if trimmed.starts_with("<?php") || lower.contains("<?php") {
+        return Some(d(Format::Script, Class::Script, "Script PHP"));
+    }
+    if trimmed.starts_with("<!doctype html") || trimmed.starts_with("<html") || lower.contains("<script") {
+        return Some(d(Format::Html, Class::Script, "Page HTML ou SVG avec contenu actif possible"));
+    }
+    if matches!(ext, "ps1" | "psm1" | "psd1" | "vbs" | "vbe" | "js" | "jse" | "wsf" | "wsh" | "hta" | "bat" | "cmd" | "sh" | "py" | "pl" | "rb" | "php" | "asp" | "aspx" | "jsp" | "reg" | "inf" | "sct" | "vb") {
+        return Some(d(Format::Script, Class::Script, "Script"));
+    }
+    Some(d(Format::Text, Class::Text, "Texte"))
 }
 
 /// Extensions qui, ouvertes d'un double clic, **exécutent** quelque chose sous Windows (ou macOS / Linux).
