@@ -12,6 +12,8 @@
   const UPTIME_WARN_DAYS = 30;
 
   const grid = document.getElementById('dash-grid');
+  const editor = document.getElementById('dash-editor');
+  const customizeButton = document.getElementById('dash-customize');
   const subtitle = document.getElementById('dash-subtitle');
   const liveText = document.getElementById('dash-live-text');
   const liveBox = document.getElementById('dash-live');
@@ -22,6 +24,57 @@
   let status = null;
   const cpuHistory = [];
   let failures = 0;
+
+  /* ---------- Disposition choisie par l'utilisateur ---------- */
+
+  const LAYOUT_KEY = 'multitool.dashboard.layout';
+  /** Les tuiles que l'on peut afficher, masquer et ranger, dans l'ordre d'origine. */
+  const TILES = [
+    { id: 'cpu', label: 'Processeur', needsStatus: true },
+    { id: 'memory', label: 'Mémoire', needsStatus: true },
+    { id: 'network', label: 'Réseau', needsStatus: true },
+    { id: 'uptime', label: 'Activité', needsStatus: true },
+    { id: 'alerts', label: 'Alertes' },
+    { id: 'results', label: 'Derniers résultats' },
+    { id: 'disks', label: 'Disques', needsStatus: true },
+    { id: 'shortcuts', label: 'Raccourcis' },
+  ];
+  const KNOWN = TILES.map((t) => t.id);
+
+  const defaultLayout = () => ({ order: [...KNOWN], hidden: [] });
+
+  /** Ramène une disposition lue du disque à des valeurs sûres : tuiles inconnues retirées, nouvelles tuiles ajoutées à la fin. */
+  function sanitizeLayout(raw) {
+    const order = [];
+    const hidden = [];
+    if (raw && Array.isArray(raw.order)) {
+      for (const id of raw.order) if (KNOWN.includes(id) && !order.includes(id)) order.push(id);
+    }
+    for (const id of KNOWN) if (!order.includes(id)) order.push(id);
+    if (raw && Array.isArray(raw.hidden)) {
+      for (const id of raw.hidden) if (KNOWN.includes(id) && !hidden.includes(id)) hidden.push(id);
+    }
+    return { order, hidden };
+  }
+
+  function loadLayout() {
+    try {
+      const text = window.localStorage.getItem(LAYOUT_KEY);
+      return sanitizeLayout(text ? JSON.parse(text) : null);
+    } catch {
+      return defaultLayout();
+    }
+  }
+
+  function saveLayout() {
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+    } catch {
+      /* stockage indisponible : le choix vaut pour cette session seulement */
+    }
+  }
+
+  let layout = loadLayout();
 
   function h(tag, props, ...children) {
     const node = document.createElement(tag);
@@ -203,33 +256,30 @@
     return h('button', { type: 'button', class: 'tile-link', onclick: () => api.open(id), text: text || utility.name });
   }
 
-  function renderStatusTiles() {
+  /** Tuile d'état d'une clé (`cpu`, `memory`, `network`, `uptime`) ; `status` est supposé disponible. */
+  function renderStatusTile(id) {
     const s = status;
-    if (!s) {
-      return [h('section', { class: 'tile tile-wide' }, h('p', { class: 'tile-empty', text: "L'état de la machine n'est pas disponible dans cet aperçu." }))];
-    }
     const cpu = Math.round(s.cpu_percent);
     const ram = pct(s.memory_used, s.memory_total);
-    const tiles = [];
-
-    tiles.push(
-      tile('Processeur', 'tile-metric', metric(String(cpu), '%'), meter(cpu, cpu >= CPU_WARN ? 'warn' : '', 'Utilisation du processeur'), sparkline(cpuHistory), h('p', { class: 'tile-note', text: `${s.cpu_count} cœurs logiques` })),
-    );
-    tiles.push(
-      tile('Mémoire', 'tile-metric', metric(String(ram), '%'), meter(ram, ram >= RAM_WARN ? 'warn' : '', 'Mémoire utilisée'), h('p', { class: 'tile-note', text: `${bytes(s.memory_used)} sur ${bytes(s.memory_total)}` })),
-    );
-    tiles.push(
-      tile(
-        'Réseau',
-        'tile-metric',
-        h('p', { class: 'rates' }, h('span', { class: 'rate-label', text: 'Reçu' }), h('span', { class: 'rate-value', text: rate(s.net_down) })),
-        h('p', { class: 'rates' }, h('span', { class: 'rate-label', text: 'Émis' }), h('span', { class: 'rate-value', text: rate(s.net_up) })),
-        h('p', { class: 'tile-note' }, toolLink('connection_info', 'Détail de ma connexion')),
-      ),
-    );
-    tiles.push(tile('Activité', 'tile-metric', metric(duration(s.uptime_seconds), ''), h('p', { class: 'tile-note', text: 'depuis le dernier démarrage' })));
-    return tiles;
+    switch (id) {
+      case 'cpu':
+        return tile('Processeur', 'tile-metric', metric(String(cpu), '%'), meter(cpu, cpu >= CPU_WARN ? 'warn' : '', 'Utilisation du processeur'), sparkline(cpuHistory), h('p', { class: 'tile-note', text: `${s.cpu_count} cœurs logiques` }));
+      case 'memory':
+        return tile('Mémoire', 'tile-metric', metric(String(ram), '%'), meter(ram, ram >= RAM_WARN ? 'warn' : '', 'Mémoire utilisée'), h('p', { class: 'tile-note', text: `${bytes(s.memory_used)} sur ${bytes(s.memory_total)}` }));
+      case 'network':
+        return tile(
+          'Réseau',
+          'tile-metric',
+          h('p', { class: 'rates' }, h('span', { class: 'rate-label', text: 'Reçu' }), h('span', { class: 'rate-value', text: rate(s.net_down) })),
+          h('p', { class: 'rates' }, h('span', { class: 'rate-label', text: 'Émis' }), h('span', { class: 'rate-value', text: rate(s.net_up) })),
+          h('p', { class: 'tile-note' }, toolLink('connection_info', 'Détail de ma connexion')),
+        );
+      default:
+        return tile('Activité', 'tile-metric', metric(duration(s.uptime_seconds), ''), h('p', { class: 'tile-note', text: 'depuis le dernier démarrage' }));
+    }
   }
+
+  const unavailableTile = () => h('section', { class: 'tile tile-wide' }, h('p', { class: 'tile-empty', text: "L'état de la machine n'est pas disponible dans cet aperçu." }));
 
   function renderDisks() {
     const disks = status ? status.disks : [];
@@ -302,10 +352,31 @@
     );
   }
 
+  /** Les tuiles à afficher, dans l'ordre choisi. Sans relevé de la machine, un seul message remplace toutes les tuiles d'état. */
+  function visibleTiles() {
+    const nodes = [];
+    let unavailable = false;
+    for (const id of layout.order) {
+      if (layout.hidden.includes(id)) continue;
+      if (id === 'alerts') nodes.push(renderAlerts());
+      else if (id === 'results') nodes.push(renderResults());
+      else if (id === 'shortcuts') nodes.push(renderShortcuts());
+      else if (!status) {
+        if (!unavailable) nodes.push(unavailableTile());
+        unavailable = true;
+      } else if (id === 'disks') nodes.push(renderDisks());
+      else nodes.push(renderStatusTile(id));
+    }
+    if (!nodes.length) {
+      nodes.push(h('section', { class: 'tile tile-wide' }, h('p', { class: 'tile-empty', text: 'Aucune tuile affichée. Le bouton « Personnaliser » permet d’en choisir.' })));
+    }
+    return nodes;
+  }
+
   function render() {
     // Remplacement en bloc : pas de décalage, et le focus est conservé sur le même bouton.
     const focusedKey = document.activeElement && grid.contains(document.activeElement) ? document.activeElement.textContent : null;
-    grid.replaceChildren(...renderStatusTiles(), renderAlerts(), renderResults(), renderDisks(), renderShortcuts());
+    grid.replaceChildren(...visibleTiles());
     if (focusedKey) {
       const again = [...grid.querySelectorAll('button')].find((b) => b.textContent === focusedKey);
       if (again) again.focus();
@@ -314,6 +385,118 @@
       subtitle.textContent = `${status.host || 'Cette machine'} · ${status.os}`.trim();
     }
   }
+
+  /* ---------- Personnalisation (afficher, masquer, ranger les tuiles) ---------- */
+
+  let editing = false;
+  let editorBuilt = false;
+  let editorList = null;
+  let editorStatus = null;
+
+  const labelOf = (id) => TILES.find((t) => t.id === id).label;
+
+  function announce(text) {
+    if (editorStatus) editorStatus.textContent = text;
+  }
+
+  function changed() {
+    saveLayout();
+    render();
+  }
+
+  function toggleTile(id) {
+    const at = layout.hidden.indexOf(id);
+    if (at >= 0) layout.hidden.splice(at, 1);
+    else layout.hidden.push(id);
+    announce(`« ${labelOf(id)} » ${layout.hidden.includes(id) ? 'masquée' : 'affichée'}.`);
+    changed();
+  }
+
+  function moveTile(id, delta) {
+    const from = layout.order.indexOf(id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= layout.order.length) return;
+    [layout.order[from], layout.order[to]] = [layout.order[to], layout.order[from]];
+    announce(`« ${labelOf(id)} » : position ${to + 1} sur ${layout.order.length}.`);
+    changed();
+    // Un bouton qui n'a plus de raison d'être actif (bord de la liste) passe le focus à son voisin.
+    const edge = delta < 0 ? to === 0 : to === layout.order.length - 1;
+    fillEditorList(`${edge ? (delta < 0 ? 'down' : 'up') : delta < 0 ? 'up' : 'down'}-${id}`);
+  }
+
+  function fillEditorList(focusKey) {
+    const last = layout.order.length - 1;
+    editorList.replaceChildren(
+      ...layout.order.map((id, index) => {
+        const name = labelOf(id);
+        return h(
+          'li',
+          { class: 'dash-editor-row' },
+          h(
+            'label',
+            { class: 'dash-editor-name' },
+            h('input', { type: 'checkbox', checked: !layout.hidden.includes(id), 'data-key': `show-${id}`, onchange: () => toggleTile(id) }),
+            ` ${name}`,
+          ),
+          h('button', { type: 'button', class: 'btn btn-ghost', 'data-key': `up-${id}`, 'aria-label': `Monter « ${name} »`, disabled: index === 0, onclick: () => moveTile(id, -1), text: 'Monter' }),
+          h('button', { type: 'button', class: 'btn btn-ghost', 'data-key': `down-${id}`, 'aria-label': `Descendre « ${name} »`, disabled: index === last, onclick: () => moveTile(id, 1), text: 'Descendre' }),
+        );
+      }),
+    );
+    if (focusKey) {
+      const target = editorList.querySelector(`[data-key="${focusKey}"]`);
+      if (target) target.focus();
+    }
+  }
+
+  function buildEditor() {
+    editorBuilt = true;
+    editorList = h('ul', { class: 'dash-editor-list', role: 'list' });
+    editorStatus = h('p', { class: 'sr-only', role: 'status' });
+    editor.append(
+      h('h2', { class: 'tile-title', id: 'dash-editor-title', text: 'Personnaliser le tableau de bord' }),
+      h('p', { class: 'tile-note', text: 'Cochez les tuiles à afficher et changez leur ordre avec « Monter » et « Descendre ». Vos choix sont gardés sur cet ordinateur.' }),
+      editorList,
+      h(
+        'div',
+        { class: 'dash-editor-actions' },
+        h('button', {
+          type: 'button',
+          class: 'btn btn-ghost',
+          text: 'Rétablir l’affichage par défaut',
+          onclick: () => {
+            layout = defaultLayout();
+            announce('Affichage par défaut rétabli.');
+            changed();
+            fillEditorList('show-cpu');
+          },
+        }),
+        h('button', { type: 'button', class: 'btn btn-ghost', text: 'Terminé', onclick: () => setEditing(false, true) }),
+      ),
+      editorStatus,
+    );
+    editor.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setEditing(false, true);
+      }
+    });
+  }
+
+  function setEditing(on, restoreFocus) {
+    editing = on;
+    customizeButton.setAttribute('aria-expanded', String(on));
+    editor.hidden = !on;
+    if (on) {
+      if (!editorBuilt) buildEditor();
+      announce('');
+      fillEditorList('show-' + layout.order[0]);
+    } else if (restoreFocus) {
+      customizeButton.focus();
+    }
+  }
+
+  customizeButton.addEventListener('click', () => setEditing(!editing, !editing));
 
   /* ---------- Relevés ---------- */
 
@@ -358,6 +541,7 @@
     hide() {
       visible = false;
       clearTimeout(timer);
+      if (editing) setEditing(false, false);
     },
     /** Redessine tout de suite (nouveau résultat, mise à jour détectée…). */
     refresh() {

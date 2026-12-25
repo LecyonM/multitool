@@ -1997,7 +1997,56 @@ textarea {
 .dash-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Les tuiles que l'on a rangées autrement laissent des trous : les suivantes viennent les combler. */
+  grid-auto-flow: row dense;
   gap: 16px;
+}
+
+.dash-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 16px;
+}
+
+.dash-editor {
+  margin-bottom: 16px;
+}
+
+.dash-editor[hidden] {
+  display: none;
+}
+
+.dash-editor-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-editor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.dash-editor-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.dash-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 @media (min-width: 1180px) {

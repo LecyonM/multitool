@@ -103,8 +103,12 @@
             <h1 id="dashboard-title" class="dash-title">Tableau de bord</h1>
             <p id="dash-subtitle" class="dash-subtitle">Lecture de l'état de la machine…</p>
           </div>
-          <p class="dash-live" id="dash-live"><span class="dash-live-dot" aria-hidden="true"></span><span id="dash-live-text">En direct</span></p>
+          <div class="dash-tools">
+            <p class="dash-live" id="dash-live"><span class="dash-live-dot" aria-hidden="true"></span><span id="dash-live-text">En direct</span></p>
+            <button type="button" id="dash-customize" class="btn btn-ghost" aria-expanded="false" aria-controls="dash-editor">Personnaliser</button>
+          </div>
         </header>
+        <section id="dash-editor" class="tile dash-editor" aria-labelledby="dash-editor-title" hidden></section>
         <div id="dash-grid" class="dash-grid"></div>
       </section>
 

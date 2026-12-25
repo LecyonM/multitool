@@ -2,6 +2,15 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.61.0)
+
+- **B4 : tableau de bord personnalisable** (`ui/js/dashboard.js`, `ui/index.html`, `ui/css/style.css`).
+  - Nouveau bouton **« Personnaliser »** en haut du tableau de bord : un panneau liste les 8 tuiles (Processeur, Mémoire, Réseau, Activité, Alertes, Derniers résultats, Disques, Raccourcis) avec une case « afficher » et les boutons **Monter / Descendre** (utilisables au clavier, sans glisser-déposer ; le bouton qui n'a plus de raison d'être actif passe le focus à son voisin), « Rétablir l'affichage par défaut » et « Terminé » (Échap ferme aussi le panneau et rend le focus au bouton). Chaque action est annoncée aux lecteurs d'écran (« « Disques » : position 5 sur 8. », « « Mémoire » masquée. »).
+  - **Mémorisé sur l'ordinateur** (`localStorage`, clé `multitool.dashboard.layout`) : ordre et tuiles masquées reviennent à l'ouverture suivante. Lecture à l'épreuve des fichiers abîmés ou anciens : JSON invalide, tuiles inconnues ou en double ignorées, tuiles ajoutées plus tard dans une version future placées à la fin ; si le stockage est indisponible, le choix vaut pour la session.
+  - Le relevé toutes les 2 secondes ne défait pas le choix et ne vole pas le focus (le panneau est construit une seule fois, seules les tuiles sont redessinées). Sans relevé de la machine (aperçu hors application), un seul message remplace les tuiles d'état, où qu'elles soient rangées ; si tout est masqué, un message l'explique. Les tuiles rangées autrement peuvent laisser des trous : la grille les comble avec les tuiles suivantes (`grid-auto-flow: dense`), l'ordre de tabulation reste celui de la liste.
+  - Le panneau suit les thèmes et le contraste élevé (essayé en sombre Terminal et en clair à contraste élevé).
+- Essai dans la vraie fenêtre (`/tmp/dash_e2e.py`) : ordre d'origine, ouverture (focus sur la première case), masquer une tuile, persistance malgré le relevé de 2 s, Monter par clavier, boutons inactifs aux bords, annonces, tuile placée en tête, enregistrement, rechargement de la page, Échap, tout masquer, rétablir, quatre contenus de stockage invalides (dont des tuiles inconnues et en double), contraste élevé. Pas de test Rust (changement d'interface seul).
+
 ## 2026-12-25 (v0.60.0)
 
 - **A13 (2/3) : images semblables**, nouveau mode du « Détecteur de doublons » (nouveau fichier `disk_tools/image_hash.rs`).

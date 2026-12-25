@@ -26,7 +26,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | B1 | Rapport complet de diagnostic en un clic (PDF) | fait (v0.18.0) |
 | B2 | Surveillance en arrière-plan avec icône et notifications | à faire |
 | B3 | Profils / favoris de paramètres | fait (v0.37.0) : étoile + groupe « Favorites », profils nommés par outil |
-| B4 | Tableau de bord personnalisable | à faire |
+| B4 | Tableau de bord personnalisable | fait (v0.61.0) : afficher/masquer et ranger les 8 tuiles (Monter/Descendre au clavier), choix mémorisé ; pas de glisser-déposer ni de tuiles supplémentaires |
 | B5 | Palette de commandes (Ctrl+K) | fait (v0.32.0) : Ctrl+Maj+P, outils et actions ; Ctrl+K cherche toujours les outils |
 | B6 | Ligne de commande (`multitool run … --json`) | fait (v0.31.0) : exécutable `multitool-cli` |
 | B7 | Historique durable chiffré (optionnel) | à faire |
@@ -83,7 +83,7 @@ est soumis à validation avant d'être écrit (consigne du projet). Les idées m
 
 ## 2. Fonctions transversales
 
-- **Tableau de bord personnalisable** : choisir et ordonner les tuiles (déjà un tableau de bord d'état, à rendre configurable).
+- ✅ (v0.61.0) **Tableau de bord personnalisable** : choisir et ordonner les tuiles (déjà un tableau de bord d'état, à rendre configurable).
 - **Rapport complet de diagnostic** : un bouton qui enchaîne connexion, DNS, latence, traceroute, ports locaux et audit, puis produit **un seul PDF** daté à envoyer au support.
 - **Profils / favoris** : enregistrer un jeu de paramètres (« Serveur bureau », « Box maison ») pour relancer un test en un clic.
 - **Surveillance en arrière-plan** : une icône dans la zone de notification qui relance un test toutes les N minutes et alerte si quelque chose change (nouvel appareil, certificat proche d'expirer, perte de connexion).

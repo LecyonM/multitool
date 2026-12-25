@@ -7,6 +7,7 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
 ## Interface et modes d'affichage
 
 - **Tableau de bord** (écran d'accueil, aussi via « Tableau de bord » en haut du menu, le logo ou le fil d'Ariane d'un outil) : tuiles processeur, mémoire, réseau, activité et disques mises à jour toutes les 2 secondes ; **Alertes** (disque ou mémoire presque pleins, audit avec points graves, certificat non fiable, fichier suspect, mise à jour) ; **Derniers résultats** des outils lancés depuis l'ouverture ; raccourcis. Les résultats et alertes d'outils sont gardés pour la session en cours seulement.
+  **Personnaliser** : le bouton en haut à droite ouvre un panneau où l'on coche les tuiles à afficher et où l'on change leur ordre avec « Monter » et « Descendre » (clavier compris) ; le choix est gardé sur l'ordinateur, « Rétablir l'affichage par défaut » revient à l'origine.
 - **Liste à gauche**, regroupée par catégorie, avec recherche (`Ctrl+K`, `Échap` pour vider).
 - **Palette de commandes** (`Ctrl+Maj+P`) : tapez quelques lettres (sans accents) pour ouvrir un outil, changer de thème, de style ou de taille, activer le contraste élevé, ou agir sur l'outil affiché
   (exécuter, copier, exporter en PDF/CSV/JSON, aide, comparer). Flèches pour choisir, `Entrée` pour valider, `Échap` pour fermer.
