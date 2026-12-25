@@ -5,6 +5,8 @@
 (() => {
   'use strict';
 
+  const { t } = window.MultitoolI18n;
+
   const MAX_ITEMS = 60;
   const theme = window.MultitoolTheme;
   let config = { tools: () => [], open: () => {}, home: () => {}, watches: () => {} };
@@ -34,39 +36,40 @@
 
     // Actions sur l'outil affiché : seulement si le bouton correspondant est visible.
     const here = [
-      ['run-button', 'Exécuter l’outil', 'Ctrl Entrée'],
-      ['copy-result', 'Copier le résultat', ''],
-      ['export-pdf', 'Exporter le résultat en PDF', ''],
-      ['export-csv', 'Exporter le résultat en CSV', ''],
-      ['export-json', 'Exporter le résultat en JSON', ''],
-      ['compare-result', 'Comparer avec le relevé précédent', ''],
-      ['help-button', 'Afficher l’aide de l’outil', ''],
-      ['favorite-button', 'Ajouter aux favoris', ''], // le libellé suit l’état (voir plus bas)
-      ['profile-save', 'Enregistrer les réglages dans un profil', ''],
+      ['run-button', t('Exécuter l’outil', 'Run the tool'), t('Ctrl Entrée', 'Ctrl Enter')],
+      ['copy-result', t('Copier le résultat', 'Copy the result'), ''],
+      ['export-pdf', t('Exporter le résultat en PDF', 'Export the result as PDF'), ''],
+      ['export-csv', t('Exporter le résultat en CSV', 'Export the result as CSV'), ''],
+      ['export-json', t('Exporter le résultat en JSON', 'Export the result as JSON'), ''],
+      ['compare-result', t('Comparer avec le relevé précédent', 'Compare with the previous reading'), ''],
+      ['help-button', t('Afficher l’aide de l’outil', 'Show the tool\'s help'), ''],
+      ['favorite-button', t('Ajouter aux favoris', 'Add to favorites'), ''], // le libellé suit l’état (voir plus bas)
+      ['profile-save', t('Enregistrer les réglages dans un profil', 'Save the settings in a profile'), ''],
     ];
     for (const [id, label, hint] of here) {
       const button = document.getElementById(id);
       if (button && !button.hidden && !button.disabled && !button.closest('[hidden]')) {
         const text = id === 'favorite-button' ? button.title || label : label;
-        add(text, hint ? `Action · ${hint}` : 'Action', () => press(id), id === 'favorite-button' ? 'favori etoile' : '');
+        add(text, hint ? t(`Action · ${hint}`, `Action · ${hint}`) : t('Action', 'Action'), () => press(id), id === 'favorite-button' ? t('favori etoile', 'favorite star favori etoile') : '');
       }
     }
 
-    add('Tableau de bord', 'Aller à', () => config.home(), 'accueil');
-    add('Surveillances', 'Aller à', () => config.watches(), 'alertes arrière-plan notification');
-    for (const tool of config.tools()) add(tool.name, `Outil · ${tool.category}`, () => config.open(tool.id), `${tool.id} ${tool.description || ''}`);
+    add(t('Tableau de bord', 'Dashboard'), t('Aller à', 'Go to'), () => config.home(), t('accueil', 'home'));
+    add(t('Surveillances', 'Watches'), t('Aller à', 'Go to'), () => config.watches(), t('alertes arrière-plan notification', 'alerts background notification alertes arrière-plan'));
+    for (const tool of config.tools()) add(tool.name, t(`Outil · ${tool.category}`, `Tool · ${tool.category}`), () => config.open(tool.id), `${tool.id} ${tool.description || ''}`);
 
     if (theme) {
-      add('Thème clair', 'Apparence', () => theme.setTheme('light'));
-      add('Thème sombre', 'Apparence', () => theme.setTheme('dark'));
-      add('Thème automatique (suit le système)', 'Apparence', () => theme.setTheme('auto'));
-      add(theme.contrast ? 'Désactiver le contraste élevé' : 'Activer le contraste élevé', 'Apparence', () => theme.setContrast(!theme.contrast), 'accessibilite');
-      add('Agrandir l’interface', 'Apparence · Ctrl +', () => theme.stepScale(1), 'zoom taille');
-      add('Réduire l’interface', 'Apparence · Ctrl −', () => theme.stepScale(-1), 'zoom taille');
-      add('Taille normale de l’interface (100 %)', 'Apparence · Ctrl 0', () => theme.stepScale(0), 'zoom taille');
+      add(t('Passer l’interface en anglais', 'Switch the interface to French'), t('Langue', 'Language'), () => window.MultitoolI18n.set(window.MultitoolI18n.isEn ? 'fr' : 'en'), 'language langue english anglais francais french');
+      add(t('Thème clair', 'Light theme'), t('Apparence', 'Appearance'), () => theme.setTheme('light'));
+      add(t('Thème sombre', 'Dark theme'), t('Apparence', 'Appearance'), () => theme.setTheme('dark'));
+      add(t('Thème automatique (suit le système)', 'Automatic theme (follows the system)'), t('Apparence', 'Appearance'), () => theme.setTheme('auto'));
+      add(theme.contrast ? t('Désactiver le contraste élevé', 'Turn off high contrast') : t('Activer le contraste élevé', 'Turn on high contrast'), t('Apparence', 'Appearance'), () => theme.setContrast(!theme.contrast), t('accessibilite', 'accessibility'));
+      add(t('Agrandir l’interface', 'Make the interface larger'), t('Apparence · Ctrl +', 'Appearance · Ctrl +'), () => theme.stepScale(1), t('zoom taille', 'zoom size taille'));
+      add(t('Réduire l’interface', 'Make the interface smaller'), t('Apparence · Ctrl −', 'Appearance · Ctrl −'), () => theme.stepScale(-1), t('zoom taille', 'zoom size taille'));
+      add(t('Taille normale de l’interface (100 %)', 'Normal interface size (100%)'), t('Apparence · Ctrl 0', 'Appearance · Ctrl 0'), () => theme.stepScale(0), t('zoom taille', 'zoom size taille'));
       // Les noms des styles viennent de la liste déroulante des réglages : une seule source.
       for (const option of document.querySelectorAll('#design-select option')) {
-        add(`Style : ${option.textContent.trim()}`, 'Apparence', () => theme.setDesign(option.value), 'design');
+        add(t(`Style : ${option.textContent.trim()}`, `Style: ${option.textContent.trim()}`), t('Apparence', 'Appearance'), () => theme.setDesign(option.value), t('design', 'design style'));
       }
     }
 
@@ -103,7 +106,7 @@
             row.addEventListener('click', () => choose(index));
             return row;
           })
-        : [Object.assign(document.createElement('li'), { className: 'palette-empty', textContent: 'Aucune commande ne correspond.' })]),
+        : [Object.assign(document.createElement('li'), { className: 'palette-empty', textContent: t('Aucune commande ne correspond.', 'No command matches.') })]),
     );
     input.setAttribute('aria-activedescendant', items.length ? `palette-item-${active}` : '');
     list.children[active]?.scrollIntoView?.({ block: 'nearest' });
@@ -140,22 +143,22 @@
     dialog = document.createElement('dialog');
     dialog.id = 'palette-dialog';
     dialog.className = 'palette-dialog';
-    dialog.setAttribute('aria-label', 'Palette de commandes');
+    dialog.setAttribute('aria-label', t('Palette de commandes', 'Command palette'));
     input = document.createElement('input');
     input.type = 'text';
     input.className = 'palette-input';
-    input.placeholder = 'Tapez une commande ou un outil…';
+    input.placeholder = t('Tapez une commande ou un outil…', 'Type a command or a tool…');
     input.autocomplete = 'off';
     input.spellcheck = false;
     input.setAttribute('role', 'combobox');
     input.setAttribute('aria-expanded', 'true');
     input.setAttribute('aria-controls', 'palette-list');
-    input.setAttribute('aria-label', 'Commande à exécuter');
+    input.setAttribute('aria-label', t('Commande à exécuter', 'Command to run'));
     list = document.createElement('ul');
     list.id = 'palette-list';
     list.className = 'palette-list';
     list.setAttribute('role', 'listbox');
-    list.setAttribute('aria-label', 'Commandes');
+    list.setAttribute('aria-label', t('Commandes', 'Commands'));
     dialog.append(input, list);
     document.body.append(dialog);
     input.addEventListener('input', () => {

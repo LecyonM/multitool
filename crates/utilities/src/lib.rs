@@ -58,6 +58,178 @@ mod tests {
         }
     }
 
+    /// Les fiches d'aide anglaises (`ui/help/en/<id>.json`) sont facultatives tant que le chantier B9 n'est pas fini
+    /// (l'interface retombe sur la fiche française), mais celles qui existent doivent être complètes, au même format
+    /// que la fiche française et sans texte français resté dedans.
+    #[test]
+    fn english_help_sheets_are_well_formed() {
+        let help = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/help");
+        let ids: HashSet<String> = registry()
+            .descriptors()
+            .iter()
+            .map(|d| d.info.id.clone())
+            .collect();
+        let accents = "àâäçéèêëîïôöùûüÿœÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŒ";
+        let mut seen = 0;
+        for entry in std::fs::read_dir(help.join("en")).expect("dossier ui/help/en") {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let id = path.file_stem().unwrap().to_string_lossy().to_string();
+            assert!(ids.contains(&id), "ui/help/en/{id}.json : outil inconnu");
+            let text = std::fs::read_to_string(&path).unwrap();
+            let english: serde_json::Value = serde_json::from_str(&text)
+                .unwrap_or_else(|e| panic!("{id} (en) : JSON invalide : {e}"));
+            let french: serde_json::Value = serde_json::from_str(
+                &std::fs::read_to_string(help.join(format!("{id}.json"))).unwrap(),
+            )
+            .unwrap();
+            assert!(
+                english["intro"]
+                    .as_str()
+                    .is_some_and(|s| !s.trim().is_empty()),
+                "{id} (en) : « intro » manquante"
+            );
+            assert!(
+                english["steps"].as_array().is_some_and(|a| !a.is_empty()),
+                "{id} (en) : « steps » manquantes"
+            );
+            for key in ["example", "tips"] {
+                assert_eq!(
+                    english.get(key).is_some(),
+                    french.get(key).is_some(),
+                    "{id} (en) : « {key} » ne correspond pas à la fiche française"
+                );
+            }
+            let keys = |doc: &serde_json::Value| -> Vec<String> {
+                doc["example"]["values"]
+                    .as_object()
+                    .map(|m| m.keys().cloned().collect())
+                    .unwrap_or_default()
+            };
+            assert_eq!(
+                keys(&english),
+                keys(&french),
+                "{id} (en) : les champs de l'exemple diffèrent de la fiche française"
+            );
+            assert!(
+                !text.contains(|c| accents.contains(c)),
+                "{id} (en) : lettre accentuée (texte français ?)"
+            );
+            seen += 1;
+        }
+        assert!(seen > 0, "aucune fiche anglaise trouvée");
+    }
+
+    /// Outils dont les textes anglais ne sont pas encore écrits (chantier B9) : la liste ne fait que rétrécir, et doit
+    /// être vide à la fin. Un outil retiré d'ici est contrôlé par `english_descriptors_contain_no_french`.
+    const NOT_YET_TRANSLATED: &[&str] = &[
+        "full_report",
+        "connection_info",
+        "network_diagnosis",
+        "dns_test",
+        "wifi_analyzer",
+        "latency_test",
+        "ping_monitor",
+        "traceroute",
+        "ntp_test",
+        "dhcp_check",
+        "network_scanner",
+        "arp_neighbors",
+        "mac_vendor",
+        "port_scanner",
+        "listening_ports",
+        "internet_port_check",
+        "dns_lookup",
+        "mail_tester",
+        "hosts_editor",
+        "service_discovery",
+        "snmp_client",
+        "wake_on_lan",
+        "packet_capture",
+        "bandwidth_by_app",
+        "syslog_receiver",
+        "encoding_toolbox",
+        "http_headers",
+        "whois_rdap",
+        "ip_geolocation",
+        "leak_test",
+        "video_downloader",
+        "security_audit",
+        "file_scanner",
+        "tls_cert",
+        "pwned_password",
+        "link_analyzer",
+        "machine_info",
+        "startup_manager",
+        "process_monitor",
+        "event_viewer",
+        "disk_usage",
+        "duplicates",
+        "folder_compare",
+        "temp_cleaner",
+        "bulk_rename",
+        "file_hash",
+        "folder_tidy",
+        "secure_eraser",
+        "translator",
+        "regex_tester",
+        "text_diff",
+        "qr_generator",
+        "format_converter",
+    ];
+
+    /// En anglais, aucun texte d'un outil (nom, description, catégorie, champs, options, aide à la saisie) ne doit
+    /// contenir de lettre accentuée : c'est le signe d'un texte français oublié.
+    #[test]
+    fn english_descriptors_contain_no_french() {
+        let descriptors =
+            multitool_core::with_lang(multitool_core::Lang::En, || registry().descriptors());
+        let accents = "àâäçéèêëîïôöùûüÿœÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŒ";
+        let mut found = Vec::new();
+        for descriptor in &descriptors {
+            let id = descriptor.info.id.as_str();
+            if NOT_YET_TRANSLATED.contains(&id) {
+                continue;
+            }
+            let json = serde_json::to_string(descriptor).unwrap();
+            if let Some(position) = json.find(|c| accents.contains(c)) {
+                let start = json[..position]
+                    .char_indices()
+                    .rev()
+                    .nth(30)
+                    .map_or(0, |(i, _)| i);
+                let end = json[position..]
+                    .char_indices()
+                    .nth(30)
+                    .map_or(json.len(), |(i, _)| position + i);
+                found.push(format!("{id} : …{}…", &json[start..end]));
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "textes français restés dans la version anglaise :\n{}",
+            found.join("\n")
+        );
+    }
+
+    /// La liste « pas encore traduits » ne doit citer que des outils qui existent (sinon elle ne rétrécirait jamais).
+    #[test]
+    fn untranslated_list_only_names_existing_tools() {
+        let ids: HashSet<String> = registry()
+            .descriptors()
+            .iter()
+            .map(|d| d.info.id.clone())
+            .collect();
+        for id in NOT_YET_TRANSLATED {
+            assert!(
+                ids.contains(*id),
+                "{id} : outil inconnu dans NOT_YET_TRANSLATED"
+            );
+        }
+    }
+
     /// Un outil « surveillable » est relancé tout seul, parfois toutes les minutes : il ne doit rien modifier, ne pas être
     /// un flux en direct, et ne pas dépendre d'un champ confidentiel (jamais enregistré avec la surveillance).
     #[test]

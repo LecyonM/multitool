@@ -4,6 +4,9 @@
 (() => {
   'use strict';
 
+  const I18N = window.MultitoolI18n;
+  const { t } = I18N;
+
   const tauri = window.__TAURI__;
   const invoke = tauri && tauri.core ? tauri.core.invoke : null;
   const theme = window.MultitoolTheme;
@@ -39,6 +42,7 @@
     themeSelect: $('#theme-select'),
     scaleSelect: $('#scale-select'),
     designSelect: $('#design-select'),
+    langSelect: $('#lang-select'),
     contrast: $('#contrast-toggle'),
     helpButton: $('#help-button'),
     helpDialog: $('#help-dialog'),
@@ -60,11 +64,11 @@
     profileDelete: $('#profile-delete'),
   };
 
-  const COPY_LABEL = 'Copier le résultat';
-  const PDF_LABEL = 'Exporter en PDF';
+  const COPY_LABEL = t('Copier le résultat', 'Copy the result');
+  const PDF_LABEL = t('Exporter en PDF', 'Export as PDF');
   const FOLDERS_KEY = 'multitool.folders';
-  const RUN_LABEL = 'Exécuter';
-  const LIVE_LABEL = 'Démarrer l’écoute';
+  const RUN_LABEL = t('Exécuter', 'Run');
+  const LIVE_LABEL = t('Démarrer l’écoute', 'Start listening');
   const HISTORY_LIMIT = 10;
   const state = {
     // Mémoire de session : un dossier par utilitaire (réglages saisis, historique des exécutions,
@@ -168,7 +172,7 @@
     els.nav.replaceChildren();
 
     if (!state.utilities.length) {
-      els.nav.append(h('p', { class: 'nav-empty', text: 'Aucun utilitaire disponible.' }));
+      els.nav.append(h('p', { class: 'nav-empty', text: t('Aucun utilitaire disponible.', 'No utility available.') }));
       return;
     }
 
@@ -176,7 +180,7 @@
       (u) => !query || normalize(`${u.name} ${u.description} ${u.category}`).includes(query),
     );
     if (!matches.length) {
-      els.nav.append(h('p', { class: 'nav-empty', text: `Aucun utilitaire ne correspond à « ${raw} ».` }));
+      els.nav.append(h('p', { class: 'nav-empty', text: t(`Aucun utilitaire ne correspond à « ${raw} ».`, `No utility matches “${raw}”.`) }));
       return;
     }
 
@@ -281,11 +285,17 @@
   async function loadHelp(id) {
     if (helpCache.has(id)) return helpCache.get(id);
     let doc = null;
-    try {
-      const response = await fetch(`help/${encodeURIComponent(id)}.json`);
-      if (response.ok) doc = await response.json();
-    } catch {
-      doc = null;
+    // Fiche anglaise dans help/en/ ; sans elle, la fiche française vaut mieux que pas d'aide du tout.
+    for (const folder of I18N.isEn ? ['help/en/', 'help/'] : ['help/']) {
+      try {
+        const response = await fetch(`${folder}${encodeURIComponent(id)}.json`);
+        if (response.ok) {
+          doc = await response.json();
+          break;
+        }
+      } catch {
+        doc = null;
+      }
     }
     helpCache.set(id, doc);
     return doc;
@@ -299,7 +309,7 @@
     const body = els.helpBody;
     body.replaceChildren();
     if (!doc) {
-      body.append(h('p', { class: 'help-missing', text: "Pas encore d'aide écrite pour cet outil." }));
+      body.append(h('p', { class: 'help-missing', text: t("Pas encore d'aide écrite pour cet outil.", "There is no written help for this tool yet.") }));
       return;
     }
     const labelOf = (fieldId) => (utility.fields.find((f) => f.id === fieldId) || {}).label || fieldId;
@@ -311,7 +321,7 @@
     };
     body.append(h('p', { text: doc.intro }));
     if (doc.steps && doc.steps.length) {
-      body.append(...section("Comment s'en servir", h('ol', {}, ...doc.steps.map((text) => h('li', { text })))));
+      body.append(...section(t("Comment s'en servir", "How to use it"), h('ol', {}, ...doc.steps.map((text) => h('li', { text })))));
     }
     if (doc.example) {
       const rows = Object.entries(doc.example.values || {}).map(([key, value]) =>
@@ -324,15 +334,15 @@
         h('img', {
           class: 'help-shot',
           src: `help/img/${encodeURIComponent(utility.id)}.png`,
-          alt: doc.example.alt || `Capture d'écran de l'outil ${utility.name} avec l'exemple ci-dessus`,
+          alt: doc.example.alt || t(`Capture d'écran de l'outil ${utility.name} avec l'exemple ci-dessus`, `Screenshot of the ${utility.name} tool with the example above`),
           loading: 'lazy',
         }),
       );
       if (doc.example.caption) nodes.push(h('p', { class: 'help-caption', text: doc.example.caption }));
-      body.append(...section('Exemple', ...nodes));
+      body.append(...section(t('Exemple', 'Example'), ...nodes));
     }
     if (doc.tips && doc.tips.length) {
-      body.append(...section('Bon à savoir', h('ul', {}, ...doc.tips.map((text) => h('li', { text })))));
+      body.append(...section(t('Bon à savoir', 'Good to know'), h('ul', {}, ...doc.tips.map((text) => h('li', { text })))));
     }
   }
 
@@ -342,7 +352,7 @@
     const utility = current();
     if (!utility || els.helpDialog.open) return;
     helpReturnFocus = document.activeElement;
-    els.helpTitle.textContent = `Aide : ${utility.name.trim()}`;
+    els.helpTitle.textContent = t(`Aide : ${utility.name.trim()}`, `Help: ${utility.name.trim()}`);
     renderHelp(utility, await loadHelp(utility.id));
     els.helpBody.scrollTop = 0;
     els.helpDialog.showModal();
@@ -402,7 +412,7 @@
   async function browseFolder(input, directory = true) {
     const dialog = tauri && tauri.dialog;
     if (!dialog) {
-      announce(`Le choix d’un ${directory ? 'dossier' : 'fichier'} est disponible dans l’application. Saisissez le chemin à la main.`);
+      announce(t(`Le choix d’un ${directory ? 'dossier' : 'fichier'} est disponible dans l’application. Saisissez le chemin à la main.`, `Choosing a ${directory ? 'folder' : 'file'} is available in the application. Type the path by hand.`));
       input.focus();
       return;
     }
@@ -411,7 +421,7 @@
         directory,
         multiple: false,
         defaultPath: input.value.trim() || undefined,
-        title: directory ? 'Choisir le dossier' : 'Choisir le fichier',
+        title: directory ? t('Choisir le dossier', 'Choose the folder') : t('Choisir le fichier', 'Choose the file'),
       });
       if (typeof picked === 'string' && picked) input.value = picked;
     } catch (error) {
@@ -433,7 +443,7 @@
         control = h('input', {
           ...common,
           type: 'text',
-          placeholder: field.placeholder || 'Chemin du dossier',
+          placeholder: field.placeholder || t('Chemin du dossier', 'Folder path'),
           required: field.required,
           spellcheck: 'false',
         });
@@ -443,7 +453,7 @@
           class: 'btn',
           'aria-describedby': id,
           onclick: () => browseFolder(control),
-          text: 'Parcourir…',
+          text: t('Parcourir…', 'Browse…'),
         });
         wrapper = h('div', { class: 'field-row' }, control, browse);
         break;
@@ -452,7 +462,7 @@
         control = h('input', {
           ...common,
           type: 'text',
-          placeholder: field.placeholder || 'Chemin du fichier',
+          placeholder: field.placeholder || t('Chemin du fichier', 'File path'),
           required: field.required,
           spellcheck: 'false',
         });
@@ -461,7 +471,7 @@
           class: 'btn',
           'aria-describedby': id,
           onclick: () => browseFolder(control, false),
-          text: 'Parcourir…',
+          text: t('Parcourir…', 'Browse…'),
         });
         wrapper = h('div', { class: 'field-row' }, control, browse);
         break;
@@ -525,7 +535,7 @@
     }
 
     const label = h('label', { for: id, text: field.label });
-    if (!field.required) label.append(' ', h('span', { class: 'field-hint', text: 'facultatif' }));
+    if (!field.required) label.append(' ', h('span', { class: 'field-hint', text: t('facultatif', 'optional') }));
     if (field.action) {
       // Bouton propre à l'utilitaire (ex. « Ajouter mes réseaux ») : il remplit le champ.
       const note = h('p', { class: 'field-note', id: `${id}-note`, role: 'status' });
@@ -615,7 +625,7 @@
   function syncFavorite(utility) {
     const on = window.MultitoolProfiles.isFavorite(utility.id);
     els.favorite.setAttribute('aria-pressed', String(on));
-    const label = on ? 'Retirer cet outil des favoris' : 'Ajouter cet outil aux favoris';
+    const label = on ? t('Retirer cet outil des favoris', 'Remove this tool from favorites') : t('Ajouter cet outil aux favoris', 'Add this tool to favorites');
     els.favorite.setAttribute('aria-label', label);
     els.favorite.title = label;
   }
@@ -626,7 +636,7 @@
     const on = window.MultitoolProfiles.toggleFavorite(utility.id);
     syncFavorite(utility);
     renderNav();
-    announce(on ? `${utility.name} ajouté aux favoris.` : `${utility.name} retiré des favoris.`);
+    announce(on ? t(`${utility.name} ajouté aux favoris.`, `${utility.name} added to favorites.`) : t(`${utility.name} retiré des favoris.`, `${utility.name} removed from favorites.`));
   }
 
   /** Liste déroulante des profils de l'outil affiché ; masquée pour un outil sans champ à régler. */
@@ -636,7 +646,7 @@
     if (!settable) return;
     const profiles = window.MultitoolProfiles.list(utility.id);
     els.profileSelect.replaceChildren(
-      h('option', { value: '', text: profiles.length ? 'Réglages actuels' : 'Aucun profil enregistré' }),
+      h('option', { value: '', text: profiles.length ? t('Réglages actuels', 'Current settings') : t('Aucun profil enregistré', 'No saved profile') }),
       ...profiles.map((p) => h('option', { value: p.name, text: p.name })),
     );
     els.profileSelect.value = profiles.some((p) => p.name === selected) ? selected : '';
@@ -651,7 +661,7 @@
     if (!profile) return;
     applyValues(utility, profile.values);
     saveValues();
-    announce(`Profil « ${profile.name} » appliqué.`);
+    announce(t(`Profil « ${profile.name} » appliqué.`, `Profile “${profile.name}” applied.`));
   }
 
   async function onProfileSave() {
@@ -659,30 +669,30 @@
     if (!utility) return;
     const api = window.MultitoolProfiles;
     const name = await promptDialog({
-      title: 'Enregistrer ces réglages',
-      label: 'Nom du profil',
+      title: t('Enregistrer ces réglages', 'Save these settings'),
+      label: t('Nom du profil', 'Profile name'),
       value: els.profileSelect.value,
       maxLength: api.MAX_NAME,
-      hint: (typed) => (api.exists(utility.id, typed) ? 'Un profil de ce nom existe : il sera remplacé.' : ''),
+      hint: (typed) => (api.exists(utility.id, typed) ? t('Un profil de ce nom existe : il sera remplacé.', 'A profile with this name exists: it will be replaced.') : ''),
     });
     if (name === null) return;
     const saved = api.save(utility.id, name, utility.fields, readValues(utility));
     if (!saved) {
-      showBanner(`Profil non enregistré : donnez-lui un nom (${api.MAX_NAME} caractères au plus) et gardez moins de ${api.MAX_PROFILES} profils par outil.`);
+      showBanner(t(`Profil non enregistré : donnez-lui un nom (${api.MAX_NAME} caractères au plus) et gardez moins de ${api.MAX_PROFILES} profils par outil.`, `Profile not saved: give it a name (at most ${api.MAX_NAME} characters) and keep fewer than ${api.MAX_PROFILES} profiles per tool.`));
       return;
     }
     renderProfileBar(utility, saved);
-    announce(`Profil « ${saved} » enregistré.`);
+    announce(t(`Profil « ${saved} » enregistré.`, `Profile “${saved}” saved.`));
   }
 
   async function onProfileDelete() {
     const utility = current();
     const name = els.profileSelect.value;
     if (!utility || !name) return;
-    if (!(await confirmDialog(`Supprimer le profil « ${name} » ? Les réglages actuels du formulaire ne changent pas.`, true))) return;
+    if (!(await confirmDialog(t(`Supprimer le profil « ${name} » ? Les réglages actuels du formulaire ne changent pas.`, `Delete the profile “${name}”? The form's current settings do not change.`), true))) return;
     window.MultitoolProfiles.remove(utility.id, name);
     renderProfileBar(utility);
-    announce(`Profil « ${name} » supprimé.`);
+    announce(t(`Profil « ${name} » supprimé.`, `Profile “${name}” deleted.`));
   }
 
   /** Boîte de saisie d'un nom (accessible, aux couleurs du thème) : renvoie le texte, ou null si annulée. */
@@ -710,8 +720,8 @@
         h(
           'div',
           { class: 'confirm-buttons' },
-          h('button', { type: 'button', class: 'btn', id: 'prompt-no', text: 'Annuler', onclick: () => finish(null) }),
-          h('button', { type: 'submit', class: 'btn btn-primary', id: 'prompt-yes', text: 'Enregistrer' }),
+          h('button', { type: 'button', class: 'btn', id: 'prompt-no', text: t('Annuler', 'Cancel'), onclick: () => finish(null) }),
+          h('button', { type: 'submit', class: 'btn btn-primary', id: 'prompt-yes', text: t('Enregistrer', 'Save') }),
         ),
       );
       dialog.append(form);
@@ -732,7 +742,7 @@
    * d'erreur (la boîte reste ouverte) ou rien (la boîte se ferme : 'ok'). `extra` ajoute un bouton { label, danger } : 'extra'.
    * Annuler ou Échap : null.
    */
-  function passwordDialog({ title, intro = '', fields, hint = '', submit, cancel = 'Annuler', extra = null, onSubmit }) {
+  function passwordDialog({ title, intro = '', fields, hint = '', submit, cancel = t('Annuler', 'Cancel'), extra = null, onSubmit }) {
     return new Promise((resolve) => {
       const dialog = h('dialog', { class: 'confirm-dialog', 'aria-labelledby': 'password-title' });
       const inputs = fields.map((_, index) => h('input', { type: 'password', class: 'prompt-input', id: `password-${index}`, autocomplete: 'off', spellcheck: 'false' }));
@@ -757,12 +767,12 @@
             event.preventDefault();
             if (busy) return;
             setBusy(true);
-            note.textContent = 'Vérification…';
+            note.textContent = t('Vérification…', 'Checking…');
             let problem = null;
             try {
               problem = await onSubmit(inputs.map((input) => input.value));
             } catch (error) {
-              problem = `Opération impossible : ${(error && error.message) || error}`;
+              problem = t(`Opération impossible : ${(error && error.message) || error}`, `Operation failed: ${(error && error.message) || error}`);
             }
             if (problem) {
               setBusy(false);
@@ -800,11 +810,11 @@
   /** Phrase lisible pour une erreur du module d'historique. */
   function historyProblem(error) {
     const code = (error && error.message) || String(error);
-    if (code === 'wrong-password') return 'Mot de passe incorrect.';
-    if (code === 'short-password') return `Le mot de passe doit faire ${historyApi.status().minPassword} caractères au moins.`;
-    if (code === 'locked') return 'L’historique est verrouillé : saisissez d’abord le mot de passe.';
-    if (code === 'unsupported') return 'Le chiffrement n’est pas disponible dans cette fenêtre.';
-    return `Opération impossible : ${code}`;
+    if (code === 'wrong-password') return t('Mot de passe incorrect.', 'Wrong password.');
+    if (code === 'short-password') return t(`Le mot de passe doit faire ${historyApi.status().minPassword} caractères au moins.`, `The password must be at least ${historyApi.status().minPassword} characters long.`);
+    if (code === 'locked') return t('L’historique est verrouillé : saisissez d’abord le mot de passe.', 'The history is locked: enter the password first.');
+    if (code === 'unsupported') return t('Le chiffrement n’est pas disponible dans cette fenêtre.', 'Encryption is not available in this window.');
+    return t(`Opération impossible : ${code}`, `Operation failed: ${code}`);
   }
 
   /** Après un déverrouillage : les outils déjà ouverts reprennent leurs relevés conservés. */
@@ -832,11 +842,11 @@
     els.historyMode.value = status.mode;
     els.historyMode.querySelector('option[value="encrypted"]').disabled = !status.canEncrypt && status.mode !== 'encrypted';
     let note;
-    if (status.mode === 'plain') note = 'Les 5 derniers résultats de chaque outil sont gardés, lisibles, dans le stockage local de l’application.';
-    else if (status.mode === 'off') note = 'Rien n’est conservé : les résultats ne durent que jusqu’à la fermeture de l’application.';
-    else if (status.locked) note = 'Verrouillé : saisissez le mot de passe pour retrouver les résultats chiffrés. Tant qu’il est verrouillé, rien n’est conservé.';
-    else note = 'Les résultats conservés sont chiffrés (AES-256). Le mot de passe n’est enregistré nulle part : s’il est oublié, ils sont perdus.';
-    if (!status.canEncrypt) note += ' Le chiffrement n’est pas disponible dans cette fenêtre.';
+    if (status.mode === 'plain') note = t('Les 5 derniers résultats de chaque outil sont gardés, lisibles, dans le stockage local de l’application.', 'The last 5 results of each tool are kept, readable, in the application\'s local storage.');
+    else if (status.mode === 'off') note = t('Rien n’est conservé : les résultats ne durent que jusqu’à la fermeture de l’application.', 'Nothing is kept: results only last until the application is closed.');
+    else if (status.locked) note = t('Verrouillé : saisissez le mot de passe pour retrouver les résultats chiffrés. Tant qu’il est verrouillé, rien n’est conservé.', 'Locked: enter the password to get the encrypted results back. While it is locked, nothing is kept.');
+    else note = t('Les résultats conservés sont chiffrés (AES-256). Le mot de passe n’est enregistré nulle part : s’il est oublié, ils sont perdus.', 'Kept results are encrypted (AES-256). The password is stored nowhere: if it is forgotten, they are lost.');
+    if (!status.canEncrypt) note += t(' Le chiffrement n’est pas disponible dans cette fenêtre.', ' Encryption is not available in this window.');
     els.historyStatus.textContent = note;
     els.historyUnlock.hidden = !(status.mode === 'encrypted' && status.locked);
     els.historyPassword.hidden = !(status.mode === 'encrypted' && !status.locked);
@@ -847,12 +857,12 @@
     for (;;) {
       if (!historyApi.status().locked) return true;
       const answer = await passwordDialog({
-        title: 'Historique chiffré',
-        intro: 'Saisissez le mot de passe pour retrouver vos derniers résultats.',
-        fields: ['Mot de passe'],
-        submit: 'Déverrouiller',
-        cancel: atLaunch ? 'Continuer sans l’historique' : 'Annuler',
-        extra: { label: 'Mot de passe oublié…', danger: true },
+        title: t('Historique chiffré', 'Encrypted history'),
+        intro: t('Saisissez le mot de passe pour retrouver vos derniers résultats.', 'Enter the password to get your latest results back.'),
+        fields: [t('Mot de passe', 'Password')],
+        submit: t('Déverrouiller', 'Unlock'),
+        cancel: atLaunch ? t('Continuer sans l’historique', 'Continue without the history') : t('Annuler', 'Cancel'),
+        extra: { label: t('Mot de passe oublié…', 'Forgot the password…'), danger: true },
         onSubmit: async ([password]) => {
           try {
             await historyApi.unlock(password);
@@ -865,15 +875,15 @@
       if (answer === 'ok') {
         reloadSessionHistories();
         syncHistorySettings();
-        announce('Historique déverrouillé.');
+        announce(t('Historique déverrouillé.', 'History unlocked.'));
         return true;
       }
       if (answer !== 'extra') return false;
-      if (await confirmDialog('Les résultats chiffrés seront effacés définitivement (sans le mot de passe, ils ne peuvent pas être lus). L’historique repartira de zéro, sans mot de passe.', true)) {
+      if (await confirmDialog(t('Les résultats chiffrés seront effacés définitivement (sans le mot de passe, ils ne peuvent pas être lus). L’historique repartira de zéro, sans mot de passe.', 'The encrypted results will be permanently deleted (without the password they cannot be read). The history will start again from zero, without a password.'), true)) {
         await historyApi.clear();
         forgetRestoredHistory();
         syncHistorySettings();
-        announce('Historique chiffré effacé.');
+        announce(t('Historique chiffré effacé.', 'Encrypted history deleted.'));
         return true;
       }
     }
@@ -882,13 +892,13 @@
   async function enableHistoryEncryption() {
     const { minPassword } = historyApi.status();
     return passwordDialog({
-      title: 'Chiffrer l’historique',
-      intro: 'Choisissez un mot de passe. Il sera demandé à chaque lancement pour relire les résultats conservés.',
-      fields: ['Mot de passe', 'Confirmer le mot de passe'],
-      hint: `Au moins ${minPassword} caractères. Il n’est enregistré nulle part : s’il est oublié, l’historique chiffré ne peut pas être récupéré, seulement effacé.`,
-      submit: 'Chiffrer',
+      title: t('Chiffrer l’historique', 'Encrypt the history'),
+      intro: t('Choisissez un mot de passe. Il sera demandé à chaque lancement pour relire les résultats conservés.', 'Choose a password. It will be asked at each launch to read the kept results again.'),
+      fields: [t('Mot de passe', 'Password'), t('Confirmer le mot de passe', 'Confirm the password')],
+      hint: t(`Au moins ${minPassword} caractères. Il n’est enregistré nulle part : s’il est oublié, l’historique chiffré ne peut pas être récupéré, seulement effacé.`, `At least ${minPassword} characters. It is stored nowhere: if it is forgotten, the encrypted history cannot be recovered, only deleted.`),
+      submit: t('Chiffrer', 'Encrypt'),
       onSubmit: async ([password, again]) => {
-        if (password !== again) return 'Les deux mots de passe sont différents.';
+        if (password !== again) return t('Les deux mots de passe sont différents.', 'The two passwords differ.');
         try {
           await historyApi.setMode('encrypted', password);
         } catch (error) {
@@ -906,23 +916,23 @@
     try {
       if (wanted === status.mode) return;
       if (status.locked) {
-        await confirmDialog('L’historique chiffré est verrouillé. Déverrouillez-le d’abord (ou effacez-le si le mot de passe est oublié) avant de changer de mode.', false);
+        await confirmDialog(t('L’historique chiffré est verrouillé. Déverrouillez-le d’abord (ou effacez-le si le mot de passe est oublié) avant de changer de mode.', 'The encrypted history is locked. Unlock it first (or delete it if the password is forgotten) before changing mode.'), false);
         return;
       }
       if (wanted === 'encrypted') {
-        if (await enableHistoryEncryption()) announce('Historique chiffré.');
+        if (await enableHistoryEncryption()) announce(t('Historique chiffré.', 'Encrypted history.'));
       } else if (wanted === 'off') {
-        if (!(await confirmDialog('Les résultats conservés seront effacés et plus rien ne sera gardé d’un lancement à l’autre.', true))) return;
+        if (!(await confirmDialog(t('Les résultats conservés seront effacés et plus rien ne sera gardé d’un lancement à l’autre.', 'The kept results will be deleted and nothing will be kept from one launch to the next.'), true))) return;
         await historyApi.setMode('off');
         forgetRestoredHistory();
-        announce('Historique désactivé.');
+        announce(t('Historique désactivé.', 'History turned off.'));
       } else if (status.mode === 'encrypted') {
-        if (!(await confirmDialog('Les résultats conservés seront réécrits en clair : le mot de passe ne sera plus demandé.', true))) return;
+        if (!(await confirmDialog(t('Les résultats conservés seront réécrits en clair : le mot de passe ne sera plus demandé.', 'The kept results will be rewritten in plain text: the password will no longer be asked.'), true))) return;
         await historyApi.setMode('plain');
-        announce('Historique en clair.');
+        announce(t('Historique en clair.', 'Plain-text history.'));
       } else {
         await historyApi.setMode('plain');
-        announce('Historique conservé.');
+        announce(t('Historique conservé.', 'History kept.'));
       }
     } catch (error) {
       showBanner(historyProblem(error));
@@ -935,12 +945,12 @@
     closeSettings();
     const { minPassword } = historyApi.status();
     const answer = await passwordDialog({
-      title: 'Changer le mot de passe',
-      fields: ['Mot de passe actuel', 'Nouveau mot de passe', 'Confirmer le nouveau mot de passe'],
-      hint: `Au moins ${minPassword} caractères. Les résultats conservés sont rechiffrés avec le nouveau.`,
-      submit: 'Changer',
+      title: t('Changer le mot de passe', 'Change the password'),
+      fields: [t('Mot de passe actuel', 'Current password'), t('Nouveau mot de passe', 'New password'), t('Confirmer le nouveau mot de passe', 'Confirm the new password')],
+      hint: t(`Au moins ${minPassword} caractères. Les résultats conservés sont rechiffrés avec le nouveau.`, `At least ${minPassword} characters. The kept results are re-encrypted with the new one.`),
+      submit: t('Changer', 'Change'),
       onSubmit: async ([old, password, again]) => {
-        if (password !== again) return 'Les deux nouveaux mots de passe sont différents.';
+        if (password !== again) return t('Les deux nouveaux mots de passe sont différents.', 'The two new passwords differ.');
         try {
           await historyApi.changePassword(old, password);
         } catch (error) {
@@ -949,20 +959,20 @@
         return null;
       },
     });
-    if (answer === 'ok') announce('Mot de passe changé.');
+    if (answer === 'ok') announce(t('Mot de passe changé.', 'Password changed.'));
   }
 
   async function onHistoryClear() {
     closeSettings();
     const locked = historyApi.status().locked;
     const message = locked
-      ? 'Les résultats chiffrés seront effacés définitivement et l’historique repartira de zéro, sans mot de passe.'
-      : 'Tous les résultats conservés, de tous les outils, seront effacés. Ceux de cette session restent affichés jusqu’à la fermeture de l’application.';
+      ? t('Les résultats chiffrés seront effacés définitivement et l’historique repartira de zéro, sans mot de passe.', 'The encrypted results will be permanently deleted and the history will start again from zero, without a password.')
+      : t('Tous les résultats conservés, de tous les outils, seront effacés. Ceux de cette session restent affichés jusqu’à la fermeture de l’application.', 'All kept results, for every tool, will be deleted. Those of this session stay displayed until the application is closed.');
     if (!(await confirmDialog(message, true))) return;
     try {
       await historyApi.clear();
       forgetRestoredHistory();
-      announce('Historique effacé.');
+      announce(t('Historique effacé.', 'History cleared.'));
     } catch (error) {
       showBanner(historyProblem(error));
     }
@@ -985,8 +995,8 @@
   }
 
   /** « 18/12 » devant l'heure quand le relevé n'est pas d'aujourd'hui. */
-  const dayLabel = (at) => (at.toDateString() === new Date().toDateString() ? '' : `${at.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} `);
-  const timeLabel = (at) => at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const dayLabel = (at) => (at.toDateString() === new Date().toDateString() ? '' : `${at.toLocaleDateString(I18N.locale, { day: '2-digit', month: '2-digit' })} `);
+  const timeLabel = (at) => at.toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
   function renderHistoryMenu(session) {
     const entries = session.history;
@@ -1130,10 +1140,10 @@
 
   function resetReadout() {
     state.lastText = '';
-    els.readoutTitle.textContent = 'Résultat';
+    els.readoutTitle.textContent = t('Résultat', 'Result');
     els.readout.classList.remove('is-error');
     els.readout.closest('.workspace')?.classList.remove('has-grid');
-    els.readoutBody.replaceChildren(h('p', { class: 'readout-idle', text: 'Le résultat s’affichera ici.' }));
+    els.readoutBody.replaceChildren(h('p', { class: 'readout-idle', text: t('Le résultat s’affichera ici.', 'The result will appear here.') }));
     setCopyVisible(false);
   }
 
@@ -1147,13 +1157,13 @@
         h('p', { class: 'progress-percent', 'aria-hidden': 'true' }),
         h(
           'div',
-          { class: 'progress-track', role: 'progressbar', 'aria-label': 'Avancement', 'aria-valuemin': '0', 'aria-valuemax': '100' },
+          { class: 'progress-track', role: 'progressbar', 'aria-label': t('Avancement', 'Progress'), 'aria-valuemin': '0', 'aria-valuemax': '100' },
           h('div', { class: 'progress-fill' }),
         ),
         h('p', { class: 'progress-text' }),
       );
       state.lastText = '';
-      els.readoutTitle.textContent = 'Progression';
+      els.readoutTitle.textContent = t('Progression', 'Progress');
       els.readout.classList.remove('is-error');
       els.readoutBody.replaceChildren(shell);
       setCopyVisible(false);
@@ -1174,8 +1184,8 @@
       fill.style.width = '';
       track.classList.add('is-indeterminate');
       track.removeAttribute('aria-valuenow');
-      shell.querySelector('.progress-percent').replaceChildren(h('span', { class: 'progress-unit', text: 'En cours' }));
-      track.setAttribute('aria-valuetext', update.message || 'En cours');
+      shell.querySelector('.progress-percent').replaceChildren(h('span', { class: 'progress-unit', text: t('En cours', 'Running') }));
+      track.setAttribute('aria-valuetext', update.message || t('En cours', 'Running'));
     }
     shell.querySelector('.progress-text').textContent = update.message || '';
   }
@@ -1183,13 +1193,13 @@
   /** Étapes localisées d'un tableau de traceroute (colonnes « Saut » et « Position »), dans l'ordre des sauts. */
   function routeOf(grid) {
     if (!grid || !window.MultitoolGeoMap) return [];
-    const hop = grid.columns.indexOf('Saut');
-    const where = grid.columns.indexOf('Position');
+    const hop = grid.columns.findIndex((c) => c === 'Saut' || c === 'Hop');
+    const where = grid.columns.findIndex((c) => c === 'Position');
     if (hop < 0 || where < 0) return [];
     const steps = [];
     for (const row of grid.rows) {
       const point = window.MultitoolGeoMap.parseCoordinates(row[where]);
-      if (point) steps.push({ ...point, label: `Saut ${row[hop]}` });
+      if (point) steps.push({ ...point, label: t(`Saut ${row[hop]}`, `Hop ${row[hop]}`) });
     }
     return steps;
   }
@@ -1200,20 +1210,20 @@
     const nodes = [];
 
     const position = output.table && window.MultitoolGeoMap
-      ? window.MultitoolGeoMap.parseCoordinates((output.table.find((entry) => entry.label === 'Coordonnées') || {}).value)
+      ? window.MultitoolGeoMap.parseCoordinates((output.table.find((entry) => entry.label === 'Coordonnées' || entry.label === 'Coordinates') || {}).value)
       : null;
     if (position) {
-      const place = (output.table.find((entry) => entry.label === 'Ville (approximative)') || {}).value || '';
-      const caption = `Carte du monde : position approximative${place ? ` près de ${place}` : ''}`;
-      const figure = h('figure', { class: 'geomap' }, h('figcaption', { class: 'geomap-caption', text: 'Position approximative de la connexion' }));
+      const place = (output.table.find((entry) => entry.label === 'Ville (approximative)' || entry.label === 'City (approximate)') || {}).value || '';
+      const caption = t(`Carte du monde : position approximative${place ? ` près de ${place}` : ''}`, `World map: approximate position${place ? ` near ${place}` : ''}`);
+      const figure = h('figure', { class: 'geomap' }, h('figcaption', { class: 'geomap-caption', text: t('Position approximative de la connexion', 'Approximate position of the connection') }));
       figure.append(window.MultitoolGeoMap.build(position, caption));
       nodes.push(figure);
     }
     // Traceroute : un tableau « Saut / Position » devient un trajet sur la carte.
     const route = routeOf(output.grid);
     if (route.length && window.MultitoolGeoMap) {
-      const figure = h('figure', { class: 'geomap' }, h('figcaption', { class: 'geomap-caption', text: 'Trajet approximatif (position des routeurs d\'après leur adresse)' }));
-      figure.append(window.MultitoolGeoMap.build(route[0], `Carte du monde : trajet en ${route.length} étapes localisées`, route));
+      const figure = h('figure', { class: 'geomap' }, h('figcaption', { class: 'geomap-caption', text: t('Trajet approximatif (position des routeurs d\'après leur adresse)', 'Approximate path (routers\' position from their address)') }));
+      figure.append(window.MultitoolGeoMap.build(route[0], t(`Carte du monde : trajet en ${route.length} étapes localisées`, `World map: path in ${route.length} located steps`), route));
       nodes.push(figure);
     }
     if (output.matrix && output.matrix.rows.length) nodes.push(matrixFigure(output.matrix));
@@ -1242,7 +1252,7 @@
         h(
           'div',
           // Zone focusable : le défilement horizontal doit rester utilisable au clavier.
-          { class: 'readout-grid', tabindex: '0', role: 'region', 'aria-label': 'Tableau des résultats' },
+          { class: 'readout-grid', tabindex: '0', role: 'region', 'aria-label': t('Tableau des résultats', 'Results table') },
           h(
             'table',
             {},
@@ -1268,7 +1278,7 @@
       nodes.push(h('pre', { class: 'readout-text', text: output.text }));
       parts.push(output.text);
     }
-    if (!nodes.length) nodes.push(h('p', { class: 'readout-idle', text: 'Aucun résultat à afficher.' }));
+    if (!nodes.length) nodes.push(h('p', { class: 'readout-idle', text: t('Aucun résultat à afficher.', 'No result to display.') }));
     return { nodes, parts };
   }
 
@@ -1294,14 +1304,14 @@
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.focus();
     }
-    announce(`${current() ? current().name : 'Outil'} ouvert avec « ${target.value} ». Lancez l'outil quand vous êtes prêt.`);
+    announce(t(`${current() ? current().name : 'Outil'} ouvert avec « ${target.value} ». Lancez l'outil quand vous êtes prêt.`, `${current() ? current().name : 'Tool'} opened with “${target.value}”. Run the tool when you are ready.`));
   }
 
   function openLinkMenu(anchor, targets) {
     closeLinkMenu({ restore: false });
     const menu = h(
       'div',
-      { class: 'link-menu', role: 'menu', 'aria-label': 'Envoyer vers un autre outil' },
+      { class: 'link-menu', role: 'menu', 'aria-label': t('Envoyer vers un autre outil', 'Send to another tool') },
       ...targets.map((t) => h('button', { type: 'button', role: 'menuitem', class: 'link-menu-item', text: t.label, onclick: () => { closeLinkMenu({ restore: false }); sendTo(t); } })),
     );
     document.body.append(menu);
@@ -1326,8 +1336,8 @@
         class: 'link-button',
         'aria-haspopup': 'menu',
         'aria-expanded': 'false',
-        'aria-label': `Envoyer ${text} vers un autre outil`,
-        title: 'Envoyer vers un autre outil',
+        'aria-label': t(`Envoyer ${text} vers un autre outil`, `Send ${text} to another tool`),
+        title: t('Envoyer vers un autre outil', 'Send to another tool'),
       });
       button.addEventListener('click', () => openLinkMenu(button, targets));
       nodes.push(button);
@@ -1349,7 +1359,7 @@
     const session = sessionOf(state.selectedId);
     session.compare = !session.compare;
     if (session.shown) showOutput(session.shown.output, session.shown, { silent: true });
-    announce(session.compare ? 'Comparaison affichée.' : 'Comparaison masquée.');
+    announce(session.compare ? t('Comparaison affichée.', 'Comparison shown.') : t('Comparaison masquée.', 'Comparison hidden.'));
   }
 
   function showOutput(output, entry, { silent = false } = {}) {
@@ -1358,7 +1368,7 @@
     state.lastText = typeof output.copy === 'string' ? output.copy : parts.join('\n\n');
     state.lastOutput = output;
     state.lastRun = entry || state.lastRun;
-    els.readoutTitle.textContent = 'Résultat';
+    els.readoutTitle.textContent = t('Résultat', 'Result');
     els.readout.classList.remove('is-error');
     // Un tableau à colonnes passe sous le formulaire pour disposer de toute la largeur.
     const workspace = els.readout.closest('.workspace');
@@ -1366,14 +1376,14 @@
     const previous = comparisonTarget(entry);
     els.compare.hidden = !previous;
     els.compare.setAttribute('aria-pressed', String(Boolean(previous && sessionOf(state.selectedId).compare)));
-    els.compare.textContent = 'Comparer avec le relevé précédent';
+    els.compare.textContent = t('Comparer avec le relevé précédent', 'Compare with the previous reading');
     if (previous && sessionOf(state.selectedId).compare) {
       const when = `${dayLabel(previous.at)}${timeLabel(previous.at)}`;
       nodes.unshift(window.MultitoolHistory.render(window.MultitoolHistory.diff(previous.output, output), when));
     }
     els.readoutBody.replaceChildren(...nodes);
     setCopyVisible(Boolean(state.lastText));
-    if (!silent) announce('Résultat disponible.');
+    if (!silent) announce(t('Résultat disponible.', 'Result available.'));
   }
 
   /** Image en modules noirs et blancs (code QR) : toujours sombre sur fond blanc, quel que soit le thème, pour rester lisible par un lecteur. */
@@ -1439,12 +1449,12 @@
     const status = h('p', { class: 'selection-status', role: 'status' });
     const buttons = [];
     const boxes = [];
-    const master = h('input', { type: 'checkbox', 'aria-label': 'Tout cocher ou décocher' });
+    const master = h('input', { type: 'checkbox', 'aria-label': t('Tout cocher ou décocher', 'Select or unselect all') });
 
     const checkedKeys = () => selection.rows.filter((row) => row.checked).map((row) => row.key);
     const refresh = () => {
       const count = checkedKeys().length;
-      status.textContent = selection.rows.length ? `${count} sélectionné(s) sur ${selection.rows.length}.` : '';
+      status.textContent = selection.rows.length ? t(`${count} sélectionné(s) sur ${selection.rows.length}.`, `${count} selected out of ${selection.rows.length}.`) : '';
       master.checked = selection.rows.length > 0 && count === selection.rows.length;
       master.indeterminate = count > 0 && count < selection.rows.length;
       for (const { button, action } of buttons) {
@@ -1453,7 +1463,7 @@
     };
 
     for (const row of selection.rows) {
-      const box = h('input', { type: 'checkbox', 'aria-label': `Sélectionner ${row.cells.filter(Boolean).slice(0, 3).join(', ')}` });
+      const box = h('input', { type: 'checkbox', 'aria-label': t(`Sélectionner ${row.cells.filter(Boolean).slice(0, 3).join(', ')}`, `Select ${row.cells.filter(Boolean).slice(0, 3).join(', ')}`) });
       box.checked = row.checked;
       box.addEventListener('change', () => {
         row.checked = box.checked; // l'état reste dans le résultat gardé en mémoire
@@ -1519,14 +1529,14 @@
         resolve(answer);
       };
       dialog.append(
-        h('h3', { id: 'confirm-title', text: 'Confirmation' }),
+        h('h3', { id: 'confirm-title', text: t('Confirmation', 'Confirmation') }),
         h('p', { text: message }),
         ...(warnings.length
           ? [
               h(
                 'div',
-                { class: 'confirm-warning', role: 'group', 'aria-label': 'Avertissements' },
-                h('p', { class: 'confirm-warning-title', text: 'Attention à ces dossiers :' }),
+                { class: 'confirm-warning', role: 'group', 'aria-label': t('Avertissements', 'Warnings') },
+                h('p', { class: 'confirm-warning-title', text: t('Attention à ces dossiers :', 'Watch out for these folders:') }),
                 h('ul', {}, ...warnings.map((text) => h('li', { text }))),
               ),
             ]
@@ -1534,8 +1544,8 @@
         h(
           'div',
           { class: 'confirm-buttons' },
-          h('button', { type: 'button', class: 'btn', id: 'confirm-no', text: 'Annuler', onclick: () => finish(false) }),
-          h('button', { type: 'button', class: danger ? 'btn btn-danger' : 'btn btn-primary', id: 'confirm-yes', text: 'Continuer', onclick: () => finish(true) }),
+          h('button', { type: 'button', class: 'btn', id: 'confirm-no', text: t('Annuler', 'Cancel'), onclick: () => finish(false) }),
+          h('button', { type: 'button', class: danger ? 'btn btn-danger' : 'btn btn-primary', id: 'confirm-yes', text: t('Continuer', 'Continue'), onclick: () => finish(true) }),
         ),
       );
       dialog.addEventListener('cancel', (event) => {
@@ -1561,15 +1571,15 @@
         resolve(answer);
       };
       dialog.append(
-        h('h3', { id: 'elevate-title', text: 'Droits administrateur' }),
+        h('h3', { id: 'elevate-title', text: t('Droits administrateur', 'Administrator rights') }),
         h('p', { text: message }),
-        h('p', { class: 'confirm-hint', text: 'Windows affichera sa propre demande d’autorisation. Multitool se fermera puis se rouvrira en administrateur : relancez ensuite l’analyse.' }),
+        h('p', { class: 'confirm-hint', text: t('Windows affichera sa propre demande d’autorisation. Multitool se fermera puis se rouvrira en administrateur : relancez ensuite l’analyse.', 'Windows will show its own permission request. Multitool will close then reopen as administrator: run the analysis again afterwards.') }),
         h(
           'div',
           { class: 'confirm-buttons' },
-          h('button', { type: 'button', class: 'btn', id: 'elevate-cancel', text: 'Annuler', onclick: () => finish('cancel') }),
-          h('button', { type: 'button', class: 'btn', id: 'elevate-skip', text: 'Continuer sans', onclick: () => finish('skip') }),
-          h('button', { type: 'button', class: 'btn btn-primary', id: 'elevate-yes', text: 'Relancer en administrateur', onclick: () => finish('admin') }),
+          h('button', { type: 'button', class: 'btn', id: 'elevate-cancel', text: t('Annuler', 'Cancel'), onclick: () => finish('cancel') }),
+          h('button', { type: 'button', class: 'btn', id: 'elevate-skip', text: t('Continuer sans', 'Continue without'), onclick: () => finish('skip') }),
+          h('button', { type: 'button', class: 'btn btn-primary', id: 'elevate-yes', text: t('Relancer en administrateur', 'Relaunch as administrator'), onclick: () => finish('admin') }),
         ),
       );
       dialog.addEventListener('cancel', (event) => {
@@ -1599,7 +1609,7 @@
     if (answer === 'admin') {
       try {
         await invoke('relaunch_as_admin');
-        announce('Multitool se relance en administrateur.');
+        announce(t('Multitool se relance en administrateur.', 'Multitool is relaunching as administrator.'));
       } catch (error) {
         showError(String(error));
       }
@@ -1626,14 +1636,14 @@
 
   function showError(message) {
     state.lastText = '';
-    els.readoutTitle.textContent = 'Résultat';
+    els.readoutTitle.textContent = t('Résultat', 'Result');
     els.readout.classList.add('is-error');
     els.readout.closest('.workspace')?.classList.remove('has-grid');
     els.readoutBody.replaceChildren(
       h(
         'div',
         { class: 'readout-error', role: 'alert' },
-        h('p', { class: 'readout-error-title', text: 'Impossible d’exécuter l’utilitaire' }),
+        h('p', { class: 'readout-error-title', text: t('Impossible d’exécuter l’utilitaire', 'Unable to run the utility') }),
         h('p', {}, ...softText(message)),
       ),
     );
@@ -1660,7 +1670,7 @@
    */
   async function execute(utility, values, params, call) {
     if (!invoke) {
-      showError('Ouvrez Multitool depuis l’application pour exécuter les utilitaires.');
+      showError(t('Ouvrez Multitool depuis l’application pour exécuter les utilitaires.', 'Open Multitool from the application to run the utilities.'));
       return;
     }
     const runId = ++state.runId;
@@ -1672,7 +1682,7 @@
     state.runningId = utility.id;
     syncRunButton();
     els.readout.setAttribute('aria-busy', 'true');
-    announce('Exécution en cours.');
+    announce(t('Exécution en cours.', 'Running.'));
 
     // Le canal reçoit l'avancement envoyé par Rust pendant que la commande tourne.
     const channel = new tauri.core.Channel();
@@ -1726,8 +1736,8 @@
     els.run.disabled = state.running;
     const utility = current();
     if (!state.running) els.run.textContent = utility && utility.live ? LIVE_LABEL : RUN_LABEL;
-    else if (state.runningId === state.selectedId) els.run.textContent = 'En cours…';
-    else els.run.textContent = 'Un autre utilitaire est en cours…';
+    else if (state.runningId === state.selectedId) els.run.textContent = t('En cours…', 'Running…');
+    else els.run.textContent = t('Un autre utilitaire est en cours…', 'Another utility is running…');
   }
 
   async function writeClipboard(text) {
@@ -1753,8 +1763,8 @@
 
   async function onCopy() {
     const ok = await writeClipboard(state.lastText);
-    els.copy.textContent = ok ? 'Copié' : 'Copie impossible';
-    announce(ok ? 'Résultat copié dans le presse-papiers.' : 'La copie dans le presse-papiers a échoué.');
+    els.copy.textContent = ok ? t('Copié', 'Copied') : t('Copie impossible', 'Copy failed');
+    announce(ok ? t('Résultat copié dans le presse-papiers.', 'Result copied to the clipboard.') : t('La copie dans le presse-papiers a échoué.', 'Copying to the clipboard failed.'));
     window.clearTimeout(state.copyTimer);
     state.copyTimer = window.setTimeout(() => (els.copy.textContent = COPY_LABEL), 2000);
   }
@@ -1770,7 +1780,7 @@
       // Le texte à traiter (souvent long) et l'adresse e-mail n'ont rien à faire dans un rapport.
       if (kind === 'text_area' || kind === 'secret' || field.id === 'email') continue;
       if (kind === 'checkbox') {
-        if (value) lines.push(`${field.label} : oui`);
+        if (value) lines.push(t(`${field.label} : oui`, `${field.label}: yes`));
       } else if (kind === 'select') {
         const option = field.kind.options.find((o) => o.value === value);
         if (option) lines.push(`${field.label} : ${option.label}`);
@@ -1792,12 +1802,12 @@
   function printReport() {
     document.getElementById('print-sheet')?.remove();
     const { name, params, at } = state.lastRun;
-    const when = at.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+    const when = at.toLocaleString(I18N.locale, { dateStyle: 'long', timeStyle: 'short' });
     const sheet = h(
       'section',
       { id: 'print-sheet', 'aria-hidden': 'true' },
-      h('h1', { text: `Multitool : ${name}` }),
-      h('p', { class: 'print-meta', text: `Résultat du ${when}` }),
+      h('h1', { text: t(`Multitool : ${name}`, `Multitool: ${name}`) }),
+      h('p', { class: 'print-meta', text: t(`Résultat du ${when}`, `Result of ${when}`) }),
       ...(params.length ? [h('ul', { class: 'print-params' }, ...params.map((line) => h('li', { text: line })))] : []),
       ...Array.from(els.readoutBody.children).map((node) => node.cloneNode(true)),
     );
@@ -1834,8 +1844,8 @@
   async function onExportPdf() {
     if (!state.lastText || !state.lastRun || !state.lastOutput) return;
     const { name, at } = state.lastRun;
-    const title = `Multitool : ${name}`;
-    const generatedAt = at.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+    const title = t(`Multitool : ${name}`, `Multitool: ${name}`);
+    const generatedAt = at.toLocaleString(I18N.locale, { dateStyle: 'long', timeStyle: 'short' });
     const dialog = tauri && tauri.dialog;
     // Le PDF direct ne dessine pas les images (code QR) : on passe alors par la fenêtre d'impression, qui les montre.
     if (invoke && dialog && dialog.save && !state.lastOutput.matrix) {
@@ -1843,19 +1853,19 @@
         const unsupported = await invoke('pdf_coverage', { title, output: state.lastOutput });
         if (unsupported === 0) {
           const path = await dialog.save({
-            title: 'Enregistrer le PDF',
+            title: t('Enregistrer le PDF', 'Save the PDF'),
             defaultPath: `${pdfFileName(name, at)}.pdf`,
-            filters: [{ name: 'Document PDF', extensions: ['pdf'] }],
+            filters: [{ name: t('Document PDF', 'PDF document'), extensions: ['pdf'] }],
           });
           if (!path) return; // annulé par l'utilisateur
           const saved = await invoke('export_pdf', { title, generatedAt, output: state.lastOutput, path });
-          flashPdfLabel('PDF enregistré');
-          announce(`PDF enregistré : ${saved}`);
+          flashPdfLabel(t('PDF enregistré', 'PDF saved'));
+          announce(t(`PDF enregistré : ${saved}`, `PDF saved: ${saved}`));
           return;
         }
-        announce('Ce résultat contient des écritures que le PDF direct ne sait pas dessiner : ouverture de la fenêtre d’impression.');
+        announce(t('Ce résultat contient des écritures que le PDF direct ne sait pas dessiner : ouverture de la fenêtre d’impression.', 'This result contains characters the direct PDF cannot draw: opening the print window.'));
       } catch (error) {
-        announce(`Export direct impossible (${error}) : ouverture de la fenêtre d’impression.`);
+        announce(t(`Export direct impossible (${error}) : ouverture de la fenêtre d’impression.`, `Direct export failed (${error}): opening the print window.`));
       }
     }
     printReport();
@@ -1866,7 +1876,7 @@
     if (!state.lastText || !state.lastRun || !state.lastOutput) return;
     const dialog = tauri && tauri.dialog;
     if (!(invoke && dialog && dialog.save)) {
-      announce("L'export de fichiers n'est disponible que dans l'application.");
+      announce(t("L'export de fichiers n'est disponible que dans l'application.", "File export is only available in the application."));
       return;
     }
     const { name, at } = state.lastRun;
@@ -1875,21 +1885,21 @@
     const file = format === 'download' ? state.lastOutput.download : null;
     if (format === 'download' && !file) return;
     const extension = file ? file.extension : format;
-    const kind = file ? file.kind : { csv: 'Tableur CSV', json: 'Données JSON', svg: 'Image SVG' }[format];
+    const kind = file ? file.kind : { csv: t('Tableur CSV', 'CSV spreadsheet'), json: t('Données JSON', 'JSON data'), svg: t('Image SVG', 'SVG image') }[format];
     try {
       const path = await dialog.save({
-        title: { csv: 'Enregistrer le CSV', json: 'Enregistrer le JSON', svg: "Enregistrer l'image", download: 'Enregistrer le fichier' }[format],
+        title: { csv: t('Enregistrer le CSV', 'Save the CSV'), json: t('Enregistrer le JSON', 'Save the JSON'), svg: t("Enregistrer l'image", "Save the image"), download: t('Enregistrer le fichier', 'Save the file') }[format],
         defaultPath: `${pdfFileName(name, at)}.${extension}`,
         filters: [{ name: kind, extensions: [extension] }],
       });
       if (!path) return;
-      const generatedAt = at.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+      const generatedAt = at.toLocaleString(I18N.locale, { dateStyle: 'long', timeStyle: 'short' });
       const saved = await invoke('export_data', { format, title: name, generatedAt, output: state.lastOutput, path });
-      button.textContent = 'Fichier enregistré';
-      announce(`Fichier enregistré : ${saved}`);
+      button.textContent = t('Fichier enregistré', 'File saved');
+      announce(t(`Fichier enregistré : ${saved}`, `File saved: ${saved}`));
       window.setTimeout(() => (button.textContent = label), 3000);
     } catch (error) {
-      announce(`Export impossible : ${error}`);
+      announce(t(`Export impossible : ${error}`, `Export failed: ${error}`));
     }
   }
 
@@ -1905,7 +1915,7 @@
   function showLive(utility) {
     const view = window.MultitoolLive.get(utility.id);
     state.lastText = '';
-    els.readoutTitle.textContent = 'Flux en direct';
+    els.readoutTitle.textContent = t('Flux en direct', 'Live stream');
     els.readout.classList.remove('is-error');
     els.history.hidden = true;
     els.readout.closest('.workspace')?.classList.add('has-grid');
@@ -1915,14 +1925,14 @@
 
   async function startLive(utility, values) {
     if (!invoke) {
-      showError('Ouvrez Multitool depuis l’application pour exécuter les utilitaires.');
+      showError(t('Ouvrez Multitool depuis l’application pour exécuter les utilitaires.', 'Open Multitool from the application to run the utilities.'));
       return;
     }
     const Live = window.MultitoolLive;
     const session = sessionOf(utility.id);
     session.values = values;
     els.run.disabled = true;
-    els.run.textContent = 'Démarrage…';
+    els.run.textContent = t('Démarrage…', 'Starting…');
     try {
       const old = Live.get(utility.id);
       if (old) {
@@ -1931,7 +1941,7 @@
       }
       const started = await invoke('live_start', { id: utility.id, input: values });
       Live.create(utility.id, started, liveHooks);
-      announce('Écoute démarrée.');
+      announce(t('Écoute démarrée.', 'Listening started.'));
       if (state.selectedId === utility.id) showLive(utility);
     } catch (error) {
       session.error = String(error);
@@ -1949,7 +1959,7 @@
     Live.forget(id);
     const utility = state.utilities.find((u) => u.id === id);
     if (utility && state.selectedId === id) renderSession(utility);
-    announce('Capture fermée.');
+    announce(t('Capture fermée.', 'Capture closed.'));
   }
 
   /* ---------- Thème ---------- */
@@ -1976,7 +1986,7 @@
       if (!info) return;
       state.update = info;
       window.MultitoolDashboard.refresh();
-      $('#update-title').textContent = `La version ${info.version} est disponible (vous avez la ${info.current}).`;
+      $('#update-title').textContent = t(`La version ${info.version} est disponible (vous avez la ${info.current}).`, `Version ${info.version} is available (you have ${info.current}).`);
       const notes = $('#update-notes');
       notes.textContent = info.notes;
       notes.hidden = !info.notes;
@@ -1988,8 +1998,8 @@
         try {
           await invoke('open_update_page', { url: info.download || info.url });
           hint.textContent = info.download
-            ? 'Le téléchargement démarre dans votre navigateur. Fermez Multitool, puis lancez le fichier téléchargé.'
-            : 'La page de téléchargement s’ouvre dans votre navigateur.';
+            ? t('Le téléchargement démarre dans votre navigateur. Fermez Multitool, puis lancez le fichier téléchargé.', 'The download starts in your browser. Close Multitool, then run the downloaded file.')
+            : t('La page de téléchargement s’ouvre dans votre navigateur.', 'The download page opens in your browser.');
         } catch (error) {
           hint.textContent = String(error);
         }
@@ -1999,25 +2009,25 @@
         openBtn.disabled = true;
         laterBtn.disabled = true;
         hint.hidden = false;
-        hint.textContent = 'Téléchargement de la mise à jour…';
+        hint.textContent = t('Téléchargement de la mise à jour…', 'Downloading the update…');
         const channel = new tauri.core.Channel();
         channel.onmessage = (p) => {
           if (p.message) hint.textContent = p.message;
         };
         try {
           await invoke('install_update', { download: info.download, sha256: info.sha256, size: info.size, onProgress: channel });
-          hint.textContent = 'Mise à jour téléchargée et vérifiée. Multitool se ferme et se réinstalle tout seul : il se relancera à la fin.';
+          hint.textContent = t('Mise à jour téléchargée et vérifiée. Multitool se ferme et se réinstalle tout seul : il se relancera à la fin.', 'Update downloaded and verified. Multitool closes and reinstalls itself: it will restart at the end.');
         } catch (error) {
-          hint.textContent = `${String(error)} Vous pouvez aussi la télécharger à la main.`;
+          hint.textContent = t(`${String(error)} Vous pouvez aussi la télécharger à la main.`, `${String(error)} You can also download it by hand.`);
           openBtn.disabled = false;
           laterBtn.disabled = false;
-          openBtn.textContent = 'Ouvrir la page de téléchargement';
+          openBtn.textContent = t('Ouvrir la page de téléchargement', 'Open the download page');
           openBtn.onclick = openPage;
         }
       };
       openBtn.disabled = false;
       laterBtn.disabled = false;
-      openBtn.textContent = info.auto ? 'Mettre à jour maintenant' : 'Télécharger la mise à jour';
+      openBtn.textContent = info.auto ? t('Mettre à jour maintenant', 'Update now') : t('Télécharger la mise à jour', 'Download the update');
       openBtn.onclick = info.auto ? installNow : openPage;
       $('#update-later').onclick = () => {
         toast.hidden = true;
@@ -2033,6 +2043,8 @@
     els.scaleSelect.addEventListener('change', (event) => theme.setScale(event.target.value));
     els.designSelect.addEventListener('change', (event) => theme.setDesign(event.target.value));
     els.contrast.addEventListener('click', () => theme.setContrast(!theme.contrast));
+    els.langSelect.value = I18N.lang;
+    els.langSelect.addEventListener('change', (event) => I18N.set(event.target.value));
     document.addEventListener('themechange', syncThemeControls);
     syncThemeControls();
 
@@ -2161,10 +2173,18 @@
     syncHistorySettings();
 
     if (!invoke) {
-      showBanner('Aperçu hors application : lancez « npm run dev » pour utiliser les utilitaires.');
+      showBanner(t('Aperçu hors application : lancez « npm run dev » pour utiliser les utilitaires.', 'Preview outside the application: run “npm run dev” to use the utilities.'));
       renderNav();
       showHome({ focus: false });
       return;
+    }
+
+    // Le moteur écrit tous ses textes (noms, champs, résultats, erreurs, notifications) dans la langue de l'interface :
+    // à régler avant toute autre demande.
+    try {
+      await invoke('set_language', { code: I18N.lang });
+    } catch {
+      /* moteur ancien ou indisponible : il reste en français */
     }
 
     invoke('app_version').then((v) => {
@@ -2176,7 +2196,7 @@
         if (!dir) return;
         const badge = $('#portable-badge');
         badge.hidden = false;
-        badge.title = `Mode portable : vos données sont dans ${dir}`;
+        badge.title = t(`Mode portable : vos données sont dans ${dir}`, `Portable mode: your data is in ${dir}`);
       })
       .catch(() => {});
     checkForUpdate();
@@ -2184,7 +2204,7 @@
     try {
       state.utilities = await invoke('list_utilities');
     } catch (error) {
-      showBanner(`Impossible de charger les utilitaires : ${error}`);
+      showBanner(t(`Impossible de charger les utilitaires : ${error}`, `Unable to load the utilities: ${error}`));
     }
     renderNav();
     showHome({ focus: false });

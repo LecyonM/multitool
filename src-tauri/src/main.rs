@@ -16,6 +16,8 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{
     ActionOutcome, Input, LiveDetail, LivePoll, LiveSession, Output, ProgressUpdate, Registry,
     UtilityDescriptor,
@@ -38,10 +40,16 @@ impl AppState {
     fn session(&self, id: &str) -> Result<Arc<dyn LiveSession>, String> {
         self.live
             .lock()
-            .map_err(|_| "État interne verrouillé".to_string())?
+            .map_err(|_| tr("État interne verrouillé", "Internal state locked").to_string())?
             .get(id)
             .cloned()
-            .ok_or_else(|| "Session terminée ou inconnue : relancez la capture.".to_string())
+            .ok_or_else(|| {
+                tr(
+                    "Session terminée ou inconnue : relancez la capture.",
+                    "Session ended or unknown: restart the capture.",
+                )
+                .to_string()
+            })
     }
 }
 
@@ -63,7 +71,7 @@ async fn live_start(
     let registry = Arc::clone(&state.registry);
     let session = tauri::async_runtime::spawn_blocking(move || registry.start_live(&id, &input))
         .await
-        .map_err(|err| format!("Tâche interrompue : {err}"))?
+        .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))?
         .map_err(|err| err.to_string())?;
     let key = format!("live-{}", state.next_live.fetch_add(1, Ordering::Relaxed));
     let columns = session.columns();
@@ -71,7 +79,7 @@ async fn live_start(
     state
         .live
         .lock()
-        .map_err(|_| "État interne verrouillé".to_string())?
+        .map_err(|_| tr("État interne verrouillé", "Internal state locked").to_string())?
         .insert(key.clone(), session);
     Ok(LiveStarted {
         session: key,
@@ -111,7 +119,7 @@ async fn live_summary(
     let session = state.session(&session)?;
     tauri::async_runtime::spawn_blocking(move || session.summary(&filter))
         .await
-        .map_err(|err| format!("Tâche interrompue : {err}"))
+        .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))
 }
 
 /// Commande de l'interface : exporte les éléments retenus vers un fichier au format choisi et renvoie le message de confirmation.
@@ -126,7 +134,7 @@ async fn live_export(
     let session = state.session(&session)?;
     tauri::async_runtime::spawn_blocking(move || session.export(&format, &filter, &path))
         .await
-        .map_err(|err| format!("Tâche interrompue : {err}"))?
+        .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))?
 }
 
 /// Commande de l'interface : vide les éléments déjà reçus sans arrêter la session.
@@ -149,7 +157,7 @@ async fn live_close(state: State<'_, AppState>, session: String) -> Result<(), S
     let removed = state
         .live
         .lock()
-        .map_err(|_| "État interne verrouillé".to_string())?
+        .map_err(|_| tr("État interne verrouillé", "Internal state locked").to_string())?
         .remove(&session);
     if let Some(found) = removed {
         found.stop();
@@ -162,7 +170,7 @@ async fn live_close(state: State<'_, AppState>, session: String) -> Result<(), S
 async fn check_update() -> Result<Option<update::UpdateInfo>, String> {
     tauri::async_runtime::spawn_blocking(|| update::check(env!("CARGO_PKG_VERSION")))
         .await
-        .map_err(|err| format!("Tâche interrompue : {err}"))?
+        .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))?
 }
 
 /// « Mettre à jour maintenant » : télécharge l'installateur, vérifie son empreinte, lance l'installation puis ferme
@@ -181,7 +189,7 @@ async fn install_update(
         })
     })
     .await
-    .map_err(|err| format!("Tâche interrompue : {err}"))??;
+    .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))??;
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(2500));
         app.exit(0);
@@ -194,7 +202,7 @@ async fn install_update(
 async fn open_update_page(url: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || update::open_page(&url))
         .await
-        .map_err(|err| format!("Tâche interrompue : {err}"))?
+        .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))?
 }
 
 /// Version installée, affichée dans l'interface.
@@ -207,6 +215,18 @@ fn app_version() -> &'static str {
 #[tauri::command]
 fn portable_data_dir() -> Option<String> {
     portable::data_dir().map(|dir| dir.display().to_string())
+}
+
+/// Langue de l'interface (`fr` ou `en`) : à appeler avant de demander la liste des outils. Renvoie la langue retenue ;
+/// un code inconnu laisse le français. Les textes du moteur (noms, résultats, erreurs, notifications) suivent.
+#[tauri::command]
+fn set_language(app: tauri::AppHandle, code: String) -> String {
+    let lang = multitool_core::Lang::from_code(&code).unwrap_or_default();
+    multitool_core::set_lang(lang);
+    if let Some(monitor) = app.try_state::<Arc<monitor::Monitor>>() {
+        monitor.language_changed();
+    }
+    lang.code().to_string()
 }
 
 /// Liste des utilitaires (infos + champs) : l'interface s'en sert pour se construire.
@@ -232,7 +252,7 @@ async fn run_utility(
         })
     })
     .await
-    .map_err(|err| format!("Tâche interrompue : {err}"))?
+    .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))?
     .map_err(|err| err.to_string())
 }
 
@@ -254,7 +274,7 @@ async fn result_action(
         })
     })
     .await
-    .map_err(|err| format!("Tâche interrompue : {err}"))?
+    .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))?
     .map_err(|err| err.to_string())
 }
 
@@ -268,7 +288,7 @@ async fn elevation_needed(
     let registry = Arc::clone(&state.registry);
     tauri::async_runtime::spawn_blocking(move || registry.elevation_needed(&id, &input))
         .await
-        .map_err(|err| format!("Tâche interrompue : {err}"))
+        .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))
 }
 
 /// Relance Multitool en administrateur (demande UAC) puis ferme cette instance si la demande est acceptée.
@@ -276,7 +296,7 @@ async fn elevation_needed(
 async fn relaunch_as_admin(app: tauri::AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(elevate::relaunch_as_admin)
         .await
-        .map_err(|err| format!("Tâche interrompue : {err}"))??;
+        .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))??;
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(800));
         app.exit(0);
@@ -295,7 +315,7 @@ async fn field_action(
     let registry = Arc::clone(&state.registry);
     tauri::async_runtime::spawn_blocking(move || registry.field_action(&id, &action, &input))
         .await
-        .map_err(|err| format!("Tâche interrompue : {err}"))?
+        .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))?
         .map_err(|err| err.to_string())
 }
 
@@ -329,13 +349,18 @@ async fn export_data(
             ),
             "svg" => ("svg", multitool_export::render_svg(&output)?),
             "download" => {
-                let file = output
-                    .download
-                    .as_ref()
-                    .ok_or("Ce résultat ne propose pas de fichier à enregistrer.")?;
+                let file = output.download.as_ref().ok_or(tr(
+                    "Ce résultat ne propose pas de fichier à enregistrer.",
+                    "This result has no file to save.",
+                ))?;
                 (file.extension.as_str(), file.content.clone())
             }
-            other => return Err(format!("Format d'export inconnu : {other}")),
+            other => {
+                return Err(tf!(
+                    "Format d'export inconnu : {other}",
+                    "Unknown export format: {other}"
+                ))
+            }
         };
         let mut target = std::path::PathBuf::from(path);
         if !target
@@ -345,15 +370,16 @@ async fn export_data(
             target.as_mut_os_string().push(format!(".{extension}"));
         }
         std::fs::write(&target, content).map_err(|err| {
-            format!(
+            tf!(
                 "Impossible d'écrire le fichier « {} » : {err}",
+                "Unable to write the file “{}”: {err}",
                 target.display()
             )
         })?;
         Ok(target.to_string_lossy().into_owned())
     })
     .await
-    .map_err(|err| format!("Tâche interrompue : {err}"))?
+    .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))?
 }
 
 /// Écrit le résultat dans un fichier PDF, à l'endroit choisi par l'utilisateur.
@@ -375,15 +401,16 @@ async fn export_pdf(
         }
         let (bytes, _) = multitool_export::render_pdf(&title, &generated_at, &output)?;
         std::fs::write(&target, bytes).map_err(|err| {
-            format!(
+            tf!(
                 "Impossible d'écrire le fichier « {} » : {err}",
+                "Unable to write the file “{}”: {err}",
                 target.display()
             )
         })?;
         Ok(target.to_string_lossy().into_owned())
     })
     .await
-    .map_err(|err| format!("Tâche interrompue : {err}"))?
+    .map_err(|err| tf!("Tâche interrompue : {err}", "Task interrupted: {err}"))?
 }
 
 /// État de la machine en direct pour le tableau de bord (processeur, mémoire, disques, réseau).
@@ -395,7 +422,7 @@ async fn machine_status(
         .status
         .lock()
         .map(|mut monitor| monitor.sample())
-        .map_err(|_| "État interne verrouillé".to_string())
+        .map_err(|_| tr("État interne verrouillé", "Internal state locked").to_string())
 }
 
 /// Point d'entrée : enregistre les modules, l'état partagé et les commandes, puis lance la fenêtre.
@@ -426,6 +453,7 @@ fn main() {
             status: Mutex::new(multitool_utilities::StatusMonitor::new()),
         })
         .invoke_handler(tauri::generate_handler![
+            set_language,
             list_utilities,
             machine_status,
             check_update,

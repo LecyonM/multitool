@@ -156,18 +156,27 @@ def build_places(cache):
         lon, lat = f["geometry"]["coordinates"][:2]
         capital = 1 if p.get("ADM0CAP") == 1 else 0
         weight = (p.get("POP_MAX") or 0) * (4 if capital else 1)
-        cities.append((weight, [name, round(lon + 180, 2), round(90 - lat, 2), round(p["MIN_ZOOM"], 1), capital]))
+        english = (p.get("NAME") or "").strip()
+        row = [name, round(lon + 180, 2), round(90 - lat, 2), round(p["MIN_ZOOM"], 1), capital]
+        if english and english != name:
+            row.append(english)  # nom anglais, seulement quand il diffère du nom français
+        cities.append((weight, row))
     cities.sort(key=lambda c: -c[0])
     countries = []
     for f in fetch("ne_50m_admin_0_countries", cache):
         p = f["properties"]
         name = (p.get("NAME_FR") or p.get("NAME") or "").strip()
         if name and p.get("LABEL_X") is not None and p.get("MIN_LABEL") is not None:
-            countries.append([name, round(p["LABEL_X"] + 180, 2), round(90 - p["LABEL_Y"], 2), round(p["MIN_LABEL"], 1), round(p.get("MAX_LABEL") or 99, 1)])
+            row = [name, round(p["LABEL_X"] + 180, 2), round(90 - p["LABEL_Y"], 2), round(p["MIN_LABEL"], 1), round(p.get("MAX_LABEL") or 99, 1)]
+            english = (p.get("NAME") or "").strip()
+            if english and english != name:
+                row.append(english)
+            countries.append(row)
     countries.sort(key=lambda c: c[3])
     header = (
-        "/* Villes et pays de la carte (Natural Earth, domaine public) : [nom, x, y, zoom minimal, capitale] des plus importantes aux moins\n"
-        "   importantes, et [nom, x, y, zoom minimal, zoom maximal] pour les pays. x = longitude + 180, y = 90 - latitude.\n"
+        "/* Villes et pays de la carte (Natural Earth, domaine public) : [nom, x, y, zoom minimal, capitale, nom anglais] des plus importantes aux\n"
+        "   moins importantes, et [nom, x, y, zoom minimal, zoom maximal, nom anglais] pour les pays (le nom anglais manque quand il est identique\n"
+        "   au nom français). x = longitude + 180, y = 90 - latitude.\n"
         "   Généré par scripts/build-geomap-data.py ; ne pas modifier à la main. */\n"
     )
     body = json.dumps({"cities": [c for _, c in cities], "countries": countries}, ensure_ascii=False, separators=(",", ":"))

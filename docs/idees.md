@@ -31,7 +31,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | B6 | Ligne de commande (`multitool run … --json`) | fait (v0.31.0) : exécutable `multitool-cli` |
 | B7 | Historique durable chiffré (optionnel) | fait (v0.68.0) : réglage « Conservé / Conservé et chiffré / Non conservé » dans le menu « Apparence et historique », chiffrement AES-GCM par mot de passe (PBKDF2), effacement, changement de mot de passe |
 | B8 | Mode portable | fait (v0.67.0) : fichier `portable.txt` à côté du programme, données dans `Multitool-data`, badge « portable », archive `.zip` Windows ; mise à jour automatique désactivée sous Windows en mode portable |
-| B9 | Interface en anglais | à faire |
+| B9 | Interface en anglais | en cours (v0.76.0, fondations) : sélecteur de langue, interface, tableau de bord, surveillances, palette, carte, ligne de commande et export traduits ; outils et fiches d'aide traduits version après version (1 sur 54 pour l'instant : calculateur de sous-réseaux) |
 | B10 | Accessibilité (lecteur d'écran, clavier dans les tableaux) | fait (v0.38.0) : légendes de tableaux, flèches entre cases, libellés ; non essayé avec un vrai lecteur d'écran |
 | C1 | Test de fuite DNS/IP (VPN) | fait (v0.20.0) |
 | C2 | Analyseur Wi-Fi | fait (v0.19.0) |

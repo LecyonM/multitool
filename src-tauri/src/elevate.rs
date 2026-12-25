@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use multitool_core::i18n::tr;
+
 /// Argument donné à l'instance relancée : elle attend que l'ancienne se ferme avant de prendre le verrou
 /// « une seule instance » (sinon elle se croirait en double et transmettrait sa demande à l'ancienne).
 pub const RELAUNCH_FLAG: &str = "--relaunched";
@@ -28,22 +30,37 @@ pub fn relaunch_as_admin() -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        let exe = std::env::current_exe().map_err(|e| format!("Programme introuvable : {e}"))?;
+        let exe = std::env::current_exe().map_err(|e| {
+            multitool_core::tf!("Programme introuvable : {e}", "Program not found: {e}")
+        })?;
         let (program, args) = relaunch_command(&exe);
         let status = std::process::Command::new(program)
             .args(args)
             .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
             .status()
-            .map_err(|e| format!("Impossible de demander les droits administrateur : {e}"))?;
+            .map_err(|e| {
+                multitool_core::tf!(
+                    "Impossible de demander les droits administrateur : {e}",
+                    "Unable to request administrator rights: {e}"
+                )
+            })?;
         if status.success() {
             Ok(())
         } else {
-            Err("La demande de droits administrateur a été refusée ou annulée.".into())
+            Err(tr(
+                "La demande de droits administrateur a été refusée ou annulée.",
+                "The administrator-rights request was refused or cancelled.",
+            )
+            .into())
         }
     }
     #[cfg(not(windows))]
     {
-        Err("La relance en administrateur n'existe que sous Windows.".into())
+        Err(tr(
+            "La relance en administrateur n'existe que sous Windows.",
+            "Relaunching as administrator only exists on Windows.",
+        )
+        .into())
     }
 }
 

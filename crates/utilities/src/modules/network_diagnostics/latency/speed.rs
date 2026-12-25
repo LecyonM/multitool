@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::LocalDecimal;
 use multitool_core::{format_size, ProgressUpdate};
 
 use super::{bufferbloat_grade, ms, Stats};
@@ -211,15 +212,15 @@ fn probe_until(address: &str, stop: &AtomicBool) -> Vec<Option<f64>> {
 /// Débit en Mbit/s avec la virgule française (deux décimales sous 10, une au-delà).
 fn format_mbit(value: f64) -> String {
     if value < 10.0 {
-        format!("{value:.2}").replace('.', ",")
+        format!("{value:.2}").local_decimal()
     } else {
-        format!("{value:.1}").replace('.', ",")
+        format!("{value:.1}").local_decimal()
     }
 }
 
 /// Durée en secondes avec la virgule française.
 fn seconds(value: f64) -> String {
-    format!("{value:.1} s").replace('.', ",")
+    format!("{value:.1} s").local_decimal()
 }
 
 fn rate(mbit: f64, bytes: u64, secs: f64) -> String {
@@ -257,7 +258,7 @@ pub fn scaling_verdict(single: f64, multi: f64, streams: usize) -> String {
         return String::new();
     }
     let ratio = multi / single;
-    let factor = format!("× {}", format!("{ratio:.1}").replace('.', ","));
+    let factor = format!("× {}", format!("{ratio:.1}").local_decimal());
     if ratio < 1.15 {
         format!("{factor} : un seul flux remplit déjà la ligne, c'est la bande passante qui limite")
     } else if ratio < 1.6 {

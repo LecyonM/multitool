@@ -15,6 +15,9 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::i18n::tr;
+use crate::i18n::LocalDecimal;
+use crate::tf;
 use crate::LiveSession;
 
 /// Informations affichées dans la liste des utilitaires.
@@ -588,7 +591,7 @@ impl Selection {
             rows: Vec::new(),
             actions: Vec::new(),
             context: String::new(),
-            empty_message: "Aucun élément.".into(),
+            empty_message: tr("Aucun élément.", "No items.").into(),
         }
     }
 
@@ -726,7 +729,14 @@ impl fmt::Display for UtilityError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput(msg) | Self::Failed(msg) => write!(f, "{msg}"),
-            Self::NotFound(id) => write!(f, "Utilitaire introuvable : « {id} »."),
+            Self::NotFound(id) => write!(
+                f,
+                "{}",
+                tf!(
+                    "Utilitaire introuvable : « {id} ».",
+                    "Utility not found: “{id}”."
+                )
+            ),
         }
     }
 }
@@ -792,21 +802,31 @@ pub trait Utility: Send + Sync {
         _input: &Input,
         _progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
-        Err(UtilityError::NotFound(format!("action « {action} »")))
+        Err(UtilityError::NotFound(tf!(
+            "action « {action} »",
+            "action “{action}”"
+        )))
     }
 
     /// Ouvre une session en direct (utilitaires dont `info().live` est vrai).
     /// Par défaut : erreur, l'outil n'a pas de mode live.
     fn start_live(&self, _input: &Input) -> Result<Arc<dyn LiveSession>, UtilityError> {
         Err(UtilityError::Failed(
-            "Cet utilitaire n'a pas de mode en direct.".into(),
+            tr(
+                "Cet utilitaire n'a pas de mode en direct.",
+                "This utility has no live mode.",
+            )
+            .into(),
         ))
     }
 
     /// Réagit au clic sur le bouton d'un champ ; `input` contient les valeurs actuelles du formulaire.
     /// Renvoie la nouvelle valeur du champ et un message. Par défaut : erreur `NotFound`.
     fn field_action(&self, action: &str, _input: &Input) -> Result<ActionOutcome, UtilityError> {
-        Err(UtilityError::NotFound(format!("action « {action} »")))
+        Err(UtilityError::NotFound(tf!(
+            "action « {action} »",
+            "action “{action}”"
+        )))
     }
 
     /// Appelé avant de lancer l'exécution : renvoie la raison pour laquelle l'utilitaire donnerait un
@@ -877,19 +897,25 @@ mod tests {
     }
 }
 
-/// Taille lisible en français : `1 536` → « 1,5 Ko », `5 242 880` → « 5 Mo ».
+/// Taille lisible dans la langue courante : `1 536` → « 1,5 Ko » (français) ou « 1.5 KB » (anglais).
 pub fn format_size(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["o", "Ko", "Mo", "Go", "To"];
+    const UNITS_FR: [&str; 5] = ["o", "Ko", "Mo", "Go", "To"];
+    const UNITS_EN: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let units = if crate::i18n::is_en() {
+        UNITS_EN
+    } else {
+        UNITS_FR
+    };
     let mut value = bytes as f64;
     let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
+    while value >= 1024.0 && unit < units.len() - 1 {
         value /= 1024.0;
         unit += 1;
     }
     if unit == 0 || value >= 100.0 || (value - value.round()).abs() < 0.05 {
-        format!("{} {}", value.round() as u64, UNITS[unit])
+        format!("{} {}", value.round() as u64, units[unit])
     } else {
-        format!("{value:.1} {}", UNITS[unit]).replace('.', ",")
+        format!("{value:.1} {}", units[unit]).local_decimal()
     }
 }
 
@@ -908,5 +934,19 @@ mod size_tests {
             format_size(3 * 1024 * 1024 * 1024 + 512 * 1024 * 1024),
             "3,5 Go"
         );
+    }
+
+    #[test]
+    fn sizes_follow_the_language() {
+        use crate::i18n::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            assert_eq!(format_size(900), "900 B");
+            assert_eq!(format_size(1536), "1.5 KB");
+            assert_eq!(format_size(5 * 1024 * 1024), "5 MB");
+            assert_eq!(
+                format_size(3 * 1024 * 1024 * 1024 + 512 * 1024 * 1024),
+                "3.5 GB"
+            );
+        });
     }
 }

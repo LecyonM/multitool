@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::LocalDecimal;
 use multitool_core::{
     Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo,
 };
@@ -188,7 +189,7 @@ fn verdict(best_mean: f64, reachable: &[&Stats]) -> &'static str {
 /// Durée en millisecondes avec la virgule française (une décimale sous 10 ms, arrondie au-delà).
 fn ms(value: f64) -> String {
     if value < 10.0 {
-        format!("{value:.1} ms").replace('.', ",")
+        format!("{value:.1} ms").local_decimal()
     } else {
         format!("{} ms", value.round() as u64)
     }

@@ -6,6 +6,8 @@
 (() => {
   'use strict';
 
+  const { t } = window.MultitoolI18n;
+
   // Plan virtuel : les positions sont converties en pourcentages, la carte suit donc la largeur du panneau.
   const W = 1000;
   const H = 560;
@@ -23,6 +25,13 @@
     Programmes: [4, 66],
     'Code et journaux': [75, 56],
     Autres: [205, 8],
+    // Noms anglais des types (le moteur les écrit dans la langue choisie).
+    Videos: [285, 62],
+    Music: [335, 62],
+    'Archives and disc images': [35, 70],
+    Programs: [4, 66],
+    'Code and logs': [75, 56],
+    Other: [205, 8],
   };
 
   function look(name, index) {
@@ -119,7 +128,7 @@
       root = el('div', attrs);
       const headStyle = `height:${pct(HEAD, box.h)}`;
       const head = openable
-        ? el('button', { type: 'button', class: 'treemap-head', style: headStyle, 'aria-label': `Ouvrir ${node.detail}` })
+        ? el('button', { type: 'button', class: 'treemap-head', style: headStyle, 'aria-label': t(`Ouvrir ${node.detail}`, `Open ${node.detail}`) })
         : el('div', { class: 'treemap-head', style: headStyle, role: 'img', 'aria-label': node.detail });
       head.append(el('span', { class: 'treemap-name' }, node.label), el('span', { class: 'treemap-size' }, summary(node)));
       if (openable) head.addEventListener('click', () => onOpen(node.key));
@@ -127,7 +136,7 @@
       return root;
     }
     if (openable) {
-      root = el('button', { ...attrs, type: 'button', 'aria-label': `Ouvrir ${node.detail}` });
+      root = el('button', { ...attrs, type: 'button', 'aria-label': t(`Ouvrir ${node.detail}`, `Open ${node.detail}`) });
       root.addEventListener('click', () => onOpen(node.key));
     } else {
       root = el('div', { ...attrs, role: 'img', 'aria-label': node.detail });
@@ -160,11 +169,11 @@
       }
     }
 
-    const legend = el('ul', { class: 'treemap-legend', 'aria-label': 'Types de fichiers' });
+    const legend = el('ul', { class: 'treemap-legend', 'aria-label': t('Types de fichiers', 'File types') });
     [...used]
       .sort((a, b) => a - b)
       .forEach((index) => {
-        const name = map.groups[index] || 'Autres';
+        const name = map.groups[index] || t('Autres', 'Other');
         const [hue, sat] = look(name, index);
         const item = el('li', { style: `--h:${hue};--s:${sat}%` });
         item.append(el('span', { class: 'treemap-swatch', 'aria-hidden': 'true' }), document.createTextNode(name));
@@ -172,7 +181,7 @@
       });
 
     const figure = el('figure', { class: 'treemap' });
-    const hint = onOpen ? ' Cliquez sur un dossier pour l’ouvrir ; le tableau ci-dessous donne la même liste en texte.' : '';
+    const hint = onOpen ? t(' Cliquez sur un dossier pour l’ouvrir ; le tableau ci-dessous donne la même liste en texte.', ' Click a folder to open it; the table below gives the same list as text.') : '';
     figure.append(el('figcaption', { class: 'treemap-caption' }, `${map.caption}.${hint}`), surface, legend);
     return figure;
   }

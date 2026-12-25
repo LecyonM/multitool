@@ -10,6 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::modules::ip_geolocation::{fetch_geo, Geo};
+use multitool_core::i18n::LocalDecimal;
 use multitool_core::{Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -100,13 +101,13 @@ fn build_output(host: &str, hops: &[Hop], places: &HashMap<String, Geo>) -> Resu
         grid.push(vec![
             hop.number.to_string(),
             hop.address.clone().unwrap_or_else(|| "pas de réponse".into()),
-            hop.time_ms.map_or("—".into(), |t| format!("{t:.1} ms").replace('.', ",")),
+            hop.time_ms.map_or("—".into(), |t| format!("{t:.1} ms").local_decimal()),
             hop.address.as_ref().and_then(|a| names.get(a).cloned()).unwrap_or_else(|| "—".into()),
             hop.address.as_deref().map_or("—", zone).to_string(),
             hop.address.as_ref().and_then(|a| places.get(a)).map_or("—".into(), country_label),
             hop.address.as_ref().and_then(|a| places.get(a)).map_or("—".into(), operator_label),
             hop.address.as_ref().and_then(|a| places.get(a)).map_or("—".into(), position_label),
-            gap.map_or("—".into(), |g| format!("{g:+.1} ms").replace('.', ",")),
+            gap.map_or("—".into(), |g| format!("{g:+.1} ms").local_decimal()),
         ]);
     }
     let silent = hops.iter().filter(|h| h.address.is_none()).count();

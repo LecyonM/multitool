@@ -30,6 +30,24 @@ pub const CATEGORY_ORDER: [&str; 6] = [
     "Texte",
 ];
 
+/// Nom d'une catégorie dans la langue courante. Les catégories restent identifiées par leur nom français
+/// (c'est lui qui les classe) ; seul l'affichage est traduit.
+pub fn category_label(category: &str) -> String {
+    if !crate::i18n::is_en() {
+        return category.to_string();
+    }
+    match category {
+        "Réseau" => "Network",
+        "Internet" => "Internet",
+        "Sécurité" => "Security",
+        "Système" => "System",
+        "Fichiers" => "Files",
+        "Texte" => "Text",
+        other => other,
+    }
+    .to_string()
+}
+
 /// Rang d'une catégorie dans [`CATEGORY_ORDER`] ; une catégorie inconnue passe après toutes les autres.
 fn category_rank(category: &str) -> usize {
     CATEGORY_ORDER
@@ -104,6 +122,10 @@ impl Registry {
             };
             key(a).cmp(&key(b))
         });
+        // Le tri se fait sur le nom français ; seul le nom affiché change de langue.
+        for descriptor in &mut list {
+            descriptor.info.category = category_label(&descriptor.info.category);
+        }
         list
     }
 

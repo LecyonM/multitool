@@ -9,6 +9,7 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
 - **Tableau de bord** (écran d'accueil, aussi via « Tableau de bord » en haut du menu, le logo ou le fil d'Ariane d'un outil) : tuiles processeur, mémoire, réseau, activité et disques mises à jour toutes les 2 secondes ; **Alertes** (disque ou mémoire presque pleins, audit avec points graves, certificat non fiable, fichier suspect, mise à jour) ; **Derniers résultats** des outils lancés depuis l'ouverture ; raccourcis. Les résultats et alertes d'outils sont gardés pour la session en cours seulement.
   **Personnaliser** : le bouton en haut à droite ouvre un panneau où l'on coche les tuiles à afficher et où l'on change leur ordre avec « Monter » et « Descendre » (clavier compris) ; le choix est gardé sur l'ordinateur, « Rétablir l'affichage par défaut » revient à l'origine.
 - **Liste à gauche**, regroupée par catégorie, avec recherche (`Ctrl+K`, `Échap` pour vider).
+- **Langue** : le sélecteur « Langue » du menu des réglages (ou la commande « Passer l'interface en anglais » de la palette) bascule entre le **français** (par défaut) et l'**anglais**. La fenêtre se recharge : le résultat affiché est perdu, mais les réglages, favoris, profils et surveillances sont conservés. **Traduction en cours** : l'interface et certains outils sont déjà en anglais, les autres s'affichent encore en français jusqu'à leur tour (voir le journal des modifications) ; la fiche d'aide d'un outil non traduit reste en français, et les captures de l'aide montrent l'interface française. Une surveillance garde la langue de sa création.
 - **Palette de commandes** (`Ctrl+Maj+P`) : tapez quelques lettres (sans accents) pour ouvrir un outil, changer de thème, de style ou de taille, activer le contraste élevé, ou agir sur l'outil affiché
   (exécuter, copier, exporter en PDF/CSV/JSON, aide, comparer). Flèches pour choisir, `Entrée` pour valider, `Échap` pour fermer.
 - **Formulaire à gauche du contenu, afficheur de résultat à droite**, avec un bouton « Copier le résultat » (il copie tout le résultat ; pour « Convertisseur de formats », seulement le contenu converti).
@@ -124,6 +125,8 @@ multitool-cli run ntp_test --format json --quiet  sortie JSON, sans l'avancement
 multitool-cli run folder_compare --left A --right B --format csv > ecarts.csv
 echo "motdepasse" | multitool-cli run pwned_password --password -
 ```
+
+`--lang fr|en` (à placer **avant** la commande, ou variable d'environnement `MULTITOOL_LANG`) choisit la langue de l'aide, des messages et des résultats : `multitool-cli --lang en run subnet_calc`. Les clés du JSON (`resultat`, `tableau`…) ne changent jamais.
 
 Les champs portent l'identifiant que montre `info` (`--champ valeur` ou `--champ=valeur`) ; une case à cocher s'écrit `--champ` ou `--champ=false` ; les champs omis prennent leur valeur par défaut.
 `--format text|json|csv|svg` (texte aligné par défaut ; `svg` pour les outils qui produisent une image, comme le QR code, dont le texte dessine aussi le code avec des demi-blocs Unicode à lire sur fond sombre) ; l'avancement s'affiche sur la sortie d'erreur sauf avec `--quiet`. Un champ secret (mot de passe) se donne par `--champ -` pour le lire sur l'entrée standard

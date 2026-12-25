@@ -4,6 +4,8 @@
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -19,26 +21,26 @@ impl Utility for SubnetCalc {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "subnet_calc",
-            "Calculateur de sous-réseaux",
-            "Réseau, masque, diffusion, plage d'adresses utilisables et nombre de machines d'un réseau IPv4 ou IPv6, avec découpage en sous-réseaux.",
+            tr("Calculateur de sous-réseaux", "Subnet calculator"),
+            tr("Réseau, masque, diffusion, plage d'adresses utilisables et nombre de machines d'un réseau IPv4 ou IPv6, avec découpage en sous-réseaux.", "Network, mask, broadcast, usable address range and number of hosts of an IPv4 or IPv6 network, with subnet splitting."),
             "Réseau",
         ).order(160)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("network", "Réseau")
+            Field::text("network", tr("Réseau", "Network"))
                 .default_value(json!("192.168.1.10/24"))
-                .placeholder("192.168.1.10/24, 10.0.0.1 255.255.0.0 ou 2001:db8::/32"),
-            Field::number("split", "Découper en sous-réseaux de longueur /")
-                .placeholder("ex. 26 pour des /26")
+                .placeholder(tr("192.168.1.10/24, 10.0.0.1 255.255.0.0 ou 2001:db8::/32", "192.168.1.10/24, 10.0.0.1 255.255.0.0 or 2001:db8::/32")),
+            Field::number("split", tr("Découper en sous-réseaux de longueur /", "Split into subnets of length /"))
+                .placeholder(tr("ex. 26 pour des /26", "e.g. 26 for /26s"))
                 .range(1.0, 128.0)
                 .optional(),
-            Field::textarea("vlsm", "Ou découper selon des besoins (IPv4) : nombre de machines, un par ligne")
+            Field::textarea("vlsm", tr("Ou découper selon des besoins (IPv4) : nombre de machines, un par ligne", "Or split by needs (IPv4): number of hosts, one per line"))
                 .placeholder("100\n50\n20\n2")
                 .optional(),
-            Field::text("other", "Comparer avec un autre réseau (inclusion, chevauchement)")
-                .placeholder("10.0.0.0/16 ou 192.168.1.128/25")
+            Field::text("other", tr("Comparer avec un autre réseau (inclusion, chevauchement)", "Compare with another network (containment, overlap)"))
+                .placeholder(tr("10.0.0.0/16 ou 192.168.1.128/25", "10.0.0.0/16 or 192.168.1.128/25"))
                 .optional(),
         ]
     }
@@ -52,11 +54,11 @@ impl Utility for SubnetCalc {
         let mut out = describe(&net, split).map_err(UtilityError::InvalidInput)?;
         if !needs.trim().is_empty() {
             let Net::V4 { addr, prefix } = net else {
-                return Err(UtilityError::InvalidInput("Le découpage par besoins ne gère que l'IPv4.".into()));
+                return Err(UtilityError::InvalidInput(tr("Le découpage par besoins ne gère que l'IPv4.", "Splitting by needs only handles IPv4.").into()));
             };
             let list = parse_needs(&needs).map_err(UtilityError::InvalidInput)?;
             let plan = vlsm(addr & mask_v4(prefix), prefix, &list).map_err(UtilityError::InvalidInput)?;
-            let mut grid = Grid::new(&["Besoin", "Sous-réseau", "Première adresse", "Dernière adresse", "Diffusion", "Machines possibles"]);
+            let mut grid = Grid::new(&[tr("Besoin", "Need"), tr("Sous-réseau", "Subnet"), tr("Première adresse", "First address"), tr("Dernière adresse", "Last address"), tr("Diffusion", "Broadcast"), tr("Machines possibles", "Possible hosts")]);
             let mut allocated = 0u64;
             for a in &plan {
                 grid.push(vec![
@@ -71,8 +73,8 @@ impl Utility for SubnetCalc {
             }
             out.grid = Some(grid);
             let total = 1u64 << (32 - prefix);
-            out.text.push_str(&format!(
-                "Plan VLSM : les besoins sont servis du plus grand au plus petit pour ne gaspiller aucune adresse. {allocated} adresses attribuées sur {total} ({} libres).",
+            out.text.push_str(&tf!(
+                "Plan VLSM : les besoins sont servis du plus grand au plus petit pour ne gaspiller aucune adresse. {allocated} adresses attribuées sur {total} ({} libres).", "VLSM plan: needs are served from largest to smallest so that no address is wasted. {allocated} addresses assigned out of {total} ({} free).",
                 total - allocated
             ));
         }
@@ -107,23 +109,23 @@ fn mask_v6(prefix: u32) -> u128 {
 pub fn parse_network(text: &str) -> Result<Net, String> {
     let text = text.trim();
     if text.is_empty() {
-        return Err("Saisissez un réseau, par exemple 192.168.1.10/24.".into());
+        return Err(tr("Saisissez un réseau, par exemple 192.168.1.10/24.", "Enter a network, for example 192.168.1.10/24.").into());
     }
     let (addr_part, mask_part) = match text.split_once('/') {
         Some((a, m)) => (a.trim(), Some(m.trim())),
         None => match text.split_whitespace().collect::<Vec<_>>().as_slice() {
             [a] => (*a, None),
             [a, m] => (*a, Some(*m)),
-            _ => return Err("Format non reconnu : utilisez adresse/longueur (192.168.1.10/24) ou adresse et masque.".into()),
+            _ => return Err(tr("Format non reconnu : utilisez adresse/longueur (192.168.1.10/24) ou adresse et masque.", "Unrecognized format: use address/length (192.168.1.10/24) or address and mask.").into()),
         },
     };
     if let Ok(v4) = addr_part.parse::<Ipv4Addr>() {
         let Some(mask) = mask_part else {
-            return Err("Ajoutez la longueur du masque, par exemple /24, ou un masque comme 255.255.255.0.".into());
+            return Err(tr("Ajoutez la longueur du masque, par exemple /24, ou un masque comme 255.255.255.0.", "Add the mask length, for example /24, or a mask such as 255.255.255.0.").into());
         };
         let prefix = if let Ok(n) = mask.parse::<u32>() {
             if n > 32 {
-                return Err("Pour l'IPv4, la longueur du masque va de 0 à 32.".into());
+                return Err(tr("Pour l'IPv4, la longueur du masque va de 0 à 32.", "For IPv4, the mask length ranges from 0 to 32.").into());
             }
             n
         } else if let Ok(m) = mask.parse::<Ipv4Addr>() {
@@ -134,24 +136,24 @@ pub fn parse_network(text: &str) -> Result<Net, String> {
             } else if (!bits).leading_ones() + (!bits).trailing_zeros() == 32 {
                 (!bits).leading_ones()
             } else {
-                return Err(format!("« {mask} » n'est pas un masque de sous-réseau valide (suite de 1 puis de 0)."));
+                return Err(tf!("« {mask} » n'est pas un masque de sous-réseau valide (suite de 1 puis de 0).", "“{mask}” is not a valid subnet mask (a run of 1s then 0s)."));
             }
         } else {
-            return Err(format!("Masque « {mask} » non reconnu."));
+            return Err(tf!("Masque « {mask} » non reconnu.", "Unrecognized mask “{mask}”."));
         };
         return Ok(Net::V4 { addr: u32::from(v4), prefix });
     }
     if let Ok(v6) = addr_part.parse::<Ipv6Addr>() {
         let Some(mask) = mask_part else {
-            return Err("Ajoutez la longueur du préfixe IPv6, par exemple /64.".into());
+            return Err(tr("Ajoutez la longueur du préfixe IPv6, par exemple /64.", "Add the IPv6 prefix length, for example /64.").into());
         };
-        let prefix: u32 = mask.parse().map_err(|_| format!("Longueur « {mask} » non reconnue (0 à 128)."))?;
+        let prefix: u32 = mask.parse().map_err(|_| tf!("Longueur « {mask} » non reconnue (0 à 128).", "Unrecognized length “{mask}” (0 to 128)."))?;
         if prefix > 128 {
-            return Err("Pour l'IPv6, la longueur du préfixe va de 0 à 128.".into());
+            return Err(tr("Pour l'IPv6, la longueur du préfixe va de 0 à 128.", "For IPv6, the prefix length ranges from 0 to 128.").into());
         }
         return Ok(Net::V6 { addr: u128::from(v6), prefix });
     }
-    Err(format!("« {addr_part} » n'est pas une adresse IPv4 ou IPv6 valide."))
+    Err(tf!("« {addr_part} » n'est pas une adresse IPv4 ou IPv6 valide.", "“{addr_part}” is not a valid IPv4 or IPv6 address."))
 }
 
 /// Nombre avec séparateurs de milliers (espaces), pour les grands réseaux IPv6.
@@ -170,28 +172,28 @@ fn group(n: u128) -> String {
 /// Nature d'une adresse IPv4 : privée, locale, multicast, documentation, publique…
 fn kind_v4(a: Ipv4Addr) -> &'static str {
     let o = a.octets();
-    if a.is_unspecified() { "Adresse non spécifiée (0.0.0.0)" }
-    else if a.is_loopback() { "Boucle locale (cette machine)" }
-    else if a.is_private() { "Privée (réseau local, RFC 1918)" }
-    else if o[0] == 100 && (64..128).contains(&o[1]) { "Partagée opérateur (CGNAT, RFC 6598)" }
-    else if a.is_link_local() { "Lien local (APIPA : pas de serveur DHCP trouvé)" }
-    else if a.is_multicast() { "Multidiffusion (multicast)" }
-    else if o[0] == 192 && o[1] == 0 && o[2] == 2 || o[0] == 198 && o[1] == 51 && o[2] == 100 || o[0] == 203 && o[1] == 0 && o[2] == 113 { "Documentation (exemples)" }
-    else if o[0] >= 240 { "Réservée" }
-    else { "Publique (routable sur internet)" }
+    if a.is_unspecified() { tr("Adresse non spécifiée (0.0.0.0)", "Unspecified address (0.0.0.0)") }
+    else if a.is_loopback() { tr("Boucle locale (cette machine)", "Loopback (this machine)") }
+    else if a.is_private() { tr("Privée (réseau local, RFC 1918)", "Private (local network, RFC 1918)") }
+    else if o[0] == 100 && (64..128).contains(&o[1]) { tr("Partagée opérateur (CGNAT, RFC 6598)", "Carrier-shared (CGNAT, RFC 6598)") }
+    else if a.is_link_local() { tr("Lien local (APIPA : pas de serveur DHCP trouvé)", "Link-local (APIPA: no DHCP server found)") }
+    else if a.is_multicast() { tr("Multidiffusion (multicast)", "Multicast") }
+    else if o[0] == 192 && o[1] == 0 && o[2] == 2 || o[0] == 198 && o[1] == 51 && o[2] == 100 || o[0] == 203 && o[1] == 0 && o[2] == 113 { tr("Documentation (exemples)", "Documentation (examples)") }
+    else if o[0] >= 240 { tr("Réservée", "Reserved") }
+    else { tr("Publique (routable sur internet)", "Public (routable on the internet)") }
 }
 
 /// Nature d'une adresse IPv6 : locale, multicast, documentation, publique…
 fn kind_v6(a: Ipv6Addr) -> &'static str {
     let s = a.segments();
-    if a.is_unspecified() { "Adresse non spécifiée (::)" }
-    else if a.is_loopback() { "Boucle locale (::1)" }
-    else if a.is_multicast() { "Multidiffusion (ff00::/8)" }
-    else if s[0] & 0xffc0 == 0xfe80 { "Lien local (fe80::/10)" }
-    else if s[0] & 0xfe00 == 0xfc00 { "Unique locale (privée, fc00::/7)" }
-    else if s[0] == 0x2001 && s[1] == 0x0db8 { "Documentation (2001:db8::/32)" }
-    else if s[0] & 0xe000 == 0x2000 { "Unicast global (routable sur internet)" }
-    else { "Autre / réservée" }
+    if a.is_unspecified() { tr("Adresse non spécifiée (::)", "Unspecified address (::)") }
+    else if a.is_loopback() { tr("Boucle locale (::1)", "Loopback (::1)") }
+    else if a.is_multicast() { tr("Multidiffusion (ff00::/8)", "Multicast (ff00::/8)") }
+    else if s[0] & 0xffc0 == 0xfe80 { tr("Lien local (fe80::/10)", "Link-local (fe80::/10)") }
+    else if s[0] & 0xfe00 == 0xfc00 { tr("Unique locale (privée, fc00::/7)", "Unique local (private, fc00::/7)") }
+    else if s[0] == 0x2001 && s[1] == 0x0db8 { tr("Documentation (2001:db8::/32)", "Documentation (2001:db8::/32)") }
+    else if s[0] & 0xe000 == 0x2000 { tr("Unicast global (routable sur internet)", "Global unicast (routable on the internet)") }
+    else { tr("Autre / réservée", "Other / reserved") }
 }
 
 /// Plage d'adresses couverte (début, fin) sur 128 bits, pour comparer IPv4 et IPv6 de la même manière.
@@ -214,18 +216,18 @@ pub fn compare(a: &Net, b: &Net) -> String {
     let (v6a, a1, a2) = range(a);
     let (v6b, b1, b2) = range(b);
     if v6a != v6b {
-        return "Comparaison : un réseau IPv4 et un réseau IPv6 ne peuvent pas se chevaucher.".into();
+        return tr("Comparaison : un réseau IPv4 et un réseau IPv6 ne peuvent pas se chevaucher.", "Comparison: an IPv4 network and an IPv6 network cannot overlap.").into();
     }
     if (a1, a2) == (b1, b2) {
-        "Comparaison : les deux réseaux sont identiques.".into()
+        tr("Comparaison : les deux réseaux sont identiques.", "Comparison: the two networks are identical.").into()
     } else if b1 >= a1 && b2 <= a2 {
-        "Comparaison : le second réseau est entièrement contenu dans le premier.".into()
+        tr("Comparaison : le second réseau est entièrement contenu dans le premier.", "Comparison: the second network is entirely contained in the first.").into()
     } else if a1 >= b1 && a2 <= b2 {
-        "Comparaison : le premier réseau est entièrement contenu dans le second.".into()
+        tr("Comparaison : le premier réseau est entièrement contenu dans le second.", "Comparison: the first network is entirely contained in the second.").into()
     } else if a1 <= b2 && b1 <= a2 {
-        "Comparaison : les réseaux se chevauchent partiellement (conflit d'adresses probable).".into()
+        tr("Comparaison : les réseaux se chevauchent partiellement (conflit d'adresses probable).", "Comparison: the networks partially overlap (address conflict likely).").into()
     } else {
-        "Comparaison : les réseaux sont distincts, sans adresse en commun.".into()
+        tr("Comparaison : les réseaux sont distincts, sans adresse en commun.", "Comparison: the networks are distinct, with no address in common.").into()
     }
 }
 
@@ -243,11 +245,11 @@ pub fn parse_needs(text: &str) -> Result<Vec<u32>, String> {
     let needs: Result<Vec<u32>, _> = text
         .split(|c: char| c.is_whitespace() || c == ',' || c == ';')
         .filter(|s| !s.is_empty())
-        .map(|s| s.parse::<u32>().ok().filter(|n| *n > 0).ok_or(format!("« {s} » n'est pas un nombre de machines valide.")))
+        .map(|s| s.parse::<u32>().ok().filter(|n| *n > 0).ok_or(tf!("« {s} » n'est pas un nombre de machines valide.", "“{s}” is not a valid number of hosts.")))
         .collect();
     let needs = needs?;
     if needs.len() > 256 {
-        return Err("256 besoins au plus.".into());
+        return Err(tr("256 besoins au plus.", "At most 256 needs.").into());
     }
     Ok(needs)
 }
@@ -263,10 +265,10 @@ pub fn vlsm(network: u32, prefix: u32, needs: &[u32]) -> Result<Vec<Allocation>,
         let wanted = u64::from(need) + 2;
         let size = wanted.next_power_of_two().max(4);
         if size > total {
-            return Err(format!("Le besoin de {need} machines ne tient pas dans un /{prefix}."));
+            return Err(tf!("Le besoin de {need} machines ne tient pas dans un /{prefix}.", "A need of {need} hosts does not fit in a /{prefix}."));
         }
         if next + size > total {
-            return Err(format!("Plus de place : il manque des adresses pour servir {need} machines dans ce /{prefix}."));
+            return Err(tf!("Plus de place : il manque des adresses pour servir {need} machines dans ce /{prefix}.", "No room left: addresses are missing to serve {need} hosts in this /{prefix}."));
         }
         let new_prefix = 32 - size.trailing_zeros();
         plan.push(Allocation { need, start: network + next as u32, prefix: new_prefix, size: size as u32 });
@@ -290,28 +292,28 @@ pub fn describe(net: &Net, split: Option<u32>) -> Result<Output, String> {
             };
             let ip = |n: u32| Ipv4Addr::from(n).to_string();
             let mut rows = vec![
-                ("Adresse saisie".to_string(), ip(addr)),
-                ("Réseau".into(), format!("{}/{prefix}", ip(network))),
-                ("Masque".into(), ip(mask)),
-                ("Masque inverse (wildcard)".into(), ip(!mask)),
-                ("Adresse de diffusion".into(), if prefix >= 31 { "— (pas de diffusion sur ce masque)".into() } else { ip(broadcast) }),
-                ("Première adresse utilisable".into(), ip(first)),
-                ("Dernière adresse utilisable".into(), ip(last)),
-                ("Adresses au total".into(), group(total)),
-                ("Machines utilisables".into(), group(hosts)),
-                ("Type".into(), kind_v4(Ipv4Addr::from(addr)).into()),
-                ("Masque en binaire".into(), format!("{:032b}", mask).as_bytes().chunks(8).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join(".")),
+                (tr("Adresse saisie", "Entered address").to_string(), ip(addr)),
+                (tr("Réseau", "Network").into(), format!("{}/{prefix}", ip(network))),
+                (tr("Masque", "Mask").into(), ip(mask)),
+                (tr("Masque inverse (wildcard)", "Inverse mask (wildcard)").into(), ip(!mask)),
+                (tr("Adresse de diffusion", "Broadcast address").into(), if prefix >= 31 { tr("— (pas de diffusion sur ce masque)", "— (no broadcast on this mask)").into() } else { ip(broadcast) }),
+                (tr("Première adresse utilisable", "First usable address").into(), ip(first)),
+                (tr("Dernière adresse utilisable", "Last usable address").into(), ip(last)),
+                (tr("Adresses au total", "Total addresses").into(), group(total)),
+                (tr("Machines utilisables", "Usable hosts").into(), group(hosts)),
+                (tr("Type", "Type").into(), kind_v4(Ipv4Addr::from(addr)).into()),
+                (tr("Masque en binaire", "Mask in binary").into(), format!("{:032b}", mask).as_bytes().chunks(8).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join(".")),
             ];
-            if prefix == 31 { rows.push(("Remarque".into(), "Un /31 relie deux machines sans adresse de réseau ni de diffusion (RFC 3021).".into())); }
-            if prefix == 32 { rows.push(("Remarque".into(), "Un /32 désigne une seule machine.".into())); }
+            if prefix == 31 { rows.push((tr("Remarque", "Note").into(), tr("Un /31 relie deux machines sans adresse de réseau ni de diffusion (RFC 3021).", "A /31 links two hosts with no network or broadcast address (RFC 3021).").into())); }
+            if prefix == 32 { rows.push((tr("Remarque", "Note").into(), tr("Un /32 désigne une seule machine.", "A /32 designates a single host.").into())); }
             let mut out = Output::table(rows);
             if let Some(sp) = split {
                 if sp <= prefix || sp > 32 {
-                    return Err(format!("Pour découper un /{prefix}, choisissez une longueur entre {} et 32.", prefix + 1));
+                    return Err(tf!("Pour découper un /{prefix}, choisissez une longueur entre {} et 32.", "To split a /{prefix}, choose a length between {} and 32.", prefix + 1));
                 }
                 let count = 1u128 << (sp - prefix);
                 let size = 1u64 << (32 - sp);
-                let mut grid = Grid::new(&["Sous-réseau", "Première adresse", "Dernière adresse", "Diffusion", "Machines"]);
+                let mut grid = Grid::new(&[tr("Sous-réseau", "Subnet"), tr("Première adresse", "First address"), tr("Dernière adresse", "Last address"), tr("Diffusion", "Broadcast"), tr("Machines", "Hosts")]);
                 for i in 0..count.min(MAX_ROWS) {
                     let n = network + (i as u32).wrapping_mul(size as u32);
                     let b = n | !mask_v4(sp);
@@ -319,11 +321,11 @@ pub fn describe(net: &Net, split: Option<u32>) -> Result<Output, String> {
                     grid.push(vec![format!("{}/{sp}", ip(n)), ip(f), ip(l), if sp >= 31 { "—".into() } else { ip(b) }, h.to_string()]);
                 }
                 out = out.with_grid(grid);
-                out = out.with_text(format!(
-                    "{} sous-réseau(x) de /{sp}, chacun de {} adresses{}.",
+                out = out.with_text(tf!(
+                    "{} sous-réseau(x) de /{sp}, chacun de {} adresses{}.", "{} subnet(s) of /{sp}, each with {} addresses{}.",
                     group(count),
                     group(u128::from(size)),
-                    if count > MAX_ROWS { format!(" (les {MAX_ROWS} premiers sont affichés)") } else { String::new() }
+                    if count > MAX_ROWS { tf!(" (les {MAX_ROWS} premiers sont affichés)", " (the first {MAX_ROWS} are shown)") } else { String::new() }
                 ));
             }
             Ok(out)
@@ -335,29 +337,29 @@ pub fn describe(net: &Net, split: Option<u32>) -> Result<Output, String> {
             let total = if prefix == 0 { None } else { Some(1u128 << (128 - prefix)) };
             let ip = |n: u128| Ipv6Addr::from(n).to_string();
             let mut out = Output::table(vec![
-                ("Adresse saisie".to_string(), ip(addr)),
-                ("Préfixe".into(), format!("{}/{prefix}", ip(network))),
-                ("Première adresse".into(), ip(network)),
-                ("Dernière adresse".into(), ip(last)),
-                ("Adresses au total".into(), match total { Some(t) => group(t), None => "2^128 (toutes)".into() }),
-                ("Réseaux /64 contenus".into(), if prefix <= 64 { if 64 - prefix >= 64 { "2^64 ou plus".into() } else { group(1u128 << (64 - prefix)) } } else { "— (plus petit qu'un /64)".into() }),
-                ("Type".into(), kind_v6(Ipv6Addr::from(addr)).into()),
+                (tr("Adresse saisie", "Entered address").to_string(), ip(addr)),
+                (tr("Préfixe", "Prefix").into(), format!("{}/{prefix}", ip(network))),
+                (tr("Première adresse", "First address").into(), ip(network)),
+                (tr("Dernière adresse", "Last address").into(), ip(last)),
+                (tr("Adresses au total", "Total addresses").into(), match total { Some(t) => group(t), None => "2^128 (toutes)".into() }),
+                (tr("Réseaux /64 contenus", "/64 networks contained").into(), if prefix <= 64 { if 64 - prefix >= 64 { tr("2^64 ou plus", "2^64 or more").into() } else { group(1u128 << (64 - prefix)) } } else { tr("— (plus petit qu'un /64)", "— (smaller than a /64)").into() }),
+                (tr("Type", "Type").into(), kind_v6(Ipv6Addr::from(addr)).into()),
             ]);
             if let Some(sp) = split {
                 if sp <= prefix || sp > 128 {
-                    return Err(format!("Pour découper un /{prefix}, choisissez une longueur entre {} et 128.", prefix + 1));
+                    return Err(tf!("Pour découper un /{prefix}, choisissez une longueur entre {} et 128.", "To split a /{prefix}, choose a length between {} and 128.", prefix + 1));
                 }
                 let diff = sp - prefix;
                 let count = if diff >= 127 { u128::MAX } else { 1u128 << diff };
-                let mut grid = Grid::new(&["Sous-réseau", "Première adresse", "Dernière adresse"]);
+                let mut grid = Grid::new(&[tr("Sous-réseau", "Subnet"), tr("Première adresse", "First address"), tr("Dernière adresse", "Last address")]);
                 for i in 0..count.min(MAX_ROWS) {
                     let n = network | (i << (128 - sp));
                     grid.push(vec![format!("{}/{sp}", ip(n)), ip(n), ip(n | !mask_v6(sp))]);
                 }
-                out = out.with_grid(grid).with_text(format!(
-                    "{} sous-réseau(x) de /{sp}{}.",
-                    if diff >= 127 { "un nombre immense de".to_string() } else { group(count) },
-                    if count > MAX_ROWS { format!(" (les {MAX_ROWS} premiers sont affichés)") } else { String::new() }
+                out = out.with_grid(grid).with_text(tf!(
+                    "{} sous-réseau(x) de /{sp}{}.", "{} subnet(s) of /{sp}{}.",
+                    if diff >= 127 { tr("un nombre immense de", "an immense number of").to_string() } else { group(count) },
+                    if count > MAX_ROWS { tf!(" (les {MAX_ROWS} premiers sont affichés)", " (the first {MAX_ROWS} are shown)") } else { String::new() }
                 ));
             }
             Ok(out)
@@ -385,6 +387,24 @@ mod tests {
         assert_eq!(t["Machines utilisables"], "254");
         assert!(t["Type"].starts_with("Privée"));
         assert_eq!(t["Masque en binaire"], "11111111.11111111.11111111.00000000");
+    }
+
+    #[test]
+    fn the_tool_speaks_english_on_request() {
+        multitool_core::with_lang(multitool_core::Lang::En, || {
+            let t = table("192.168.1.10/24", None);
+            assert_eq!(t["Network"], "192.168.1.0/24");
+            assert_eq!(t["Usable hosts"], "254");
+            assert!(t["Type"].starts_with("Private"));
+            assert!(parse_network("hello").unwrap_err().contains("not a valid IPv4 or IPv6 address"));
+            let info = SubnetCalc.info();
+            assert_eq!(info.name, "Subnet calculator");
+            // La catégorie reste sa clé française (elle classe le menu) ; l'affichage la traduit.
+            assert_eq!(multitool_core::category_label(&info.category), "Network");
+            assert_eq!(SubnetCalc.fields()[0].label, "Network");
+        });
+        // La langue d'origine est restaurée.
+        assert_eq!(table("192.168.1.10/24", None)["Réseau"], "192.168.1.0/24");
     }
 
     #[test]

@@ -4,6 +4,8 @@
 (function () {
   'use strict';
 
+  const I18N = window.MultitoolI18n;
+
   const FAVORITES_KEY = 'multitool.favorites';
   const PROFILES_PREFIX = 'multitool.profiles.';
   const MAX_PROFILES = 30; // par outil
@@ -56,7 +58,7 @@
     if (!Array.isArray(stored)) return [];
     return stored
       .filter((p) => p && typeof p.name === 'string' && p.values && typeof p.values === 'object')
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
+      .sort((a, b) => a.name.localeCompare(b.name, I18N.lang, { sensitivity: 'base' }));
   }
 
   /** Nettoie un nom saisi : espaces superflus retirés, longueur limitée. */

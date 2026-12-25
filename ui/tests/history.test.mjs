@@ -30,10 +30,13 @@ function fakeStorage() {
 /** Charge une instance neuve du module sur ce stockage (comme un nouveau lancement de l'application). */
 function launch(storage, { crypto = webcrypto } = {}) {
   globalThis.localStorage = storage;
-  globalThis.window = { crypto };
-  const path = require.resolve('../js/history.js');
-  delete require.cache[path];
-  require(path);
+  globalThis.document = { documentElement: { lang: '' }, readyState: 'complete', addEventListener() {}, querySelectorAll: () => [] };
+  globalThis.window = { crypto, location: { reload() {} } };
+  for (const file of ['../js/i18n.js', '../js/history.js']) {
+    const path = require.resolve(file);
+    delete require.cache[path];
+    require(path);
+  }
   return globalThis.window.MultitoolHistory;
 }
 

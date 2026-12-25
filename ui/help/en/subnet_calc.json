@@ -1,0 +1,22 @@
+{
+ "intro": "Works out the network, mask, broadcast address, usable address range and number of hosts of an IPv4 or IPv6 network, with optional splitting into subnets.",
+ "steps": [
+  "Enter an address with its mask, for example 192.168.1.10/24.",
+  "Optional: enter the prefix length of the subnets you want (e.g. 26) to split the network.",
+  "Optional: enter needs (one number of hosts per line: 100, 50, 20…) to get a VLSM plan, or another network to find out whether it overlaps the first.",
+  "Click “Run”."
+ ],
+ "example": {
+  "title": "Example: split a /24 into four /26 subnets.",
+  "values": {
+   "network": "192.168.1.0/24",
+   "split": 26
+  },
+  "caption": "The network details, then a table of the subnets with their ranges.",
+  "alt": "Real screenshot of the tool after the example: split a /24 into four /26 subnets."
+ },
+ "tips": [
+  "The mask can also be written in dotted decimal form (255.255.255.0).",
+  "The calculation is done on this machine, without any network access."
+ ]
+}

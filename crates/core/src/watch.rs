@@ -11,6 +11,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::{tr, with_lang, Lang};
+use crate::tf;
 use crate::{Input, Output};
 
 /// Intervalle le plus court (une minute) et le plus long (une semaine).
@@ -144,8 +146,12 @@ fn names(list: &[&String]) -> String {
     let shown: Vec<&str> = list.iter().take(3).map(|s| s.as_str()).collect();
     match list.len().saturating_sub(3) {
         0 => shown.join(", "),
-        1 => format!("{} et 1 autre", shown.join(", ")),
-        more => format!("{} et {more} autres", shown.join(", ")),
+        1 => tf!("{} et 1 autre", "{} and 1 other", shown.join(", ")),
+        more => tf!(
+            "{} et {more} autres",
+            "{} and {more} others",
+            shown.join(", ")
+        ),
     }
 }
 
@@ -169,14 +175,22 @@ fn row_changes(before: &Snapshot, after: &Snapshot, with_values: bool) -> Option
     if !added.is_empty() {
         parts.push(format!(
             "{} : {}",
-            plural(added.len(), "ligne apparue", "lignes apparues"),
+            plural(
+                added.len(),
+                tr("ligne apparue", "row appeared"),
+                tr("lignes apparues", "rows appeared")
+            ),
             names(&added)
         ));
     }
     if !removed.is_empty() {
         parts.push(format!(
             "{} : {}",
-            plural(removed.len(), "ligne disparue", "lignes disparues"),
+            plural(
+                removed.len(),
+                tr("ligne disparue", "row disappeared"),
+                tr("lignes disparues", "rows disappeared")
+            ),
             names(&removed)
         ));
     }
@@ -190,7 +204,11 @@ fn row_changes(before: &Snapshot, after: &Snapshot, with_values: bool) -> Option
         if !changed_rows.is_empty() {
             parts.push(format!(
                 "{} : {}",
-                plural(changed_rows.len(), "ligne modifiée", "lignes modifiées"),
+                plural(
+                    changed_rows.len(),
+                    tr("ligne modifiée", "row changed"),
+                    tr("lignes modifiées", "rows changed")
+                ),
                 names(&changed_rows)
             ));
         }
@@ -209,7 +227,11 @@ fn row_changes(before: &Snapshot, after: &Snapshot, with_values: bool) -> Option
         if !labels.is_empty() {
             parts.push(format!(
                 "{} : {}",
-                plural(labels.len(), "valeur modifiée", "valeurs modifiées"),
+                plural(
+                    labels.len(),
+                    tr("valeur modifiée", "value changed"),
+                    tr("valeurs modifiées", "values changed")
+                ),
                 names(&labels)
             ));
         }
@@ -224,12 +246,13 @@ fn row_changes(before: &Snapshot, after: &Snapshot, with_values: bool) -> Option
 pub fn evaluate(rule: &Rule, before: &Snapshot, after: &Snapshot) -> Option<String> {
     if before.ok != after.ok {
         return Some(if after.ok {
-            "L'outil fonctionne de nouveau.".to_string()
+            tr("L'outil fonctionne de nouveau.", "The tool works again.").to_string()
         } else {
-            format!(
+            tf!(
                 "L'outil ne s'exécute plus : {}",
+                "The tool no longer runs: {}",
                 if after.error.is_empty() {
-                    "erreur inconnue"
+                    tr("erreur inconnue", "unknown error")
                 } else {
                     &after.error
                 }
@@ -245,9 +268,17 @@ pub fn evaluate(rule: &Rule, before: &Snapshot, after: &Snapshot) -> Option<Stri
         Rule::Values => row_changes(before, after, true),
         Rule::Keyword(word) => match (before.keyword, after.keyword) {
             (Some(was), Some(is)) if was != is => Some(if is {
-                format!("« {} » est apparu dans le résultat.", clip(word, 60))
+                tf!(
+                    "« {} » est apparu dans le résultat.",
+                    "“{}” appeared in the result.",
+                    clip(word, 60)
+                )
             } else {
-                format!("« {} » a disparu du résultat.", clip(word, 60))
+                tf!(
+                    "« {} » a disparu du résultat.",
+                    "“{}” disappeared from the result.",
+                    clip(word, 60)
+                )
             }),
             _ => None,
         },
@@ -266,6 +297,10 @@ pub struct Watch {
     #[serde(default)]
     pub label: String,
     pub input: Input,
+    /// Langue dans laquelle la surveillance a été créée (`fr`, `en`) : l'outil est relancé dans cette langue pour que les
+    /// libellés qu'on compare d'une exécution à l'autre ne changent jamais, et ses alertes sont rédigées dans cette langue.
+    #[serde(default = "default_lang")]
+    pub lang: String,
     pub every_minutes: u32,
     pub rule: Rule,
     pub enabled: bool,
@@ -280,6 +315,18 @@ pub struct Watch {
     pub last_message: String,
     #[serde(default)]
     pub snapshot: Option<Snapshot>,
+}
+
+/// Langue des surveillances enregistrées avant l'arrivée de l'anglais.
+fn default_lang() -> String {
+    Lang::Fr.code().into()
+}
+
+impl Watch {
+    /// Langue de cette surveillance.
+    pub fn language(&self) -> Lang {
+        Lang::from_code(&self.lang).unwrap_or_default()
+    }
 }
 
 /// Une alerte déclenchée.
@@ -366,19 +413,25 @@ impl Store {
     /// Ajoute une surveillance (active, pas encore exécutée) et renvoie son identifiant.
     pub fn add(&mut self, mut watch: Watch) -> Result<String, String> {
         if self.watches.len() >= MAX_WATCHES {
-            return Err(format!(
-                "{MAX_WATCHES} surveillances au plus : supprimez-en une avant d'en ajouter."
+            return Err(tf!(
+                "{MAX_WATCHES} surveillances au plus : supprimez-en une avant d'en ajouter.",
+                "At most {MAX_WATCHES} watches: delete one before adding another."
             ));
         }
         if !(MIN_INTERVAL_MINUTES..=MAX_INTERVAL_MINUTES).contains(&watch.every_minutes) {
-            return Err(format!(
+            return Err(tf!(
                 "L'intervalle doit être de {MIN_INTERVAL_MINUTES} minute à {} jours.",
+                "The interval must be from {MIN_INTERVAL_MINUTES} minute to {} days.",
                 MAX_INTERVAL_MINUTES / 1440
             ));
         }
         if let Rule::Keyword(word) = &watch.rule {
             if word.trim().is_empty() {
-                return Err("Indiquez le mot ou la phrase à surveiller.".into());
+                return Err(tr(
+                    "Indiquez le mot ou la phrase à surveiller.",
+                    "Enter the word or phrase to watch.",
+                )
+                .into());
             }
         }
         let mut n = self.watches.len() as u64 + 1;
@@ -386,6 +439,7 @@ impl Store {
             n += 1;
         }
         watch.id = format!("w{n}");
+        watch.lang = crate::i18n::lang().code().into();
         watch.enabled = true;
         watch.last_run = None;
         watch.last_status.clear();
@@ -450,10 +504,10 @@ impl Store {
     ) -> Result<(), String> {
         if enabled {
             if !(MIN_CLEANUP_MINUTES..=MAX_CLEANUP_MINUTES).contains(&every_minutes) {
-                return Err("Le nettoyage se fait au plus une fois par heure et au moins une fois par mois.".into());
+                return Err(tr("Le nettoyage se fait au plus une fois par heure et au moins une fois par mois.", "Cleanup runs at most once an hour and at least once a month.").into());
             }
             if !(MIN_CLEANUP_AGE_HOURS..=MAX_CLEANUP_AGE_HOURS).contains(&older_than_hours) {
-                return Err(format!("Les fichiers supprimés doivent avoir au moins {MIN_CLEANUP_AGE_HOURS} heure et au plus {MAX_CLEANUP_AGE_HOURS} heures d'ancienneté."));
+                return Err(tf!("Les fichiers supprimés doivent avoir au moins {MIN_CLEANUP_AGE_HOURS} heure et au plus {MAX_CLEANUP_AGE_HOURS} heures d'ancienneté.", "Deleted files must be at least {MIN_CLEANUP_AGE_HOURS} hour and at most {MAX_CLEANUP_AGE_HOURS} hours old."));
             }
         }
         if !enabled && self.cleanup.is_none() {
@@ -547,10 +601,14 @@ impl Store {
             _ => None,
         };
         let after = Snapshot::take(result, keyword.as_deref());
-        let message = watch
-            .snapshot
-            .as_ref()
-            .and_then(|before| evaluate(&watch.rule, before, &after));
+        let lang = watch.language();
+        // L'alerte est rédigée dans la langue de la surveillance, comme les libellés qu'elle compare.
+        let message = with_lang(lang, || {
+            watch
+                .snapshot
+                .as_ref()
+                .and_then(|before| evaluate(&watch.rule, before, &after))
+        });
         watch.last_run = Some(now);
         watch.last_status = if after.ok { "ok" } else { "failed" }.into();
         watch.last_message = match result {
@@ -560,7 +618,7 @@ impl Store {
                     .lines()
                     .find(|l| !l.trim().is_empty())
                     .unwrap_or_default();
-                let summary = format!("{} ligne(s)", after.rows.len());
+                let summary = with_lang(lang, || tf!("{} ligne(s)", "{} row(s)", after.rows.len()));
                 clip(if text.is_empty() { &summary } else { text }, 160)
             }
             Err(error) => clip(error, 160),
@@ -616,6 +674,7 @@ mod tests {
             title: "Scanner de réseau".into(),
             label: "Réseau : 192.168.1.0/24".into(),
             input: Input::new().with("network", "192.168.1.0/24"),
+            lang: "fr".into(),
             every_minutes: minutes,
             rule,
             enabled: false,
@@ -624,6 +683,36 @@ mod tests {
             last_message: "x".into(),
             snapshot: Some(Snapshot::default()),
         }
+    }
+
+    #[test]
+    fn alerts_are_written_in_the_language_of_the_watch() {
+        let before = snap(&[("10.0.0.1", "box")], &[]);
+        let after = snap(&[("10.0.0.1", "box"), ("10.0.0.3", "tv")], &[]);
+        // Hors surveillance, l'alerte suit la langue du moment.
+        let in_english = with_lang(Lang::En, || evaluate(&Rule::Rows, &before, &after));
+        assert_eq!(in_english.unwrap(), "1 row appeared : 10.0.0.3");
+
+        // Une surveillance créée en anglais le reste, même si l'interface repasse en français.
+        let mut store = Store::default();
+        let mut w = watch(Rule::Rows, 5);
+        w.snapshot = None;
+        let id = with_lang(Lang::En, || store.add(w)).unwrap();
+        assert_eq!(store.watches[0].lang, "en");
+        let first = Ok(output(&[("10.0.0.1", "box")], &[], ""));
+        assert!(
+            store.record(&id, 10, &first).is_none(),
+            "la première exécution sert de référence"
+        );
+        let second = Ok(output(&[("10.0.0.1", "box"), ("10.0.0.3", "tv")], &[], ""));
+        let alert = store.record(&id, 20, &second).unwrap();
+        assert_eq!(alert.message, "1 row appeared : 10.0.0.3");
+        // Une surveillance enregistrée avant l'anglais n'a pas de langue : elle reste en français.
+        let old: Watch = serde_json::from_str(
+            r#"{"id":"w9","tool":"t","title":"T","input":{"values":{}},"every_minutes":5,"rule":{"kind":"rows"},"enabled":true}"#,
+        )
+        .unwrap();
+        assert_eq!(old.language(), Lang::Fr);
     }
 
     #[test]

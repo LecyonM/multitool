@@ -7,6 +7,7 @@ mod updates;
 
 use std::path::Path;
 
+use multitool_core::i18n::LocalDecimal;
 use multitool_core::{format_size, Field, Grid, Input, Output, Registry, Utility, UtilityError, UtilityInfo};
 use sysinfo::{Components, DiskKind, Disks, System};
 
@@ -119,7 +120,7 @@ fn system_rows(system: &System) -> Vec<(String, String)> {
         ),
     ];
     if mhz > 0 {
-        rows.push(("Fréquence".into(), format!("{:.2} GHz", mhz as f64 / 1000.0).replace('.', ",")));
+        rows.push(("Fréquence".into(), format!("{:.2} GHz", mhz as f64 / 1000.0).local_decimal()));
     }
     rows.push(("Mémoire (RAM)".into(), format!("{} au total, {} utilisés ({})", format_size(total), format_size(used), percent(used, total))));
     if system.total_swap() > 0 {

@@ -12,6 +12,8 @@ use genpdf::elements::{Break, FrameCellDecorator, LinearLayout, Paragraph, Table
 use genpdf::fonts::{FontData, FontFamily};
 use genpdf::style::Style;
 use genpdf::{Alignment, Document, Element, Margins, SimplePageDecorator};
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Grid, Output};
 
 const REGULAR: &[u8] = include_bytes!("../fonts/DejaVuSans.ttf");
@@ -28,10 +30,10 @@ fn xml_escape(text: &str) -> String {
 /// Image SVG d'un code QR (ou de toute [`multitool_core::Matrix`]) : modules noirs sur fond blanc, avec la marge blanche de 4 modules
 /// que les lecteurs exigent. Les modules d'une même ligne sont regroupés pour garder un fichier petit.
 pub fn render_svg(output: &Output) -> Result<String, String> {
-    let matrix = output
-        .matrix
-        .as_ref()
-        .ok_or("Ce résultat ne contient pas d'image : seul le QR code peut être exporté en SVG.")?;
+    let matrix = output.matrix.as_ref().ok_or(tr(
+        "Ce résultat ne contient pas d'image : seul le QR code peut être exporté en SVG.",
+        "This result contains no image: only the QR code can be exported as SVG.",
+    ))?;
     let size = matrix.size();
     let quiet = 4;
     let side = size + 2 * quiet;
@@ -93,7 +95,10 @@ fn csv_line(cells: &[String]) -> String {
 pub fn render_csv(output: &Output) -> String {
     let mut blocks: Vec<String> = Vec::new();
     if !output.table.is_empty() {
-        let mut lines = vec![csv_line(&["Élément".into(), "Valeur".into()])];
+        let mut lines = vec![csv_line(&[
+            tr("Élément", "Item").into(),
+            tr("Valeur", "Value").into(),
+        ])];
         lines.extend(
             output
                 .table
@@ -113,7 +118,7 @@ pub fn render_csv(output: &Output) -> String {
         blocks.push(lines.join("\r\n"));
     }
     if blocks.is_empty() {
-        let mut lines = vec![csv_line(&["Texte".into()])];
+        let mut lines = vec![csv_line(&[tr("Texte", "Text").into()])];
         lines.extend(output.text.lines().map(|l| csv_line(&[l.to_string()])));
         blocks.push(lines.join("\r\n"));
     }
@@ -219,8 +224,8 @@ pub fn render_pdf(
     generated_at: &str,
     output: &Output,
 ) -> Result<(Vec<u8>, Report), String> {
-    let face =
-        ttf_parser::Face::parse(REGULAR, 0).map_err(|e| format!("police illisible : {e}"))?;
+    let face = ttf_parser::Face::parse(REGULAR, 0)
+        .map_err(|e| tf!("police illisible : {e}", "unreadable font: {e}"))?;
     let mut replaced = 0;
     let mut clean = |text: &str| {
         let (clean, count) = sanitize(text, |c| can_draw(&face, c));
@@ -245,8 +250,9 @@ pub fn render_pdf(
     });
     let text = clean(&output.text);
 
-    let font =
-        |data: &[u8]| FontData::new(data.to_vec(), None).map_err(|e| format!("police : {e}"));
+    let font = |data: &[u8]| {
+        FontData::new(data.to_vec(), None).map_err(|e| tf!("police : {e}", "font: {e}"))
+    };
     let family = FontFamily {
         regular: font(REGULAR)?,
         bold: font(BOLD)?,
@@ -262,9 +268,12 @@ pub fn render_pdf(
     decorator.set_header(|page| {
         let mut header = LinearLayout::vertical();
         header.push(
-            Paragraph::new(format!("Multitool  -  page {page}"))
-                .aligned(Alignment::Right)
-                .styled(Style::new().with_font_size(8)),
+            Paragraph::new(tf!(
+                "Multitool  -  page {page}",
+                "Multitool  -  page {page}"
+            ))
+            .aligned(Alignment::Right)
+            .styled(Style::new().with_font_size(8)),
         );
         header.push(Break::new(0.6));
         header
@@ -273,7 +282,11 @@ pub fn render_pdf(
 
     document.push(Paragraph::new(title).styled(Style::new().bold().with_font_size(18)));
     document.push(
-        Paragraph::new(format!("Généré le {generated_at}")).styled(Style::new().with_font_size(9)),
+        Paragraph::new(tf!(
+            "Généré le {generated_at}",
+            "Generated on {generated_at}"
+        ))
+        .styled(Style::new().with_font_size(9)),
     );
     document.push(Break::new(1.2));
 
@@ -289,7 +302,7 @@ pub fn render_pdf(
                 )
                 .element(Paragraph::new(value.as_str()).padded(Margins::vh(0.8, 1)))
                 .push()
-                .map_err(|e| format!("tableau : {e}"))?;
+                .map_err(|e| tf!("tableau : {e}", "table: {e}"))?;
         }
         document.push(table);
         document.push(Break::new(1.2));
@@ -311,7 +324,7 @@ pub fn render_pdf(
     let mut bytes = Vec::new();
     document
         .render(&mut bytes)
-        .map_err(|e| format!("création du PDF : {e}"))?;
+        .map_err(|e| tf!("création du PDF : {e}", "PDF creation: {e}"))?;
     Ok((bytes, Report { replaced }))
 }
 
@@ -340,13 +353,16 @@ fn grid_table(grid: &Grid) -> Result<TableLayout, String> {
                 .padded(Margins::vh(1, 1.5)),
         );
     }
-    header.push().map_err(|e| format!("tableau : {e}"))?;
+    header
+        .push()
+        .map_err(|e| tf!("tableau : {e}", "table: {e}"))?;
     for row in &grid.rows {
         let mut line = table.row();
         for cell in row {
             line = line.element(Paragraph::new(cell.as_str()).padded(Margins::vh(0.8, 1.5)));
         }
-        line.push().map_err(|e| format!("tableau : {e}"))?;
+        line.push()
+            .map_err(|e| tf!("tableau : {e}", "table: {e}"))?;
     }
     Ok(table)
 }

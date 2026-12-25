@@ -231,6 +231,8 @@ pub fn register(registry: &mut Registry) {
 
 Les clés de `values` sont des identifiants de champs (affichés avec leur libellé). La capture est prise dans l'application, panneau de l'outil après l'exemple.
 
+6. Écrire ses **textes en français et en anglais** (voir [Traduire un texte](#traduire-un-texte-français--anglais)) : le test `english_descriptors_contain_no_french` échoue si une lettre accentuée reste dans la version anglaise.
+
 Un fichier peut enregistrer plusieurs utilitaires (plusieurs appels à `registry.register`).
 Un utilitaire plus gros peut vivre dans un dossier `modules/mon_utilitaire/mod.rs`.
 
@@ -400,6 +402,27 @@ fn run_with_progress(
 - `ProgressUpdate::new(fraction, message)` : `fraction` va de 0.0 à 1.0 (borné automatiquement).
 - `ProgressUpdate::indeterminate(message)` : durée inconnue, barre sans pourcentage.
 - Limiter la fréquence des appels (environ 8 par seconde suffisent) : le téléchargeur de vidéo en donne un exemple.
+
+### Traduire un texte (français / anglais)
+
+Le français est la langue source : chaque texte visible est écrit **avec son équivalent anglais, à l'endroit où il est produit**. Rien d'autre à enregistrer.
+
+```rust
+use multitool_core::i18n::{tr, LocalDecimal};
+use multitool_core::tf;
+
+Field::text("host", tr("Adresse à tester", "Address to test"))          // texte fixe : tr("français", "english")
+let message = tf!("{n} machine(s) trouvée(s) en {secs} s", "{n} host(s) found in {secs} s", n = found, secs = elapsed);
+let text = latency.to_string().local_decimal();                         // « 1,5 » en français, « 1.5 » en anglais
+```
+
+- `tr` renvoie un `&'static str` : il convient aussi aux `fn …() -> &'static str`. `tf!` accepte les variables du contexte (`{x}`), les arguments nommés et les arguments positionnels, **dans les deux textes** ; il produit un `String`.
+- **Ne pas traduire** : ce qu'on *lit* dans la sortie d'une commande système (le programme analyse du français, de l'anglais…), les identifiants, les clés de JSON (`resultat`, `tableau`), les noms de catégories (`"Réseau"`… restent des clés ; `descriptors()` les traduit à l'affichage).
+- **Ne pas comparer** un texte traduit à une constante : ranger les cas dans un `enum` et ne traduire qu'à l'affichage. Une ligne de résultat qu'une règle de surveillance compare d'un relevé à l'autre garde la langue de la surveillance (`Watch.lang`, appliquée par `with_lang`).
+- **Libellés lus par l'interface** : certains écrans JavaScript lisent un libellé produit par un outil (« Saut » / « Hop » pour la carte du traceroute, « Points graves » / « Serious issues » pour le tableau de bord, « Fichiers concernés maintenant » / « Files affected now » pour le nettoyage planifié…). Ces textes anglais sont figés par des tests Rust : ne pas les reformuler sans adapter le JavaScript.
+- **Fiche d'aide** : `ui/help/en/<id>.json`, même format que la fiche française (mêmes clés dans `example.values`). Sans elle, l'interface affiche la fiche française.
+- **Tests** : un test qui lit du texte français garde la langue par défaut ; pour vérifier l'anglais, `multitool_core::with_lang(Lang::En, || …)`. Tant qu'un outil n'est pas traduit, son identifiant figure dans `NOT_YET_TRANSLATED` (`crates/utilities/src/lib.rs`) ; le retirer de la liste active le contrôle automatique.
+- **JavaScript** : `const { t } = window.MultitoolI18n;` puis `t('Texte français', 'English text')` ; pour le HTML statique, `data-en`, `data-en-title`, `data-en-aria-label`, `data-en-placeholder`, `data-en-alt`. Dates et nombres : `I18N.locale`.
 
 ### Garder les fonctions courtes
 

@@ -11,6 +11,8 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use multitool_core::i18n::{tr, with_lang};
+use multitool_core::tf;
 use multitool_core::watch::{Alert, Cleanup, Rule, Store, Watch};
 use multitool_core::{Input, Output, Registry};
 use serde::Serialize;
@@ -31,6 +33,8 @@ pub struct Monitor {
     /// Secondes dans une « minute » : 60, sauf dans la version d'essai.
     minute: i64,
     status_item: Mutex<Option<MenuItem<Wry>>>,
+    /// Entrées « Ouvrir » et « Quitter » du menu de l'icône, pour les retraduire quand la langue change.
+    tray_items: Mutex<Option<(MenuItem<Wry>, MenuItem<Wry>)>>,
     hidden_notice_sent: AtomicBool,
     /// Un nettoyage est en cours (planifié ou à la main) : un second ne démarre pas en même temps.
     cleaning: AtomicBool,
@@ -139,6 +143,7 @@ impl Monitor {
             wake,
             minute: minute_seconds(),
             status_item: Mutex::new(None),
+            tray_items: Mutex::new(None),
             hidden_notice_sent: AtomicBool::new(false),
             cleaning: AtomicBool::new(false),
         });
@@ -163,7 +168,13 @@ impl Monitor {
 
     fn save(&self) {
         if let Err(error) = lock(&self.store).save(&self.file) {
-            eprintln!("Surveillances : enregistrement impossible ({error})");
+            eprintln!(
+                "{}",
+                tf!(
+                    "Surveillances : enregistrement impossible ({error})",
+                    "Watches: unable to save ({error})"
+                )
+            );
         }
     }
 
@@ -181,9 +192,12 @@ impl Monitor {
                 .watches
                 .iter()
                 .find(|w| w.id == id)
-                .map(|w| (w.tool.clone(), w.input.clone()));
-            let Some((tool, input)) = job else { continue };
-            let result = self.execute(&tool, &input);
+                .map(|w| (w.tool.clone(), w.input.clone(), w.language()));
+            let Some((tool, input, lang)) = job else {
+                continue;
+            };
+            // Chaque surveillance tourne dans sa langue : ses libellés restent ceux qu'elle compare d'une fois à l'autre.
+            let result = with_lang(lang, || self.execute(&tool, &input));
             let alert = lock(&self.store).record(&id, now(), &result);
             self.changed(app);
             if let Some(alert) = alert {
@@ -221,7 +235,13 @@ impl Monitor {
                 &|_| {},
             )
         }))
-        .map_err(|_| "l'outil s'est arrêté de façon inattendue".to_string())
+        .map_err(|_| {
+            tr(
+                "l'outil s'est arrêté de façon inattendue",
+                "the tool stopped unexpectedly",
+            )
+            .to_string()
+        })
         .and_then(|result| result.map_err(|error| error.to_string()));
         let (ok, message, deleted) = match outcome {
             Ok(output) => {
@@ -233,24 +253,42 @@ impl Monitor {
                         .map(|e| e.value.clone())
                         .unwrap_or_default()
                 };
-                let deleted: u64 = value("Fichiers supprimés").parse().unwrap_or(0);
+                let deleted: u64 = value(tr("Fichiers supprimés", "Files deleted"))
+                    .parse()
+                    .unwrap_or(0);
                 let message = match deleted {
                     0 => "Rien d'assez ancien à supprimer.".to_string(),
-                    1 => format!("1 fichier supprimé, {} libéré.", value("Espace libéré")),
-                    n => format!(
+                    1 => tf!(
+                        "1 fichier supprimé, {} libéré.",
+                        "1 file deleted, {} freed.",
+                        value(tr("Espace libéré", "Space freed"))
+                    ),
+                    n => tf!(
                         "{n} fichiers supprimés, {} libérés.",
-                        value("Espace libéré")
+                        "{n} files deleted, {} freed.",
+                        value(tr("Espace libéré", "Space freed"))
                     ),
                 };
                 (true, message, deleted)
             }
-            Err(error) => (false, format!("Nettoyage impossible : {error}"), 0),
+            Err(error) => (
+                false,
+                tf!("Nettoyage impossible : {error}", "Cleanup failed: {error}"),
+                0,
+            ),
         };
         {
             let mut store = lock(&self.store);
             store.record_manual_cleanup(now(), self.minute, hours, ok, message.clone());
             if deleted > 0 || !ok {
-                let alert = store.add_alert("Nettoyage des fichiers temporaires", &message, now());
+                let alert = store.add_alert(
+                    tr(
+                        "Nettoyage des fichiers temporaires",
+                        "Temporary files cleanup",
+                    ),
+                    &message,
+                    now(),
+                );
                 drop(store);
                 // Dans l'application seulement : un message par jour sur le bureau serait pesant.
                 let _ = app.emit("watch-alert", alert);
@@ -263,7 +301,13 @@ impl Monitor {
     /// Lance l'outil ; un plantage de l'outil devient une erreur ordinaire (il ne doit jamais arrêter la surveillance).
     fn execute(&self, tool: &str, input: &Input) -> Result<Output, String> {
         std::panic::catch_unwind(AssertUnwindSafe(|| self.registry.run(tool, input)))
-            .map_err(|_| "l'outil s'est arrêté de façon inattendue".to_string())?
+            .map_err(|_| {
+                tr(
+                    "l'outil s'est arrêté de façon inattendue",
+                    "the tool stopped unexpectedly",
+                )
+                .to_string()
+            })?
             .map_err(|error| error.to_string())
     }
 
@@ -277,11 +321,17 @@ impl Monitor {
             let sent = app
                 .notification()
                 .builder()
-                .title(format!("Multitool : {}", alert.title))
+                .title(tf!("Multitool : {}", "Multitool: {}", alert.title))
                 .body(&alert.message)
                 .show();
             if let Err(error) = sent {
-                eprintln!("Notification impossible : {error}");
+                eprintln!(
+                    "{}",
+                    tf!(
+                        "Notification impossible : {error}",
+                        "Notification failed: {error}"
+                    )
+                );
             }
         }
     }
@@ -298,13 +348,16 @@ impl Monitor {
             let watches = match active {
                 0 => String::new(),
                 1 => "1 surveillance active".to_string(),
-                n => format!("{n} surveillances actives"),
+                n => tf!("{n} surveillances actives", "{n} active watches"),
             };
             let _ = item.set_text(match (watches.is_empty(), cleanup) {
                 (true, false) => "Aucune surveillance active".to_string(),
                 (true, true) => "Nettoyage planifié actif".to_string(),
                 (false, false) => watches,
-                (false, true) => format!("{watches} · nettoyage planifié"),
+                (false, true) => tf!(
+                    "{watches} · nettoyage planifié",
+                    "{watches} · scheduled cleanup"
+                ),
             });
         }
     }
@@ -314,14 +367,18 @@ impl Monitor {
             return Ok(());
         }
         if !tray_library_available() {
-            return Err("La bibliothèque de la zone de notification (libayatana-appindicator3) n'est pas installée.".into());
+            return Err(tr("La bibliothèque de la zone de notification (libayatana-appindicator3) n'est pas installée.", "The notification-area library (libayatana-appindicator3) is not installed.").into());
         }
-        let build = || -> tauri::Result<MenuItem<Wry>> {
-            let open = MenuItemBuilder::with_id("tray-open", "Ouvrir Multitool").build(app)?;
-            let status = MenuItemBuilder::with_id("tray-status", "Surveillances")
+        let build = || -> tauri::Result<(MenuItem<Wry>, MenuItem<Wry>, MenuItem<Wry>)> {
+            let open =
+                MenuItemBuilder::with_id("tray-open", tr("Ouvrir Multitool", "Open Multitool"))
+                    .build(app)?;
+            let status = MenuItemBuilder::with_id("tray-status", tr("Surveillances", "Watches"))
                 .enabled(false)
                 .build(app)?;
-            let quit = MenuItemBuilder::with_id("tray-quit", "Quitter Multitool").build(app)?;
+            let quit =
+                MenuItemBuilder::with_id("tray-quit", tr("Quitter Multitool", "Quit Multitool"))
+                    .build(app)?;
             let menu = MenuBuilder::new(app)
                 .item(&open)
                 .item(&status)
@@ -351,13 +408,27 @@ impl Monitor {
                 tray = tray.icon(icon.clone());
             }
             tray.build(app)?;
-            Ok(status)
+            Ok((open, status, quit))
         };
-        let status = build()
-            .map_err(|error| format!("La zone de notification n'est pas disponible : {error}"))?;
+        let (open, status, quit) = build().map_err(|error| {
+            tf!(
+                "La zone de notification n'est pas disponible : {error}",
+                "The notification area is not available: {error}"
+            )
+        })?;
         *self.status_item.lock().unwrap_or_else(|p| p.into_inner()) = Some(status);
+        *self.tray_items.lock().unwrap_or_else(|p| p.into_inner()) = Some((open, quit));
         self.refresh_tray_status();
         Ok(())
+    }
+
+    /// La langue de l'interface a changé : le menu de l'icône suit.
+    pub fn language_changed(&self) {
+        if let Some((open, quit)) = self.tray_items.lock().ok().and_then(|items| items.clone()) {
+            let _ = open.set_text(tr("Ouvrir Multitool", "Open Multitool"));
+            let _ = quit.set_text(tr("Quitter Multitool", "Quit Multitool"));
+        }
+        self.refresh_tray_status();
     }
 
     /// Faut-il cacher la fenêtre au lieu de quitter quand on la ferme ? Oui seulement si une surveillance tourne, que
@@ -373,8 +444,8 @@ impl Monitor {
             let _ = app
                 .notification()
                 .builder()
-                .title("Multitool continue en arrière-plan")
-                .body("Les surveillances restent actives. Pour rouvrir ou quitter : icône de Multitool dans la zone de notification.")
+                .title(tr("Multitool continue en arrière-plan", "Multitool keeps running in the background"))
+                .body(tr("Les surveillances restent actives. Pour rouvrir ou quitter : icône de Multitool dans la zone de notification.", "Watches stay active. To reopen or quit: Multitool icon in the notification area."))
                 .show();
         }
     }
@@ -425,9 +496,13 @@ pub fn watch_add(
         .descriptors()
         .into_iter()
         .find(|d| d.info.id == tool)
-        .ok_or_else(|| format!("Outil inconnu : {tool}"))?;
+        .ok_or_else(|| tf!("Outil inconnu : {tool}", "Unknown tool: {tool}"))?;
     if !descriptor.info.watchable {
-        return Err("Cet outil ne peut pas être surveillé.".into());
+        return Err(tr(
+            "Cet outil ne peut pas être surveillé.",
+            "This tool cannot be watched.",
+        )
+        .into());
     }
     let watch = Watch {
         id: String::new(),
@@ -435,6 +510,7 @@ pub fn watch_add(
         title: descriptor.info.name,
         label: label.chars().take(200).collect(),
         input,
+        lang: multitool_core::lang().code().into(),
         every_minutes,
         rule,
         enabled: true,
@@ -550,7 +626,7 @@ pub async fn watch_cleanup_preview(
             .map_err(|error| error.to_string())
     })
     .await
-    .map_err(|error| format!("Tâche interrompue : {error}"))?
+    .map_err(|error| tf!("Tâche interrompue : {error}", "Task interrupted: {error}"))?
 }
 
 /// Lance le nettoyage tout de suite, en tâche de fond (l'interface suit l'état par `watch_list`).
@@ -561,10 +637,18 @@ pub fn watch_cleanup_now(
     older_than_hours: u32,
 ) -> Result<(), String> {
     if !(1..=720).contains(&older_than_hours) {
-        return Err("L'ancienneté des fichiers doit être de 1 à 720 heures.".into());
+        return Err(tr(
+            "L'ancienneté des fichiers doit être de 1 à 720 heures.",
+            "File age must be from 1 to 720 hours.",
+        )
+        .into());
     }
     if monitor.cleaning.load(Ordering::SeqCst) {
-        return Err("Un nettoyage est déjà en cours.".into());
+        return Err(tr(
+            "Un nettoyage est déjà en cours.",
+            "A cleanup is already running.",
+        )
+        .into());
     }
     let monitor = Arc::clone(&monitor);
     std::thread::spawn(move || monitor.run_cleanup(&app, older_than_hours));

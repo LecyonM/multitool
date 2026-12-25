@@ -34,6 +34,7 @@
 - **Capture réseau en direct**, façon Wireshark, avec traduction de chaque paquet en français (qui parle à qui, pour faire quoi).
 - **Mise à jour en un clic** : au lancement, le logiciel compare sa version à la dernière publiée sur GitHub ; « Mettre à jour maintenant » télécharge l'installateur, vérifie son intégrité, l'installe et relance le logiciel (gratuit, rien ne se fait sans votre clic).
 - **Interface accessible** : 18 styles au choix en clair et en sombre, mode contraste élevé, navigation complète au clavier.
+- **Français ou anglais** : un sélecteur de langue dans les réglages (traduction des outils en cours, voir le [journal des modifications](CHANGELOG.md)).
 - **Surveillances en arrière-plan** : Multitool relance un outil à intervalle régulier (nouvel appareil sur le réseau, port qui s'ouvre, certificat qui expire, serveur qui ne répond plus…) et prévient par une notification, même fenêtre fermée si l'option « zone de notification » est cochée. Le même écran peut aussi **vider les fichiers temporaires à intervalle régulier** (nettoyage planifié, désactivé par défaut).
 - **Résultats exploitables** : copie en un clic, export en PDF, historique des dernières exécutions de chaque outil (en clair, chiffré par mot de passe ou désactivé).
 - **Suppressions encadrées** : les outils qui suppriment (fichiers temporaires, doublons, restes d'un programme) demandent une confirmation et préviennent quand la corbeille n'est pas utilisée.

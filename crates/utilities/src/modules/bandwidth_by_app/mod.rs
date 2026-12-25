@@ -9,6 +9,7 @@ mod attribution;
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::LocalDecimal;
 use multitool_core::{Field, Grid, Input, Output, ProgressUpdate, Treemap, TreemapNode, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -180,7 +181,7 @@ fn bytes_text(bytes: u64) -> String {
         value /= 1024.0;
         unit += 1;
     }
-    format!("{value:.1} {}", UNITS[unit]).replace('.', ",")
+    format!("{value:.1} {}", UNITS[unit]).local_decimal()
 }
 
 /// Débit moyen : « 12,3 Ko/s ».
@@ -230,7 +231,7 @@ fn report(tally: &Tally, elapsed: Duration, interface: &str, drops: u64) -> Outp
     let share = (attributed * 100).checked_div(total).unwrap_or(100);
     let mut rows = vec![
         ("Interface", interface.to_string()),
-        ("Durée de la mesure", format!("{seconds:.1} s").replace('.', ",")),
+        ("Durée de la mesure", format!("{seconds:.1} s").local_decimal()),
         ("Envoyé", format!("{} ({})", bytes_text(tally.total_up), rate_text(tally.total_up, seconds))),
         ("Reçu", format!("{} ({})", bytes_text(tally.total_down), rate_text(tally.total_down, seconds))),
         ("Programmes vus", tally.apps.len().to_string()),

@@ -10,6 +10,9 @@
 (() => {
   'use strict';
 
+  const I18N = window.MultitoolI18n;
+  const { t } = I18N;
+
   const NS = 'http://www.w3.org/2000/svg';
   // Latitudes 85° N à 58° S : on coupe l'Antarctique, sans intérêt ici.
   const FULL = { x: 0, y: 5, w: 360, h: 143 };
@@ -115,7 +118,7 @@
       class: 'geomap-svg',
       role: 'img',
       tabindex: '0',
-      'aria-label': `${caption}. Flèches pour se déplacer, plus et moins pour zoomer, zéro pour tout voir.`,
+      'aria-label': t(`${caption}. Flèches pour se déplacer, plus et moins pour zoomer, zéro pour tout voir.`, `${caption}. Arrow keys to move, plus and minus to zoom, zero to see everything.`),
       preserveAspectRatio: 'xMidYMid meet',
     });
     root.append(svg('rect', { class: 'geomap-sea', x: -360, y: -90, width: 1080, height: 360 }));
@@ -140,7 +143,7 @@
     const marks = steps.map((step) => {
       const mark = svg('g', { class: 'geomap-step' });
       const title = svg('title', {});
-      title.textContent = step.label || `Saut ${step.n}`;
+      title.textContent = step.label || t(`Saut ${step.n}`, `Hop ${step.n}`);
       const text = svg('text', { class: 'geomap-step-text', 'text-anchor': 'middle', y: 1.1 });
       text.textContent = step.n;
       mark.append(title, svg('circle', { class: 'geomap-step-dot', r: 3.2 }), text);
@@ -222,7 +225,8 @@
       }
 
       const countryBoxes = [];
-      for (const [name, x, y, minZoom, maxZoom] of data.countries) {
+      for (const [frName, x, y, minZoom, maxZoom, enName] of data.countries) {
+        const name = I18N.isEn && enName ? enName : frName;
         if (zoom + COUNTRY_BIAS < minZoom || zoom + COUNTRY_BIAS > maxZoom + 4) continue;
         const [sx, sy] = toScreen(x, y);
         if (!inside(sx, sy, 0)) continue;
@@ -237,7 +241,8 @@
 
       const taken = [];
       let shown = 0;
-      for (const [name, x, y, minZoom, capital] of data.cities) {
+      for (const [frName, x, y, minZoom, capital, enName] of data.cities) {
+        const name = I18N.isEn && enName ? enName : frName;
         if (zoom + CITY_BIAS < minZoom) continue;
         const [sx, sy] = toScreen(x, y);
         if (!inside(sx, sy, 6)) continue;
@@ -309,7 +314,7 @@
       for (let y = Math.ceil(view.y / step) * step; y <= view.y + view.h; y += step) lines += `M${view.x} ${y}H${view.x + view.w}`;
       grid.setAttribute('d', lines);
       const factor = FULL.w / view.w;
-      status.textContent = factor < 1.05 ? 'Monde entier' : `Zoom ×${factor < 10 ? factor.toFixed(1).replace('.', ',') : Math.round(factor)}`;
+      status.textContent = factor < 1.05 ? t('Monde entier', 'Whole world') : t(`Zoom ×${factor < 10 ? factor.toFixed(1).replace('.', I18N.isEn ? '.' : ',') : Math.round(factor)}`, `Zoom ×${factor < 10 ? factor.toFixed(1) : Math.round(factor)}`);
       minus.disabled = view.w >= FULL.w - 0.01;
       plus.disabled = view.w <= MIN_WIDTH + 0.01;
     }
@@ -328,8 +333,8 @@
       draw();
     }
 
-    const plus = button('+', 'Zoomer', () => zoomBy(2));
-    const minus = button('−', 'Dézoomer', () => zoomBy(0.5));
+    const plus = button('+', t('Zoomer', 'Zoom in'), () => zoomBy(2));
+    const minus = button('−', t('Dézoomer', 'Zoom out'), () => zoomBy(0.5));
     function fitRoute() {
       const xs = steps.map((step) => step.x);
       const ys = steps.map((step) => step.y);
@@ -342,9 +347,9 @@
       draw();
     }
     const toPin = steps.length
-      ? button('Zoom sur le trajet', 'Cadrer la carte sur le trajet', fitRoute)
-      : button('Zoom sur l’épingle', 'Zoomer sur l’endroit localisé', () => showWindow(10));
-    const world = button('Monde entier', 'Revoir le monde entier', () => {
+      ? button(t('Zoom sur le trajet', 'Zoom to the route'), t('Cadrer la carte sur le trajet', 'Fit the map to the route'), fitRoute)
+      : button(t('Zoom sur l’épingle', 'Zoom on the pin'), t('Zoomer sur l’endroit localisé', 'Zoom in on the located place'), () => showWindow(10));
+    const world = button(t('Monde entier', 'Whole world'), t('Revoir le monde entier', 'See the whole world again'), () => {
       view = { ...FULL };
       draw();
     });

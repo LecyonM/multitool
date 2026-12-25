@@ -9,6 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use multitool_core::tf;
+
 /// Fichier à placer à côté du programme pour activer le mode portable.
 pub const MARKER: &str = "portable.txt";
 /// Dossier des données, créé à côté du programme.
@@ -44,7 +46,7 @@ pub fn activate() {
                 Some(dir)
             }
             Err(error) => {
-                eprintln!("Mode portable impossible ({error}) : les données restent dans le dossier habituel.");
+                eprintln!("{}", tf!("Mode portable impossible ({error}) : les données restent dans le dossier habituel.", "Portable mode unavailable ({error}): data stays in the usual folder."));
                 None
             }
         }

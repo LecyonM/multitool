@@ -8,6 +8,8 @@
 (function () {
   'use strict';
 
+  const { t } = window.MultitoolI18n;
+
   const KEEP = 5; // relevés gardés par outil
   const MAX_ENTRY_CHARS = 250000; // au-delà, le relevé n'est pas conservé (capture de paquets, gros inventaires…)
   const PREFIX = 'multitool.hist.';
@@ -309,7 +311,7 @@
         const old = oldMap.get(key);
         const cells = [];
         row.forEach((cell, i) => {
-          if (cell !== old[i]) cells.push({ column: columns[i] || `Colonne ${i + 1}`, before: old[i], after: cell });
+          if (cell !== old[i]) cells.push({ column: columns[i] || t(`Colonne ${i + 1}`, `Column ${i + 1}`), before: old[i], after: cell });
         });
         if (cells.length) changed.push({ key, cells });
       }
@@ -324,8 +326,8 @@
     const bTable = before.table || [];
     const aTable = after.table || [];
     if (bTable.length || aTable.length) {
-      const d = diffRows(['Élément', 'Valeur'], bTable.map((e) => [e.label, e.value]), aTable.map((e) => [e.label, e.value]));
-      sections.push({ title: 'Récapitulatif', columns: ['Élément', 'Valeur'], ...d });
+      const d = diffRows([t('Élément', 'Item'), t('Valeur', 'Value')], bTable.map((e) => [e.label, e.value]), aTable.map((e) => [e.label, e.value]));
+      sections.push({ title: t('Récapitulatif', 'Summary'), columns: [t('Élément', 'Item'), t('Valeur', 'Value')], ...d });
     }
     const grid = (g) => (g ? { columns: g.columns, rows: g.rows } : null);
     const bGrid = grid(before.grid) || grid(before.selection && { columns: before.selection.columns, rows: before.selection.rows.map((r) => r.cells) });
@@ -333,14 +335,14 @@
     if (bGrid || aGrid) {
       const columns = (aGrid || bGrid).columns;
       const d = diffRows(columns, bGrid ? bGrid.rows : [], aGrid ? aGrid.rows : []);
-      sections.push({ title: 'Tableau', columns, ...d });
+      sections.push({ title: t('Tableau', 'Table'), columns, ...d });
     }
     if (!sections.length) {
       const oldLines = new Set((before.text || '').split('\n').map((l) => l.trim()).filter(Boolean));
       const newLines = new Set((after.text || '').split('\n').map((l) => l.trim()).filter(Boolean));
       sections.push({
-        title: 'Texte',
-        columns: ['Ligne'],
+        title: t('Texte', 'Text'),
+        columns: [t('Ligne', 'Row')],
         added: [...newLines].filter((l) => !oldLines.has(l)).map((l) => [l]),
         removed: [...oldLines].filter((l) => !newLines.has(l)).map((l) => [l]),
         changed: [],
@@ -354,10 +356,10 @@
   function summaryText(result) {
     const sum = (field) => result.sections.reduce((n, s) => n + s[field].length, 0);
     const parts = [];
-    if (sum('added')) parts.push(`${sum('added')} ajouté${sum('added') > 1 ? 's' : ''}`);
+    if (sum('added')) parts.push(t(`${sum('added')} ajouté${sum('added') > 1 ? 's' : ''}`, `${sum('added')} added`));
     if (sum('removed')) parts.push(`${sum('removed')} disparu${sum('removed') > 1 ? 's' : ''}`);
-    if (sum('changed')) parts.push(`${sum('changed')} modifié${sum('changed') > 1 ? 's' : ''}`);
-    return parts.length ? parts.join(', ') : 'aucune différence';
+    if (sum('changed')) parts.push(t(`${sum('changed')} modifié${sum('changed') > 1 ? 's' : ''}`, `${sum('changed')} changed`));
+    return parts.length ? parts.join(', ') : t('aucune différence', 'no difference');
   }
 
   function el(tag, className, text) {
@@ -374,10 +376,10 @@
   /** Bloc d'affichage de la comparaison (le texte « + / − / ~ » accompagne la couleur : jamais la couleur seule). */
   function render(result, label) {
     const box = el('section', 'diff-panel');
-    box.setAttribute('aria-label', 'Comparaison avec le relevé précédent');
-    box.append(el('h3', 'diff-title', `Depuis ${label} : ${summaryText(result)}`));
+    box.setAttribute('aria-label', t('Comparaison avec le relevé précédent', 'Comparison with the previous reading'));
+    box.append(el('h3', 'diff-title', t(`Depuis ${label} : ${summaryText(result)}`, `Since ${label}: ${summaryText(result)}`)));
     if (!result.total) {
-      box.append(el('p', 'diff-none', 'Rien n’a changé entre les deux relevés.'));
+      box.append(el('p', 'diff-none', t('Rien n’a changé entre les deux relevés.', 'Nothing changed between the two readings.')));
       return box;
     }
     for (const section of result.sections) {
@@ -392,13 +394,13 @@
         item.append(el('span', 'diff-sign', sign), el('span', 'diff-word', word), el('span', 'diff-text', text));
         list.append(item);
       };
-      section.added.forEach((r) => push('added', '+', 'Nouveau', describeRow(r)));
-      section.removed.forEach((r) => push('removed', '−', 'Disparu', describeRow(r)));
-      section.changed.forEach((c) => push('changed', '~', 'Modifié', `${c.key} : ${c.cells.map((x) => `${x.column} « ${x.before} » → « ${x.after} »`).join(' ; ')}`));
+      section.added.forEach((r) => push('added', '+', t('Nouveau', 'New'), describeRow(r)));
+      section.removed.forEach((r) => push('removed', '−', t('Disparu', 'Gone'), describeRow(r)));
+      section.changed.forEach((c) => push('changed', '~', t('Modifié', 'Changed'), t(`${c.key} : ${c.cells.map((x) => `${x.column} « ${x.before} » → « ${x.after} »`).join(' ; ')}`, `${c.key}: ${c.cells.map((x) => `${x.column} “${x.before}” → “${x.after}”`).join('; ')}`)));
       const total = section.added.length + section.removed.length + section.changed.length;
       if (result.sections.length > 1) box.append(el('h4', 'diff-section', section.title));
       box.append(list);
-      if (total > LIST_LIMIT) box.append(el('p', 'diff-more', `… et ${total - LIST_LIMIT} autres différences (exportez le résultat pour tout voir).`));
+      if (total > LIST_LIMIT) box.append(el('p', 'diff-more', t(`… et ${total - LIST_LIMIT} autres différences (exportez le résultat pour tout voir).`, `… and ${total - LIST_LIMIT} more differences (export the result to see everything).`)));
     }
     return box;
   }

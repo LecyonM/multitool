@@ -7,6 +7,7 @@
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use multitool_core::i18n::LocalDecimal;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 
 pub fn register(registry: &mut multitool_core::Registry) {
@@ -154,9 +155,9 @@ pub fn format_offset(seconds: f64) -> String {
     if abs < 1.0 {
         format!("{sign}{:.0} ms", abs * 1000.0)
     } else if abs < 120.0 {
-        format!("{sign}{:.2} s", abs).replace('.', ",")
+        format!("{sign}{:.2} s", abs).local_decimal()
     } else {
-        format!("{sign}{:.1} min", abs / 60.0).replace('.', ",")
+        format!("{sign}{:.1} min", abs / 60.0).local_decimal()
     }
 }
 

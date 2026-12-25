@@ -12,13 +12,19 @@
 
 use std::io::{BufRead, Write};
 
+use multitool_core::i18n::{tr, with_lang};
+use multitool_core::tf;
+use multitool_core::Lang;
 use multitool_core::{Field, FieldKind, Input, Output, ProgressUpdate, Registry};
 use serde_json::{json, Value};
 
 /// Version affichée par `--version` (celle de tout le projet).
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-const USAGE: &str = "\
+/// Aide affichée par `--help` et quand la commande manque.
+fn usage() -> &'static str {
+    tr(
+        "\
 Multitool en ligne de commande
 
 Utilisation :
@@ -28,13 +34,39 @@ Utilisation :
       --format text|json|csv|svg  format de sortie (défaut : text ; svg : outils qui produisent une image, comme le QR code)
       --quiet                   n'affiche pas l'avancement (stderr)
   multitool-cli --version
+  multitool-cli --lang fr|en <commande>            langue des textes, à mettre en premier (ou variable MULTITOOL_LANG ; défaut : fr)
 
 Cases à cocher : --champ (cochée) ou --champ=false. Champ secret (mot de passe) : --champ - lit la valeur sur l'entrée standard.
-Codes de sortie : 0 réussite, 1 échec de l'outil, 2 erreur d'utilisation.";
+Codes de sortie : 0 réussite, 1 échec de l'outil, 2 erreur d'utilisation.",
+        "\
+Multitool on the command line
+
+Usage:
+  multitool-cli list [--json]                      list the tools
+  multitool-cli info <tool>                        fields of a tool and their default values
+  multitool-cli run <tool> [--field value ...]     run a tool
+      --format text|json|csv|svg  output format (default: text; svg: tools that produce an image, like the QR code)
+      --quiet                   do not show progress (stderr)
+  multitool-cli --version
+  multitool-cli --lang fr|en <command>             language of the texts, placed first (or MULTITOOL_LANG variable; default: fr)
+
+Checkboxes: --field (checked) or --field=false. Secret field (password): --field - reads the value from standard input.
+Exit codes: 0 success, 1 the tool failed, 2 usage error.",
+    )
+}
 
 /// Point d'entrée : lit les arguments, exécute la commande et termine avec son code de sortie.
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    // La variable d'environnement vaut `--lang` quand l'option n'est pas donnée.
+    if !args
+        .first()
+        .is_some_and(|a| a == "--lang" || a.starts_with("--lang="))
+    {
+        if let Ok(code) = std::env::var("MULTITOOL_LANG") {
+            args.splice(0..0, ["--lang".to_string(), code]);
+        }
+    }
     let registry = multitool_utilities::registry();
     let stdin = std::io::stdin();
     let code = execute(
@@ -48,6 +80,9 @@ fn main() {
 }
 
 /// Cœur du programme, séparé de `main` pour être testé : flux d'entrée et de sortie injectés, renvoie le code de sortie.
+///
+/// `--lang fr|en` (ou `--lang=en`), placé **avant** la commande, choisit la langue de tous les textes ; sans lui, c'est la
+/// langue courante (le français).
 pub fn execute(
     args: &[String],
     registry: &Registry,
@@ -55,31 +90,79 @@ pub fn execute(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> i32 {
+    let (lang, rest) = match take_lang(args) {
+        Ok(found) => found,
+        Err(message) => {
+            let _ = writeln!(err, "{message}");
+            return 2;
+        }
+    };
+    match lang {
+        Some(lang) => with_lang(lang, || dispatch(&rest, registry, stdin, out, err)),
+        None => dispatch(&rest, registry, stdin, out, err),
+    }
+}
+
+/// Retire `--lang xx` du début des arguments ; une langue inconnue est une erreur d'utilisation.
+fn take_lang(args: &[String]) -> Result<(Option<Lang>, Vec<String>), String> {
+    let (code, used) = match args.first().map(String::as_str) {
+        Some("--lang") => (args.get(1).map(String::as_str), 2),
+        Some(first) if first.starts_with("--lang=") => (first.strip_prefix("--lang="), 1),
+        _ => return Ok((None, args.to_vec())),
+    };
+    let lang = code
+        .and_then(Lang::from_code)
+        .ok_or_else(|| tr("--lang attend fr ou en.", "--lang expects fr or en.").to_string())?;
+    Ok((Some(lang), args[used.min(args.len())..].to_vec()))
+}
+
+fn dispatch(
+    args: &[String],
+    registry: &Registry,
+    stdin: &mut dyn BufRead,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> i32 {
     let Some(command) = args.first().map(String::as_str) else {
-        let _ = writeln!(err, "{USAGE}");
+        let _ = writeln!(err, "{}", usage());
         return 2;
     };
     match command {
         "list" => list(registry, &args[1..], out),
         "info" => match args.get(1) {
             Some(id) => info(registry, id, out, err),
-            None => usage_error(err, "Précisez l'outil : multitool-cli info <outil>"),
+            None => usage_error(
+                err,
+                tr(
+                    "Précisez l'outil : multitool-cli info <outil>",
+                    "Specify the tool: multitool-cli info <tool>",
+                ),
+            ),
         },
         "run" => match args.get(1) {
             Some(id) => run(registry, id, &args[2..], stdin, out, err),
-            None => usage_error(err, "Précisez l'outil : multitool-cli run <outil>"),
+            None => usage_error(
+                err,
+                tr(
+                    "Précisez l'outil : multitool-cli run <outil>",
+                    "Specify the tool: multitool-cli run <tool>",
+                ),
+            ),
         },
         "--version" | "-V" => {
             let _ = writeln!(out, "multitool-cli {VERSION}");
             0
         }
         "--help" | "-h" | "help" => {
-            let _ = writeln!(out, "{USAGE}");
+            let _ = writeln!(out, "{}", usage());
             0
         }
         other => usage_error(
             err,
-            &format!("Commande inconnue : « {other} ». Essayez --help."),
+            &tf!(
+                "Commande inconnue : « {other} ». Essayez --help.",
+                "Unknown command: “{other}”. Try --help."
+            ),
         ),
     }
 }
@@ -111,7 +194,7 @@ fn list(registry: &Registry, args: &[String], out: &mut dyn Write) -> i32 {
             .unwrap_or(0);
         for d in &descriptors {
             let live = if d.info.live {
-                " (application seulement)"
+                tr(" (application seulement)", " (app only)")
             } else {
                 ""
             };
@@ -135,16 +218,16 @@ fn info(registry: &Registry, id: &str, out: &mut dyn Write, err: &mut dyn Write)
         d.info.name, d.info.id, d.info.category, d.info.description
     );
     if d.fields.is_empty() {
-        let _ = writeln!(out, "Aucun champ.");
+        let _ = writeln!(out, "{}", tf!("Aucun champ.", "No fields."));
     }
     for f in &d.fields {
         let default = f
             .default
             .as_ref()
-            .map(|v| format!(" [défaut : {}]", value_text(v)))
+            .map(|v| tf!(" [défaut : {}]", " [default: {}]", value_text(v)))
             .unwrap_or_default();
         let need = if f.required && f.default.is_none() {
-            " (obligatoire)"
+            tr(" (obligatoire)", " (required)")
         } else {
             ""
         };
@@ -194,10 +277,14 @@ fn unknown_tool(registry: &Registry, id: &str) -> String {
         .filter(|known| known.contains(id) || id.contains(known.as_str()))
         .collect();
     if close.is_empty() {
-        format!("Outil inconnu : « {id} ». `multitool-cli list` donne la liste.")
+        tf!(
+            "Outil inconnu : « {id} ». `multitool-cli list` donne la liste.",
+            "Unknown tool: “{id}”. `multitool-cli list` shows the list."
+        )
     } else {
-        format!(
+        tf!(
             "Outil inconnu : « {id} ». Vouliez-vous dire : {} ?",
+            "Unknown tool: “{id}”. Did you mean: {}?",
             close.join(", ")
         )
     }
@@ -230,8 +317,9 @@ fn parse_options(args: &[String], fields: &[Field]) -> Result<RunOptions, String
     let mut i = 0;
     while i < args.len() {
         let Some(body) = args[i].strip_prefix("--") else {
-            return Err(format!(
+            return Err(tf!(
                 "Argument inattendu : « {} ». Les champs s'écrivent --nom valeur.",
+                "Unexpected argument: “{}”. Fields are written --name value.",
                 args[i]
             ));
         };
@@ -248,9 +336,9 @@ fn parse_options(args: &[String], fields: &[Field]) -> Result<RunOptions, String
         let value = match inline {
             Some(v) => Some(v),
             None if takes_value || name == "format" => {
-                let v = args
-                    .get(i)
-                    .ok_or_else(|| format!("--{name} attend une valeur."))?;
+                let v = args.get(i).ok_or_else(|| {
+                    tf!("--{name} attend une valeur.", "--{name} expects a value.")
+                })?;
                 i += 1;
                 Some(v.clone())
             }
@@ -265,8 +353,9 @@ fn parse_options(args: &[String], fields: &[Field]) -> Result<RunOptions, String
                     "csv" => Format::Csv,
                     "svg" => Format::Svg,
                     _ => {
-                        return Err(format!(
-                            "Format inconnu : « {v} » (text, json, csv ou svg)."
+                        return Err(tf!(
+                            "Format inconnu : « {v} » (text, json, csv ou svg).",
+                            "Unknown format: “{v}” (text, json, csv or svg)."
                         ))
                     }
                 }
@@ -294,29 +383,32 @@ fn build_input(
                 None | Some("true" | "oui" | "1") => json!(true),
                 Some("false" | "non" | "0") => json!(false),
                 Some(other) => {
-                    return Err(format!(
-                        "--{name} : « {other} » n'est pas oui/non (true ou false)."
+                    return Err(tf!(
+                        "--{name} : « {other} » n'est pas oui/non (true ou false).",
+                        "--{name}: “{other}” is not yes/no (true or false)."
                     ))
                 }
             },
             FieldKind::Number { .. } => {
-                let text = raw
-                    .as_deref()
-                    .ok_or_else(|| format!("--{name} attend un nombre."))?;
-                let number: f64 = text
-                    .trim()
-                    .replace(',', ".")
-                    .parse()
-                    .map_err(|_| format!("--{name} : « {text} » n'est pas un nombre."))?;
+                let text = raw.as_deref().ok_or_else(|| {
+                    tf!("--{name} attend un nombre.", "--{name} expects a number.")
+                })?;
+                let number: f64 = text.trim().replace(',', ".").parse().map_err(|_| {
+                    tf!(
+                        "--{name} : « {text} » n'est pas un nombre.",
+                        "--{name}: “{text}” is not a number."
+                    )
+                })?;
                 json!(number)
             }
             FieldKind::Select { options } => {
-                let text = raw
-                    .as_deref()
-                    .ok_or_else(|| format!("--{name} attend une valeur."))?;
+                let text = raw.as_deref().ok_or_else(|| {
+                    tf!("--{name} attend une valeur.", "--{name} expects a value.")
+                })?;
                 if !options.iter().any(|o| o.value == text) {
-                    return Err(format!(
+                    return Err(tf!(
                         "--{name} : « {text} » n'est pas un choix valide ({}).",
+                        "--{name}: “{text}” is not a valid choice ({}).",
                         options
                             .iter()
                             .map(|o| o.value.as_str())
@@ -329,21 +421,25 @@ fn build_input(
             FieldKind::Secret => match raw.as_deref() {
                 Some("-") => {
                     let mut line = String::new();
-                    stdin
-                        .read_line(&mut line)
-                        .map_err(|e| format!("Lecture de l'entrée standard impossible : {e}"))?;
+                    stdin.read_line(&mut line).map_err(|e| {
+                        tf!(
+                            "Lecture de l'entrée standard impossible : {e}",
+                            "Unable to read standard input: {e}"
+                        )
+                    })?;
                     json!(line.trim_end_matches(['\r', '\n']))
                 }
                 Some(text) => json!(text),
                 None => {
-                    return Err(format!(
-                        "--{name} attend une valeur (ou « - » pour la lire sur l'entrée standard)."
+                    return Err(tf!(
+                        "--{name} attend une valeur (ou « - » pour la lire sur l'entrée standard).",
+                        "--{name} expects a value (or “-” to read it from standard input)."
                     ))
                 }
             },
             _ => json!(raw
                 .as_deref()
-                .ok_or_else(|| format!("--{name} attend une valeur."))?),
+                .ok_or_else(|| tf!("--{name} attend une valeur.", "--{name} expects a value."))?),
         };
         input.0.insert(name.clone(), value);
     }
@@ -352,7 +448,12 @@ fn build_input(
             if let Some(default) = &field.default {
                 input.0.insert(field.id.clone(), default.clone());
             } else if field.required && !matches!(field.kind, FieldKind::Checkbox) {
-                return Err(format!("Il manque --{} ({}).", field.id, field.label));
+                return Err(tf!(
+                    "Il manque --{} ({}).",
+                    "Missing --{} ({}).",
+                    field.id,
+                    field.label
+                ));
             }
         }
     }
@@ -366,8 +467,9 @@ fn unknown_field(name: &str, fields: &[Field]) -> String {
         .map(|f| format!("--{}", f.id))
         .chain(["--format".into(), "--quiet".into()])
         .collect();
-    format!(
+    tf!(
         "Champ inconnu : « --{name} ». Options de cet outil : {}.",
+        "Unknown field: “--{name}”. Options of this tool: {}.",
         known.join(", ")
     )
 }
@@ -386,8 +488,9 @@ fn run(
     if descriptor.info.live {
         return usage_error(
             err,
-            &format!(
+            &tf!(
                 "« {} » est un outil en direct : il se lance depuis l'application.",
+                "“{}” is a live tool: it runs from the application.",
                 descriptor.info.name
             ),
         );
@@ -402,7 +505,7 @@ fn run(
         Err(message) => return usage_error(err, &message),
     };
     if let Some(reason) = registry.elevation_needed(id, &input) {
-        let _ = writeln!(err, "Cette action demande des droits d'administrateur ({reason}) : relancez ce terminal en administrateur.");
+        let _ = writeln!(err, "{}", tf!("Cette action demande des droits d'administrateur ({reason}) : relancez ce terminal en administrateur.", "This action requires administrator rights ({reason}): restart this terminal as administrator."));
         return 1;
     }
     let quiet = options.quiet;
@@ -436,7 +539,14 @@ fn run(
                     0
                 }
                 Err(message) => {
-                    let _ = writeln!(err, "Mise en forme impossible : {message}");
+                    let _ = writeln!(
+                        err,
+                        "{}",
+                        tf!(
+                            "Mise en forme impossible : {message}",
+                            "Formatting failed: {message}"
+                        )
+                    );
                     1
                 }
             }
@@ -587,6 +697,29 @@ mod tests {
             String::from_utf8(out).unwrap(),
             String::from_utf8(err).unwrap(),
         )
+    }
+
+    #[test]
+    fn the_language_option_translates_the_messages_and_must_come_first() {
+        let (code, _, err) = cli(&["info", "nope"], "");
+        assert_eq!(code, 2);
+        assert!(err.contains("Outil inconnu"), "{err}");
+        for args in [
+            &["--lang", "en", "info", "nope"][..],
+            &["--lang=EN", "info", "nope"][..],
+        ] {
+            let (code, _, err) = cli(args, "");
+            assert_eq!(code, 2);
+            assert!(err.contains("Unknown tool"), "{err}");
+        }
+        // La langue ne déborde pas sur l'appel suivant.
+        assert!(cli(&["info", "nope"], "").2.contains("Outil inconnu"));
+        // Langue inconnue ou valeur manquante : erreur d'utilisation.
+        assert_eq!(cli(&["--lang", "de", "list"], "").0, 2);
+        assert_eq!(cli(&["--lang"], "").0, 2);
+        // Aide en anglais.
+        let (_, out, _) = cli(&["--lang", "en", "--help"], "");
+        assert!(out.contains("Usage:"), "{out}");
     }
 
     #[test]

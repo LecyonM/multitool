@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use multitool_core::i18n::LocalDecimal;
 use multitool_core::{format_size, Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
@@ -137,9 +138,9 @@ pub fn report(rows: Vec<Row>, totals: &Totals, sort: &str, filter: &str, count: 
             g.name.clone(),
             g.processes.to_string(),
             // Normalisé sur l'ensemble de la machine (100 % = tous les cœurs à fond), plus parlant que « 340 % ».
-            format!("{:.1} %", f64::from(g.cpu) / totals.cores as f64).replace('.', ","),
+            format!("{:.1} %", f64::from(g.cpu) / totals.cores as f64).local_decimal(),
             format_size(g.memory),
-            format!("{share:.1} %").replace('.', ","),
+            format!("{share:.1} %").local_decimal(),
             duration(g.run_secs),
             if g.processes == 1 { g.first_pid.to_string() } else { format!("{} et autres", g.first_pid) },
         ]);

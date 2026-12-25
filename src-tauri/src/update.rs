@@ -9,6 +9,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -145,19 +147,19 @@ pub fn check(current: &str) -> Result<Option<UpdateInfo>, String> {
         .get(&api_url())
         .header("Accept", "application/vnd.github+json")
         .call()
-        .map_err(|e| format!("Vérification impossible : {e}"))?;
+        .map_err(|e| tf!("Vérification impossible : {e}", "Unable to check: {e}"))?;
     match response.status().as_u16() {
         404 => Ok(None),
         200 => {
             let text = response
                 .body_mut()
                 .read_to_string()
-                .map_err(|e| format!("Réponse illisible : {e}"))?;
-            let release: Value =
-                serde_json::from_str(&text).map_err(|e| format!("Réponse illisible : {e}"))?;
+                .map_err(|e| tf!("Réponse illisible : {e}", "Unreadable response: {e}"))?;
+            let release: Value = serde_json::from_str(&text)
+                .map_err(|e| tf!("Réponse illisible : {e}", "Unreadable response: {e}"))?;
             Ok(from_release(&release, current))
         }
-        code => Err(format!("GitHub a répondu {code}")),
+        code => Err(tf!("GitHub a répondu {code}", "GitHub answered {code}")),
     }
 }
 
@@ -186,8 +188,13 @@ fn safe_file_name(url: &str) -> Result<String, String> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
         && wanted_suffixes().iter().any(|s| name.ends_with(s));
-    ok.then(|| name.to_string())
-        .ok_or_else(|| "Nom de fichier de mise à jour refusé.".to_string())
+    ok.then(|| name.to_string()).ok_or_else(|| {
+        tr(
+            "Nom de fichier de mise à jour refusé.",
+            "Update file name refused.",
+        )
+        .to_string()
+    })
 }
 
 /// Octets en hexadécimal (pour comparer les empreintes SHA-256).
@@ -205,18 +212,24 @@ pub fn download_installer(
     progress: &dyn Fn(f64, String),
 ) -> Result<PathBuf, String> {
     if !is_trusted_download(url) {
-        return Err(
-            "Adresse refusée : seul un fichier du dépôt Multitool peut être téléchargé.".into(),
-        );
+        return Err(tr(
+            "Adresse refusée : seul un fichier du dépôt Multitool peut être téléchargé.",
+            "Address refused: only a file from the Multitool repository can be downloaded.",
+        )
+        .into());
     }
     if sha256.is_none() && size.is_none() {
-        return Err("Mise à jour refusée : GitHub ne publie ni empreinte ni taille pour ce fichier, son intégrité ne peut pas être vérifiée.".into());
+        return Err(tr("Mise à jour refusée : GitHub ne publie ni empreinte ni taille pour ce fichier, son intégrité ne peut pas être vérifiée.", "Update refused: GitHub publishes neither a checksum nor a size for this file, so its integrity cannot be checked.").into());
     }
     let name = safe_file_name(url)?;
     let dir = std::env::temp_dir().join("multitool-update");
     let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir)
-        .map_err(|e| format!("Impossible de préparer le dossier temporaire : {e}"))?;
+    fs::create_dir_all(&dir).map_err(|e| {
+        tf!(
+            "Impossible de préparer le dossier temporaire : {e}",
+            "Unable to prepare the temporary folder: {e}"
+        )
+    })?;
     let part = dir.join(format!("{name}.part"));
     let target = dir.join(&name);
 
@@ -230,10 +243,11 @@ pub fn download_installer(
     let mut response = agent
         .get(url)
         .call()
-        .map_err(|e| format!("Téléchargement impossible : {e}"))?;
+        .map_err(|e| tf!("Téléchargement impossible : {e}", "Download failed: {e}"))?;
     if response.status().as_u16() != 200 {
-        return Err(format!(
+        return Err(tf!(
             "Téléchargement refusé (code {}).",
+            "Download refused (code {}).",
             response.status().as_u16()
         ));
     }
@@ -245,34 +259,53 @@ pub fn download_installer(
             .and_then(|v| v.parse().ok())
     });
     let mut reader = response.body_mut().as_reader();
-    let mut out =
-        fs::File::create(&part).map_err(|e| format!("Impossible d'écrire le fichier : {e}"))?;
+    let mut out = fs::File::create(&part).map_err(|e| {
+        tf!(
+            "Impossible d'écrire le fichier : {e}",
+            "Unable to write the file: {e}"
+        )
+    })?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
     let (mut done, mut last_report) = (0u64, 0u64);
     loop {
-        let n = reader
-            .read(&mut buf)
-            .map_err(|e| format!("Téléchargement interrompu : {e}"))?;
+        let n = reader.read(&mut buf).map_err(|e| {
+            tf!(
+                "Téléchargement interrompu : {e}",
+                "Download interrupted: {e}"
+            )
+        })?;
         if n == 0 {
             break;
         }
         hasher.update(&buf[..n]);
-        out.write_all(&buf[..n])
-            .map_err(|e| format!("Impossible d'écrire le fichier : {e}"))?;
+        out.write_all(&buf[..n]).map_err(|e| {
+            tf!(
+                "Impossible d'écrire le fichier : {e}",
+                "Unable to write the file: {e}"
+            )
+        })?;
         done += n as u64;
         if done - last_report >= 256 * 1024 {
             last_report = done;
             let (fraction, message) = match total {
                 Some(t) if t > 0 => (
                     (done as f64 / t as f64).min(1.0),
-                    format!(
+                    tf!(
                         "Téléchargement : {} Mo sur {} Mo",
+                        "Download: {} MB of {} MB",
                         done / 1_048_576,
                         t.div_ceil(1_048_576)
                     ),
                 ),
-                _ => (0.0, format!("Téléchargement : {} Mo", done / 1_048_576)),
+                _ => (
+                    0.0,
+                    tf!(
+                        "Téléchargement : {} Mo",
+                        "Download: {} MB",
+                        done / 1_048_576
+                    ),
+                ),
             };
             progress(fraction, message);
         }
@@ -283,8 +316,20 @@ pub fn download_installer(
         let _ = fs::remove_file(&part);
         return Err(e);
     }
-    fs::rename(&part, &target).map_err(|e| format!("Impossible de finaliser le fichier : {e}"))?;
-    progress(1.0, "Téléchargement terminé, intégrité vérifiée.".into());
+    fs::rename(&part, &target).map_err(|e| {
+        tf!(
+            "Impossible de finaliser le fichier : {e}",
+            "Unable to finalize the file: {e}"
+        )
+    })?;
+    progress(
+        1.0,
+        tr(
+            "Téléchargement terminé, intégrité vérifiée.",
+            "Download complete, integrity verified.",
+        )
+        .into(),
+    );
     Ok(target)
 }
 
@@ -297,11 +342,11 @@ fn verify(
 ) -> Result<(), String> {
     if let Some(expected) = sha256 {
         if !actual_sha.eq_ignore_ascii_case(expected) {
-            return Err("Le fichier téléchargé ne correspond pas à l'empreinte publiée par GitHub : il est corrompu ou a été modifié. Il n'a pas été installé.".into());
+            return Err(tr("Le fichier téléchargé ne correspond pas à l'empreinte publiée par GitHub : il est corrompu ou a été modifié. Il n'a pas été installé.", "The downloaded file does not match the checksum published by GitHub: it is corrupt or has been modified. It was not installed.").into());
         }
     } else if let Some(expected) = size {
         if expected != done {
-            return Err(format!("Le fichier téléchargé fait {done} octets au lieu de {expected} : téléchargement incomplet. Il n'a pas été installé."));
+            return Err(tf!("Le fichier téléchargé fait {done} octets au lieu de {expected} : téléchargement incomplet. Il n'a pas été installé.", "The downloaded file is {done} bytes instead of {expected}: incomplete download. It was not installed."));
         }
     }
     Ok(())
@@ -330,20 +375,28 @@ pub fn windows_install_command(installer: &Path) -> (String, Vec<String>) {
 pub fn replace_appimage(new: &Path, target: &Path) -> Result<(), String> {
     let staging = target.with_extension("AppImage.update");
     fs::copy(new, &staging).map_err(|e| {
-        format!(
+        tf!(
             "Impossible d'écrire à côté de l'AppImage ({}) : {e}",
+            "Unable to write next to the AppImage ({}): {e}",
             target.display()
         )
     })?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&staging, fs::Permissions::from_mode(0o755))
-            .map_err(|e| format!("Droits d'exécution impossibles : {e}"))?;
+        fs::set_permissions(&staging, fs::Permissions::from_mode(0o755)).map_err(|e| {
+            tf!(
+                "Droits d'exécution impossibles : {e}",
+                "Unable to set execute permissions: {e}"
+            )
+        })?;
     }
     fs::rename(&staging, target).map_err(|e| {
         let _ = fs::remove_file(&staging);
-        format!("Impossible de remplacer l'AppImage : {e}")
+        tf!(
+            "Impossible de remplacer l'AppImage : {e}",
+            "Unable to replace the AppImage: {e}"
+        )
     })
 }
 
@@ -355,12 +408,17 @@ pub fn install(
     progress: &dyn Fn(f64, String),
 ) -> Result<(), String> {
     if !can_install_by_itself(url) && !cfg!(feature = "uninstaller-fixture") {
-        return Err(
-            "L'installation automatique n'est pas disponible pour ce mode d'installation.".into(),
-        );
+        return Err(tr(
+            "L'installation automatique n'est pas disponible pour ce mode d'installation.",
+            "Automatic installation is not available for this installation mode.",
+        )
+        .into());
     }
     let file = download_installer(url, sha256, size, progress)?;
-    progress(1.0, "Lancement de l'installation…".into());
+    progress(
+        1.0,
+        tr("Lancement de l'installation…", "Starting the installation…").into(),
+    );
     launch(&file)
 }
 
@@ -374,14 +432,21 @@ fn launch(installer: &Path) -> Result<(), String> {
         .creation_flags(0x0800_0000)
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("Impossible de lancer l'installateur : {e}"))
+        .map_err(|e| {
+            tf!(
+                "Impossible de lancer l'installateur : {e}",
+                "Unable to start the installer: {e}"
+            )
+        })
 }
 
 /// Linux : remplace l'AppImage en cours d'utilisation par la nouvelle version, puis la relance.
 #[cfg(not(windows))]
 fn launch(new_file: &Path) -> Result<(), String> {
-    let target = running_appimage()
-        .ok_or("L'installation automatique n'est pas disponible pour ce mode d'installation.")?;
+    let target = running_appimage().ok_or(tr(
+        "L'installation automatique n'est pas disponible pour ce mode d'installation.",
+        "Automatic installation is not available for this installation mode.",
+    ))?;
     replace_appimage(new_file, &target)?;
     let _ = fs::remove_file(new_file);
     std::process::Command::new(&target)
@@ -391,14 +456,21 @@ fn launch(new_file: &Path) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|e| {
-            format!("La mise à jour est installée mais Multitool n'a pas pu se relancer : {e}")
+            tf!(
+                "La mise à jour est installée mais Multitool n'a pas pu se relancer : {e}",
+                "The update is installed but Multitool could not restart: {e}"
+            )
         })
 }
 
 /// Ouvre une page du dépôt dans le navigateur (jamais une autre adresse).
 pub fn open_page(url: &str) -> Result<(), String> {
     if !is_github_link(url) {
-        return Err("Adresse refusée : seules les pages du dépôt Multitool s'ouvrent.".into());
+        return Err(tr(
+            "Adresse refusée : seules les pages du dépôt Multitool s'ouvrent.",
+            "Address refused: only pages of the Multitool repository can be opened.",
+        )
+        .into());
     }
     // Essais de bout en bout : on ne lance pas de vrai navigateur.
     #[cfg(feature = "uninstaller-fixture")]
@@ -406,7 +478,12 @@ pub fn open_page(url: &str) -> Result<(), String> {
         return Ok(());
     }
     // `that_detached` n'attend pas la fin du navigateur : l'interface ne se fige jamais.
-    open::that_detached(url).map_err(|e| format!("Impossible d'ouvrir le navigateur : {e}"))
+    open::that_detached(url).map_err(|e| {
+        tf!(
+            "Impossible d'ouvrir le navigateur : {e}",
+            "Unable to open the browser: {e}"
+        )
+    })
 }
 
 #[cfg(test)]

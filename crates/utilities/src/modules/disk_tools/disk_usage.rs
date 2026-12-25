@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use std::collections::HashMap;
 
+use multitool_core::i18n::LocalDecimal;
 use multitool_core::{
     format_size, Field, Input, Output, ProgressUpdate, ResultAction, Selection, Treemap,
     TreemapNode, Utility, UtilityError, UtilityInfo,
@@ -294,7 +295,7 @@ pub fn analyze(root: &Path, progress: &dyn Fn(ProgressUpdate)) -> Analysis {
 /// « 4,2 Go · 35,0 % · Vidéos » : taille, part du total et type, pour l'infobulle d'un rectangle.
 fn map_detail(size: u64, total: u64, kind: &str) -> String {
     let share = if total == 0 { 0.0 } else { size as f64 * 100.0 / total as f64 };
-    format!("{} · {} % · {kind}", format_size(size), format!("{share:.1}").replace('.', ","))
+    format!("{} · {} % · {kind}", format_size(size), format!("{share:.1}").local_decimal())
 }
 
 /// Carte du contenu : un rectangle par élément du dossier (sous-dossier ou fichier), qui montre à l'intérieur
@@ -405,7 +406,7 @@ fn report(analysis: &Analysis) -> Output {
             vec![
                 name,
                 format_size(item.size),
-                format!("{share:.1} %").replace('.', ","),
+                format!("{share:.1} %").local_decimal(),
                 if item.is_dir { "Dossier" } else { "Fichiers" }.into(),
             ],
             false,

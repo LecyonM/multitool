@@ -1,5 +1,7 @@
 //! Mise en forme (en français) des tailles, vitesses et durées affichées sous la barre.
 
+use multitool_core::i18n::LocalDecimal;
+
 /// `1536` donne « 1,5 Ko ».
 pub fn bytes(count: u64) -> String {
     const UNITS: [&str; 5] = ["o", "Ko", "Mo", "Go", "To"];
@@ -31,7 +33,7 @@ pub fn duration(seconds: u64) -> String {
 
 /// Une décimale, virgule française.
 fn decimal(value: f64) -> String {
-    format!("{value:.1}").replace('.', ",")
+    format!("{value:.1}").local_decimal()
 }
 
 #[cfg(test)]

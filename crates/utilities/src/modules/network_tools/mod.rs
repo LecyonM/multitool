@@ -23,6 +23,7 @@ pub(crate) mod services;
 pub(crate) mod targets;
 mod versions;
 
+use multitool_core::i18n::LocalDecimal;
 use multitool_core::Registry;
 
 pub fn register(registry: &mut Registry) {
@@ -33,7 +34,7 @@ pub fn register(registry: &mut Registry) {
 /// Durée lisible en français : « 4,2 s » ou « 2 min 05 s ».
 fn format_duration(seconds: f64) -> String {
     if seconds < 60.0 {
-        format!("{seconds:.1} s").replace('.', ",")
+        format!("{seconds:.1} s").local_decimal()
     } else {
         let total = seconds.round() as u64;
         format!("{} min {:02} s", total / 60, total % 60)

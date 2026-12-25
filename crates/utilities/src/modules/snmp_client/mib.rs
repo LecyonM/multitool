@@ -3,6 +3,8 @@
 
 use super::ber::{Oid, Value};
 
+use multitool_core::i18n::LocalDecimal;
+
 /// Objets connus, du plus général au plus précis ; `name_of` garde le préfixe le plus long.
 const NAMES: &[(&str, &str)] = &[
     ("mib-2", "1.3.6.1.2.1"),
@@ -152,7 +154,7 @@ pub fn speed(bits_per_second: u64) -> String {
 
 fn trim_decimal(value: f64) -> String {
     let text = format!("{value:.1}");
-    text.strip_suffix(".0").unwrap_or(&text).replace('.', ",")
+    text.strip_suffix(".0").unwrap_or(&text).local_decimal()
 }
 
 /// Quantité d'octets : « 1,5 Go ».

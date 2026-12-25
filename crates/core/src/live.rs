@@ -4,6 +4,7 @@
 
 use serde::Serialize;
 
+use crate::i18n::tr;
 use crate::Output;
 
 /// Nouvelles lignes depuis le curseur donné.
@@ -77,7 +78,7 @@ impl Default for LiveFeatures {
             clear: true,
             follow: true,
             detail: true,
-            empty: "En attente de données…".into(),
+            empty: tr("En attente de données…", "Waiting for data…").into(),
         }
     }
 }

@@ -15,6 +15,7 @@
 
 use std::collections::BTreeMap;
 
+use multitool_core::i18n::LocalDecimal;
 use serde_json::Value;
 
 use super::Entry;
@@ -135,7 +136,7 @@ fn squash(text: &str) -> String {
 
 /// Millisecondes → « 4,2 s ».
 pub fn seconds_text(ms: u64) -> String {
-    format!("{:.1} s", ms as f64 / 1000.0).replace('.', ",")
+    format!("{:.1} s", ms as f64 / 1000.0).local_decimal()
 }
 
 /// Le relevé qui concerne une entrée de démarrage : même nom de fichier que sa commande, sinon nom affiché voisin du sien
@@ -209,7 +210,7 @@ fn duration_text(seconds: f64) -> String {
         let whole = seconds.round() as u64;
         return format!("{} min {} s", whole / 60, whole % 60);
     }
-    format!("{:.1} s", (seconds * 10.0 + 1e-9).round() / 10.0).replace('.', ",")
+    format!("{:.1} s", (seconds * 10.0 + 1e-9).round() / 10.0).local_decimal()
 }
 
 #[cfg(test)]

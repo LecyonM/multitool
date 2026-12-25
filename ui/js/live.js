@@ -4,6 +4,9 @@
 (() => {
   'use strict';
 
+  const I18N = window.MultitoolI18n;
+  const { t } = I18N;
+
   const tauri = window.__TAURI__;
   const invoke = tauri && tauri.core ? tauri.core.invoke : null;
   const POLL_MS = 250;
@@ -41,7 +44,7 @@
     const figure = h('figure', { class: 'live-chart' }, h('figcaption', { text: chart.title }));
     const count = chart.points.length;
     if (count === 0) {
-      figure.append(h('p', { class: 'readout-idle', text: 'Pas encore de mesure.' }));
+      figure.append(h('p', { class: 'readout-idle', text: t('Pas encore de mesure.', 'No measurement yet.') }));
       return figure;
     }
     const W = 640;
@@ -82,9 +85,9 @@
         if (v !== null) root.append(svg('circle', { cx: x(i), cy: y(v), r: 2.5, class: 'chart-dot' }));
       });
     }
-    root.append(svg('text', { x: left, y: H - 6, class: 'chart-text' }, `il y a ${count} mesure${count > 1 ? 's' : ''}`));
-    root.append(svg('text', { x: W - right, y: H - 6, 'text-anchor': 'end', class: 'chart-text' }, 'maintenant'));
-    figure.append(root, h('p', { class: 'live-chart-legend', text: 'Trait : valeur mesurée · barre rouge : mesure perdue · pointillés : seuil d’alerte' }));
+    root.append(svg('text', { x: left, y: H - 6, class: 'chart-text' }, t(`il y a ${count} mesure${count > 1 ? 's' : ''}`, `${count} measurement${count > 1 ? 's' : ''} ago`)));
+    root.append(svg('text', { x: W - right, y: H - 6, 'text-anchor': 'end', class: 'chart-text' }, t('maintenant', 'now')));
+    figure.append(root, h('p', { class: 'live-chart-legend', text: t('Trait : valeur mesurée · barre rouge : mesure perdue · pointillés : seuil d’alerte', 'Line: measured value · red bar: lost measurement · dotted lines: alert threshold') }));
     return figure;
   }
 
@@ -110,9 +113,9 @@
       detailKey: null,
     };
 
-    const status = h('p', { class: 'live-status', role: 'status', text: 'Démarrage…' });
+    const status = h('p', { class: 'live-status', role: 'status', text: t('Démarrage…', 'Starting…') });
     const alertList = h('ul', { class: 'live-alert-list' });
-    const alertBox = h('section', { class: 'live-alerts', hidden: true, 'aria-label': 'Alertes' }, h('h3', { text: 'Alertes' }), alertList);
+    const alertBox = h('section', { class: 'live-alerts', hidden: true, 'aria-label': t('Alertes', 'Alerts') }, h('h3', { text: t('Alertes', 'Alerts') }), alertList);
     const filterError = h('p', { class: 'live-filter-error', role: 'alert', hidden: true });
     const filterInput = h('input', {
       type: 'text',
@@ -122,44 +125,44 @@
       spellcheck: 'false',
       autocomplete: 'off',
     });
-    const stopButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Arrêter' });
-    const clearButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Vider' });
+    const stopButton = h('button', { type: 'button', class: 'btn btn-ghost', text: t('Arrêter', 'Stop') });
+    const clearButton = h('button', { type: 'button', class: 'btn btn-ghost', text: t('Vider', 'Clear') });
     const followBox = h('input', { type: 'checkbox', id: 'live-follow', checked: true });
-    const summaryButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Synthèse' });
+    const summaryButton = h('button', { type: 'button', class: 'btn btn-ghost', text: t('Synthèse', 'Summary') });
     // Deux exports de même extension (ex. tableau et SLA en .csv) se distinguent par leur libellé.
     const exportButtons = (features.exports || []).map((e) =>
       h('button', {
         type: 'button',
         class: 'btn btn-ghost',
-        text: features.exports.filter((x) => x.extension === e.extension).length > 1 ? e.label : `Exporter .${e.extension}`,
+        text: features.exports.filter((x) => x.extension === e.extension).length > 1 ? e.label : t(`Exporter .${e.extension}`, `Export .${e.extension}`),
       }),
     );
-    const closeButton = h('button', { type: 'button', class: 'btn btn-ghost', text: 'Fermer la capture' });
+    const closeButton = h('button', { type: 'button', class: 'btn btn-ghost', text: t('Fermer la capture', 'Close the capture') });
 
     const head = h('tr', {}, ...view.columns.map((c) => h('th', { scope: 'col', text: c })));
     const body = h('tbody', {});
     const scroller = h(
       'div',
-      { class: 'live-table', tabindex: '0', role: 'region', 'aria-label': 'Paquets capturés' },
+      { class: 'live-table', tabindex: '0', role: 'region', 'aria-label': t('Paquets capturés', 'Captured packets') },
       h('table', {}, h('thead', {}, head), body),
     );
     const detail = h('div', { class: 'live-detail', 'aria-live': 'off' });
     const summaryBox = h('div', { class: 'live-summary', hidden: true });
-    const empty = h('p', { class: 'readout-idle live-empty', text: features.empty || 'En attente de données…' });
+    const empty = h('p', { class: 'readout-idle live-empty', text: features.empty || t('En attente de données…', 'Waiting for data…') });
 
     const root = h(
       'div',
       { class: 'live' },
       features.filter_hint === null || features.filter_hint === undefined
         ? null
-        : h('div', { class: 'live-bar' }, h('label', { for: 'live-filter', text: 'Filtre d’affichage' }), filterInput),
+        : h('div', { class: 'live-bar' }, h('label', { for: 'live-filter', text: t('Filtre d’affichage', 'Display filter') }), filterInput),
       features.filter_hint === null || features.filter_hint === undefined ? null : filterError,
       h(
         'div',
         { class: 'live-tools' },
         stopButton,
         features.clear ? clearButton : null,
-        features.follow ? h('label', { class: 'live-follow' }, followBox, h('span', { text: 'Suivre le direct' })) : null,
+        features.follow ? h('label', { class: 'live-follow' }, followBox, h('span', { text: t('Suivre le direct', 'Follow the live feed') })) : null,
         features.summary ? summaryButton : null,
         ...exportButtons,
         closeButton,
@@ -202,7 +205,7 @@
       }
       if (view.selected !== no) return; // une autre ligne a été choisie entre-temps
       if (!info) {
-        detail.replaceChildren(h('p', { class: 'readout-idle', text: 'Ce paquet n’est plus en mémoire (trop ancien).' }));
+        detail.replaceChildren(h('p', { class: 'readout-idle', text: t('Ce paquet n’est plus en mémoire (trop ancien).', 'This packet is no longer in memory (too old).') }));
         return;
       }
       // Un détail rafraîchi à chaque lecture (tableaux en bloc) n'est redessiné que s'il a changé.
@@ -227,7 +230,7 @@
             ),
           ),
         ),
-        info.hex ? h('details', { class: 'live-hex' }, h('summary', { text: 'Octets bruts (hexadécimal)' }), h('pre', { class: 'readout-text', text: info.hex })) : null,
+        info.hex ? h('details', { class: 'live-hex' }, h('summary', { text: t('Octets bruts (hexadécimal)', 'Raw bytes (hexadecimal)') }), h('pre', { class: 'readout-text', text: info.hex })) : null,
       );
     }
 
@@ -245,7 +248,7 @@
     }
 
     function showAlerts(texts) {
-      const time = new Date().toLocaleTimeString('fr-FR');
+      const time = new Date().toLocaleTimeString(I18N.locale);
       for (const text of texts) {
         alertList.prepend(h('li', { class: text.startsWith('✔') ? 'is-good' : 'is-bad', text: `${time}  ${text}` }));
         notify(text);
@@ -404,7 +407,7 @@
       view.running = false;
       stopButton.disabled = true;
       stopTimer();
-      hooks.announce('Capture arrêtée. Les paquets restent consultables.');
+      hooks.announce(t('Capture arrêtée. Les paquets restent consultables.', 'Capture stopped. The packets remain available.'));
     });
     clearButton.addEventListener('click', async () => {
       await invoke('live_clear', { session: view.session });
@@ -422,14 +425,14 @@
     summaryButton.addEventListener('click', async () => {
       if (!summaryBox.hidden) {
         summaryBox.hidden = true;
-        summaryButton.textContent = 'Synthèse';
+        summaryButton.textContent = t('Synthèse', 'Summary');
         return;
       }
       try {
         const output = await invoke('live_summary', { session: view.session, filter: view.filter });
         summaryBox.replaceChildren(hooks.renderOutput(output));
         summaryBox.hidden = false;
-        summaryButton.textContent = 'Masquer la synthèse';
+        summaryButton.textContent = t('Masquer la synthèse', 'Hide the summary');
         summaryBox.scrollIntoView({ block: 'nearest' });
       } catch (error) {
         hooks.announce(String(error));
@@ -448,8 +451,8 @@
       if (!path) return;
       try {
         const saved = await invoke('live_export', { session: view.session, format, filter: view.filter, path });
-        status.textContent = `Enregistré : ${saved}`;
-        hooks.announce(`Fichier enregistré : ${saved}`);
+        status.textContent = t(`Enregistré : ${saved}`, `Saved: ${saved}`);
+        hooks.announce(t(`Fichier enregistré : ${saved}`, `File saved: ${saved}`));
       } catch (error) {
         status.textContent = String(error);
         hooks.announce(String(error));

@@ -3,6 +3,9 @@
 (function () {
   'use strict';
 
+  const I18N = window.MultitoolI18n;
+  const { t } = I18N;
+
   const POLL_MS = 2000;
   const HISTORY = 60; // points conservés pour la courbe du processeur
   const DISK_WARN = 90; // % utilisé : « presque plein »
@@ -30,14 +33,14 @@
   const LAYOUT_KEY = 'multitool.dashboard.layout';
   /** Les tuiles que l'on peut afficher, masquer et ranger, dans l'ordre d'origine. */
   const TILES = [
-    { id: 'cpu', label: 'Processeur', needsStatus: true },
-    { id: 'memory', label: 'Mémoire', needsStatus: true },
-    { id: 'network', label: 'Réseau', needsStatus: true },
-    { id: 'uptime', label: 'Activité', needsStatus: true },
-    { id: 'alerts', label: 'Alertes' },
-    { id: 'results', label: 'Derniers résultats' },
-    { id: 'disks', label: 'Disques', needsStatus: true },
-    { id: 'shortcuts', label: 'Raccourcis' },
+    { id: 'cpu', label: t('Processeur', 'Processor'), needsStatus: true },
+    { id: 'memory', label: t('Mémoire', 'Memory'), needsStatus: true },
+    { id: 'network', label: t('Réseau', 'Network'), needsStatus: true },
+    { id: 'uptime', label: t('Activité', 'Activity'), needsStatus: true },
+    { id: 'alerts', label: t('Alertes', 'Alerts') },
+    { id: 'results', label: t('Derniers résultats', 'Latest results') },
+    { id: 'disks', label: t('Disques', 'Disks'), needsStatus: true },
+    { id: 'shortcuts', label: t('Raccourcis', 'Shortcuts') },
   ];
   const KNOWN = TILES.map((t) => t.id);
 
@@ -101,14 +104,14 @@
   /* ---------- Formats ---------- */
 
   function bytes(value) {
-    const units = ['o', 'Ko', 'Mo', 'Go', 'To'];
+    const units = I18N.isEn ? ['B', 'KB', 'MB', 'GB', 'TB'] : ['o', 'Ko', 'Mo', 'Go', 'To'];
     let v = value;
     let i = 0;
     while (v >= 1024 && i < units.length - 1) {
       v /= 1024;
       i += 1;
     }
-    const text = i === 0 || v >= 100 ? Math.round(v).toString() : v.toFixed(1).replace('.', ',');
+    const text = i === 0 || v >= 100 ? Math.round(v).toString() : v.toFixed(1).replace('.', I18N.isEn ? '.' : ',');
     return `${text} ${units[i]}`;
   }
 
@@ -118,7 +121,7 @@
     const d = Math.floor(seconds / 86400);
     const hh = Math.floor((seconds % 86400) / 3600);
     const m = Math.floor((seconds % 3600) / 60);
-    if (d) return `${d} j ${hh} h`;
+    if (d) return `${d} ${t('j', 'd')} ${hh} h`;
     if (hh) return `${hh} h ${String(m).padStart(2, '0')} min`;
     return `${m} min`;
   }
@@ -127,10 +130,10 @@
 
   function ago(date) {
     const s = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
-    if (s < 60) return "à l'instant";
-    if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
-    if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`;
-    return `il y a ${Math.floor(s / 86400)} j`;
+    if (s < 60) return t("à l'instant", "just now");
+    if (s < 3600) return t(`il y a ${Math.floor(s / 60)} min`, `${Math.floor(s / 60)} min ago`);
+    if (s < 86400) return t(`il y a ${Math.floor(s / 3600)} h`, `${Math.floor(s / 3600)} h ago`);
+    return t(`il y a ${Math.floor(s / 86400)} j`, `${Math.floor(s / 86400)} d ago`);
   }
 
   /* ---------- Éléments visuels ---------- */
@@ -185,27 +188,27 @@
         if (used >= DISK_WARN) {
           alerts.push({
             level: used >= DISK_CRIT ? 'critical' : 'warning',
-            title: `Disque ${disk.mount || disk.name} presque plein (${used} % utilisé)`,
-            detail: `Il reste ${bytes(disk.free)}. L'analyseur d'espace disque montre ce qui occupe la place.`,
+            title: t(`Disque ${disk.mount || disk.name} presque plein (${used} % utilisé)`, `Disk ${disk.mount || disk.name} almost full (${used}% used)`),
+            detail: t(`Il reste ${bytes(disk.free)}. L'analyseur d'espace disque montre ce qui occupe la place.`, `${bytes(disk.free)} left. The disk space analyzer shows what takes up the room.`),
             tool: 'disk_usage',
           });
         }
       }
       const ram = pct(status.memory_used, status.memory_total);
       if (ram >= RAM_WARN) {
-        alerts.push({ level: 'warning', title: `Mémoire très sollicitée (${ram} %)`, detail: 'Fermez des programmes ou consultez le gestionnaire de démarrage.', tool: 'startup_manager' });
+        alerts.push({ level: 'warning', title: t(`Mémoire très sollicitée (${ram} %)`, `Memory under heavy load (${ram}%)`), detail: t('Fermez des programmes ou consultez le gestionnaire de démarrage.', 'Close some programs or check the startup manager.'), tool: 'startup_manager' });
       }
       if (cpuHistory.length >= 5 && cpuHistory.slice(-5).every((v) => v >= CPU_WARN)) {
-        alerts.push({ level: 'warning', title: 'Processeur saturé depuis plusieurs secondes', detail: `Utilisation : ${Math.round(cpuHistory[cpuHistory.length - 1])} %.` });
+        alerts.push({ level: 'warning', title: t('Processeur saturé depuis plusieurs secondes', 'Processor saturated for several seconds'), detail: t(`Utilisation : ${Math.round(cpuHistory[cpuHistory.length - 1])} %.`, `Usage: ${Math.round(cpuHistory[cpuHistory.length - 1])}%.`) });
       }
       const days = status.uptime_seconds / 86400;
       if (days >= UPTIME_WARN_DAYS) {
-        alerts.push({ level: 'info', title: `Machine allumée depuis ${Math.floor(days)} jours`, detail: 'Un redémarrage applique les mises à jour en attente.' });
+        alerts.push({ level: 'info', title: t(`Machine allumée depuis ${Math.floor(days)} jours`, `Machine on for ${Math.floor(days)} days`), detail: t('Un redémarrage applique les mises à jour en attente.', 'A restart applies the pending updates.') });
       }
     }
     const update = api.update();
     if (update) {
-      alerts.push({ level: 'info', title: `Multitool ${update.version} est disponible`, detail: `Vous utilisez la version ${update.current}. Le bandeau en bas à droite permet de l'installer.` });
+      alerts.push({ level: 'info', title: t(`Multitool ${update.version} est disponible`, `Multitool ${update.version} is available`), detail: t(`Vous utilisez la version ${update.current}. Le bandeau en bas à droite permet de l'installer.`, `You are using version ${update.current}. The banner at the bottom right lets you install it.`) });
     }
     for (const entry of api.results()) {
       // Un relevé d'un lancement précédent compte encore une semaine ; sa date est rappelée dans l'alerte.
@@ -216,20 +219,21 @@
     return alerts.sort((a, b) => SEVERITY[a.level] - SEVERITY[b.level]);
   }
 
-  const rowOf = (output, label) => (output.table || []).find((row) => row.label.startsWith(label));
+  /** Ligne d'un résultat par son libellé (français ou anglais : le moteur écrit les libellés dans la langue choisie). */
+  const rowOf = (output, labels) => (output.table || []).find((row) => [].concat(labels).some((label) => row.label.startsWith(label)));
 
   /** Lit le résultat de certains outils pour en tirer un niveau ; null si tout va bien ou si l'outil n'a pas de verdict. */
   function judge(entry) {
     const out = entry.output;
     if (entry.id === 'security_audit') {
-      const serious = Number((rowOf(out, 'Points graves') || {}).value);
-      if (serious > 0) return { level: 'critical', title: `Audit de sécurité : ${serious} point(s) grave(s)`, detail: 'Ouvrez le résultat : chaque point explique comment le corriger.' };
+      const serious = Number((rowOf(out, ['Points graves', 'Serious issues']) || {}).value);
+      if (serious > 0) return { level: 'critical', title: t(`Audit de sécurité : ${serious} point(s) grave(s)`, `Security audit: ${serious} serious issue(s)`), detail: t('Ouvrez le résultat : chaque point explique comment le corriger.', 'Open the result: each issue explains how to fix it.') };
     } else if (entry.id === 'tls_cert') {
-      const trust = rowOf(out, 'Confiance');
-      if (trust && trust.value.startsWith('NON DE CONFIANCE')) return { level: 'warning', title: 'Certificat TLS non fiable', detail: trust.value };
+      const trust = rowOf(out, ['Confiance', 'Trust']);
+      if (trust && (trust.value.startsWith('NON DE CONFIANCE') || trust.value.startsWith('NOT TRUSTED'))) return { level: 'warning', title: t('Certificat TLS non fiable', 'Untrusted TLS certificate'), detail: trust.value };
     } else if (entry.id === 'file_scanner') {
       const verdict = rowOf(out, 'Verdict');
-      if (verdict && !verdict.value.startsWith('Aucun signe')) return { level: 'critical', title: 'Fichier analysé jugé suspect', detail: verdict.value };
+      if (verdict && !(verdict.value.startsWith('Aucun signe') || verdict.value.startsWith('No sign'))) return { level: 'critical', title: t('Fichier analysé jugé suspect', 'Scanned file judged suspicious'), detail: verdict.value };
     }
     return null;
   }
@@ -241,14 +245,14 @@
       return [first, second].filter(Boolean).map((r) => `${r.label} : ${r.value}`).join(' · ');
     }
     if (output.grid && output.grid.rows.length) return `${output.grid.rows.length} ligne(s)`;
-    if (output.selection && output.selection.rows.length) return `${output.selection.rows.length} élément(s)`;
+    if (output.selection && output.selection.rows.length) return t(`${output.selection.rows.length} élément(s)`, `${output.selection.rows.length} item(s)`);
     if (output.text) return output.text.split('\n').find((l) => l.trim()) || '';
-    return 'Terminé';
+    return t('Terminé', 'Done');
   }
 
   /* ---------- Rendu ---------- */
 
-  const LEVEL_LABEL = { critical: 'Critique', warning: 'À surveiller', info: 'Information' };
+  const LEVEL_LABEL = { critical: t('Critique', 'Critical'), warning: t('À surveiller', 'Needs attention'), info: t('Information', 'Information') };
 
   function toolLink(id, text) {
     const utility = api.utilities().find((u) => u.id === id);
@@ -263,23 +267,23 @@
     const ram = pct(s.memory_used, s.memory_total);
     switch (id) {
       case 'cpu':
-        return tile('Processeur', 'tile-metric', metric(String(cpu), '%'), meter(cpu, cpu >= CPU_WARN ? 'warn' : '', 'Utilisation du processeur'), sparkline(cpuHistory), h('p', { class: 'tile-note', text: `${s.cpu_count} cœurs logiques` }));
+        return tile(t('Processeur', 'Processor'), 'tile-metric', metric(String(cpu), '%'), meter(cpu, cpu >= CPU_WARN ? 'warn' : '', t('Utilisation du processeur', 'Processor usage')), sparkline(cpuHistory), h('p', { class: 'tile-note', text: t(`${s.cpu_count} cœurs logiques`, `${s.cpu_count} logical cores`) }));
       case 'memory':
-        return tile('Mémoire', 'tile-metric', metric(String(ram), '%'), meter(ram, ram >= RAM_WARN ? 'warn' : '', 'Mémoire utilisée'), h('p', { class: 'tile-note', text: `${bytes(s.memory_used)} sur ${bytes(s.memory_total)}` }));
+        return tile(t('Mémoire', 'Memory'), 'tile-metric', metric(String(ram), '%'), meter(ram, ram >= RAM_WARN ? 'warn' : '', t('Mémoire utilisée', 'Memory used')), h('p', { class: 'tile-note', text: `${bytes(s.memory_used)} sur ${bytes(s.memory_total)}` }));
       case 'network':
         return tile(
-          'Réseau',
+          t('Réseau', 'Network'),
           'tile-metric',
-          h('p', { class: 'rates' }, h('span', { class: 'rate-label', text: 'Reçu' }), h('span', { class: 'rate-value', text: rate(s.net_down) })),
-          h('p', { class: 'rates' }, h('span', { class: 'rate-label', text: 'Émis' }), h('span', { class: 'rate-value', text: rate(s.net_up) })),
-          h('p', { class: 'tile-note' }, toolLink('connection_info', 'Détail de ma connexion')),
+          h('p', { class: 'rates' }, h('span', { class: 'rate-label', text: t('Reçu', 'Received') }), h('span', { class: 'rate-value', text: rate(s.net_down) })),
+          h('p', { class: 'rates' }, h('span', { class: 'rate-label', text: t('Émis', 'Sent') }), h('span', { class: 'rate-value', text: rate(s.net_up) })),
+          h('p', { class: 'tile-note' }, toolLink('connection_info', t('Détail de ma connexion', 'Details of my connection'))),
         );
       default:
-        return tile('Activité', 'tile-metric', metric(duration(s.uptime_seconds), ''), h('p', { class: 'tile-note', text: 'depuis le dernier démarrage' }));
+        return tile(t('Activité', 'Activity'), 'tile-metric', metric(duration(s.uptime_seconds), ''), h('p', { class: 'tile-note', text: t('depuis le dernier démarrage', 'since the last startup') }));
     }
   }
 
-  const unavailableTile = () => h('section', { class: 'tile tile-wide' }, h('p', { class: 'tile-empty', text: "L'état de la machine n'est pas disponible dans cet aperçu." }));
+  const unavailableTile = () => h('section', { class: 'tile tile-wide' }, h('p', { class: 'tile-empty', text: t("L'état de la machine n'est pas disponible dans cet aperçu.", "Machine status is not available in this preview.") }));
 
   function renderDisks() {
     const disks = status ? status.disks : [];
@@ -289,16 +293,16 @@
       return h(
         'li',
         { class: 'disk' },
-        h('div', { class: 'disk-head' }, h('span', { class: 'disk-name', text: disk.mount || disk.name }), h('span', { class: 'disk-free', text: `${bytes(disk.free)} libres sur ${bytes(disk.total)}` })),
-        meter(used, level, `Espace utilisé sur ${disk.mount || disk.name}`),
-        h('p', { class: 'disk-note' }, `${used} % utilisé`, level ? h('strong', { class: 'flag', text: level === 'crit' ? ' · presque plein' : ' · à surveiller' }) : null),
+        h('div', { class: 'disk-head' }, h('span', { class: 'disk-name', text: disk.mount || disk.name }), h('span', { class: 'disk-free', text: t(`${bytes(disk.free)} libres sur ${bytes(disk.total)}`, `${bytes(disk.free)} free of ${bytes(disk.total)}`) })),
+        meter(used, level, t(`Espace utilisé sur ${disk.mount || disk.name}`, `Space used on ${disk.mount || disk.name}`)),
+        h('p', { class: 'disk-note' }, t(`${used} % utilisé`, `${used}% used`), level ? h('strong', { class: 'flag', text: level === 'crit' ? t(' · presque plein', ' · almost full') : t(' · à surveiller', ' · to watch') }) : null),
       );
     });
     return tile(
-      'Disques',
+      t('Disques', 'Disks'),
       'tile-wide',
-      rows.length ? h('ul', { class: 'disk-list', role: 'list' }, ...rows) : h('p', { class: 'tile-empty', text: 'Aucun disque détecté.' }),
-      h('p', { class: 'tile-note' }, toolLink('disk_usage', "Voir ce qui occupe la place"), ' ', toolLink('temp_cleaner', 'Nettoyer les fichiers temporaires')),
+      rows.length ? h('ul', { class: 'disk-list', role: 'list' }, ...rows) : h('p', { class: 'tile-empty', text: t('Aucun disque détecté.', 'No disk detected.') }),
+      h('p', { class: 'tile-note' }, toolLink('disk_usage', t("Voir ce qui occupe la place", "See what takes up the space")), ' ', toolLink('temp_cleaner', t('Nettoyer les fichiers temporaires', 'Clean the temporary files'))),
     );
   }
 
@@ -313,12 +317,12 @@
               'li',
               { class: `alert is-${a.level}` },
               h('span', { class: 'alert-badge', text: LEVEL_LABEL[a.level] }),
-              h('div', { class: 'alert-body' }, h('p', { class: 'alert-title', text: a.title }), h('p', { class: 'alert-detail', text: a.detail }), a.tool ? toolLink(a.tool, 'Ouvrir l’outil') : null),
+              h('div', { class: 'alert-body' }, h('p', { class: 'alert-title', text: a.title }), h('p', { class: 'alert-detail', text: a.detail }), a.tool ? toolLink(a.tool, t('Ouvrir l’outil', 'Open the tool')) : null),
             ),
           ),
         )
-      : h('p', { class: 'tile-empty', text: 'Rien à signaler : disques, mémoire et résultats récents sont normaux.' });
-    return tile('Alertes', 'tile-alerts', body);
+      : h('p', { class: 'tile-empty', text: t('Rien à signaler : disques, mémoire et résultats récents sont normaux.', 'Nothing to report: disks, memory and recent results are normal.') });
+    return tile(t('Alertes', 'Alerts'), 'tile-alerts', body);
   }
 
   function renderResults() {
@@ -337,16 +341,16 @@
         ),
       );
     } else {
-      body = h('div', { class: 'tile-empty' }, h('p', { text: "Aucun outil lancé pour l'instant. Commencez par connaître votre connexion : ses informations servent aux autres outils." }), toolLink('connection_info', 'Informations sur ma connexion'));
+      body = h('div', { class: 'tile-empty' }, h('p', { text: t("Aucun outil lancé pour l'instant. Commencez par connaître votre connexion : ses informations servent aux autres outils.", "No tool run yet. Start by getting to know your connection: its information is used by the other tools.") }), toolLink('connection_info', t('Informations sur ma connexion', 'My connection information')));
     }
-    return tile('Derniers résultats', 'tile-results', body);
+    return tile(t('Derniers résultats', 'Latest results'), 'tile-results', body);
   }
 
   function renderShortcuts() {
     const first = new Map();
     for (const u of api.utilities()) if (!first.has(u.category)) first.set(u.category, u);
     return tile(
-      'Raccourcis',
+      t('Raccourcis', 'Shortcuts'),
       'tile-shortcuts',
       h('ul', { class: 'shortcut-list', role: 'list' }, ...[...first.values()].map((u) => h('li', {}, h('button', { type: 'button', class: 'shortcut', onclick: () => api.open(u.id) }, h('span', { class: 'shortcut-name', text: u.name }), h('span', { class: 'shortcut-cat', text: u.category, lang: 'fr' }))))),
     );
@@ -368,7 +372,7 @@
       else nodes.push(renderStatusTile(id));
     }
     if (!nodes.length) {
-      nodes.push(h('section', { class: 'tile tile-wide' }, h('p', { class: 'tile-empty', text: 'Aucune tuile affichée. Le bouton « Personnaliser » permet d’en choisir.' })));
+      nodes.push(h('section', { class: 'tile tile-wide' }, h('p', { class: 'tile-empty', text: t('Aucune tuile affichée. Le bouton « Personnaliser » permet d’en choisir.', 'No tile shown. The “Customize” button lets you choose some.') })));
     }
     return nodes;
   }
@@ -417,7 +421,7 @@
     const to = from + delta;
     if (from < 0 || to < 0 || to >= layout.order.length) return;
     [layout.order[from], layout.order[to]] = [layout.order[to], layout.order[from]];
-    announce(`« ${labelOf(id)} » : position ${to + 1} sur ${layout.order.length}.`);
+    announce(t(`« ${labelOf(id)} » : position ${to + 1} sur ${layout.order.length}.`, `“${labelOf(id)}”: position ${to + 1} of ${layout.order.length}.`));
     changed();
     // Un bouton qui n'a plus de raison d'être actif (bord de la liste) passe le focus à son voisin.
     const edge = delta < 0 ? to === 0 : to === layout.order.length - 1;
@@ -438,8 +442,8 @@
             h('input', { type: 'checkbox', checked: !layout.hidden.includes(id), 'data-key': `show-${id}`, onchange: () => toggleTile(id) }),
             ` ${name}`,
           ),
-          h('button', { type: 'button', class: 'btn btn-ghost', 'data-key': `up-${id}`, 'aria-label': `Monter « ${name} »`, disabled: index === 0, onclick: () => moveTile(id, -1), text: 'Monter' }),
-          h('button', { type: 'button', class: 'btn btn-ghost', 'data-key': `down-${id}`, 'aria-label': `Descendre « ${name} »`, disabled: index === last, onclick: () => moveTile(id, 1), text: 'Descendre' }),
+          h('button', { type: 'button', class: 'btn btn-ghost', 'data-key': `up-${id}`, 'aria-label': t(`Monter « ${name} »`, `Move up “${name}”`), disabled: index === 0, onclick: () => moveTile(id, -1), text: t('Monter', 'Move up') }),
+          h('button', { type: 'button', class: 'btn btn-ghost', 'data-key': `down-${id}`, 'aria-label': t(`Descendre « ${name} »`, `Move down “${name}”`), disabled: index === last, onclick: () => moveTile(id, 1), text: t('Descendre', 'Move down') }),
         );
       }),
     );
@@ -454,8 +458,8 @@
     editorList = h('ul', { class: 'dash-editor-list', role: 'list' });
     editorStatus = h('p', { class: 'sr-only', role: 'status' });
     editor.append(
-      h('h2', { class: 'tile-title', id: 'dash-editor-title', text: 'Personnaliser le tableau de bord' }),
-      h('p', { class: 'tile-note', text: 'Cochez les tuiles à afficher et changez leur ordre avec « Monter » et « Descendre ». Vos choix sont gardés sur cet ordinateur.' }),
+      h('h2', { class: 'tile-title', id: 'dash-editor-title', text: t('Personnaliser le tableau de bord', 'Customize the dashboard') }),
+      h('p', { class: 'tile-note', text: t('Cochez les tuiles à afficher et changez leur ordre avec « Monter » et « Descendre ». Vos choix sont gardés sur cet ordinateur.', 'Tick the tiles to show and change their order with “Move up” and “Move down”. Your choices are kept on this computer.') }),
       editorList,
       h(
         'div',
@@ -463,15 +467,15 @@
         h('button', {
           type: 'button',
           class: 'btn btn-ghost',
-          text: 'Rétablir l’affichage par défaut',
+          text: t('Rétablir l’affichage par défaut', 'Restore the default layout'),
           onclick: () => {
             layout = defaultLayout();
-            announce('Affichage par défaut rétabli.');
+            announce(t('Affichage par défaut rétabli.', 'Default layout restored.'));
             changed();
             fillEditorList('show-cpu');
           },
         }),
-        h('button', { type: 'button', class: 'btn btn-ghost', text: 'Terminé', onclick: () => setEditing(false, true) }),
+        h('button', { type: 'button', class: 'btn btn-ghost', text: t('Terminé', 'Done'), onclick: () => setEditing(false, true) }),
       ),
       editorStatus,
     );
@@ -507,12 +511,12 @@
       failures = 0;
       cpuHistory.push(status.cpu_percent);
       if (cpuHistory.length > HISTORY) cpuHistory.shift();
-      liveText.textContent = 'En direct';
+      liveText.textContent = t('En direct', 'Live');
       liveBox.classList.remove('is-stale');
     } catch {
       failures += 1;
       if (failures >= 2) {
-        liveText.textContent = 'Relevé interrompu';
+        liveText.textContent = t('Relevé interrompu', 'Reading interrupted');
         liveBox.classList.add('is-stale');
       }
     }
