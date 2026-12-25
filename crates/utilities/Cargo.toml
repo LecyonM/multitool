@@ -32,6 +32,9 @@ quick-xml = "0.42"
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-bundle-always"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
+# Images semblables (Détecteur de doublons) : JPEG lu à taille réduite, autres formats par `image` (sans son décodeur JPEG)
+jpeg-decoder = { version = "0.3", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png", "gif", "bmp", "webp"] }
 
 [target."cfg(windows)".dependencies]
 winreg = "0.52"
@@ -45,3 +48,4 @@ uninstaller-fixture = []
 filetime = "0.2"
 rqrr = { version = "0.9", default-features = false }
 rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
+jpeg-encoder = "0.6"

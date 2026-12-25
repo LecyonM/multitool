@@ -296,13 +296,19 @@
       return;
     }
     const labelOf = (fieldId) => (utility.fields.find((f) => f.id === fieldId) || {}).label || fieldId;
+    // Pour une liste de choix, l'exemple montre le libellé du choix et non sa valeur interne (« similar »).
+    const shownValue = (fieldId, value) => {
+      const field = utility.fields.find((f) => f.id === fieldId);
+      const option = field && field.kind && field.kind.options ? field.kind.options.find((o) => o.value === String(value)) : null;
+      return option ? option.label : String(value);
+    };
     body.append(h('p', { text: doc.intro }));
     if (doc.steps && doc.steps.length) {
       body.append(...section("Comment s'en servir", h('ol', {}, ...doc.steps.map((text) => h('li', { text })))));
     }
     if (doc.example) {
       const rows = Object.entries(doc.example.values || {}).map(([key, value]) =>
-        h('tr', {}, h('th', { scope: 'row', text: labelOf(key) }), h('td', { text: String(value) })),
+        h('tr', {}, h('th', { scope: 'row', text: labelOf(key) }), h('td', { text: shownValue(key, value) })),
       );
       const nodes = [];
       if (doc.example.title) nodes.push(h('p', { text: doc.example.title }));

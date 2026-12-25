@@ -1,22 +1,28 @@
 {
- "intro": "Trouve les fichiers strictement identiques dans un dossier et vous laisse supprimer les copies en trop.",
+ "intro": "Trouve les fichiers strictement identiques dans un dossier, ou les images semblables (même photo redimensionnée ou recompressée), et vous laisse supprimer les copies en trop.",
  "steps": [
   "Choisissez le dossier à analyser.",
+  "Choisissez ce qu'il faut chercher : des fichiers identiques octet pour octet, ou des images semblables (puis la sensibilité).",
   "Indiquez la taille minimale des fichiers à comparer : ignorer les petits fichiers accélère l'analyse.",
-  "Cliquez sur « Exécuter » : les groupes de doublons s'affichent.",
+  "Cliquez sur « Exécuter » : les groupes s'affichent.",
   "Cochez les copies à supprimer (une au moins est conservée dans chaque groupe), puis confirmez."
  ],
  "example": {
-  "title": "Exemple : doublons dans un dossier de photos, fichiers de plus de 100 Ko.",
+  "title": "Exemple : retrouver la même photo en plusieurs versions (originale, envoyée par messagerie, retouchée).",
   "values": {
    "folder": "/tmp/demo/Photos",
-   "min_kb": 100
+   "mode": "similar",
+   "sensitivity": "normal",
+   "min_kb": 0
   },
-  "caption": "Chaque groupe liste les copies identiques avec leur taille et leur emplacement.",
-  "alt": "Capture réelle de l'outil après l'exemple : Exemple : doublons dans un dossier de photos, fichiers de plus de 100 Ko."
+  "caption": "Chaque groupe commence par la plus grande image ; la colonne « Ressemblance » dit à quel point les autres lui ressemblent.",
+  "alt": "Capture réelle de l'outil après l'exemple : deux groupes d'images semblables, avec leurs dimensions, leur taille et leur ressemblance."
  },
  "tips": [
-  "Les fichiers sont comparés par leur contenu, pas par leur nom.",
+  "Les fichiers identiques sont comparés par leur contenu, pas par leur nom ; la copie la plus ancienne est conservée d'office.",
+  "Pour les images semblables, rien n'est coché d'avance : deux images qui se ressemblent ne sont pas la même image, regardez-les avant de supprimer.",
+  "Sensibilité « stricte » : même image redimensionnée ou recompressée ; « normale » : léger réglage de luminosité ou de contraste, petit recadrage ; « large » : même scène, cadrage voisin (à vérifier de près).",
+  "Une image tournée ou retournée n'est pas reconnue, et une image presque uniforme (aplat) n'est pas comparée.",
   "La suppression est définitive : relisez la sélection avant de confirmer."
  ]
 }

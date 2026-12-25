@@ -4,12 +4,16 @@
 //! Garde-fou : au moment de supprimer, chaque fichier coché doit encore avoir au moins un jumeau
 //! identique présent (revérifié par empreinte) ; on ne peut donc jamais supprimer toutes les
 //! copies d'un même fichier, même en cochant tout.
+//!
+//! Second mode, « images semblables » : la même photo redimensionnée, recompressée ou légèrement retouchée
+//! (empreinte visuelle de `image_hash.rs`). Rien n'est coché d'avance, et la dernière image d'un groupe n'est
+//! jamais supprimée (on revérifie que les autres sont toujours là et inchangées depuis l'analyse).
 
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 use multitool_core::{
     format_size, Field, Grid, Input, Output, ProgressUpdate, ResultAction, Selection, Utility,
@@ -19,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
+use super::image_hash::{self, Fingerprint};
 use super::walk::{home_dir, is_link, split_for_display, walk_files, Limits};
 
 pub struct Duplicates;
@@ -26,13 +31,16 @@ pub struct Duplicates;
 const PARTIAL: usize = 64 * 1024;
 /// Plafond d'affichage : au-delà, la liste serait inutilisable.
 const MAX_GROUPS: usize = 2000;
+/// Images examinées au plus (au-delà, le plus gros de l'analyse serait trop long) et durée maximale du calcul des empreintes.
+const MAX_IMAGES: usize = 20_000;
+const MAX_FINGERPRINT_TIME: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
 impl Utility for Duplicates {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "duplicates",
             "Détecteur de doublons",
-            "Trouve les fichiers strictement identiques dans un dossier et vous laisse supprimer les copies en trop.",
+            "Trouve les fichiers strictement identiques dans un dossier, ou les images semblables (même photo redimensionnée ou recompressée), et vous laisse supprimer les copies en trop.",
             "Fichiers",
         ).order(20)
     }
@@ -44,6 +52,25 @@ impl Utility for Duplicates {
         }
         vec![
             folder,
+            Field::select(
+                "mode",
+                "Que chercher ?",
+                &[
+                    ("identical", "Fichiers identiques, octet pour octet"),
+                    ("similar", "Images semblables : même photo redimensionnée ou recompressée"),
+                ],
+            )
+            .default_value(json!("identical")),
+            Field::select(
+                "sensitivity",
+                "Sensibilité (images semblables seulement)",
+                &[
+                    ("strict", "Stricte : même image, seulement redimensionnée ou recompressée"),
+                    ("normal", "Normale : retouche légère (luminosité, contraste, petit recadrage)"),
+                    ("large", "Large : à vérifier de près (même scène, cadrage voisin)"),
+                ],
+            )
+            .default_value(json!("normal")),
             Field::number("min_kb", "Ignorer les fichiers de moins de (Ko)")
                 .range(0.0, 10_000_000.0)
                 .default_value(json!(100)),
@@ -68,8 +95,18 @@ impl Utility for Duplicates {
             return Err(UtilityError::InvalidInput("Dossier introuvable : vérifiez le chemin.".into()));
         }
         let min = (input.number("min_kb").unwrap_or(100.0).max(0.0) * 1024.0) as u64;
-        let found = find(&root, min, progress);
-        Ok(found.into_output(&root))
+        match input.string("mode").as_str() {
+            "" | "identical" => Ok(find(&root, min, progress).into_output(&root)),
+            "similar" => {
+                let threshold = match input.string("sensitivity").as_str() {
+                    "strict" => image_hash::STRICT,
+                    "large" => image_hash::LARGE,
+                    _ => image_hash::NORMAL,
+                };
+                Ok(find_similar(&root, min, threshold, progress).into_output(&root))
+            }
+            other => Err(UtilityError::InvalidInput(format!("Mode inconnu : « {other} »."))),
+        }
     }
 
     fn result_action(
@@ -80,14 +117,18 @@ impl Utility for Duplicates {
         _input: &Input,
         progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
-        if action != "delete" {
+        if !matches!(action, "delete" | "delete_similar") {
             return Err(UtilityError::NotFound(format!("action « {action} »")));
         }
         if keys.is_empty() {
             return Err(UtilityError::InvalidInput("Cochez au moins un fichier à supprimer.".into()));
         }
-        let groups: Vec<Group> = serde_json::from_str(context)
-            .map_err(|_| UtilityError::Failed("Le contexte est perdu : relancez l'analyse.".into()))?;
+        let lost = || UtilityError::Failed("Le contexte est perdu : relancez l'analyse.".into());
+        if action == "delete_similar" {
+            let groups: Vec<SimGroup> = serde_json::from_str(context).map_err(|_| lost())?;
+            return Ok(delete_similar(&groups, keys, progress));
+        }
+        let groups: Vec<Group> = serde_json::from_str(context).map_err(|_| lost())?;
         Ok(delete(&groups, keys, progress))
     }
 }
@@ -178,6 +219,233 @@ pub fn find(root: &Path, min_size: u64, progress: &dyn Fn(ProgressUpdate)) -> Fo
     let truncated = groups.len() > MAX_GROUPS || stats.truncated;
     groups.truncate(MAX_GROUPS);
     Found { groups, scanned, truncated }
+}
+
+/// Une image d'un groupe d'images semblables, avec de quoi vérifier avant de supprimer qu'elle n'a pas changé.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SimFile {
+    pub path: String,
+    pub size: u64,
+    /// Date de modification en secondes depuis 1970 (0 si inconnue).
+    pub modified: u64,
+    pub width: u32,
+    pub height: u32,
+    /// Écart d'empreinte avec la première image du groupe (la plus grande).
+    pub distance: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SimGroup {
+    /// La plus grande image d'abord (la meilleure qualité), puis les autres de la plus grande à la plus petite.
+    pub files: Vec<SimFile>,
+}
+
+impl SimGroup {
+    /// Place récupérable si on ne garde que la première image.
+    fn waste(&self) -> u64 {
+        self.files.iter().skip(1).map(|f| f.size).sum()
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct SimilarFound {
+    pub groups: Vec<SimGroup>,
+    /// Images dont l'empreinte a pu être calculée.
+    pub compared: u64,
+    pub too_flat: u64,
+    /// Fichiers d'image écartés (illisibles, trop grands, format invalide) avec la raison, quelques exemples seulement.
+    pub unreadable: u64,
+    pub examples: Vec<String>,
+    pub truncated: bool,
+    pub cut_short: bool,
+}
+
+fn modified_secs(meta: &fs::Metadata) -> u64 {
+    meta.modified().ok().and_then(|m| m.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs())
+}
+
+/// Cherche les images semblables : empreinte visuelle de chaque image, puis regroupement autour de la plus grande
+/// image encore libre (une image n'est jamais dans deux groupes, et une chaîne A~B~C ne rassemble pas A et C).
+pub fn find_similar(root: &Path, min_size: u64, threshold: u32, progress: &dyn Fn(ProgressUpdate)) -> SimilarFound {
+    let mut found = SimilarFound::default();
+    let mut images: Vec<(PathBuf, u64, u64)> = Vec::new();
+    let stats = walk_files(
+        root,
+        &Limits::default(),
+        |path, size, meta| {
+            if size > 0 && size >= min_size && image_hash::is_image(path) {
+                if images.len() >= MAX_IMAGES {
+                    found.truncated = true;
+                } else {
+                    images.push((path.to_path_buf(), size, modified_secs(meta)));
+                }
+            }
+        },
+        |s| progress(ProgressUpdate::indeterminate(format!("Parcours : {} fichiers vus", s.files))),
+    );
+    found.truncated |= stats.truncated;
+
+    let started = Instant::now();
+    let total = images.len();
+    let mut prints: Vec<(SimFile, Fingerprint)> = Vec::with_capacity(total);
+    for (index, (path, size, modified)) in images.into_iter().enumerate() {
+        if started.elapsed() > MAX_FINGERPRINT_TIME {
+            found.cut_short = true;
+            break;
+        }
+        progress(ProgressUpdate::new(index as f64 / total.max(1) as f64, format!("Empreintes visuelles : image {} sur {total}", index + 1)));
+        match image_hash::fingerprint(&path) {
+            Ok(print) => {
+                let file = SimFile { path: path.display().to_string(), size, modified, width: print.width, height: print.height, distance: 0 };
+                prints.push((file, print));
+            }
+            Err(reason) if reason.contains("uniforme") => found.too_flat += 1,
+            Err(reason) => {
+                found.unreadable += 1;
+                if found.examples.len() < 5 {
+                    found.examples.push(format!("{} : {reason}", path.display()));
+                }
+            }
+        }
+    }
+    found.compared = prints.len() as u64;
+
+    // Les plus grandes images d'abord : c'est autour d'elles que les groupes se forment.
+    prints.sort_by(|a, b| {
+        b.1.pixels().cmp(&a.1.pixels()).then_with(|| b.0.size.cmp(&a.0.size)).then_with(|| a.0.path.cmp(&b.0.path))
+    });
+    let mut taken = vec![false; prints.len()];
+    for leader in 0..prints.len() {
+        if taken[leader] {
+            continue;
+        }
+        let mut members = vec![prints[leader].0.clone()];
+        for other in leader + 1..prints.len() {
+            if taken[other] {
+                continue;
+            }
+            let distance = prints[leader].1.distance(&prints[other].1);
+            if distance <= threshold {
+                taken[other] = true;
+                members.push(SimFile { distance, ..prints[other].0.clone() });
+            }
+        }
+        if members.len() > 1 {
+            taken[leader] = true;
+            found.groups.push(SimGroup { files: members });
+        }
+    }
+    found.groups.sort_by(|a, b| b.waste().cmp(&a.waste()).then_with(|| a.files[0].path.cmp(&b.files[0].path)));
+    if found.groups.len() > MAX_GROUPS {
+        found.truncated = true;
+        found.groups.truncate(MAX_GROUPS);
+    }
+    found
+}
+
+impl SimilarFound {
+    fn into_output(self, root: &Path) -> Output {
+        let wasted: u64 = self.groups.iter().map(SimGroup::waste).sum();
+        let mut selection = Selection::new(
+            &format!("Images semblables trouvées dans {}", root.display()),
+            &["Groupe", "Fichier", "Dossier", "Dimensions", "Taille", "Modifié le", "Ressemblance"],
+        );
+        selection.empty_message = "Aucune image semblable : essayez une sensibilité plus large.".into();
+        for (index, group) in self.groups.iter().enumerate() {
+            for (position, file) in group.files.iter().enumerate() {
+                let (name, folder) = split_for_display(Path::new(&file.path));
+                let when = (file.modified > 0).then(|| SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(file.modified));
+                let likeness = if position == 0 {
+                    "Référence (la plus grande)".to_string()
+                } else {
+                    format!("{} %", image_hash::similarity_percent(file.distance))
+                };
+                // Rien n'est coché d'avance : deux images semblables ne sont pas la même image.
+                selection.push(
+                    file.path.clone(),
+                    vec![format!("{}", index + 1), name, folder, format!("{} × {}", file.width, file.height), format_size(file.size), date_of(when), likeness],
+                    false,
+                );
+            }
+        }
+        selection.context = serde_json::to_string(&self.groups).unwrap_or_default();
+        selection.actions = vec![ResultAction::new("delete_similar", "Supprimer définitivement les images cochées")
+            .danger()
+            .selecting(1, None)
+            .confirm("Supprimer définitivement {n} image(s) ? Elles ne passent pas par la corbeille et ne sont pas strictement identiques à celles qui restent. Au moins une image de chaque groupe est toujours conservée.")];
+        let mut text = String::from("Dans chaque groupe, la première image est la plus grande (en général la meilleure qualité). Ces images se ressemblent mais ne sont pas identiques : regardez-les avant de supprimer. Aucune case n'est cochée d'avance. Une image n'est jamais supprimée s'il n'en reste pas une autre du groupe, présente et inchangée depuis l'analyse.");
+        text.push_str("\nLes images tournées ou retournées ne sont pas reconnues comme semblables ; la rotation enregistrée dans la photo (EXIF) n'est pas appliquée.");
+        if self.truncated {
+            text.push_str(&format!("\nL'analyse est limitée à {MAX_IMAGES} images et à {MAX_GROUPS} groupes, et le parcours peut avoir été interrompu : relancez sur un dossier plus petit pour le reste."));
+        }
+        if self.cut_short {
+            text.push_str("\nLe calcul a dépassé 15 minutes et s'est arrêté : seules les images déjà examinées sont comparées.");
+        }
+        if !self.examples.is_empty() {
+            text.push_str("\nImages écartées, par exemple :\n");
+            text.push_str(&self.examples.join("\n"));
+        }
+        let mut rows = vec![
+            ("Images comparées", self.compared.to_string()),
+            ("Groupes d'images semblables", self.groups.len().to_string()),
+            ("Espace récupérable", format_size(wasted)),
+        ];
+        if self.too_flat > 0 {
+            rows.push(("Images trop uniformes (non comparées)", self.too_flat.to_string()));
+        }
+        if self.unreadable > 0 {
+            rows.push(("Images illisibles ou invalides", self.unreadable.to_string()));
+        }
+        Output::table(rows).with_selection(selection).with_text(text)
+    }
+}
+
+/// Taille et date de modification d'un fichier ordinaire (jamais un lien), ou `None` s'il n'existe plus ou n'en est plus un.
+fn stamp(path: &str) -> Option<(u64, u64)> {
+    let meta = fs::symlink_metadata(path).ok()?;
+    (meta.is_file() && !is_link(&meta)).then(|| (meta.len(), modified_secs(&meta)))
+}
+
+/// Supprime les images cochées d'un groupe d'images semblables, après avoir vérifié pour chacune qu'elle n'a pas changé
+/// depuis l'analyse et qu'une autre image du groupe est toujours là, inchangée ; renvoie le compte rendu.
+fn delete_similar(groups: &[SimGroup], keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Output {
+    let mut grid = Grid::new(&["Résultat", "Fichier"]);
+    let (mut deleted, mut freed, mut refused) = (0u64, 0u64, 0u64);
+    // Les moins bonnes images d'abord : si tout est coché, c'est la meilleure (la première du groupe) qui reste.
+    let rank = |key: &String| groups.iter().find_map(|g| g.files.iter().position(|f| &f.path == key)).unwrap_or(0);
+    let mut ordered: Vec<&String> = keys.iter().collect();
+    ordered.sort_by_key(|key| std::cmp::Reverse(rank(key)));
+    for (index, key) in ordered.into_iter().enumerate() {
+        progress(ProgressUpdate::new(index as f64 / keys.len() as f64, format!("Vérification et suppression : {} sur {}", index + 1, keys.len())));
+        let verdict = (|| -> Result<u64, String> {
+            let group = groups.iter().find(|g| g.files.iter().any(|f| &f.path == key)).ok_or("ne fait partie d'aucun groupe trouvé")?;
+            let file = group.files.iter().find(|f| &f.path == key).ok_or("ne fait partie d'aucun groupe trouvé")?;
+            match stamp(key) {
+                None => return Err("n'existe plus ou n'est plus un fichier ordinaire".into()),
+                Some(now) if now != (file.size, file.modified) => return Err("a été modifié depuis l'analyse".into()),
+                Some(_) => {}
+            }
+            // Une autre image du groupe doit être encore là et inchangée (celles déjà supprimées ne comptent plus).
+            let survivor = group.files.iter().filter(|f| &f.path != key).any(|f| stamp(&f.path) == Some((f.size, f.modified)));
+            if !survivor {
+                return Err("dernière image du groupe conservée par sécurité".into());
+            }
+            fs::remove_file(key).map_err(|e| e.to_string())?;
+            Ok(file.size)
+        })();
+        match verdict {
+            Ok(size) => {
+                deleted += 1;
+                freed += size;
+                grid.push(vec!["Supprimée".into(), key.clone()]);
+            }
+            Err(reason) => {
+                refused += 1;
+                grid.push(vec![format!("Conservée : {reason}"), key.clone()]);
+            }
+        }
+    }
+    Output::table(vec![("Supprimées", deleted.to_string()), ("Conservées", refused.to_string()), ("Espace libéré", format_size(freed))]).with_grid(grid)
 }
 
 /// Date de dernière modification d'un fichier, si on peut la lire.
@@ -369,6 +637,137 @@ mod tests {
         assert!(Path::new(&foreign).exists());
         assert!(Duplicates.result_action("delete", &[], &context, &Input::new(), &|_| {}).is_err());
         assert!(Duplicates.run(&Input::new().with("folder", "")).is_err());
+    }
+
+    // ---------- images semblables ----------
+
+    use crate::modules::disk_tools::image_hash::testing::{save_jpeg, save_png, scene};
+
+    fn similar_input(root: &Path, sensitivity: &str) -> Input {
+        Input::new().with("folder", root.to_string_lossy().as_ref()).with("mode", "similar").with("sensitivity", sensitivity).with("min_kb", 0)
+    }
+
+    /// Dossier d'essai : une photo en PNG, la même en JPEG et en vignette, deux autres images, un aplat, un faux JPEG et un texte.
+    fn photo_folder(name: &str) -> PathBuf {
+        let root = scratch(name);
+        let base = scene(1, 480, 360);
+        save_png(&base, &root.join("vacances/plage.png"));
+        save_jpeg(&base, &root.join("envoi/plage-web.jpg"), 60);
+        save_png(&image::imageops::resize(&base, 120, 90, image::imageops::FilterType::Triangle), &root.join("miniatures/plage.png"));
+        save_png(&scene(2, 480, 360), &root.join("vacances/montagne.png"));
+        save_png(&scene(3, 480, 360), &root.join("vacances/ville.png"));
+        save_png(&image::RgbImage::from_pixel(200, 200, image::Rgb([30, 30, 30])), &root.join("noir.png"));
+        put(&root.join("casse.jpg"), b"pas une image");
+        put(&root.join("notes.txt"), b"x");
+        root
+    }
+
+    fn names(out: &Output) -> Vec<String> {
+        out.selection.as_ref().unwrap().rows.iter().map(|r| r.cells[1].clone()).collect()
+    }
+
+    #[test]
+    fn the_same_photo_in_three_sizes_is_one_group_and_nothing_is_checked() {
+        let root = photo_folder("sim-group");
+        let out = Duplicates.run(&similar_input(&root, "normal")).unwrap();
+        let sel = out.selection.as_ref().unwrap();
+        assert_eq!(names(&out), ["plage.png", "plage-web.jpg", "plage.png"], "{:?}", sel.rows);
+        assert_eq!(sel.rows[0].cells[3], "480 × 360");
+        assert_eq!(sel.rows[0].cells[6], "Référence (la plus grande)");
+        assert_eq!(sel.rows[2].cells[3], "120 × 90");
+        assert!(sel.rows[1].cells[6].ends_with(" %") && !sel.rows[1].cells[6].starts_with("Réf"));
+        assert!(sel.rows.iter().all(|r| !r.checked), "rien n'est coché d'avance");
+        assert_eq!(sel.rows[0].cells[0], "1");
+        let table: Vec<(&str, &str)> = out.table.iter().map(|e| (e.label.as_str(), e.value.as_str())).collect();
+        assert!(table.contains(&("Images comparées", "5")), "{table:?}");
+        assert!(table.contains(&("Groupes d'images semblables", "1")));
+        assert!(table.contains(&("Images trop uniformes (non comparées)", "1")));
+        assert!(table.contains(&("Images illisibles ou invalides", "1")));
+        let text = &out.text;
+        assert!(text.contains("casse.jpg : format d'image non reconnu") && text.contains("Aucune case n'est cochée"), "{text}");
+        assert_eq!(sel.actions[0].id, "delete_similar");
+    }
+
+    #[test]
+    fn the_sensitivity_decides_how_much_retouching_is_still_the_same_photo() {
+        let root = scratch("sim-sens");
+        let base = scene(5, 480, 360);
+        save_png(&base, &root.join("a.png"));
+        save_png(&image::imageops::contrast(&base, 20.0), &root.join("b.png"));
+        assert!(Duplicates.run(&similar_input(&root, "strict")).unwrap().selection.unwrap().rows.is_empty());
+        assert_eq!(Duplicates.run(&similar_input(&root, "normal")).unwrap().selection.unwrap().rows.len(), 2);
+        assert_eq!(Duplicates.run(&similar_input(&root, "large")).unwrap().selection.unwrap().rows.len(), 2);
+        // Sensibilité inconnue : la normale.
+        assert_eq!(Duplicates.run(&similar_input(&root, "?")).unwrap().selection.unwrap().rows.len(), 2);
+        // Un dossier sans image semblable : message, pas d'erreur.
+        let alone = scratch("sim-alone");
+        save_png(&scene(8, 200, 200), &alone.join("seule.png"));
+        let out = Duplicates.run(&similar_input(&alone, "large")).unwrap();
+        assert!(out.selection.unwrap().rows.is_empty());
+        assert_eq!(out.table[1].value, "0");
+    }
+
+    #[test]
+    fn small_images_and_other_files_are_left_out() {
+        let root = photo_folder("sim-min");
+        let size = |name: &str| std::fs::metadata(root.join(name)).unwrap().len();
+        let smallest = size("miniatures/plage.png").min(size("envoi/plage-web.jpg"));
+        let out = Duplicates.run(&similar_input(&root, "normal").with("min_kb", (smallest + 1) as f64 / 1024.0)).unwrap();
+        // La plus petite des trois images est écartée par le seuil : le groupe n'en garde que deux.
+        let kept = out.selection.as_ref().unwrap().rows.len();
+        assert_eq!(kept, 2, "{:?}", names(&out));
+        assert!(Duplicates.run(&Input::new().with("folder", root.to_string_lossy().as_ref()).with("mode", "bizarre")).is_err());
+        // Le mode par défaut reste la recherche de fichiers identiques.
+        let default = Duplicates.run(&Input::new().with("folder", root.to_string_lossy().as_ref()).with("min_kb", 0)).unwrap();
+        assert_eq!(default.table[1].label, "Groupes de doublons");
+    }
+
+    #[test]
+    fn the_last_image_of_a_group_is_never_deleted() {
+        let root = photo_folder("sim-del");
+        let out = Duplicates.run(&similar_input(&root, "normal")).unwrap();
+        let sel = out.selection.unwrap();
+        let all: Vec<String> = sel.rows.iter().map(|r| r.key.clone()).collect();
+        assert_eq!(all.len(), 3);
+        let done = Duplicates.result_action("delete_similar", &all, &sel.context, &Input::new(), &|_| {}).unwrap();
+        assert_eq!(all.iter().filter(|f| Path::new(f).exists()).count(), 1, "{:?}", done.grid);
+        assert_eq!(done.table[0].value, "2");
+        assert!(done.grid.unwrap().rows.iter().any(|r| r[0].contains("dernière image")));
+        // Cocher tout ne fait pas perdre la meilleure image : c'est la plus grande qui reste.
+        assert!(Path::new(&all[0]).exists() && all[0].ends_with("plage.png") && !Path::new(&all[2]).exists());
+        // Les autres images du dossier n'ont pas été touchées.
+        assert!(root.join("vacances/montagne.png").exists() && root.join("vacances/ville.png").exists());
+        // Les mauvaises actions et listes vides sont refusées.
+        assert!(Duplicates.result_action("delete_similar", &[], &sel.context, &Input::new(), &|_| {}).is_err());
+        assert!(Duplicates.result_action("delete_similar", &all, "pas du json", &Input::new(), &|_| {}).is_err());
+        assert!(Duplicates.result_action("autre", &all, &sel.context, &Input::new(), &|_| {}).is_err());
+    }
+
+    #[test]
+    fn modified_or_foreign_images_are_refused() {
+        let root = photo_folder("sim-mod");
+        let out = Duplicates.run(&similar_input(&root, "normal")).unwrap();
+        let sel = out.selection.unwrap();
+        let reference = sel.rows[0].key.clone();
+        let web = sel.rows[1].key.clone();
+        let thumb = sel.rows[2].key.clone();
+        // L'image à supprimer a changé depuis l'analyse : refus.
+        put(Path::new(&web), b"remplace par autre chose");
+        let out = Duplicates.result_action("delete_similar", std::slice::from_ref(&web), &sel.context, &Input::new(), &|_| {}).unwrap();
+        assert!(out.grid.unwrap().rows[0][0].contains("modifié"));
+        assert!(Path::new(&web).exists());
+        // Les images qui devaient rester ont changé ou disparu : on ne supprime pas la dernière « bonne » image.
+        std::fs::remove_file(&reference).unwrap();
+        let out = Duplicates.result_action("delete_similar", std::slice::from_ref(&thumb), &sel.context, &Input::new(), &|_| {}).unwrap();
+        assert!(out.grid.unwrap().rows[0][0].contains("dernière image"), "web modifiée et référence absente");
+        assert!(Path::new(&thumb).exists());
+        // Une image absente, un fichier hors groupes.
+        let out = Duplicates.result_action("delete_similar", std::slice::from_ref(&reference), &sel.context, &Input::new(), &|_| {}).unwrap();
+        assert!(out.grid.unwrap().rows[0][0].contains("n'existe plus"));
+        let foreign = root.join("vacances/montagne.png").display().to_string();
+        let out = Duplicates.result_action("delete_similar", std::slice::from_ref(&foreign), &sel.context, &Input::new(), &|_| {}).unwrap();
+        assert!(out.grid.unwrap().rows[0][0].contains("aucun groupe"));
+        assert!(Path::new(&foreign).exists());
     }
 
     #[test]

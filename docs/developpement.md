@@ -157,7 +157,7 @@ multitool/
 | `file_hash` | Vérificateur d'intégrité de fichier | Fichiers | SHA-256, SHA-1, MD5 d'un fichier, comparés à l'empreinte publiée |
 | `disk_usage` | Analyseur d'espace disque | Fichiers | Ce qui occupe la place dans un dossier, du plus gros au plus petit |
 | `temp_cleaner` | Nettoyeur de fichiers temporaires | Fichiers | Liste et supprime caches et fichiers temporaires anciens |
-| `duplicates` | Détecteur de doublons | Fichiers | Trouve les fichiers identiques et supprime les copies en trop |
+| `duplicates` | Détecteur de doublons | Fichiers | Trouve les fichiers identiques (SHA-256) ou les images semblables (`image_hash.rs` : empreinte dHash, JPEG lu à taille réduite avec `jpeg-decoder`, autres formats avec `image`) et supprime les copies en trop |
 | `translator` | Traducteur | Texte | Traduit un texte, un fichier ou un dossier (.txt, .md, .srt, .vtt) entre plus de 60 langues, avec mémoire de traduction locale (internet requis) |
 
 **Règle de travail** : aucun utilitaire n'est ajouté sans l'accord préalable de l'utilisateur (voir `CLAUDE.md`).
