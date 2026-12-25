@@ -29,7 +29,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | B4 | Tableau de bord personnalisable | fait (v0.61.0) : afficher/masquer et ranger les 8 tuiles (Monter/Descendre au clavier), choix mémorisé ; pas de glisser-déposer ni de tuiles supplémentaires |
 | B5 | Palette de commandes (Ctrl+K) | fait (v0.32.0) : Ctrl+Maj+P, outils et actions ; Ctrl+K cherche toujours les outils |
 | B6 | Ligne de commande (`multitool run … --json`) | fait (v0.31.0) : exécutable `multitool-cli` |
-| B7 | Historique durable chiffré (optionnel) | à faire |
+| B7 | Historique durable chiffré (optionnel) | fait (v0.68.0) : réglage « Conservé / Conservé et chiffré / Non conservé » dans le menu « Apparence et historique », chiffrement AES-GCM par mot de passe (PBKDF2), effacement, changement de mot de passe |
 | B8 | Mode portable | fait (v0.67.0) : fichier `portable.txt` à côté du programme, données dans `Multitool-data`, badge « portable », archive `.zip` Windows ; mise à jour automatique désactivée sous Windows en mode portable |
 | B9 | Interface en anglais | à faire |
 | B10 | Accessibilité (lecteur d'écran, clavier dans les tableaux) | fait (v0.38.0) : légendes de tableaux, flèches entre cases, libellés ; non essayé avec un vrai lecteur d'écran |

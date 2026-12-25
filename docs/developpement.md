@@ -89,7 +89,9 @@ multitool/
 ├── ui/                         Interface graphique (aucune étape de build)
 │   ├── help/                   Aide « ? » : <id>.json + img/<id>.png pour chaque outil
 │   ├── js/dashboard.js         Tableau de bord d'accueil (tuiles, alertes, personnalisation : ordre et tuiles masquées dans `localStorage`) ; les relevés viennent de la commande `machine_status`
+│   ├── js/history.js           Historique des résultats (en clair, chiffré par mot de passe ou désactivé) et comparaison de deux relevés (`MultitoolHistory`)
 │   ├── js/profiles.js          Favoris et profils de réglages par outil (stockage local ; jamais de champ secret)
+│   ├── tests/history.test.mjs  Essais de `history.js` avec Node (`npm run test:ui`) : modes, chiffrement, altération, quota
 │   ├── js/treemap.js           Carte en rectangles (`MultitoolTreemap.build`) : disposition « squarified » et dessin, utilisée pour `output.treemap`
 │   ├── js/geomap.js            Carte du monde (`MultitoolGeoMap.build`) : zoom, glisser, épingle, trajet, villes et noms de pays (placement sans recouvrement, taille constante à l'écran), relief fin par tuiles
 │   ├── js/geomap-data.js       Fond mondial 1:50 m (terres, frontières), toujours chargé
@@ -308,6 +310,18 @@ Le décodage ne doit jamais faire planter (paquets tronqués, longueurs fausses)
 - **Mise à jour** : `update::can_install_by_itself` refuse l'installateur Windows en mode portable (une seconde copie serait installée ailleurs).
 - **Archive** : le workflow `build.yml` produit `Multitool_<version>_x64-portable.zip` (Windows) = `Multitool.exe` + `portable.txt`.
 - **Essais** : tests unitaires de la détection et de l'ordre des dossiers ; essai de bout en bout avec `tauri-driver` : copie de l'exécutable (lien dur) dans un dossier vide avec `portable.txt`, vérification que le stockage local et la mémoire de traduction atterrissent dans `Multitool-data` et que le profil habituel n'est pas touché, que les données survivent à un second lancement, qu'elles ne fuient pas vers le mode habituel, et que le retour au mode habituel fonctionne quand le dossier de données est impossible.
+
+### Historique des résultats (en clair, chiffré, désactivé)
+
+`ui/js/history.js` garde les 5 derniers relevés de chaque outil dans `localStorage` (`multitool.hist.<id>`), selon le mode choisi (`multitool.histmode` : `plain` par défaut, `encrypted` ou `off`). Les réglages sont **hors** du préfixe `multitool.hist.` pour ne jamais être pris pour l'identifiant d'un outil.
+
+- **API** : `load` et `save` restent **synchrones** (l'interface les appelle partout) ; en mode chiffré, les relevés déchiffrés sont dans un cache en mémoire rempli par `unlock(motDePasse)` et les écritures chiffrées se font ensuite l'une après l'autre en arrière-plan. `status()` donne `{ mode, locked, canEncrypt, minPassword }` ; `setMode(mode, motDePasse)`, `changePassword(ancien, nouveau)` et `clear()` sont asynchrones. Les erreurs sont des `Error` dont le message est un code (`wrong-password`, `short-password`, `locked`, `unsupported`) que `app.js` traduit (`historyProblem`).
+- **Chiffrement** (WebCrypto, aucune bibliothèque) : AES-GCM 256, clé dérivée par PBKDF2-SHA-256 (600 000 itérations, sel de 16 octets), IV aléatoire de 12 octets par écriture, **données associées** `list:<id>` (un texte chiffré glissé dans la place d'un autre outil est refusé) et `check` pour la vérification du mot de passe. Format stocké : `enc1:<iv>:<données>` en base64 ; `multitool.histcrypto` contient la version, les itérations, le sel et la vérification (`enc1:…` d'un texte connu). Un relevé altéré est ignoré sans gêner les autres.
+- **Verrouillé** (mode chiffré, mot de passe non saisi) : `load` ne rend rien, `save` n'écrit rien et ne touche pas aux données chiffrées. Quitter le mode chiffré ou changer de mode demande le déverrouillage ; seul `clear()` (« mot de passe oublié ») passe outre, en effaçant tout et en revenant au mode par défaut.
+- **Manque de place** : les relevés les plus anciens sont abandonnés (en clair comme chiffré) ; le relevé reste dans l'historique de la session.
+- **Interface** : `app.js` demande le mot de passe avant que le premier outil ne relise ses résultats (`unlockHistory({ atLaunch: true })`) ; boîtes `passwordDialog` ; rubrique « Historique des résultats » du menu « Apparence et historique ». Les outils déjà ouverts reprennent leurs relevés après un déverrouillage tardif (`reloadSessionHistories`) et oublient les relevés restaurés après un effacement (`forgetRestoredHistory`).
+- **Essais** : `npm run test:ui` (Node ≥ 18, WebCrypto et faux `localStorage`) ; la CI les exécute sur les trois systèmes. Essai de bout en bout dans la vraie fenêtre avec `tauri-driver` : `crypto.subtle` disponible (`tauri://localhost` est un contexte sécurisé), passage au chiffrement avec mots de passe trop court / différents, relevé existant chiffré et plus aucun texte lisible, relance et déverrouillage (mauvais puis bon mot de passe), annulation du retour en clair, changement de mot de passe, « continuer sans l'historique » sans écriture, déverrouillage tardif, retour en clair, mode désactivé, effacement, mot de passe oublié.
+- **Limite** : non vérifié sous WebView2 (Windows) ni WKWebView (macOS) ; si `crypto.subtle` manquait, l'option « chiffré » est grisée et le mode en clair continue de fonctionner.
 
 ### Vérification de version au lancement
 

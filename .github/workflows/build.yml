@@ -25,6 +25,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test
+      # Essais de l'interface (historique chiffré) : du JavaScript pur, sans l'application.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test ui/tests/history.test.mjs
 
   build:
     name: Compilation ${{ matrix.name }}

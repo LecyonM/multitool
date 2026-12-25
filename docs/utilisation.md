@@ -57,6 +57,12 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
   Ils apparaissent dans la liste d'historique de l'outil, avec la date quand ils ne sont pas d'aujourd'hui, et dans « Derniers résultats » du tableau de bord.
   Un résultat de plus de 250 000 caractères (capture de paquets, très gros inventaire) n'est pas conservé. Effacer les données du site dans le navigateur de
   l'application les supprime.
+- **Régler l'historique** : bouton « Apparence et historique » (en haut à droite), rubrique « Historique des résultats ». Trois choix pour la conservation d'un lancement à l'autre :
+  - **Conservé** (par défaut) : 5 résultats par outil, lisibles dans le stockage local de l'application ;
+  - **Conservé et chiffré** : les résultats d'un scan réseau, d'un audit ou d'un journal en disent long sur une machine ; chiffrés, ils ne sont lisibles qu'avec un **mot de passe** (8 caractères au moins) demandé à chaque lancement. Chiffrement AES-GCM 256 bits, clé dérivée du mot de passe par PBKDF2-SHA-256 (600 000 itérations, sel aléatoire), chaque résultat lié à son outil. Le mot de passe n'est enregistré nulle part : **s'il est oublié, les résultats chiffrés ne se récupèrent pas**, ils s'effacent (« Mot de passe oublié… » dans la boîte de saisie, puis l'historique repart de zéro, en clair). « Continuer sans l'historique » ouvre l'application sans déchiffrer : rien n'est lu ni écrit tant qu'on ne déverrouille pas (bouton « Déverrouiller… » du menu). « Changer le mot de passe… » rechiffre les résultats. Revenir à « Conservé » demande confirmation et réécrit les résultats en clair ;
+  - **Non conservé** : rien n'est écrit sur le disque, les résultats ne durent que jusqu'à la fermeture (les résultats déjà conservés sont effacés, après confirmation).
+
+  « Effacer l'historique conservé… » supprime les résultats de tous les outils (ceux de la session en cours restent affichés jusqu'à la fermeture). Ce chiffrement protège les résultats **au repos** : il ne protège pas contre un programme qui lirait la mémoire de Multitool pendant qu'il tourne, ni contre quelqu'un qui connaît le mot de passe.
 - **Comparer avec le relevé précédent** : bouton au-dessus du résultat, proposé quand le même outil a déjà tourné avec les **mêmes réglages**. Il liste ce qui est
   nouveau (+), disparu (−) ou modifié (~) : une machine apparue sur le réseau, un port qui s'est ouvert, un disque qui a rempli. Le signe et le mot sont écrits
   en plus de la couleur.

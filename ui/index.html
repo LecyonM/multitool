@@ -24,10 +24,10 @@
       </div>
 
       <div class="settings">
-        <button type="button" id="settings-toggle" class="settings-button" aria-haspopup="true" aria-expanded="false" aria-controls="settings-menu" aria-label="Apparence" title="Apparence">
+        <button type="button" id="settings-toggle" class="settings-button" aria-haspopup="true" aria-expanded="false" aria-controls="settings-menu" aria-label="Apparence et historique" title="Apparence et historique">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
         </button>
-        <div id="settings-menu" class="settings-menu" role="group" aria-label="Apparence" hidden>
+        <div id="settings-menu" class="settings-menu" role="group" aria-label="Apparence et historique" hidden>
           <label class="control" for="theme-select">
             <span>Mode</span>
             <select id="theme-select">
@@ -79,6 +79,21 @@
             <span class="switch" aria-hidden="true"></span>
             Contraste élevé
           </button>
+          <div class="settings-section" role="group" aria-labelledby="history-settings-title">
+            <p class="settings-title" id="history-settings-title">Historique des résultats</p>
+            <label class="control" for="history-mode">
+              <span>Conservation d'un lancement à l'autre</span>
+              <select id="history-mode">
+                <option value="plain">Conservé (5 par outil)</option>
+                <option value="encrypted">Conservé et chiffré</option>
+                <option value="off">Non conservé</option>
+              </select>
+            </label>
+            <p class="settings-note" id="history-status" role="status"></p>
+            <button type="button" id="history-unlock" class="btn" hidden>Déverrouiller…</button>
+            <button type="button" id="history-password" class="btn" hidden>Changer le mot de passe…</button>
+            <button type="button" id="history-clear" class="btn">Effacer l'historique conservé…</button>
+          </div>
         </div>
       </div>
     </header>

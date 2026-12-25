@@ -45,6 +45,11 @@
     helpClose: $('#help-close'),
     settingsToggle: $('#settings-toggle'),
     settingsMenu: $('#settings-menu'),
+    historyMode: $('#history-mode'),
+    historyStatus: $('#history-status'),
+    historyUnlock: $('#history-unlock'),
+    historyPassword: $('#history-password'),
+    historyClear: $('#history-clear'),
     announce: $('#announce'),
     favorite: $('#favorite-button'),
     profileBar: $('#profile-bar'),
@@ -718,6 +723,248 @@
       input.focus();
       input.select();
     });
+  }
+
+  /**
+   * Boîte de saisie de mots de passe. `fields` : libellés des champs. `onSubmit(valeurs)` fait le travail et renvoie un message
+   * d'erreur (la boîte reste ouverte) ou rien (la boîte se ferme : 'ok'). `extra` ajoute un bouton { label, danger } : 'extra'.
+   * Annuler ou Échap : null.
+   */
+  function passwordDialog({ title, intro = '', fields, hint = '', submit, cancel = 'Annuler', extra = null, onSubmit }) {
+    return new Promise((resolve) => {
+      const dialog = h('dialog', { class: 'confirm-dialog', 'aria-labelledby': 'password-title' });
+      const inputs = fields.map((_, index) => h('input', { type: 'password', class: 'prompt-input', id: `password-${index}`, autocomplete: 'off', spellcheck: 'false' }));
+      const note = h('p', { class: 'prompt-hint', role: 'alert' });
+      let busy = false;
+      const finish = (answer) => {
+        dialog.close();
+        dialog.remove();
+        resolve(answer);
+      };
+      const yes = h('button', { type: 'submit', class: 'btn btn-primary', id: 'password-yes', text: submit });
+      const no = h('button', { type: 'button', class: 'btn', id: 'password-no', text: cancel, onclick: () => finish(null) });
+      const more = extra ? h('button', { type: 'button', class: extra.danger ? 'btn btn-danger' : 'btn', id: 'password-extra', text: extra.label, onclick: () => finish('extra') }) : null;
+      const setBusy = (value) => {
+        busy = value;
+        for (const control of [yes, no, more, ...inputs]) if (control) control.disabled = value;
+      };
+      const form = h(
+        'form',
+        {
+          onsubmit: async (event) => {
+            event.preventDefault();
+            if (busy) return;
+            setBusy(true);
+            note.textContent = 'Vérification…';
+            let problem = null;
+            try {
+              problem = await onSubmit(inputs.map((input) => input.value));
+            } catch (error) {
+              problem = `Opération impossible : ${(error && error.message) || error}`;
+            }
+            if (problem) {
+              setBusy(false);
+              note.textContent = problem;
+              inputs[0].focus();
+              inputs[0].select();
+              return;
+            }
+            finish('ok');
+          },
+        },
+        h('h3', { id: 'password-title', text: title }),
+        intro ? h('p', { text: intro }) : null,
+        ...fields.flatMap((label, index) => [h('label', { for: `password-${index}`, class: 'password-label', text: label }), inputs[index]]),
+        hint ? h('p', { class: 'confirm-hint', text: hint }) : null,
+        note,
+        h('div', { class: 'confirm-buttons' }, more, no, yes),
+      );
+      dialog.append(form);
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        if (!busy) finish(null);
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+      inputs[0].focus();
+    });
+  }
+
+  /* ---------- Historique conservé : réglages, chiffrement ---------- */
+
+  const historyApi = window.MultitoolHistory;
+  let closeSettings = () => {};
+
+  /** Phrase lisible pour une erreur du module d'historique. */
+  function historyProblem(error) {
+    const code = (error && error.message) || String(error);
+    if (code === 'wrong-password') return 'Mot de passe incorrect.';
+    if (code === 'short-password') return `Le mot de passe doit faire ${historyApi.status().minPassword} caractères au moins.`;
+    if (code === 'locked') return 'L’historique est verrouillé : saisissez d’abord le mot de passe.';
+    if (code === 'unsupported') return 'Le chiffrement n’est pas disponible dans cette fenêtre.';
+    return `Opération impossible : ${code}`;
+  }
+
+  /** Après un déverrouillage : les outils déjà ouverts reprennent leurs relevés conservés. */
+  function reloadSessionHistories() {
+    for (const [id, session] of state.sessions) {
+      session.history = session.history.filter((entry) => !entry.restored).concat(historyApi.load(id)).slice(0, HISTORY_LIMIT);
+    }
+    if (current()) renderHistoryMenu(sessionOf(state.selectedId));
+    window.MultitoolDashboard.refresh();
+  }
+
+  /** Après un effacement : les relevés venus d'un lancement précédent disparaissent de l'écran (ceux de la session restent). */
+  function forgetRestoredHistory() {
+    for (const session of state.sessions.values()) {
+      session.history = session.history.filter((entry) => !entry.restored);
+      if (session.shown && session.shown.restored) session.shown = null;
+    }
+    const utility = current();
+    if (utility) renderSession(utility);
+    window.MultitoolDashboard.refresh();
+  }
+
+  function syncHistorySettings() {
+    const status = historyApi.status();
+    els.historyMode.value = status.mode;
+    els.historyMode.querySelector('option[value="encrypted"]').disabled = !status.canEncrypt && status.mode !== 'encrypted';
+    let note;
+    if (status.mode === 'plain') note = 'Les 5 derniers résultats de chaque outil sont gardés, lisibles, dans le stockage local de l’application.';
+    else if (status.mode === 'off') note = 'Rien n’est conservé : les résultats ne durent que jusqu’à la fermeture de l’application.';
+    else if (status.locked) note = 'Verrouillé : saisissez le mot de passe pour retrouver les résultats chiffrés. Tant qu’il est verrouillé, rien n’est conservé.';
+    else note = 'Les résultats conservés sont chiffrés (AES-256). Le mot de passe n’est enregistré nulle part : s’il est oublié, ils sont perdus.';
+    if (!status.canEncrypt) note += ' Le chiffrement n’est pas disponible dans cette fenêtre.';
+    els.historyStatus.textContent = note;
+    els.historyUnlock.hidden = !(status.mode === 'encrypted' && status.locked);
+    els.historyPassword.hidden = !(status.mode === 'encrypted' && !status.locked);
+  }
+
+  /** Demande le mot de passe ; renvoie vrai si l'historique est lisible ensuite. */
+  async function unlockHistory({ atLaunch = false } = {}) {
+    for (;;) {
+      if (!historyApi.status().locked) return true;
+      const answer = await passwordDialog({
+        title: 'Historique chiffré',
+        intro: 'Saisissez le mot de passe pour retrouver vos derniers résultats.',
+        fields: ['Mot de passe'],
+        submit: 'Déverrouiller',
+        cancel: atLaunch ? 'Continuer sans l’historique' : 'Annuler',
+        extra: { label: 'Mot de passe oublié…', danger: true },
+        onSubmit: async ([password]) => {
+          try {
+            await historyApi.unlock(password);
+          } catch (error) {
+            return historyProblem(error);
+          }
+          return null;
+        },
+      });
+      if (answer === 'ok') {
+        reloadSessionHistories();
+        syncHistorySettings();
+        announce('Historique déverrouillé.');
+        return true;
+      }
+      if (answer !== 'extra') return false;
+      if (await confirmDialog('Les résultats chiffrés seront effacés définitivement (sans le mot de passe, ils ne peuvent pas être lus). L’historique repartira de zéro, sans mot de passe.', true)) {
+        await historyApi.clear();
+        forgetRestoredHistory();
+        syncHistorySettings();
+        announce('Historique chiffré effacé.');
+        return true;
+      }
+    }
+  }
+
+  async function enableHistoryEncryption() {
+    const { minPassword } = historyApi.status();
+    return passwordDialog({
+      title: 'Chiffrer l’historique',
+      intro: 'Choisissez un mot de passe. Il sera demandé à chaque lancement pour relire les résultats conservés.',
+      fields: ['Mot de passe', 'Confirmer le mot de passe'],
+      hint: `Au moins ${minPassword} caractères. Il n’est enregistré nulle part : s’il est oublié, l’historique chiffré ne peut pas être récupéré, seulement effacé.`,
+      submit: 'Chiffrer',
+      onSubmit: async ([password, again]) => {
+        if (password !== again) return 'Les deux mots de passe sont différents.';
+        try {
+          await historyApi.setMode('encrypted', password);
+        } catch (error) {
+          return historyProblem(error);
+        }
+        return null;
+      },
+    });
+  }
+
+  async function onHistoryMode() {
+    const wanted = els.historyMode.value;
+    const status = historyApi.status();
+    closeSettings();
+    try {
+      if (wanted === status.mode) return;
+      if (status.locked) {
+        await confirmDialog('L’historique chiffré est verrouillé. Déverrouillez-le d’abord (ou effacez-le si le mot de passe est oublié) avant de changer de mode.', false);
+        return;
+      }
+      if (wanted === 'encrypted') {
+        if (await enableHistoryEncryption()) announce('Historique chiffré.');
+      } else if (wanted === 'off') {
+        if (!(await confirmDialog('Les résultats conservés seront effacés et plus rien ne sera gardé d’un lancement à l’autre.', true))) return;
+        await historyApi.setMode('off');
+        forgetRestoredHistory();
+        announce('Historique désactivé.');
+      } else if (status.mode === 'encrypted') {
+        if (!(await confirmDialog('Les résultats conservés seront réécrits en clair : le mot de passe ne sera plus demandé.', true))) return;
+        await historyApi.setMode('plain');
+        announce('Historique en clair.');
+      } else {
+        await historyApi.setMode('plain');
+        announce('Historique conservé.');
+      }
+    } catch (error) {
+      showBanner(historyProblem(error));
+    } finally {
+      syncHistorySettings();
+    }
+  }
+
+  async function onHistoryPassword() {
+    closeSettings();
+    const { minPassword } = historyApi.status();
+    const answer = await passwordDialog({
+      title: 'Changer le mot de passe',
+      fields: ['Mot de passe actuel', 'Nouveau mot de passe', 'Confirmer le nouveau mot de passe'],
+      hint: `Au moins ${minPassword} caractères. Les résultats conservés sont rechiffrés avec le nouveau.`,
+      submit: 'Changer',
+      onSubmit: async ([old, password, again]) => {
+        if (password !== again) return 'Les deux nouveaux mots de passe sont différents.';
+        try {
+          await historyApi.changePassword(old, password);
+        } catch (error) {
+          return historyProblem(error);
+        }
+        return null;
+      },
+    });
+    if (answer === 'ok') announce('Mot de passe changé.');
+  }
+
+  async function onHistoryClear() {
+    closeSettings();
+    const locked = historyApi.status().locked;
+    const message = locked
+      ? 'Les résultats chiffrés seront effacés définitivement et l’historique repartira de zéro, sans mot de passe.'
+      : 'Tous les résultats conservés, de tous les outils, seront effacés. Ceux de cette session restent affichés jusqu’à la fermeture de l’application.';
+    if (!(await confirmDialog(message, true))) return;
+    try {
+      await historyApi.clear();
+      forgetRestoredHistory();
+      announce('Historique effacé.');
+    } catch (error) {
+      showBanner(historyProblem(error));
+    }
+    syncHistorySettings();
   }
 
   /** Affiche ce que l'utilitaire sélectionné a en mémoire : avancement, erreur, ou dernier résultat. */
@@ -1764,7 +2011,16 @@
       if (open) els.themeSelect.focus();
       else if (focusButton) els.settingsToggle.focus();
     };
+    closeSettings = () => setSettingsOpen(false);
     els.settingsToggle.addEventListener('click', () => setSettingsOpen(els.settingsMenu.hidden));
+    els.historyMode.addEventListener('change', onHistoryMode);
+    els.historyUnlock.addEventListener('click', () => {
+      closeSettings();
+      unlockHistory();
+    });
+    els.historyPassword.addEventListener('click', onHistoryPassword);
+    els.historyClear.addEventListener('click', onHistoryClear);
+    syncHistorySettings();
     document.addEventListener('click', (event) => {
       if (!els.settingsMenu.hidden && !event.target.closest('.settings')) setSettingsOpen(false);
     });
@@ -1845,6 +2101,10 @@
       open: (id) => selectUtility(id),
       update: () => state.update || null,
     });
+
+    // Historique chiffré : le mot de passe se demande avant que le premier outil ne relise ses résultats.
+    if (historyApi.status().locked) await unlockHistory({ atLaunch: true });
+    syncHistorySettings();
 
     if (!invoke) {
       showBanner('Aperçu hors application : lancez « npm run dev » pour utiliser les utilitaires.');

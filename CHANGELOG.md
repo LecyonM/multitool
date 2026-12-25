@@ -2,6 +2,19 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.68.0)
+
+- **Historique durable chiffré, en option** (idée B7). Les 5 derniers résultats de chaque outil étaient déjà gardés d'un lancement à l'autre, en clair. Le menu **« Apparence et historique »** (le bouton en haut à droite) a une rubrique **« Historique des résultats »** avec trois choix :
+  - **Conservé** (comme avant, par défaut) ;
+  - **Conservé et chiffré** : AES-GCM 256 bits, clé dérivée d'un **mot de passe** (8 caractères au moins) par PBKDF2-SHA-256 (600 000 itérations, sel aléatoire) ; chaque résultat est lié à son outil et un résultat altéré est ignoré sans gêner les autres. Les résultats déjà conservés sont chiffrés au passage. Le mot de passe est demandé au lancement ; il n'est enregistré nulle part (seule une vérification chiffrée l'est) ;
+  - **Non conservé** : rien n'est écrit sur le disque (les résultats déjà conservés sont effacés, après confirmation).
+  - Boîte de saisie du mot de passe au lancement : « Déverrouiller », « Continuer sans l'historique » (rien n'est lu ni écrit, les données chiffrées restent intactes ; bouton « Déverrouiller… » du menu pour le faire plus tard) et « Mot de passe oublié… » (efface les résultats chiffrés, après confirmation, et repart de zéro en clair).
+  - « Changer le mot de passe… » (rechiffre les résultats), « Effacer l'historique conservé… », retour au mode en clair avec confirmation. Messages d'erreur clairs (mot de passe incorrect, trop court, deux saisies différentes) ; le menu défile quand la fenêtre est basse.
+  - Code : `ui/js/history.js` réécrit autour d'un cache en mémoire (l'interface garde ses appels synchrones `load` / `save`), WebCrypto sans bibliothèque ; `app.js` (boîtes, branchements, rechargement des outils déjà ouverts après un déverrouillage tardif) ; réglages stockés hors du préfixe des outils.
+  - **Limites dites dans la documentation** : le chiffrement protège les résultats *au repos* (disque, copie de profil), pas contre un programme qui lirait la mémoire de Multitool en fonctionnement ; mot de passe oublié = résultats perdus.
+- **Nouveau : essais de l'interface avec Node** (`npm run test:ui`, fichier `ui/tests/history.test.mjs`, 16 essais, exécutés aussi par la CI) : modes, chiffrement et relecture, mauvais mot de passe, texte chiffré déplacé vers un autre outil, relevé altéré, changement de mot de passe, retour en clair, impossibilité de quitter le mode chiffré sans mot de passe, effacement après oubli, quota de stockage plein, absence de WebCrypto, stockage illisible, outils nommés « mode » ou « crypto ».
+- Vérifications : essai de bout en bout **dans la vraie fenêtre** (WebKitGTK sous Linux) : `crypto.subtle` est disponible (`tauri://localhost` est un contexte sécurisé), puis tout le parcours : chiffrement (mot de passe trop court, saisies différentes, puis valide), plus aucun texte lisible dans le stockage, relance et déverrouillage (mauvais puis bon mot de passe), restauration des relevés, annulation du retour en clair, changement de mot de passe (ancien refusé ensuite), « continuer sans l'historique » sans écriture, déverrouillage tardif, retour en clair, mode désactivé, effacement, mot de passe oublié. **Non vérifié** : WebView2 (Windows) et WKWebView (macOS).
+
 ## 2026-12-25 (v0.67.1)
 
 - **Correctif : deux tests échouaient sous Windows** (première exécution de la CI sur le code des versions 0.60 à 0.67) :
