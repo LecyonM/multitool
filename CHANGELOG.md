@@ -2,6 +2,18 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.63.0)
+
+- **Nouvel outil : Testeur de messagerie** (`mail_tester`, famille Réseau, idée C6 validée). Contrôle la messagerie d'un domaine **sans envoyer le moindre message** et note le résultat.
+  - **Côté domaine** : serveurs MX, SPF, DMARC, DKIM (si le sélecteur est donné), **MTA-STS** (enregistrement et politique téléchargée, avec vérification que les MX du domaine y figurent) et TLS-RPT, en réutilisant les jugements de « Requêtes DNS détaillées ».
+  - **Côté serveur** (quatre MX au plus, en parallèle ; ou un serveur précis `hote[:port]`) : connexion, bannière (version de logiciel révélée), `EHLO`, **STARTTLS** ou TLS direct (ports 25, 587, 465), version de TLS, **certificat** (confiance, nom, émetteur) et son échéance, authentification annoncée avant le chiffrement, taille maximale, extensions, **DNS inverse** avec contrôle « aller-retour ». Un certificat non vérifié est « À améliorer » sur le port 25 et « Problème » sur 587 et 465.
+  - Chaque ligne a un verdict (Bon, À améliorer, Problème, Info) et un détail en français ; un **score** global résume. Une connexion impossible est un constat, et le port 25 bloqué en sortie est expliqué. Le dialogue s'arrête avant `MAIL FROM` : ni relais ouvert ni boîtes ne sont testés (dit dans l'outil et dans l'aide).
+  - Code : `mail_tester/smtp.rs` (client SMTP écrit à la main, faux serveur d'essai), `judge.rs` (règles sans réseau), `mod.rs` (assemblage). `tls_cert` expose maintenant `builtin_roots`, `recording_config` et `found_after_handshake` pour que l'on réutilise son vérificateur après un STARTTLS ; `dns_lookup` expose `values`, `default_server` et `parse_dns_server`. Le comportement de ces deux outils ne change pas.
+  - Le bouton « ↗ » à côté d'un nom de domaine propose aussi le testeur de messagerie.
+  - Petite correction de texte dans « Requêtes DNS détaillées » (« pas de secours s'il tombe »).
+  - Aide « ? » avec capture réelle (faux DNS, faux serveur SMTP sur le port 25 et politique MTA-STS locale).
+- Vérifications : 34 tests du testeur (dialogue avec et sans STARTTLS, TLS direct, serveur muet, port fermé, AUTH, certificats expirés et non vérifiés, politique MTA-STS valide, absente ou en erreur, domaine sans messagerie, saisies refusées) ; essai dans la vraie fenêtre (domaine complet, mauvais port, serveur précis, saisies invalides). **Non vérifié** : un vrai serveur de messagerie public (pas d'accès réseau externe ici).
+
 ## 2026-12-25 (v0.62.1)
 
 - **Carte du traceroute verrouillée sur la Terre entière** (`ui/js/geomap.js`, `ui/css/style.css`, partagée avec la géolocalisation d'IP).

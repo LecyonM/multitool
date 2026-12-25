@@ -115,7 +115,7 @@ fn now_secs() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Found {
     pub chain: Vec<Vec<u8>>,
     /// `None` : la chaîne est de confiance ; `Some(raison)` : rejetée par la vérification.
@@ -159,17 +159,23 @@ impl ServerCertVerifier for Recorder {
     }
 }
 
-/// Se connecte au serveur en TLS et récupère sa chaîne de certificats, vérifiée avec les autorités de confiance intégrées.
-pub fn inspect(host: &str, port: u16, timeout: Duration) -> Result<Found, String> {
-    inspect_with_roots(host, port, timeout, {
-        let mut roots = RootCertStore::empty();
-        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        roots
-    })
+/// Autorités de confiance intégrées (racines Mozilla).
+pub fn builtin_roots() -> RootCertStore {
+    let mut roots = RootCertStore::empty();
+    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    roots
 }
 
-/// Comme `inspect`, avec des autorités de confiance au choix (utile aux tests) : la connexion réussit même si le certificat est refusé, et le verdict de la vérification est conservé pour l'affichage.
-pub fn inspect_with_roots(host: &str, port: u16, timeout: Duration, roots: RootCertStore) -> Result<Found, String> {
+/// Se connecte au serveur en TLS et récupère sa chaîne de certificats, vérifiée avec les autorités de confiance intégrées.
+pub fn inspect(host: &str, port: u16, timeout: Duration) -> Result<Found, String> {
+    inspect_with_roots(host, port, timeout, builtin_roots())
+}
+
+/// Verdict de vérification du certificat, rempli pendant la poignée de main (`None` : de confiance).
+pub type Verdict = Arc<Mutex<Option<String>>>;
+
+/// Configuration cliente qui accepte toute chaîne mais retient le verdict d'une vraie vérification (racines, nom, dates).
+pub fn recording_config(roots: RootCertStore) -> Result<(Arc<ClientConfig>, Verdict), String> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let inner = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build().map_err(|e| format!("Vérification impossible : {e}"))?;
     let verdict = Arc::new(Mutex::new(None));
@@ -179,6 +185,24 @@ pub fn inspect_with_roots(host: &str, port: u16, timeout: Duration, roots: RootC
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(Recorder { inner, verdict: verdict.clone() }))
         .with_no_client_auth();
+    Ok((Arc::new(config), verdict))
+}
+
+/// Ce que la poignée de main a appris : chaîne, version, suite de chiffrement et verdict de confiance.
+pub fn found_after_handshake(conn: &ClientConnection, verdict: &Verdict) -> Result<Found, String> {
+    let chain: Vec<Vec<u8>> = conn.peer_certificates().map(|c| c.iter().map(|d| d.as_ref().to_vec()).collect()).unwrap_or_default();
+    if chain.is_empty() {
+        return Err("Le serveur n'a présenté aucun certificat.".into());
+    }
+    let version = conn.protocol_version().map(|v| format!("{v:?}").replace("TLSv1_", "TLS 1.")).unwrap_or_default();
+    let cipher = conn.negotiated_cipher_suite().map(|c| format!("{:?}", c.suite())).unwrap_or_default();
+    let trust_error = verdict.lock().unwrap().clone();
+    Ok(Found { chain, trust_error, version, cipher })
+}
+
+/// Comme `inspect`, avec des autorités de confiance au choix (utile aux tests) : la connexion réussit même si le certificat est refusé, et le verdict de la vérification est conservé pour l'affichage.
+pub fn inspect_with_roots(host: &str, port: u16, timeout: Duration, roots: RootCertStore) -> Result<Found, String> {
+    let (config, verdict) = recording_config(roots)?;
     let name = ServerName::try_from(host.to_string()).map_err(|_| "Nom de serveur invalide.".to_string())?;
     let addrs: Vec<_> = (host, port).to_socket_addrs().map_err(|_| "Ce nom de domaine est introuvable.".to_string())?.collect();
     if addrs.is_empty() {
@@ -209,21 +233,15 @@ pub fn inspect_with_roots(host: &str, port: u16, timeout: Duration, roots: RootC
     };
     tcp.set_read_timeout(Some(timeout)).ok();
     tcp.set_write_timeout(Some(timeout)).ok();
-    let mut conn = ClientConnection::new(Arc::new(config), name).map_err(|e| e.to_string())?;
+    let mut conn = ClientConnection::new(config, name).map_err(|e| e.to_string())?;
     while conn.is_handshaking() {
         conn.complete_io(&mut tcp).map_err(|e| format!("Échange TLS impossible (ce port ne parle peut-être pas TLS) : {e}"))?;
     }
-    let chain: Vec<Vec<u8>> = conn.peer_certificates().map(|c| c.iter().map(|d| d.as_ref().to_vec()).collect()).unwrap_or_default();
-    if chain.is_empty() {
-        return Err("Le serveur n'a présenté aucun certificat.".into());
-    }
-    let version = conn.protocol_version().map(|v| format!("{v:?}").replace("TLSv1_", "TLS 1.")).unwrap_or_default();
-    let cipher = conn.negotiated_cipher_suite().map(|c| format!("{:?}", c.suite())).unwrap_or_default();
+    let found = found_after_handshake(&conn, &verdict)?;
     conn.send_close_notify();
     let _ = conn.complete_io(&mut tcp);
     let _ = tcp.flush();
-    let trust_error = verdict.lock().unwrap().clone();
-    Ok(Found { chain, trust_error, version, cipher })
+    Ok(found)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -333,7 +351,7 @@ pub fn days_left(not_after: i64, now: i64) -> i64 {
 }
 
 /// Phrase sur l'échéance : expiré depuis N jours, expire aujourd'hui, dans N jours.
-fn expiry_text(days: i64) -> String {
+pub fn expiry_text(days: i64) -> String {
     match days {
         d if d < 0 => format!("expiré depuis {} jour(s)", -d),
         0 => "expire aujourd'hui".to_string(),

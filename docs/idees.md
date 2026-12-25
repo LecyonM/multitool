@@ -38,7 +38,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C3 | Bande passante par application | à faire |
 | C4 | Test de port ouvert depuis Internet | à faire |
 | C5 | Suivi d'expiration de domaines | fait (v0.15.0) : champ « Surveiller plusieurs domaines » de Whois / RDAP, tableau d'échéances trié |
-| C6 | Testeur d'e-mail (SMTP, SPF/DKIM/DMARC) | à faire |
+| C6 | Testeur d'e-mail (SMTP, SPF/DKIM/DMARC) | fait (v0.63.0) : `mail_tester`, DNS du domaine (MX, SPF, DKIM, DMARC, MTA-STS, TLS-RPT) puis dialogue SMTP avec chaque MX (STARTTLS, certificat, AUTH, DNS inverse) ; n'envoie aucun message ; non essayé sur un vrai serveur public |
 | C7 | Client SNMP + découverte mDNS/UPnP | à faire |
 | C8 | Test NTP (dérive de l'horloge) | fait (v0.25.0) |
 | C9 | Vérificateur de mot de passe compromis | fait (v0.29.0) |

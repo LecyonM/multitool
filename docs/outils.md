@@ -347,6 +347,22 @@ Six outils ajoutés en 0.7.0, chacun dans un fichier de `crates/utilities/src/mo
   (une ligne : date UTC ISO, source, message d'origine) ; à la taille choisie (10 Mo par défaut), le fichier devient `syslog.1.log`, les précédents sont décalés et `syslog.5.log` est supprimé, soit 5 fichiers conservés.
   Une erreur d'écriture (disque plein, dossier disparu) s'affiche dans la ligne d'état sans interrompre la réception. La synthèse liste aussi les **adresses IP publiques citées** dans les messages, les plus fréquentes
   d'abord, à coller dans la géolocalisation par lot. Règles et dossier sont vérifiés au démarrage : une règle fausse est citée dans l'erreur.
+- **Testeur de messagerie** (`mail_tester`, famille Réseau, depuis 0.63.0) : contrôle la messagerie d'un domaine **sans envoyer le moindre message**. Saisie : un domaine (ou une adresse e-mail dont seule la
+  partie après « @ » est gardée), le port (25 entre serveurs, 587 ou 465 pour l'envoi), un sélecteur DKIM facultatif, un serveur précis facultatif (`hote`, `hote:port`, `[ipv6]:port`, qui remplace les MX et
+  rend le domaine facultatif) et un serveur DNS facultatif (celui de la machine par défaut).
+  - **Côté domaine** (chaque ligne : Bon, À améliorer, Problème ou Info) : serveurs **MX** (un seul = pas de secours, MX nul reconnu), **SPF** (`-all`, `~all`, nombre de recherches DNS), **DMARC** (`p=`, rapports),
+    **DKIM** (si le sélecteur est donné : clé présente, longueur), **MTA-STS** (l'enregistrement `_mta-sts` **et** la politique téléchargée sur `https://mta-sts.<domaine>/.well-known/mta-sts.txt`, sans suivre de
+    redirection : mode, durée, et surtout que les MX du domaine y figurent), **TLS-RPT** (rapports de chiffrement ; son absence n'est signalée que si MTA-STS est en place).
+  - **Côté serveur** (quatre MX au plus, contactés en parallèle ; toutes les adresses d'un MX sont essayées) : **connexion** (durée), **bannière** (code 220, version de logiciel révélée), **dialogue** `EHLO`,
+    **chiffrement** (STARTTLS proposé et négocié, ou TLS direct sur 465), **version de TLS**, **certificat** (confiance avec les racines Mozilla embarquées, nom, émetteur, avec le même vérificateur que « Certificat
+    TLS d'un serveur ») et **échéance** (à améliorer à 30 jours ou moins, problème à 14 jours ou moins), **authentification** (PLAIN ou LOGIN annoncés avant STARTTLS = à améliorer : ne les annoncer qu'après), taille maximale et extensions annoncées, **DNS inverse** (PTR, avec
+    le contrôle « aller-retour » : le nom retrouvé redonne-t-il l'adresse ?). Un certificat non vérifié est « À améliorer » sur le port 25 (les serveurs entre eux le tolèrent encore) mais « Problème » sur 587
+    et 465 (les logiciels de messagerie le refusent). Une connexion impossible est un constat, pas une erreur ; le port 25 bloqué en sortie (cas fréquent chez les fournisseurs d'accès) est expliqué.
+  - Un **score** global (pourcentage de points : Bon = 1, À améliorer = 0,5, Problème = 0 ; les lignes Info ne comptent pas) résume le tableau. Le dialogue s'arrête **avant `MAIL FROM`** : ni relais ouvert, ni boîtes
+    aux lettres ne sont testés, volontairement (ce serait intrusif). À n'utiliser que sur ses propres serveurs ou avec l'accord de leur responsable.
+  - **Vérifié** : tests unitaires (faux serveurs SMTP avec STARTTLS et TLS direct et certificats générés, faux DNS UDP, faux serveur HTTP pour MTA-STS) puis essai dans la vraie fenêtre avec un faux DNS, un faux
+    serveur SMTP sur le port 25 et une politique MTA-STS locale (variable `MULTITOOL_MTA_STS_URL`, réservée aux essais). **Non vérifié** : un vrai serveur de messagerie public (pas d'accès réseau externe dans
+    l'environnement de développement, et le port 25 y est de toute façon bloqué en sortie) ; Windows et macOS (le code n'a aucune partie propre à un système).
 
 **Vérifié** : tests unitaires (faux serveurs HTTP, TLS avec certificats générés, RDAP, DHCP et syslog sur la boucle locale) et essai de bout en bout dans la vraie fenêtre pour les six outils
 (l'empreinte du certificat est identique à celle d'`openssl`). **Non vérifié** : Windows et macOS pour DHCP (port 68), `ping`, `tracert` et `traceroute` (seules leurs sorties écrites à la main sont testées,

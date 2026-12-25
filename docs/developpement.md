@@ -73,6 +73,7 @@ multitool/
 │           ├── syslog_receiver/    Récepteur syslog : mod.rs (réception UDP/TCP, filtre, synthèse), alerts.rs (règles d'alerte, journal qui tourne)
 │           ├── ip_geolocation/     Géolocalisation d'une adresse IP : mod.rs (une adresse, carte), batch.rs (mode par lot : extraction des adresses d'un journal, 4 requêtes à la fois)
 │           ├── tls_cert/           Certificat TLS d'un serveur : mod.rs (lecture de la chaîne), probe.rs (sondage des versions et des suites, `ClientHello` écrits à la main)
+│           ├── mail_tester/        Testeur de messagerie : mod.rs (DNS du domaine, MTA-STS, assemblage et rapport), smtp.rs (dialogue SMTP, STARTTLS, TLS direct, faux serveur d'essai), judge.rs (règles de jugement, sans réseau)
 │           ├── http_headers/       En-têtes HTTP et sécurité : mod.rs (redirections, audit, note), preload.rs (conditions du préchargement HSTS, état sur hstspreload.org)
 │           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
 ├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
@@ -145,6 +146,7 @@ multitool/
 | `arp_neighbors` | Voisins réseau (ARP) | Réseau | Table ARP + fabricant + doublons |
 | `encoding_toolbox` | Boîte à outils d'encodage | Réseau | Empreintes, Base64, JWT (signature HS/RS/PS/ES/EdDSA), clé SSH, dates Unix, fuseaux horaires (`jiff`, base IANA intégrée), mots de passe et force d'un mot de passe |
 | `http_headers` | En-têtes HTTP et sécurité | Internet | Redirections pas à pas (ureq), audit des en-têtes de sécurité et des cookies, préchargement HSTS (API `hstspreload.org`, adresse remplaçable pour les essais) |
+| `mail_tester` | Testeur de messagerie | Réseau | Client SMTP écrit à la main (EHLO, STARTTLS, TLS direct) sur le vérificateur de `tls_cert` ; contrôles DNS de `dns_lookup` ; politique MTA-STS par `ureq` |
 | `tls_cert` | Certificat TLS d'un serveur | Sécurité | rustls (vérificateur qui enregistre le verdict sans refuser) + x509-parser ; sondage des suites par `ClientHello` écrits à la main (`probe.rs`) |
 | `whois_rdap` | Whois / RDAP | Internet | RDAP via `rdap.org`, réponses JSON résumées en français |
 | `ip_geolocation` | Géolocalisation d'une adresse IP | Internet | `ipwho.is` (HTTPS, JSON), refuse les adresses non publiques, nom de site résolu en local ; mode par lot (extraction des adresses d'un texte, 40 au plus, arrêt si le service limite le débit) ; adresse du service remplaçable par `MULTITOOL_GEO_URL` pour les essais |

@@ -140,6 +140,24 @@ pub fn mail_check(server: SocketAddr, domain: &str, selector: &str, timeout: Dur
     .with_text("SPF liste les serveurs autorisés à envoyer pour le domaine, DKIM signe les messages, DMARC dit au destinataire quoi faire des faux (none = observer, quarantine = spam, reject = refuser). Sans sélecteur, DKIM n'est pas testé : le sélecteur figure dans l'en-tête « DKIM-Signature » d'un message reçu (s=…).")
 }
 
+/// Valeurs des enregistrements d'un type pour un nom (vide si le serveur ne répond pas ou si rien n'existe).
+pub fn values(server: SocketAddr, name: &str, qtype: u16, timeout: Duration) -> Vec<String> {
+    exchange(server, name, qtype, timeout)
+        .map(|(r, _)| r.records.into_iter().filter(|r| r.kind == qtype).map(|r| r.value).collect())
+        .unwrap_or_default()
+}
+
+/// Serveur DNS par défaut : celui de cette machine, sinon Cloudflare.
+pub fn default_server() -> SocketAddr {
+    let ip = dns_servers().into_iter().next().unwrap_or(PUBLIC[0].1);
+    SocketAddr::new(IpAddr::V4(ip), 53)
+}
+
+/// Adresse d'un serveur DNS saisie par l'utilisateur (IPv4, port 53 par défaut) ; `None` si elle est invalide.
+pub fn parse_dns_server(text: &str) -> Option<SocketAddr> {
+    parse_server(text)
+}
+
 /// 2 = bon, 1 = à améliorer, 0 = absent ; avec le détail en français.
 pub fn analyze_mx(records: &[String]) -> (u8, String) {
     if records.is_empty() {
@@ -149,7 +167,7 @@ pub fn analyze_mx(records: &[String]) -> (u8, String) {
         return (1, "MX nul (« . ») : le domaine déclare ne jamais recevoir de courrier".into());
     }
     let n = records.len();
-    (if n >= 2 { 2 } else { 1 }, format!("{n} serveur(s) : {}{}", records.join(", "), if n < 2 { " — un seul : pas de secours si il tombe" } else { "" }))
+    (if n >= 2 { 2 } else { 1 }, format!("{n} serveur(s) : {}{}", records.join(", "), if n < 2 { " — un seul : pas de secours s'il tombe" } else { "" }))
 }
 
 /// Évalue l'enregistrement SPF parmi les TXT : note (0 = absent, en double ou sans effet, 1 = souple ou incomplet, 2 = strict `-all`) et explication ; signale aussi le dépassement de 10 recherches DNS.

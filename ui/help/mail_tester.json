@@ -1,0 +1,29 @@
+{
+ "intro": "Contrôle la messagerie d'un domaine sans envoyer le moindre message : serveurs MX, SPF, DKIM, DMARC, MTA-STS, puis un dialogue avec chaque serveur (bannière, chiffrement STARTTLS, certificat, authentification, DNS inverse). Chaque ligne reçoit un verdict clair et le tableau un score global.",
+ "steps": [
+  "Saisissez le domaine à tester (ou une adresse e-mail : seule la partie après « @ » est gardée).",
+  "Choisissez le port : 25 pour la réception entre serveurs, 587 ou 465 pour l'envoi par les utilisateurs. Si vous connaissez le sélecteur DKIM (default, google, selector1…), ajoutez-le.",
+  "Cliquez sur « Exécuter » : les serveurs MX (quatre au plus) sont contactés en parallèle.",
+  "Lisez les lignes « Problème » en premier, puis celles « À améliorer » ; la colonne Détail dit quoi corriger."
+ ],
+ "example": {
+  "title": "Exemple : tester un domaine de démonstration et son serveur de messagerie local.",
+  "values": {
+   "domain": "exemple.test",
+   "port": "25",
+   "selector": "default",
+   "dns": "127.0.0.1"
+  },
+  "caption": "Contrôles DNS du domaine, puis dialogue SMTP avec son serveur MX : chiffrement, version de TLS, certificat et score.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : tester un domaine de démonstration et son serveur de messagerie local."
+ },
+ "tips": [
+  "Pour viser un seul serveur (le vôtre, avant de le mettre en service), remplissez « Serveur de messagerie précis » : nom, nom:port ou adresse IP. Le domaine devient alors facultatif.",
+  "Aucun message n'est envoyé : le dialogue s'arrête avant MAIL FROM. Le relais ouvert et l'existence des boîtes ne sont donc pas testés, volontairement. N'utilisez l'outil que sur vos propres serveurs ou avec l'accord de leur responsable.",
+  "Le port 25 est bloqué en sortie par la plupart des fournisseurs d'accès et des hébergeurs : si la connexion expire, testez depuis un autre réseau ou essayez 587 ou 465 sur le serveur d'envoi.",
+  "Sur le port 25, un certificat non vérifié est seulement « À améliorer » (les serveurs entre eux l'acceptent encore) ; sur 587 et 465, c'est un problème, car les logiciels de messagerie le refusent.",
+  "MTA-STS exige le chiffrement entre serveurs : l'outil lit l'enregistrement _mta-sts puis télécharge la politique et vérifie qu'elle couvre bien vos serveurs MX. TLS-RPT permet de recevoir les rapports d'échec.",
+  "Le DNS inverse (PTR) d'un serveur d'envoi doit redonner son nom, et ce nom doit redonner l'adresse : sinon beaucoup de destinataires classent vos messages en spam.",
+  "Pour interroger un autre serveur DNS (le vôtre, avant de publier un changement), renseignez « Serveur DNS à interroger » ; « Requêtes DNS détaillées » donne le détail de chaque enregistrement."
+ ]
+}

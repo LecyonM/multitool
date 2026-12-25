@@ -28,9 +28,11 @@
     { tool: 'http_headers', field: 'url', label: 'En-têtes HTTP', format: (v) => `https://${v}/` },
     { tool: 'dns_lookup', field: 'name', label: 'Requêtes DNS' },
   ];
+  // Un nom de domaine peut aussi être celui d'une messagerie à contrôler (l'outil cherche alors ses serveurs MX).
+  const DOMAIN_ONLY = [{ tool: 'mail_tester', field: 'domain', label: 'Testeur de messagerie' }];
   const TARGETS = {
     ip: NETWORK,
-    host: NETWORK,
+    host: NETWORK.concat(DOMAIN_ONLY),
     mac: [
       { tool: 'mac_vendor', field: 'macs', label: 'Fabricant d’une adresse MAC' },
       { tool: 'wake_on_lan', field: 'mac', label: 'Wake-on-LAN' },
