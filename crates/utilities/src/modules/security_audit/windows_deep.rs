@@ -6,6 +6,9 @@ use super::host::Host;
 use super::network;
 use super::{Finding, Level};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 const SCRIPT: &str = r#"# multitool:deep
 $ErrorActionPreference = 'SilentlyContinue'
 function E($k, $v) { if ($null -ne $v -and "$v" -ne '') { "$k=$v" } }
@@ -54,8 +57,8 @@ Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object { $_.ServerAddress
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let Some(output) = host.run("powershell", &["-NoProfile", "-NonInteractive", "-Command", SCRIPT]) else {
         return vec![Finding::unknown(
-            "Contrôles avancés de Windows",
-            "PowerShell n'a pas répondu : durcissement, persistance, comptes et réseau n'ont pas pu être contrôlés.",
+            tr("Contrôles avancés de Windows", "Advanced Windows checks"),
+            tr("PowerShell n'a pas répondu : durcissement, persistance, comptes et réseau n'ont pas pu être contrôlés.", "PowerShell did not answer: hardening, persistence, accounts and network could not be checked."),
         )];
     };
     evaluate(&parse(&output))
@@ -84,14 +87,32 @@ fn lower(s: &str) -> String {
 }
 
 /// Dossier où un programme n'a rien à faire (temporaires, public, profil itinérant).
-fn odd_folder(path: &str) -> Option<&'static str> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OddFolder {
+    Temporary,
+    Public,
+    Roaming,
+}
+
+impl OddFolder {
+    /// Nom du dossier tel qu'il est affiché (suit la langue courante).
+    fn label(self) -> &'static str {
+        match self {
+            OddFolder::Temporary => tr("dossier temporaire", "temporary folder"),
+            OddFolder::Public => tr("dossier public", "public folder"),
+            OddFolder::Roaming => "AppData\\Roaming",
+        }
+    }
+}
+
+fn odd_folder(path: &str) -> Option<OddFolder> {
     let l = lower(path).replace('/', "\\");
     if l.contains("\\temp\\") || l.contains("\\tmp\\") {
-        Some("dossier temporaire")
+        Some(OddFolder::Temporary)
     } else if l.contains("\\users\\public\\") {
-        Some("dossier public")
+        Some(OddFolder::Public)
     } else if l.contains("\\appdata\\roaming\\") {
-        Some("AppData\\Roaming")
+        Some(OddFolder::Roaming)
     } else {
         None
     }
@@ -109,13 +130,14 @@ const SHELLS: &[&str] = &["powershell", "pwsh", "cmd.exe", "cmd /c", "wscript", 
 fn suspicious_command(cmd: &str) -> Option<String> {
     let l = lower(cmd);
     if l.contains("-enc") || l.contains("frombase64") || l.contains("downloadstring") || l.contains("-windowstyle hidden") || l.contains("-w hidden") || l.contains("iex ") || l.contains("invoke-expression") || l.contains("http://") || l.contains("https://") && SHELLS.iter().any(|s| l.contains(s)) {
-        return Some("commande qui télécharge, décode ou cache son exécution".into());
+        return Some(tr("commande qui télécharge, décode ou cache son exécution", "command that downloads, decodes or hides its execution").into());
     }
     if let Some(f) = odd_folder(cmd) {
-        return Some(format!("programme lancé depuis {f}"));
+        let f = f.label();
+        return Some(tf!("programme lancé depuis {f}", "program launched from {f}"));
     }
     if SHELLS.iter().any(|s| l.contains(s)) && (l.contains("\\users\\") || l.contains("%appdata%") || l.contains("%temp%")) {
-        return Some("interpréteur de commandes pointant vers votre profil".into());
+        return Some(tr("interpréteur de commandes pointant vers votre profil", "command shell pointing to your profile").into());
     }
     None
 }
@@ -126,7 +148,7 @@ fn list(items: &[String], max: usize) -> String {
     if items.len() > max {
         s.push("…");
     }
-    s.join(" ; ")
+    s.join(tr(" ; ", "; "))
 }
 
 /// Raccourcit un texte à 90 caractères pour l'affichage.
@@ -151,70 +173,70 @@ fn evaluate(v: &Lines) -> Vec<Finding> {
 /// Constats sur le durcissement du système : SmartScreen, LSA, WDigest, Credential Guard, PowerShell 2.0 et journalisation, LLMNR, NetBIOS, signature SMB, journal des événements.
 fn hardening(v: &Lines, out: &mut Vec<Finding>) {
     let on = |k: &str| one(v, k).map(|s| matches!(lower(s).as_str(), "1" | "2" | "true" | "on" | "enabled" | "warn" | "block"));
-    let unknown = |t: &str| Finding::unknown(t, "Information indisponible (droits ou fonction absente).");
+    let unknown = |t: &str| Finding::unknown(t, tr("Information indisponible (droits ou fonction absente).", "Information unavailable (rights or missing feature)."));
     // SmartScreen
     out.push(match one(v, "smartscreen").map(lower).as_deref() {
-        Some("off") => Finding::new(Level::Medium, "SmartScreen", "SmartScreen est désactivé : Windows ne vous avertit plus avant d'exécuter un programme téléchargé inconnu ou réputé dangereux.", "Sécurité Windows > Contrôle des applications et du navigateur > Protection basée sur la réputation > activez SmartScreen."),
-        Some(_) => Finding::ok("SmartScreen", "SmartScreen est actif."),
-        None => unknown("SmartScreen"),
+        Some("off") => Finding::new(Level::Medium, tr("SmartScreen", "SmartScreen"), tr("SmartScreen est désactivé : Windows ne vous avertit plus avant d'exécuter un programme téléchargé inconnu ou réputé dangereux.", "SmartScreen is turned off: Windows no longer warns you before running an unknown or known-dangerous downloaded program."), tr("Sécurité Windows > Contrôle des applications et du navigateur > Protection basée sur la réputation > activez SmartScreen.", "Windows Security > App & browser control > Reputation-based protection > turn on SmartScreen.")),
+        Some(_) => Finding::ok(tr("SmartScreen", "SmartScreen"), tr("SmartScreen est actif.", "SmartScreen is on.")),
+        None => unknown(tr("SmartScreen", "SmartScreen")),
     });
     // LSA
     out.push(match on("lsa.ppl") {
-        Some(false) => Finding::new(Level::Medium, "Protection de l'autorité de sécurité locale (LSA)", "LSA n'est pas protégé : un logiciel malveillant peut lire les mots de passe en mémoire (outils type Mimikatz).", "Sécurité Windows > Sécurité de l'appareil > Isolation du noyau > activez la « Protection de l'autorité de sécurité locale » et redémarrez."),
-        Some(true) => Finding::ok("Protection de l'autorité de sécurité locale (LSA)", "Protection active."),
-        None => Finding::new(Level::Medium, "Protection de l'autorité de sécurité locale (LSA)", "Le réglage RunAsPPL n'est pas défini : LSA n'est pas protégé.", "Sécurité Windows > Sécurité de l'appareil > Isolation du noyau > activez la « Protection de l'autorité de sécurité locale » et redémarrez."),
+        Some(false) => Finding::new(Level::Medium, tr("Protection de l'autorité de sécurité locale (LSA)", "Local Security Authority (LSA) protection"), tr("LSA n'est pas protégé : un logiciel malveillant peut lire les mots de passe en mémoire (outils type Mimikatz).", "LSA is not protected: malware can read passwords in memory (Mimikatz-type tools)."), tr("Sécurité Windows > Sécurité de l'appareil > Isolation du noyau > activez la « Protection de l'autorité de sécurité locale » et redémarrez.", "Windows Security > Device security > Core isolation > turn on “Local Security Authority protection” and restart.")),
+        Some(true) => Finding::ok(tr("Protection de l'autorité de sécurité locale (LSA)", "Local Security Authority (LSA) protection"), tr("Protection active.", "Protection is on.")),
+        None => Finding::new(Level::Medium, tr("Protection de l'autorité de sécurité locale (LSA)", "Local Security Authority (LSA) protection"), tr("Le réglage RunAsPPL n'est pas défini : LSA n'est pas protégé.", "The RunAsPPL setting is not defined: LSA is not protected."), tr("Sécurité Windows > Sécurité de l'appareil > Isolation du noyau > activez la « Protection de l'autorité de sécurité locale » et redémarrez.", "Windows Security > Device security > Core isolation > turn on “Local Security Authority protection” and restart.")),
     });
     // WDigest
     if on("wdigest") == Some(true) {
-        out.push(Finding::new(Level::Critical, "WDigest : mots de passe en clair en mémoire", "UseLogonCredential=1 : Windows garde votre mot de passe en clair en mémoire, ce qui le livre à tout outil de vol d'identifiants. Ce réglage est souvent posé par des attaquants.", "Regedit : HKLM\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest > UseLogonCredential = 0 (ou supprimez la valeur), puis changez vos mots de passe : ils ont pu être volés."));
+        out.push(Finding::new(Level::Critical, tr("WDigest : mots de passe en clair en mémoire", "WDigest: clear-text passwords in memory"), tr("UseLogonCredential=1 : Windows garde votre mot de passe en clair en mémoire, ce qui le livre à tout outil de vol d'identifiants. Ce réglage est souvent posé par des attaquants.", "UseLogonCredential=1: Windows keeps your password in clear text in memory, handing it to any credential-stealing tool. This setting is often set by attackers."), tr("Regedit : HKLM\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest > UseLogonCredential = 0 (ou supprimez la valeur), puis changez vos mots de passe : ils ont pu être volés.", "Regedit: HKLM\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest > UseLogonCredential = 0 (or delete the value), then change your passwords: they may have been stolen.")));
     } else if one(v, "wdigest").is_some() {
-        out.push(Finding::ok("WDigest", "Mots de passe non conservés en clair."));
+        out.push(Finding::ok("WDigest", tr("Mots de passe non conservés en clair.", "Passwords are not kept in clear text.")));
     }
     // Credential Guard
     out.push(match on("credguard") {
-        Some(true) => Finding::ok("Credential Guard", "Credential Guard est actif."),
-        Some(false) => Finding::new(Level::Low, "Credential Guard", "Credential Guard n'est pas actif : les secrets d'ouverture de session ne sont pas isolés. Il n'existe que sur les éditions Entreprise et Éducation.", "Si votre édition le permet : Sécurité de l'appareil > Isolation du noyau, ou stratégie de groupe « Activer la sécurité basée sur la virtualisation »."),
-        None => unknown("Credential Guard"),
+        Some(true) => Finding::ok(tr("Credential Guard", "Credential Guard"), tr("Credential Guard est actif.", "Credential Guard is on.")),
+        Some(false) => Finding::new(Level::Low, tr("Credential Guard", "Credential Guard"), tr("Credential Guard n'est pas actif : les secrets d'ouverture de session ne sont pas isolés. Il n'existe que sur les éditions Entreprise et Éducation.", "Credential Guard is not on: sign-in secrets are not isolated. It only exists on Enterprise and Education editions."), tr("Si votre édition le permet : Sécurité de l'appareil > Isolation du noyau, ou stratégie de groupe « Activer la sécurité basée sur la virtualisation ».", "If your edition allows it: Device security > Core isolation, or the group policy “Turn On Virtualization Based Security”.")),
+        None => unknown(tr("Credential Guard", "Credential Guard")),
     });
     // Macros Office
     for app in ["Word", "Excel"] {
         let key = format!("office.vba.{app}");
         match one(v, &key) {
-            Some("1") => out.push(Finding::new(Level::High, &format!("Macros {app} : toutes autorisées"), &format!("{app} exécute toutes les macros sans avertissement : c'est la porte d'entrée des documents piégés."), &format!("{app} > Fichier > Options > Centre de gestion de la confidentialité > Paramètres des macros > « Désactiver toutes les macros avec notification » (ou sans notification)."))),
-            Some(_) => out.push(Finding::ok(&format!("Macros {app}"), "Les macros demandent une autorisation ou sont bloquées.")),
+            Some("1") => out.push(Finding::new(Level::High, &tf!("Macros {app} : toutes autorisées", "{app} macros: all allowed"), &tf!("{app} exécute toutes les macros sans avertissement : c'est la porte d'entrée des documents piégés.", "{app} runs all macros without warning: this is the entry point of booby-trapped documents."), &tf!("{app} > Fichier > Options > Centre de gestion de la confidentialité > Paramètres des macros > « Désactiver toutes les macros avec notification » (ou sans notification).", "{app} > File > Options > Trust Center > Macro Settings > “Disable all macros with notification” (or without notification)."))),
+            Some(_) => out.push(Finding::ok(&tf!("Macros {app}", "{app} macros"), tr("Les macros demandent une autorisation ou sont bloquées.", "Macros ask for permission or are blocked."))),
             None => {}
         }
     }
     // PowerShell v2, journalisation
     out.push(match one(v, "psv2").map(lower).as_deref() {
-        Some("enabled") => Finding::new(Level::Medium, "PowerShell 2.0 activé", "L'ancienne version de PowerShell permet de contourner la journalisation et les protections modernes (AMSI).", "PowerShell (administrateur) : Disable-WindowsOptionalFeature -Online -FeatureName MicrosoftWindowsPowerShellV2Root"),
-        Some(_) => Finding::ok("PowerShell 2.0", "Désactivé."),
-        None => unknown("PowerShell 2.0"),
+        Some("enabled") => Finding::new(Level::Medium, tr("PowerShell 2.0 activé", "PowerShell 2.0 enabled"), tr("L'ancienne version de PowerShell permet de contourner la journalisation et les protections modernes (AMSI).", "The old version of PowerShell makes it possible to bypass logging and modern protections (AMSI)."), tr("PowerShell (administrateur) : Disable-WindowsOptionalFeature -Online -FeatureName MicrosoftWindowsPowerShellV2Root", "PowerShell (administrator): Disable-WindowsOptionalFeature -Online -FeatureName MicrosoftWindowsPowerShellV2Root")),
+        Some(_) => Finding::ok(tr("PowerShell 2.0", "PowerShell 2.0"), tr("Désactivé.", "Disabled.")),
+        None => unknown(tr("PowerShell 2.0", "PowerShell 2.0")),
     });
     out.push(if one(v, "ps.sbl") == Some("1") {
-        Finding::ok("Journalisation des scripts PowerShell", "Activée.")
+        Finding::ok(tr("Journalisation des scripts PowerShell", "PowerShell script logging"), tr("Activée.", "Enabled."))
     } else {
-        Finding::new(Level::Low, "Journalisation des scripts PowerShell", "Les scripts PowerShell exécutés ne sont pas enregistrés : en cas d'attaque, il serait impossible de savoir ce qui a été lancé.", "Stratégie de groupe > Modèles d'administration > Composants Windows > Windows PowerShell > « Activer la journalisation de blocs de script PowerShell ».")
+        Finding::new(Level::Low, tr("Journalisation des scripts PowerShell", "PowerShell script logging"), tr("Les scripts PowerShell exécutés ne sont pas enregistrés : en cas d'attaque, il serait impossible de savoir ce qui a été lancé.", "The PowerShell scripts that are run are not recorded: in an attack, it would be impossible to know what was launched."), tr("Stratégie de groupe > Modèles d'administration > Composants Windows > Windows PowerShell > « Activer la journalisation de blocs de script PowerShell ».", "Group Policy > Administrative Templates > Windows Components > Windows PowerShell > “Turn on PowerShell Script Block Logging”."))
     });
     out.push(match on("smb.sign") {
-        Some(false) => Finding::new(Level::Medium, "Signature SMB non exigée", "Les partages de ce poste acceptent des connexions non signées : un intrus sur le réseau peut s'interposer (attaque par relais).", "PowerShell (administrateur) : Set-SmbServerConfiguration -RequireSecuritySignature $true"),
-        Some(true) => Finding::ok("Signature SMB", "Exigée."),
-        None => unknown("Signature SMB"),
+        Some(false) => Finding::new(Level::Medium, tr("Signature SMB non exigée", "SMB signing not required"), tr("Les partages de ce poste acceptent des connexions non signées : un intrus sur le réseau peut s'interposer (attaque par relais).", "The shares of this computer accept unsigned connections: an intruder on the network can get in between (relay attack)."), tr("PowerShell (administrateur) : Set-SmbServerConfiguration -RequireSecuritySignature $true", "PowerShell (administrator): Set-SmbServerConfiguration -RequireSecuritySignature $true")),
+        Some(true) => Finding::ok(tr("Signature SMB", "SMB signing"), tr("Exigée.", "Required.")),
+        None => unknown(tr("Signature SMB", "SMB signing")),
     });
     out.push(match one(v, "llmnr") {
-        Some("0") => Finding::ok("LLMNR", "Désactivé."),
-        Some(_) => Finding::new(Level::Low, "LLMNR actif", "Ce protocole de résolution de noms local peut être usurpé par un intrus du réseau pour capter des identifiants.", "Stratégie de groupe > Modèles d'administration > Réseau > Client DNS > « Désactiver la résolution de noms multidiffusion » = Activé."),
+        Some("0") => Finding::ok("LLMNR", tr("Désactivé.", "Disabled.")),
+        Some(_) => Finding::new(Level::Low, tr("LLMNR actif", "LLMNR enabled"), tr("Ce protocole de résolution de noms local peut être usurpé par un intrus du réseau pour capter des identifiants.", "This local name resolution protocol can be spoofed by an intruder on the network to capture credentials."), tr("Stratégie de groupe > Modèles d'administration > Réseau > Client DNS > « Désactiver la résolution de noms multidiffusion » = Activé.", "Group Policy > Administrative Templates > Network > DNS Client > “Turn off multicast name resolution” = Enabled.")),
         None => unknown("LLMNR"),
     });
     out.push(match one(v, "netbios.on").and_then(|s| s.parse::<u32>().ok()) {
-        Some(0) => Finding::ok("NetBIOS sur TCP/IP", "Désactivé sur toutes les cartes."),
-        Some(n) => Finding::new(Level::Low, "NetBIOS sur TCP/IP actif", &format!("{n} carte(s) réseau utilisent encore NetBIOS, vieux protocole facile à usurper."), "Propriétés de la carte réseau > IPv4 > Avancé > WINS > « Désactiver NetBIOS sur TCP/IP »."),
-        None => unknown("NetBIOS sur TCP/IP"),
+        Some(0) => Finding::ok(tr("NetBIOS sur TCP/IP", "NetBIOS over TCP/IP"), tr("Désactivé sur toutes les cartes.", "Disabled on all adapters.")),
+        Some(n) => Finding::new(Level::Low, tr("NetBIOS sur TCP/IP actif", "NetBIOS over TCP/IP enabled"), &tf!("{n} carte(s) réseau utilisent encore NetBIOS, vieux protocole facile à usurper.", "{n} network adapter(s) still use NetBIOS, an old protocol that is easy to spoof."), tr("Propriétés de la carte réseau > IPv4 > Avancé > WINS > « Désactiver NetBIOS sur TCP/IP ».", "Network adapter properties > IPv4 > Advanced > WINS > “Disable NetBIOS over TCP/IP”.")),
+        None => unknown(tr("NetBIOS sur TCP/IP", "NetBIOS over TCP/IP")),
     });
     out.push(match one(v, "eventlog").map(lower).as_deref() {
-        Some("running") => Finding::ok("Journal des événements", "Le service est en cours d'exécution."),
-        Some(s) => Finding::new(Level::High, "Journal des événements arrêté", &format!("Le service Journal d'événements est « {s} » : plus aucune trace des actions du système n'est conservée."), "Services (services.msc) > Journal d'événements Windows > Démarrer, type de démarrage Automatique."),
-        None => unknown("Journal des événements"),
+        Some("running") => Finding::ok(tr("Journal des événements", "Event log"), tr("Le service est en cours d'exécution.", "The service is running.")),
+        Some(s) => Finding::new(Level::High, tr("Journal des événements arrêté", "Event log stopped"), &tf!("Le service Journal d'événements est « {s} » : plus aucune trace des actions du système n'est conservée.", "The Event Log service is “{s}”: no trace of system actions is kept any more."), tr("Services (services.msc) > Journal d'événements Windows > Démarrer, type de démarrage Automatique.", "Services (services.msc) > Windows Event Log > Start, startup type Automatic.")),
+        None => unknown(tr("Journal des événements", "Event log")),
     });
 }
 
@@ -234,28 +256,28 @@ fn persistence(v: &Lines, out: &mut Vec<Finding>) {
         count += 1;
         if let Some(p) = f.first() {
             if suspicious_command(p).is_some() || is_script_or_program(p) && !lower(p).ends_with(".lnk") {
-                bad.push(format!("dossier Démarrage : {}", cut(p)));
+                bad.push(tf!("dossier Démarrage : {}", "Startup folder: {}", cut(p)));
             }
         }
     }
     out.push(if bad.is_empty() {
-        Finding::ok("Programmes lancés au démarrage", &format!("{count} entrée(s), aucune ne ressemble à une technique de logiciel malveillant."))
+        Finding::ok(tr("Programmes lancés au démarrage", "Programs launched at startup"), &tf!("{count} entrée(s), aucune ne ressemble à une technique de logiciel malveillant.", "{count} entries, none looks like a malware technique."))
     } else {
-        Finding::new(Level::High, "Programmes suspects lancés au démarrage", &format!("{} entrée(s) à examiner : {}.", bad.len(), list(&bad, 4)), "Vérifiez chaque entrée (Gestionnaire des tâches > Démarrage, ou Autoruns de Microsoft). Désactivez celles que vous ne connaissez pas, puis lancez un scan antivirus complet.")
+        Finding::new(Level::High, tr("Programmes suspects lancés au démarrage", "Suspicious programs launched at startup"), &tf!("{} entrée(s) à examiner : {}.", "{} entries to examine: {}.", bad.len(), list(&bad, 4)), tr("Vérifiez chaque entrée (Gestionnaire des tâches > Démarrage, ou Autoruns de Microsoft). Désactivez celles que vous ne connaissez pas, puis lancez un scan antivirus complet.", "Check each entry (Task Manager > Startup, or Microsoft Autoruns). Disable those you do not know, then run a full antivirus scan."))
     });
     // Tâches planifiées
     let tasks: Vec<String> = all(v, "task").iter().filter_map(|f| { let cmd = f.get(1).copied().unwrap_or(""); suspicious_command(cmd).map(|why| format!("{} → {} ({why})", f[0], cut(cmd.trim()))) }).collect();
     out.push(if tasks.is_empty() {
-        Finding::ok("Tâches planifiées", "Aucune tâche tierce ne ressemble à une technique de logiciel malveillant.")
+        Finding::ok(tr("Tâches planifiées", "Scheduled tasks"), tr("Aucune tâche tierce ne ressemble à une technique de logiciel malveillant.", "No third-party task looks like a malware technique."))
     } else {
-        Finding::new(Level::High, "Tâches planifiées suspectes", &format!("{} tâche(s) : {}.", tasks.len(), list(&tasks, 4)), "Planificateur de tâches (taskschd.msc) : ouvrez la tâche, lisez son action, et supprimez-la si vous ne la reconnaissez pas.")
+        Finding::new(Level::High, tr("Tâches planifiées suspectes", "Suspicious scheduled tasks"), &tf!("{} tâche(s) : {}.", "{} task(s): {}.", tasks.len(), list(&tasks, 4)), tr("Planificateur de tâches (taskschd.msc) : ouvrez la tâche, lisez son action, et supprimez-la si vous ne la reconnaissez pas.", "Task Scheduler (taskschd.msc): open the task, read its action, and delete it if you do not recognise it."))
     });
     // Services hors dossiers Windows / Program Files
-    let services: Vec<String> = all(v, "service").iter().filter(|f| lower(f.get(3).copied().unwrap_or("")) == "running" || lower(f.get(2).copied().unwrap_or("")) == "auto").filter_map(|f| { let path = f.get(1).copied().unwrap_or(""); let why = suspicious_command(path).or_else(|| (!path.starts_with('"') && path.contains(' ') && !lower(path).ends_with(".exe") && lower(path).contains(".exe ")).then(|| "chemin avec espaces sans guillemets".to_string())); why.map(|w| format!("{} → {} ({w})", f[0], cut(path))) }).collect();
+    let services: Vec<String> = all(v, "service").iter().filter(|f| lower(f.get(3).copied().unwrap_or("")) == "running" || lower(f.get(2).copied().unwrap_or("")) == "auto").filter_map(|f| { let path = f.get(1).copied().unwrap_or(""); let why = suspicious_command(path).or_else(|| (!path.starts_with('"') && path.contains(' ') && !lower(path).ends_with(".exe") && lower(path).contains(".exe ")).then(|| tr("chemin avec espaces sans guillemets", "path with spaces and no quotes").to_string())); why.map(|w| format!("{} → {} ({w})", f[0], cut(path))) }).collect();
     out.push(if services.is_empty() {
-        Finding::ok("Services hors dossiers système", "Aucun service ne démarre depuis un emplacement douteux.")
+        Finding::ok(tr("Services hors dossiers système", "Services outside system folders"), tr("Aucun service ne démarre depuis un emplacement douteux.", "No service starts from a dubious location."))
     } else {
-        Finding::new(Level::High, "Services dans des emplacements douteux", &format!("{} service(s) : {}.", services.len(), list(&services, 4)), "Services (services.msc) : vérifiez l'éditeur du service ; désinstallez le logiciel ou supprimez le service (sc delete <nom>, en administrateur) si vous ne le connaissez pas.")
+        Finding::new(Level::High, tr("Services dans des emplacements douteux", "Services in dubious locations"), &tf!("{} service(s) : {}.", "{} service(s): {}.", services.len(), list(&services, 4)), tr("Services (services.msc) : vérifiez l'éditeur du service ; désinstallez le logiciel ou supprimez le service (sc delete <nom>, en administrateur) si vous ne le connaissez pas.", "Services (services.msc): check the service's publisher; uninstall the software or delete the service (sc delete <name>, as administrator) if you do not know it."))
     });
     // Exécutables dans des dossiers inhabituels
     let mut strong = Vec::new();
@@ -268,33 +290,33 @@ fn persistence(v: &Lines, out: &mut Vec<Finding>) {
         let runnable = [".exe", ".scr", ".hta", ".vbs", ".bat", ".cmd", ".ps1", ".js"].iter().any(|e| lower(stem).ends_with(e));
         if double {
             strong.push(format!("{} (double extension)", cut(path)));
-        } else if matches!(kind, Some("dossier temporaire" | "dossier public")) && runnable {
+        } else if matches!(kind, Some(OddFolder::Temporary | OddFolder::Public)) && runnable {
             weak.push(cut(path));
         }
     }
     if !strong.is_empty() {
-        out.push(Finding::new(Level::High, "Programmes dans des dossiers inhabituels", &format!("{} programme(s) déguisés ou lancés depuis un dossier temporaire : {}.", strong.len(), list(&strong, 4)), "Analysez chaque fichier avec le « Vérificateur de fichiers » de Multitool avant toute ouverture, puis supprimez ceux que vous ne reconnaissez pas."));
+        out.push(Finding::new(Level::High, tr("Programmes dans des dossiers inhabituels", "Programs in unusual folders"), &tf!("{} programme(s) déguisés ou lancés depuis un dossier temporaire : {}.", "{} program(s) disguised or launched from a temporary folder: {}.", strong.len(), list(&strong, 4)), tr("Analysez chaque fichier avec le « Vérificateur de fichiers » de Multitool avant toute ouverture, puis supprimez ceux que vous ne reconnaissez pas.", "Analyse each file with Multitool's “File scanner” before opening it, then delete those you do not recognise.")));
     } else if !weak.is_empty() {
-        out.push(Finding::new(Level::Low, "Programmes dans des dossiers temporaires ou publics", &format!("{} fichier(s) exécutable(s) ou script(s) : {}. Les installateurs en laissent souvent, mais les logiciels malveillants aussi.", weak.len(), list(&weak, 4)), "Analysez-les avec le « Vérificateur de fichiers » de Multitool et supprimez ceux dont vous ne connaissez pas l'origine."));
+        out.push(Finding::new(Level::Low, tr("Programmes dans des dossiers temporaires ou publics", "Programs in temporary or public folders"), &tf!("{} fichier(s) exécutable(s) ou script(s) : {}. Les installateurs en laissent souvent, mais les logiciels malveillants aussi.", "{} executable file(s) or script(s): {}. Installers often leave some, but so does malware.", weak.len(), list(&weak, 4)), tr("Analysez-les avec le « Vérificateur de fichiers » de Multitool et supprimez ceux dont vous ne connaissez pas l'origine.", "Analyse them with Multitool's “File scanner” and delete those whose origin you do not know.")));
     } else if !all(v, "odd").is_empty() || one(v, "smartscreen").is_some() {
-        out.push(Finding::ok("Programmes dans les dossiers temporaires", "Rien d'inhabituel."));
+        out.push(Finding::ok(tr("Programmes dans les dossiers temporaires", "Programs in temporary folders"), tr("Rien d'inhabituel.", "Nothing unusual.")));
     }
     // Exclusions Defender
     let excl: Vec<&str> = all(v, "excl").iter().filter_map(|f| f.first().copied()).collect();
     if !excl.is_empty() {
         let risky: Vec<String> = excl.iter().filter(|e| { let l = lower(e); odd_folder(&format!("{l}\\")).is_some() || l.contains("\\downloads") || l.contains("\\users\\") || l.len() <= 3 || matches!(l.trim_start_matches('.'), "exe" | "dll" | "ps1" | "bat" | "js" | "vbs") }).map(|s| s.to_string()).collect();
         out.push(if risky.is_empty() {
-            Finding::new(Level::Low, "Exclusions de l'antivirus", &format!("{} exclusion(s) Defender : {}. Ce qui s'y trouve n'est jamais analysé.", excl.len(), excl.iter().take(4).copied().collect::<Vec<_>>().join(" ; ")), "Vérifiez que vous les avez ajoutées vous-même (Sécurité Windows > Protection contre les virus et menaces > Exclusions).")
+            Finding::new(Level::Low, tr("Exclusions de l'antivirus", "Antivirus exclusions"), &tf!("{} exclusion(s) Defender : {}. Ce qui s'y trouve n'est jamais analysé.", "{} Defender exclusion(s): {}. Whatever is in there is never scanned.", excl.len(), excl.iter().take(4).copied().collect::<Vec<_>>().join(tr(" ; ", "; "))), tr("Vérifiez que vous les avez ajoutées vous-même (Sécurité Windows > Protection contre les virus et menaces > Exclusions).", "Check that you added them yourself (Windows Security > Virus & threat protection > Exclusions)."))
         } else {
-            Finding::new(Level::High, "Exclusions de l'antivirus dangereuses", &format!("Defender n'analyse pas : {}. Les logiciels malveillants ajoutent ce genre d'exclusion pour se cacher.", risky.join(" ; ")), "Sécurité Windows > Protection contre les virus et menaces > Gérer les paramètres > Exclusions : supprimez celles que vous ne reconnaissez pas, puis lancez un scan complet.")
+            Finding::new(Level::High, tr("Exclusions de l'antivirus dangereuses", "Dangerous antivirus exclusions"), &tf!("Defender n'analyse pas : {}. Les logiciels malveillants ajoutent ce genre d'exclusion pour se cacher.", "Defender does not scan: {}. Malware adds this kind of exclusion to hide.", risky.join(tr(" ; ", "; "))), tr("Sécurité Windows > Protection contre les virus et menaces > Gérer les paramètres > Exclusions : supprimez celles que vous ne reconnaissez pas, puis lancez un scan complet.", "Windows Security > Virus & threat protection > Manage settings > Exclusions: delete those you do not recognise, then run a full scan."))
         });
     }
     // WMI
     let wmi: Vec<String> = all(v, "wmi").iter().map(|f| f.join(" / ")).collect();
     if !wmi.is_empty() {
-        out.push(Finding::new(Level::High, "Abonnements WMI permanents", &format!("{} abonnement(s) WMI : {}. Cette technique discrète permet à un programme de se relancer sans clé de démarrage visible.", wmi.len(), list(&wmi, 4)), "Si vous ne les avez pas créés (rare), faites analyser la machine ; supprimez-les avec Get-CimInstance -Namespace root\\subscription -ClassName __EventConsumer | Remove-CimInstance (administrateur)."));
+        out.push(Finding::new(Level::High, tr("Abonnements WMI permanents", "Permanent WMI subscriptions"), &tf!("{} abonnement(s) WMI : {}. Cette technique discrète permet à un programme de se relancer sans clé de démarrage visible.", "{} WMI subscription(s): {}. This discreet technique lets a program relaunch itself without a visible startup key.", wmi.len(), list(&wmi, 4)), tr("Si vous ne les avez pas créés (rare), faites analyser la machine ; supprimez-les avec Get-CimInstance -Namespace root\\subscription -ClassName __EventConsumer | Remove-CimInstance (administrateur).", "If you did not create them (rare), have the machine analysed; delete them with Get-CimInstance -Namespace root\\subscription -ClassName __EventConsumer | Remove-CimInstance (administrator).")));
     } else if one(v, "smartscreen").is_some() {
-        out.push(Finding::ok("Abonnements WMI permanents", "Aucun."));
+        out.push(Finding::ok(tr("Abonnements WMI permanents", "Permanent WMI subscriptions"), tr("Aucun.", "None.")));
     }
     // Extensions de navigateur
     let mut broad = Vec::new();
@@ -305,14 +327,14 @@ fn persistence(v: &Lines, out: &mut Vec<Finding>) {
         let wide = perms.contains("<all_urls>") || perms.contains("*://*/*") || perms.contains("http://*/*") || perms.contains("https://*/*");
         let reads = ["cookies", "webrequest", "history", "tabs", "clipboardread", "nativemessaging", "debugger", "proxy"].iter().filter(|p| perms.contains(*p)).count();
         if wide && reads >= 2 || perms.contains("nativemessaging") || perms.contains("debugger") {
-            let name = f.get(2).copied().filter(|n| !n.starts_with("__MSG")).unwrap_or("(nom localisé)");
+            let name = f.get(2).copied().filter(|n| !n.starts_with("__MSG")).unwrap_or(tr("(nom localisé)", "(localised name)"));
             broad.push(format!("{} [{}] {}", name, f.first().copied().unwrap_or(""), f.get(1).copied().unwrap_or("")));
         }
     }
     if !broad.is_empty() {
-        out.push(Finding::new(Level::Low, "Extensions de navigateur très permissives", &format!("{} extension(s) sur {total} lisent toutes les pages ou vos cookies : {}.", broad.len(), list(&broad, 4)), "Ouvrez chrome://extensions ou edge://extensions, et supprimez celles que vous n'utilisez plus ou dont l'éditeur est inconnu."));
+        out.push(Finding::new(Level::Low, tr("Extensions de navigateur très permissives", "Overly permissive browser extensions"), &tf!("{} extension(s) sur {total} lisent toutes les pages ou vos cookies : {}.", "{} extension(s) out of {total} read all pages or your cookies: {}.", broad.len(), list(&broad, 4)), tr("Ouvrez chrome://extensions ou edge://extensions, et supprimez celles que vous n'utilisez plus ou dont l'éditeur est inconnu.", "Open chrome://extensions or edge://extensions, and remove those you no longer use or whose publisher is unknown.")));
     } else if total > 0 {
-        out.push(Finding::ok("Extensions de navigateur", &format!("{total} extension(s), aucune n'a un accès démesuré.")));
+        out.push(Finding::ok(tr("Extensions de navigateur", "Browser extensions"), &tf!("{total} extension(s), aucune n'a un accès démesuré.", "{total} extension(s), none has excessive access.")));
     }
 }
 
@@ -320,22 +342,22 @@ fn persistence(v: &Lines, out: &mut Vec<Finding>) {
 fn accounts(v: &Lines, out: &mut Vec<Finding>) {
     let admins = all(v, "admin");
     if admins.is_empty() {
-        out.push(Finding::unknown("Administrateurs locaux", "Liste indisponible."));
+        out.push(Finding::unknown(tr("Administrateurs locaux", "Local administrators"), tr("Liste indisponible.", "List unavailable.")));
     } else {
         let names: Vec<String> = admins.iter().map(|f| f[0].to_string()).collect();
         out.push(if admins.len() > 2 {
-            Finding::new(Level::Medium, "Nombreux administrateurs locaux", &format!("{} comptes ont les droits administrateur : {}. Chacun est une porte d'entrée.", admins.len(), names.join(", ")), "Utilisez un compte standard au quotidien : Paramètres > Comptes > Autres utilisateurs > Modifier le type de compte, pour tous sauf un.")
+            Finding::new(Level::Medium, tr("Nombreux administrateurs locaux", "Many local administrators"), &tf!("{} comptes ont les droits administrateur : {}. Chacun est une porte d'entrée.", "{} accounts have administrator rights: {}. Each one is a way in.", admins.len(), names.join(", ")), tr("Utilisez un compte standard au quotidien : Paramètres > Comptes > Autres utilisateurs > Modifier le type de compte, pour tous sauf un.", "Use a standard account day to day: Settings > Accounts > Other users > Change account type, for all but one."))
         } else {
-            Finding::ok("Administrateurs locaux", &format!("{} compte(s) : {}.", admins.len(), names.join(", ")))
+            Finding::ok(tr("Administrateurs locaux", "Local administrators"), &tf!("{} compte(s) : {}.", "{} account(s): {}.", admins.len(), names.join(", ")))
         });
     }
     let nopwd: Vec<&str> = all(v, "nopwd").iter().filter_map(|f| f.first().copied()).collect();
     if !nopwd.is_empty() {
-        out.push(Finding::new(Level::High, "Comptes sans mot de passe obligatoire", &format!("Compte(s) actif(s) pouvant s'ouvrir sans mot de passe : {}.", nopwd.join(", ")), "PowerShell (administrateur) : Set-LocalUser -Name <compte> -PasswordNeverExpires $false, puis définissez un mot de passe (net user <compte> *)."));
+        out.push(Finding::new(Level::High, tr("Comptes sans mot de passe obligatoire", "Accounts without a required password"), &tf!("Compte(s) actif(s) pouvant s'ouvrir sans mot de passe : {}.", "Active account(s) that can sign in without a password: {}.", nopwd.join(", ")), tr("PowerShell (administrateur) : Set-LocalUser -Name <compte> -PasswordNeverExpires $false, puis définissez un mot de passe (net user <compte> *).", "PowerShell (administrator): Set-LocalUser -Name <account> -PasswordNeverExpires $false, then set a password (net user <account> *).")));
     }
     let never: Vec<&str> = all(v, "pwdnever").iter().filter_map(|f| f.first().copied()).collect();
     if !never.is_empty() {
-        out.push(Finding::new(Level::Low, "Mots de passe qui n'expirent jamais", &format!("Compte(s) : {}. Un mot de passe volé reste valable indéfiniment.", never.join(", ")), "Choisissez un mot de passe long et unique, et changez-le si vous avez un doute. Sur un poste personnel, l'expiration n'est pas indispensable."));
+        out.push(Finding::new(Level::Low, tr("Mots de passe qui n'expirent jamais", "Passwords that never expire"), &tf!("Compte(s) : {}. Un mot de passe volé reste valable indéfiniment.", "Account(s): {}. A stolen password stays valid indefinitely.", never.join(", ")), tr("Choisissez un mot de passe long et unique, et changez-le si vous avez un doute. Sur un poste personnel, l'expiration n'est pas indispensable.", "Choose a long, unique password, and change it if you have any doubt. On a personal computer, expiry is not essential.")));
     }
 }
 
@@ -346,12 +368,12 @@ fn exposure(v: &Lines, out: &mut Vec<Finding>) {
         let open: Vec<String> = shares.iter().filter(|f| f.get(2).is_some_and(|c| *c != "0")).map(|f| f[0].to_string()).collect();
         let names: Vec<String> = shares.iter().map(|f| format!("{} ({})", f[0], f.get(1).copied().unwrap_or(""))).collect();
         out.push(if open.is_empty() {
-            Finding::new(Level::Low, "Dossiers partagés sur le réseau", &format!("{} partage(s) : {}.", shares.len(), list(&names, 4)), "Vérifiez qu'ils sont voulus (clic droit sur le dossier > Propriétés > Partage), et retirez ceux qui ne servent plus.")
+            Finding::new(Level::Low, tr("Dossiers partagés sur le réseau", "Folders shared on the network"), &tf!("{} partage(s) : {}.", "{} share(s): {}.", shares.len(), list(&names, 4)), tr("Vérifiez qu'ils sont voulus (clic droit sur le dossier > Propriétés > Partage), et retirez ceux qui ne servent plus.", "Check that they are intended (right-click the folder > Properties > Sharing), and remove those that are no longer needed."))
         } else {
-            Finding::new(Level::High, "Partages ouverts à tout le monde en écriture", &format!("Contrôle total accordé à « Tout le monde » sur : {}. N'importe qui du réseau peut y déposer ou effacer des fichiers.", open.join(", ")), "Propriétés du dossier > Partage avancé > Autorisations : retirez « Tout le monde » ou limitez-le à la lecture.")
+            Finding::new(Level::High, tr("Partages ouverts à tout le monde en écriture", "Shares open to everyone for writing"), &tf!("Contrôle total accordé à « Tout le monde » sur : {}. N'importe qui du réseau peut y déposer ou effacer des fichiers.", "Full control granted to “Everyone” on: {}. Anyone on the network can drop or delete files there.", open.join(", ")), tr("Propriétés du dossier > Partage avancé > Autorisations : retirez « Tout le monde » ou limitez-le à la lecture.", "Folder properties > Advanced Sharing > Permissions: remove “Everyone” or limit it to read."))
         });
     } else if one(v, "smartscreen").is_some() {
-        out.push(Finding::ok("Dossiers partagés sur le réseau", "Aucun partage utilisateur."));
+        out.push(Finding::ok(tr("Dossiers partagés sur le réseau", "Folders shared on the network"), tr("Aucun partage utilisateur.", "No user share.")));
     }
     let listen: Vec<(u16, String)> = all(v, "listen").iter().filter_map(|f| Some((f.first()?.parse().ok()?, f.get(1).copied().unwrap_or("?").to_string()))).collect();
     out.extend(network::listeners_finding(&listen));
@@ -368,18 +390,18 @@ fn exposure(v: &Lines, out: &mut Vec<Finding>) {
         }
     }
     if !wep.is_empty() {
-        out.push(Finding::new(Level::High, "Wi-Fi mémorisé en WEP", &format!("Réseau(x) utilisant le chiffrement WEP, cassable en quelques minutes : {}.", wep.join(", ")), "Passez le routeur en WPA2 ou WPA3, puis supprimez ce profil : netsh wlan delete profile name=\"<réseau>\"."));
+        out.push(Finding::new(Level::High, tr("Wi-Fi mémorisé en WEP", "Remembered Wi-Fi using WEP"), &tf!("Réseau(x) utilisant le chiffrement WEP, cassable en quelques minutes : {}.", "Network(s) using WEP encryption, which can be cracked in a few minutes: {}.", wep.join(", ")), tr("Passez le routeur en WPA2 ou WPA3, puis supprimez ce profil : netsh wlan delete profile name=\"<réseau>\".", "Switch the router to WPA2 or WPA3, then delete this profile: netsh wlan delete profile name=\"<network>\".")));
     }
     if !open.is_empty() {
-        out.push(Finding::new(Level::Medium, "Wi-Fi ouverts mémorisés", &format!("Windows se reconnecte automatiquement à des réseaux sans mot de passe : {}. Un pirate peut en créer un du même nom.", list(&open, 5)), "Supprimez ces profils : netsh wlan delete profile name=\"<réseau>\" et désactivez la connexion automatique."));
+        out.push(Finding::new(Level::Medium, tr("Wi-Fi ouverts mémorisés", "Remembered open Wi-Fi networks"), &tf!("Windows se reconnecte automatiquement à des réseaux sans mot de passe : {}. Un pirate peut en créer un du même nom.", "Windows reconnects automatically to networks without a password: {}. An attacker can create one with the same name.", list(&open, 5)), tr("Supprimez ces profils : netsh wlan delete profile name=\"<réseau>\" et désactivez la connexion automatique.", "Delete these profiles: netsh wlan delete profile name=\"<network>\" and turn off automatic connection.")));
     }
     // Proxy
     let proxy_on = one(v, "proxy.on") == Some("1") && one(v, "proxy.server").is_some();
     if proxy_on || one(v, "proxy.pac").is_some() {
         let what = one(v, "proxy.server").or(one(v, "proxy.pac")).unwrap_or("");
-        out.push(Finding::new(Level::Medium, "Proxy ou script de configuration automatique", &format!("Le trafic web passe par : {what}. Légitime en entreprise, mais c'est aussi un moyen d'espionner ou de rediriger la navigation."), "Si vous n'avez pas de proxy d'entreprise : Paramètres > Réseau et Internet > Proxy > désactivez « Utiliser un serveur proxy » et « Détecter automatiquement » le script."));
+        out.push(Finding::new(Level::Medium, tr("Proxy ou script de configuration automatique", "Proxy or automatic configuration script"), &tf!("Le trafic web passe par : {what}. Légitime en entreprise, mais c'est aussi un moyen d'espionner ou de rediriger la navigation.", "Web traffic goes through: {what}. Legitimate in a company, but it is also a way to spy on or redirect browsing."), tr("Si vous n'avez pas de proxy d'entreprise : Paramètres > Réseau et Internet > Proxy > désactivez « Utiliser un serveur proxy » et « Détecter automatiquement » le script.", "If you have no company proxy: Settings > Network & internet > Proxy > turn off “Use a proxy server” and “Automatically detect” the script.")));
     } else if one(v, "smartscreen").is_some() {
-        out.push(Finding::ok("Proxy", "Aucun proxy configuré."));
+        out.push(Finding::ok(tr("Proxy", "Proxy"), tr("Aucun proxy configuré.", "No proxy configured.")));
     }
     let dns: Vec<String> = all(v, "dns").iter().flat_map(|f| f.get(1).copied().unwrap_or("").split(',').map(|s| s.trim().to_string()).collect::<Vec<_>>()).filter(|s| !s.is_empty()).collect();
     if !dns.is_empty() {

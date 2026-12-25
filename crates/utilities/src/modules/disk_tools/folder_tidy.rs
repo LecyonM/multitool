@@ -7,6 +7,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use jiff::{tz::TimeZone, Timestamp};
 use multitool_core::{
     format_size, Field, Input, Output, ProgressUpdate, ResultAction, Selection, Utility, UtilityError, UtilityInfo,
@@ -28,29 +30,29 @@ impl Utility for FolderTidy {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "folder_tidy",
-            "Rangement de dossier",
-            "Range les fichiers d'un dossier (Téléchargements, Bureau…) dans des sous-dossiers par type, par année ou mois, ou par extension, après un aperçu. Rien n'est écrasé et le rangement s'annule.",
-            "Fichiers",
+            tr("Rangement de dossier", "Folder tidy-up"),
+            tr("Range les fichiers d'un dossier (Téléchargements, Bureau…) dans des sous-dossiers par type, par année ou mois, ou par extension, après un aperçu. Rien n'est écrasé et le rangement s'annule.", "Sorts the files of a folder (Downloads, Desktop…) into subfolders by type, by year or month, or by extension, after a preview. Nothing is overwritten and the tidy-up can be undone."),
+            tr("Fichiers", "Files"),
         )
         .order(50)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::folder("folder", "Dossier à ranger"),
+            Field::folder("folder", tr("Dossier à ranger", "Folder to tidy")),
             Field::select(
                 "mode",
-                "Ranger par",
+                tr("Ranger par", "Sort by"),
                 &[
-                    ("type", "Type : Images, Documents, Vidéos, Musique, Archives, Programmes, Autres"),
-                    ("year", "Année de modification : « 2026 »"),
-                    ("month", "Mois de modification : « 2026-12 »"),
-                    ("extension", "Extension : « jpg », « pdf »…"),
+                    ("type", tr("Type : Images, Documents, Vidéos, Musique, Archives, Programmes, Autres", "Type: Images, Documents, Videos, Music, Archives, Programs, Other")),
+                    ("year", tr("Année de modification : « 2026 »", "Year of modification: “2026”")),
+                    ("month", tr("Mois de modification : « 2026-12 »", "Month of modification: “2026-12”")),
+                    ("extension", tr("Extension : « jpg », « pdf »…", "Extension: “jpg”, “pdf”…")),
                 ],
             )
             .default_value(json!("type")),
-            Field::text("extensions", "Seulement ces extensions").placeholder("ex. jpg, png, pdf (vide = tous les fichiers)").optional(),
-            Field::checkbox("recursive", "Inclure les fichiers des sous-dossiers (déconseillé pour un projet ou un logiciel : ses fichiers seraient déplacés)"),
+            Field::text("extensions", tr("Seulement ces extensions", "Only these extensions")).placeholder(tr("ex. jpg, png, pdf (vide = tous les fichiers)", "e.g. jpg, png, pdf (empty = all files)")).optional(),
+            Field::checkbox("recursive", tr("Inclure les fichiers des sous-dossiers (déconseillé pour un projet ou un logiciel : ses fichiers seraient déplacés)", "Include the files of subfolders (not recommended for a project or a program: its files would be moved)")),
         ]
     }
 
@@ -62,14 +64,14 @@ impl Utility for FolderTidy {
         let text = input.string("folder");
         let root = PathBuf::from(text.trim().trim_matches('"'));
         if text.trim().is_empty() || !root.is_dir() {
-            return Err(UtilityError::InvalidInput("Choisissez un dossier existant.".into()));
+            return Err(UtilityError::InvalidInput(tr("Choisissez un dossier existant.", "Choose an existing folder.").into()));
         }
         if root.parent().is_none() {
-            return Err(UtilityError::InvalidInput("Choisissez un dossier précis, pas la racine d'un disque.".into()));
+            return Err(UtilityError::InvalidInput(tr("Choisissez un dossier précis, pas la racine d'un disque.", "Choose a specific folder, not the root of a disk.").into()));
         }
-        let mode = Mode::from_id(&input.string("mode")).ok_or_else(|| UtilityError::InvalidInput("Mode de rangement inconnu.".into()))?;
+        let mode = Mode::from_id(&input.string("mode")).ok_or_else(|| UtilityError::InvalidInput(tr("Mode de rangement inconnu.", "Unknown tidy-up mode.").into()))?;
         let extensions = parse_extensions(&input.string("extensions"));
-        progress(ProgressUpdate::indeterminate("Lecture du dossier…"));
+        progress(ProgressUpdate::indeterminate(tr("Lecture du dossier…", "Reading the folder…")));
         let files = list_files(&root, input.bool("recursive"), &extensions)?;
         let plan = make_plan(&root, &files, mode, &TimeZone::system());
         Ok(preview(&root, &plan, files.len()))
@@ -84,9 +86,9 @@ impl Utility for FolderTidy {
         progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
         if keys.is_empty() {
-            return Err(UtilityError::InvalidInput("Cochez au moins un fichier.".into()));
+            return Err(UtilityError::InvalidInput(tr("Cochez au moins un fichier.", "Tick at least one file.").into()));
         }
-        let lost = |_| UtilityError::Failed("Le contexte est perdu : relancez l'aperçu.".into());
+        let lost = |_| UtilityError::Failed(tr("Le contexte est perdu : relancez l'aperçu.", "The context is lost: run the preview again.").into());
         match action {
             "tidy" => {
                 let plan: Plan = serde_json::from_str(context).map_err(lost)?;
@@ -96,7 +98,7 @@ impl Utility for FolderTidy {
                 let undo: Undo = serde_json::from_str(context).map_err(lost)?;
                 Ok(revert(&undo, keys, progress))
             }
-            other => Err(UtilityError::NotFound(format!("action « {other} »"))),
+            other => Err(UtilityError::NotFound(tf!("action « {other} »", "action “{other}”"))),
         }
     }
 }
@@ -122,23 +124,28 @@ impl Mode {
     }
 }
 
-/// Famille d'un fichier d'après son extension (en minuscules, sans le point).
+/// Famille d'un fichier d'après son extension (en minuscules, sans le point). Le nom est celui du dossier créé : il suit la langue
+/// de l'interface au moment du rangement.
 pub fn category(extension: &str) -> &'static str {
-    const FAMILIES: [(&str, &[&str]); 6] = [
-        ("Images", &["jpg", "jpeg", "png", "gif", "bmp", "webp", "tif", "tiff", "heic", "heif", "svg", "ico", "raw", "cr2", "nef", "arw", "dng"]),
-        ("Documents", &["pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "epub", "mobi", "pages", "numbers", "key", "tex"]),
-        ("Vidéos", &["mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "mpg", "mpeg", "3gp"]),
-        ("Musique", &["mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "opus", "aiff", "mid", "midi"]),
-        ("Archives", &["zip", "rar", "7z", "tar", "gz", "bz2", "xz", "tgz", "iso"]),
-        ("Programmes", &["exe", "msi", "dmg", "pkg", "deb", "rpm", "appimage", "apk", "bat", "sh", "ps1", "jar"]),
+    /// (nom en français, nom en anglais, extensions).
+    const FAMILIES: [(&str, &str, &[&str]); 6] = [
+        ("Images", "Images", &["jpg", "jpeg", "png", "gif", "bmp", "webp", "tif", "tiff", "heic", "heif", "svg", "ico", "raw", "cr2", "nef", "arw", "dng"]),
+        ("Documents", "Documents", &["pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "epub", "mobi", "pages", "numbers", "key", "tex"]),
+        ("Vidéos", "Videos", &["mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "mpg", "mpeg", "3gp"]),
+        ("Musique", "Music", &["mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "opus", "aiff", "mid", "midi"]),
+        ("Archives", "Archives", &["zip", "rar", "7z", "tar", "gz", "bz2", "xz", "tgz", "iso"]),
+        ("Programmes", "Programs", &["exe", "msi", "dmg", "pkg", "deb", "rpm", "appimage", "apk", "bat", "sh", "ps1", "jar"]),
     ];
-    FAMILIES.iter().find(|(_, extensions)| extensions.contains(&extension)).map_or("Autres", |(name, _)| name)
+    FAMILIES
+        .iter()
+        .find(|(_, _, extensions)| extensions.contains(&extension))
+        .map_or(tr("Autres", "Other"), |(french, english, _)| tr(french, english))
 }
 
 /// Nom de dossier tiré d'une extension : lettres et chiffres seulement, pour ne jamais produire un chemin invalide.
 fn extension_folder(extension: &str) -> String {
     let clean: String = extension.chars().filter(|c| c.is_alphanumeric()).take(20).collect();
-    if clean.is_empty() { "sans extension".into() } else { clean.to_lowercase() }
+    if clean.is_empty() { tr("sans extension", "no extension").into() } else { clean.to_lowercase() }
 }
 
 /// Sous-dossier de destination d'un fichier, ou `None` si sa date de modification est illisible.
@@ -168,7 +175,17 @@ pub struct Planned {
     pub problem: String,
 }
 
+/// Raison « déjà rangé » : elle sert aussi de clé (comparaison `p.problem == ALREADY`), elle reste donc en français dans le plan.
 const ALREADY: &str = "déjà rangé";
+
+/// Texte affiché d'une raison de refus : seule `ALREADY` est une clé à traduire, les autres raisons sont déjà dans la langue du moment.
+fn problem_label(problem: &str) -> String {
+    if problem == ALREADY {
+        tr("déjà rangé", "already tidy").to_string()
+    } else {
+        problem.to_string()
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plan {
@@ -192,7 +209,7 @@ pub fn make_plan(root: &Path, files: &[PathBuf], mode: Mode, tz: &TimeZone) -> P
         let size = meta.as_ref().map_or(0, |m| m.len());
         let folder = destination_folder(mode, path, meta.and_then(|m| m.modified().ok()), tz);
         let (folder_name, problem) = match &folder {
-            None => (String::new(), "date de modification illisible".to_string()),
+            None => (String::new(), tr("date de modification illisible", "unreadable modification date").to_string()),
             Some(folder) => (folder.clone(), String::new()),
         };
         let dir = root.join(&folder_name);
@@ -202,9 +219,9 @@ pub fn make_plan(root: &Path, files: &[PathBuf], mode: Mode, tz: &TimeZone) -> P
         } else if path.parent() == Some(dir.as_path()) {
             ALREADY.to_string()
         } else if fs::symlink_metadata(&target).is_ok() {
-            format!("un fichier nommé « {name} » existe déjà dans « {folder_name} »")
+            tf!("un fichier nommé « {name} » existe déjà dans « {folder_name} »", "a file named “{name}” already exists in “{folder_name}”")
         } else if !taken.insert(target.to_string_lossy().to_lowercase()) {
-            format!("un autre fichier à ranger porte le même nom « {name} »")
+            tf!("un autre fichier à ranger porte le même nom « {name} »", "another file to tidy has the same name “{name}”")
         } else {
             String::new()
         };
@@ -219,8 +236,8 @@ fn preview(root: &Path, plan: &Plan, examined: usize) -> Output {
     let already = plan.items.iter().filter(|p| p.problem == ALREADY).count();
     let conflicts = plan.items.len() - ready.len() - already;
     let new_folders: HashSet<&str> = ready.iter().filter(|p| !root.join(&p.folder).exists()).map(|p| p.folder.as_str()).collect();
-    let mut selection = Selection::new(&format!("Aperçu du rangement de {}", root.display()), &["Fichier", "Sera rangé dans", "Taille", "Dossier actuel", "État"]);
-    selection.empty_message = "Aucun fichier à ranger.".into();
+    let mut selection = Selection::new(&tf!("Aperçu du rangement de {}", "Tidy-up preview of {}", root.display()), &[tr("Fichier", "File"), tr("Sera rangé dans", "Will be moved to"), tr("Taille", "Size"), tr("Dossier actuel", "Current folder"), tr("État", "Status")]);
+    selection.empty_message = tr("Aucun fichier à ranger.", "No file to tidy.").into();
     for p in plan.items.iter().filter(|p| p.problem != ALREADY) {
         let (name, current) = split_for_display(Path::new(&p.old));
         selection.push(
@@ -230,25 +247,25 @@ fn preview(root: &Path, plan: &Plan, examined: usize) -> Output {
                 p.folder.clone(),
                 format_size(p.size),
                 current,
-                if p.problem.is_empty() { "Prêt".into() } else { format!("Ignoré : {}", p.problem) },
+                if p.problem.is_empty() { tr("Prêt", "Ready").into() } else { tf!("Ignoré : {}", "Skipped: {}", problem_label(&p.problem)) },
             ],
             p.problem.is_empty(),
         );
     }
     selection.context = serde_json::to_string(plan).unwrap_or_default();
-    selection.actions = vec![ResultAction::new("tidy", "Ranger les fichiers cochés")
+    selection.actions = vec![ResultAction::new("tidy", tr("Ranger les fichiers cochés", "Tidy the ticked files"))
         .selecting(1, None)
-        .confirm("Déplacer {n} fichier(s) dans des sous-dossiers ? Aucun fichier existant ne sera écrasé, et un bouton permettra de tout remettre en place.")];
+        .confirm(tr("Déplacer {n} fichier(s) dans des sous-dossiers ? Aucun fichier existant ne sera écrasé, et un bouton permettra de tout remettre en place.", "Move {n} file(s) into subfolders? No existing file will be overwritten, and a button will let you put everything back."))];
     Output::table(vec![
-        ("Fichiers examinés", examined.to_string()),
-        ("À ranger", ready.len().to_string()),
-        ("Déjà rangés", already.to_string()),
-        ("Ignorés (conflit de nom ou date illisible)", conflicts.to_string()),
-        ("Cachés ou système, laissés en place", plan.ignored.to_string()),
-        ("Dossiers qui seront créés", new_folders.len().to_string()),
+        (tr("Fichiers examinés", "Files examined"), examined.to_string()),
+        (tr("À ranger", "To tidy"), ready.len().to_string()),
+        (tr("Déjà rangés", "Already tidy"), already.to_string()),
+        (tr("Ignorés (conflit de nom ou date illisible)", "Skipped (name conflict or unreadable date)"), conflicts.to_string()),
+        (tr("Cachés ou système, laissés en place", "Hidden or system, left in place"), plan.ignored.to_string()),
+        (tr("Dossiers qui seront créés", "Folders that will be created"), new_folders.len().to_string()),
     ])
     .with_selection(selection)
-    .with_text("Vérifiez la colonne « Sera rangé dans » : rien n'est déplacé avant le clic sur le bouton. Les fichiers en conflit sont décochés. Les fichiers cachés (nom commençant par un point), desktop.ini et Thumbs.db ne sont jamais touchés. Les dates sont celles de la dernière modification, à l'heure de cet ordinateur.")
+    .with_text(tr("Vérifiez la colonne « Sera rangé dans » : rien n'est déplacé avant le clic sur le bouton. Les fichiers en conflit sont décochés. Les fichiers cachés (nom commençant par un point), desktop.ini et Thumbs.db ne sont jamais touchés. Les dates sont celles de la dernière modification, à l'heure de cet ordinateur.", "Check the “Will be moved to” column: nothing is moved until you click the button. Files in conflict are unticked. Hidden files (name starting with a dot), desktop.ini and Thumbs.db are never touched. Dates are those of the last modification, in this computer's time zone."))
 }
 
 /// Ce qu'il faut pour tout remettre en place.
@@ -266,25 +283,25 @@ fn apply(plan: &Plan, keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Out
     let mut created: Vec<String> = Vec::new();
     let mut problems: Vec<(String, String)> = Vec::new();
     for (index, key) in keys.iter().enumerate() {
-        progress(ProgressUpdate::new(index as f64 / keys.len() as f64, format!("Rangement : {} sur {}", index + 1, keys.len())));
+        progress(ProgressUpdate::new(index as f64 / keys.len() as f64, tf!("Rangement : {} sur {}", "Tidying: {} of {}", index + 1, keys.len())));
         let verdict = (|| -> Result<String, String> {
-            let p = plan.items.iter().find(|p| &p.old == key).ok_or("ne fait pas partie de l'aperçu")?;
+            let p = plan.items.iter().find(|p| &p.old == key).ok_or(tr("ne fait pas partie de l'aperçu", "is not part of the preview"))?;
             if !p.problem.is_empty() {
                 return Err(p.problem.clone());
             }
             let old = Path::new(&p.old);
-            let meta = fs::symlink_metadata(old).map_err(|_| "n'existe plus")?;
+            let meta = fs::symlink_metadata(old).map_err(|_| tr("n'existe plus", "no longer exists"))?;
             if !meta.is_file() || is_link(&meta) {
-                return Err("n'est plus un fichier ordinaire".into());
+                return Err(tr("n'est plus un fichier ordinaire", "is no longer an ordinary file").into());
             }
             let target = Path::new(&p.target);
             // `rename` remplace en silence sous Unix : on refuse donc nous-mêmes d'écraser.
             if fs::symlink_metadata(target).is_ok() {
-                return Err("ce nom existe déjà à destination".into());
+                return Err(tr("ce nom existe déjà à destination", "this name already exists at the destination").into());
             }
             if let Some(dir) = target.parent() {
                 if !dir.exists() {
-                    fs::create_dir_all(dir).map_err(|e| format!("dossier impossible à créer ({e})"))?;
+                    fs::create_dir_all(dir).map_err(|e| tf!("dossier impossible à créer ({e})", "cannot create the folder ({e})"))?;
                     created.push(dir.to_string_lossy().into_owned());
                 }
             }
@@ -296,8 +313,8 @@ fn apply(plan: &Plan, keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Out
             Err(reason) => problems.push((key.clone(), reason)),
         }
     }
-    let mut selection = Selection::new("Fichiers rangés", &["Fichier", "Rangé dans", "Dossier d'origine"]);
-    selection.empty_message = "Aucun fichier n'a pu être rangé.".into();
+    let mut selection = Selection::new(tr("Fichiers rangés", "Files tidied"), &[tr("Fichier", "File"), tr("Rangé dans", "Moved to"), tr("Dossier d'origine", "Original folder")]);
+    selection.empty_message = tr("Aucun fichier n'a pu être rangé.", "No file could be tidied.").into();
     for (from, to) in &moves {
         let (name, origin) = split_for_display(Path::new(from));
         let folder = Path::new(to).parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -306,40 +323,40 @@ fn apply(plan: &Plan, keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Out
     let undo = Undo { moves: moves.clone(), created: created.clone() };
     selection.context = serde_json::to_string(&undo).unwrap_or_default();
     if !moves.is_empty() {
-        selection.actions = vec![ResultAction::new("undo", "Remettre les fichiers cochés à leur place")
+        selection.actions = vec![ResultAction::new("undo", tr("Remettre les fichiers cochés à leur place", "Put the ticked files back"))
             .selecting(1, None)
-            .confirm("Remettre {n} fichier(s) dans leur dossier d'origine ?")];
+            .confirm(tr("Remettre {n} fichier(s) dans leur dossier d'origine ?", "Put {n} file(s) back in their original folder?"))];
     }
-    let mut out = Output::table(vec![("Fichiers rangés", moves.len().to_string()), ("Ignorés", problems.len().to_string()), ("Dossiers créés", created.len().to_string())]).with_selection(selection);
+    let mut out = Output::table(vec![(tr("Fichiers rangés", "Files tidied"), moves.len().to_string()), (tr("Ignorés", "Skipped"), problems.len().to_string()), (tr("Dossiers créés", "Folders created"), created.len().to_string())]).with_selection(selection);
     if !problems.is_empty() {
-        let mut grid = multitool_core::Grid::new(&["Fichier ignoré", "Raison"]);
+        let mut grid = multitool_core::Grid::new(&[tr("Fichier ignoré", "Skipped file"), tr("Raison", "Reason")]);
         for (key, reason) in &problems {
             grid.push(vec![split_for_display(Path::new(key)).0, reason.clone()]);
         }
         out = out.with_grid(grid);
     }
-    out.with_text("Le bouton ci-dessus remet les fichiers cochés dans leur dossier d'origine tant que cette fenêtre de résultat est affichée.")
+    out.with_text(tr("Le bouton ci-dessus remet les fichiers cochés dans leur dossier d'origine tant que cette fenêtre de résultat est affichée.", "The button above puts the ticked files back in their original folder as long as this result window is shown."))
 }
 
 /// Remet les fichiers cochés à leur place, sans jamais écraser, puis retire les dossiers créés qui sont redevenus vides.
 fn revert(undo: &Undo, keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Output {
-    let mut grid = multitool_core::Grid::new(&["Résultat", "Fichier", "Dossier d'origine"]);
+    let mut grid = multitool_core::Grid::new(&[tr("Résultat", "Result"), tr("Fichier", "File"), tr("Dossier d'origine", "Original folder")]);
     let (mut restored, mut skipped) = (0u64, 0u64);
     for (index, key) in keys.iter().enumerate() {
-        progress(ProgressUpdate::new(index as f64 / keys.len() as f64, format!("Retour : {} sur {}", index + 1, keys.len())));
+        progress(ProgressUpdate::new(index as f64 / keys.len() as f64, tf!("Retour : {} sur {}", "Putting back: {} of {}", index + 1, keys.len())));
         let entry = undo.moves.iter().find(|(_, to)| to == key);
         let verdict = (|| -> Result<(), String> {
-            let (from, to) = entry.ok_or("ne fait pas partie du rangement")?;
+            let (from, to) = entry.ok_or(tr("ne fait pas partie du rangement", "is not part of the tidy-up"))?;
             let (from, to) = (Path::new(from), Path::new(to));
-            let meta = fs::symlink_metadata(to).map_err(|_| "n'est plus là où il a été rangé")?;
+            let meta = fs::symlink_metadata(to).map_err(|_| tr("n'est plus là où il a été rangé", "is no longer where it was put"))?;
             if !meta.is_file() || is_link(&meta) {
-                return Err("n'est plus un fichier ordinaire".into());
+                return Err(tr("n'est plus un fichier ordinaire", "is no longer an ordinary file").into());
             }
             if fs::symlink_metadata(from).is_ok() {
-                return Err("un fichier de ce nom existe déjà à l'emplacement d'origine".into());
+                return Err(tr("un fichier de ce nom existe déjà à l'emplacement d'origine", "a file with this name already exists at the original location").into());
             }
             if let Some(dir) = from.parent() {
-                fs::create_dir_all(dir).map_err(|e| format!("dossier d'origine impossible à recréer ({e})"))?;
+                fs::create_dir_all(dir).map_err(|e| tf!("dossier d'origine impossible à recréer ({e})", "cannot recreate the original folder ({e})"))?;
             }
             fs::rename(to, from).map_err(|e| e.to_string())
         })();
@@ -347,11 +364,11 @@ fn revert(undo: &Undo, keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Ou
         match verdict {
             Ok(()) => {
                 restored += 1;
-                grid.push(vec!["Remis en place".into(), name, origin]);
+                grid.push(vec![tr("Remis en place", "Put back").into(), name, origin]);
             }
             Err(reason) => {
                 skipped += 1;
-                grid.push(vec![format!("Ignoré : {reason}"), name, origin]);
+                grid.push(vec![tf!("Ignoré : {reason}", "Skipped: {reason}"), name, origin]);
             }
         }
     }
@@ -359,7 +376,7 @@ fn revert(undo: &Undo, keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Ou
     let mut created = undo.created.clone();
     created.sort_by_key(|dir| std::cmp::Reverse(dir.len()));
     let removed = created.iter().filter(|dir| fs::remove_dir(dir).is_ok()).count();
-    Output::table(vec![("Remis en place", restored.to_string()), ("Ignorés", skipped.to_string()), ("Dossiers vides supprimés", removed.to_string())]).with_grid(grid)
+    Output::table(vec![(tr("Remis en place", "Put back"), restored.to_string()), (tr("Ignorés", "Skipped"), skipped.to_string()), (tr("Dossiers vides supprimés", "Empty folders removed"), removed.to_string())]).with_grid(grid)
 }
 
 #[cfg(test)]
@@ -583,5 +600,49 @@ mod tests {
         let filtered = run(Input::new().with("folder", root.to_string_lossy().as_ref()).with("mode", "type").with("extensions", "pdf")).unwrap();
         assert!(rows(&filtered).is_empty(), "le filtre d'extension s'applique");
         let _ = fs::remove_dir_all(&root);
+    }
+
+
+    #[test]
+    fn the_english_tidy_up_names_folders_and_reasons_in_english() {
+        use multitool_core::i18n::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let root = scratch("tidy-english");
+            for name in ["film.mkv", "song.mp3", "prog.exe", "README", "cv.pdf"] {
+                put(&root.join(name), name.as_bytes());
+            }
+            put(&root.join("Documents/old.txt"), b"x");
+            put(&root.join("Documents/cv.pdf"), b"already there");
+            let plan = plan_of(&root, Mode::Type, false);
+            let folder = |n: &str| plan.items.iter().find(|p| p.old.ends_with(n)).unwrap().folder.clone();
+            assert_eq!((folder("film.mkv"), folder("song.mp3"), folder("prog.exe"), folder("README")), ("Videos".into(), "Music".into(), "Programs".into(), "Other".into()));
+            assert_eq!(plan_of(&root, Mode::Extension, false).items.iter().find(|p| p.old.ends_with("README")).unwrap().folder, "no extension");
+            let preview = preview(&root, &plan, 5);
+            assert_eq!(preview.table[0].label, "Files examined");
+            assert_eq!(preview.table[2].label, "Already tidy");
+            let selection = preview.selection.as_ref().unwrap();
+            assert_eq!(selection.columns, ["File", "Will be moved to", "Size", "Current folder", "Status"]);
+            let row = |name: &str| selection.rows.iter().find(|r| r.cells[0] == name).unwrap();
+            assert_eq!(row("film.mkv").cells[4], "Ready");
+            assert!(row("cv.pdf").cells[4].starts_with("Skipped: a file named “cv.pdf” already exists in “Documents”"), "{}", row("cv.pdf").cells[4]);
+            assert_eq!(selection.actions[0].label, "Tidy the ticked files");
+            let done = run_tidy(&plan);
+            assert_eq!(done.table[0].label, "Files tidied");
+            let tidied = done.selection.unwrap();
+            assert_eq!(tidied.columns, ["File", "Moved to", "Original folder"]);
+            assert_eq!(tidied.actions[0].label, "Put the ticked files back");
+            // Retour : un fichier remis en place est dit en anglais, et un fichier disparu est refusé en anglais.
+            let keys: Vec<String> = tidied.rows.iter().map(|r| r.key.clone()).collect();
+            fs::remove_file(&keys[0]).unwrap();
+            let undo: Undo = serde_json::from_str(&tidied.context).unwrap();
+            let back = revert(&undo, &keys, &|_| {});
+            let grid = back.grid.unwrap();
+            assert_eq!(grid.columns, ["Result", "File", "Original folder"]);
+            let results: Vec<&str> = grid.rows.iter().map(|r| r[0].as_str()).collect();
+            assert!(results.contains(&"Put back") && results.contains(&"Skipped: is no longer where it was put"), "{results:?}");
+            let none = FolderTidy.result_action("tidy", &[], "{}", &Input::new(), &|_| {}).unwrap_err().to_string();
+            assert!(none.contains("Tick at least one file"), "{none}");
+            let _ = fs::remove_dir_all(&root);
+        });
     }
 }

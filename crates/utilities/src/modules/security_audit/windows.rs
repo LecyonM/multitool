@@ -6,6 +6,9 @@ use std::collections::HashMap;
 use super::host::Host;
 use super::{Finding, Level};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Script PowerShell en lecture seule : écrit des lignes `clé=valeur`. La fonction `P` avale les erreurs et n'écrit rien
 /// si la valeur est absente, ce qui donne « Non vérifié » côté Rust plutôt qu'une fausse conformité.
 const SCRIPT: &str = r#"
@@ -29,8 +32,8 @@ P 'bitlocker' { (Get-BitLockerVolume -MountPoint $env:SystemDrive).ProtectionSta
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let Some(output) = host.run("powershell", &["-NoProfile", "-NonInteractive", "-Command", SCRIPT]) else {
         return vec![Finding::unknown(
-            "Configuration de Windows",
-            "PowerShell n'a pas répondu : les contrôles propres à Windows n'ont pas pu être faits.",
+            tr("Configuration de Windows", "Windows configuration"),
+            tr("PowerShell n'a pas répondu : les contrôles propres à Windows n'ont pas pu être faits.", "PowerShell did not answer: the Windows-specific checks could not be done."),
         )];
     };
     let values: HashMap<String, String> = output
@@ -60,7 +63,7 @@ fn number(values: &HashMap<String, String>, key: &str) -> Option<i64> {
 #[allow(clippy::too_many_arguments)]
 fn check(out: &mut Vec<Finding>, title: &str, state: Option<bool>, problem: bool, level: Level, bad: &str, good: &str, fix: &str) {
     out.push(match state {
-        None => Finding::unknown(title, "Information indisponible (droits ou fonction absente)."),
+        None => Finding::unknown(title, tr("Information indisponible (droits ou fonction absente).", "Information unavailable (rights or missing feature).")),
         Some(s) if s == problem => Finding::new(level, title, bad, fix),
         Some(_) => Finding::ok(title, good),
     });
@@ -71,129 +74,129 @@ fn evaluate(v: &HashMap<String, String>) -> Vec<Finding> {
     let mut out = Vec::new();
     check(
         &mut out,
-        "Antivirus (protection en temps réel)",
+        tr("Antivirus (protection en temps réel)", "Antivirus (real-time protection)"),
         flag(v, "defender.rt"),
         false,
         Level::High,
-        "La protection en temps réel de Microsoft Defender est désactivée (sans effet si un autre antivirus la remplace).",
-        "Protection en temps réel active.",
-        "Sécurité Windows > Protection contre les virus et menaces > Gérer les paramètres > activez la Protection en temps réel (ou vérifiez qu'un autre antivirus est actif).",
+        tr("La protection en temps réel de Microsoft Defender est désactivée (sans effet si un autre antivirus la remplace).", "Microsoft Defender real-time protection is turned off (no effect if another antivirus replaces it)."),
+        tr("Protection en temps réel active.", "Real-time protection is on."),
+        tr("Sécurité Windows > Protection contre les virus et menaces > Gérer les paramètres > activez la Protection en temps réel (ou vérifiez qu'un autre antivirus est actif).", "Windows Security > Virus & threat protection > Manage settings > turn on Real-time protection (or check that another antivirus is active)."),
     );
     match number(v, "defender.sigage") {
         Some(age) if age > 7 => out.push(Finding::new(
             Level::Medium,
-            "Définitions antivirus",
-            &format!("Les définitions de Defender datent de {age} jours."),
-            "Sécurité Windows > Protection contre les virus et menaces > Mises à jour de la protection > Rechercher les mises à jour.",
+            tr("Définitions antivirus", "Antivirus definitions"),
+            &tf!("Les définitions de Defender datent de {age} jours.", "Defender definitions are {age} days old."),
+            tr("Sécurité Windows > Protection contre les virus et menaces > Mises à jour de la protection > Rechercher les mises à jour.", "Windows Security > Virus & threat protection > Protection updates > Check for updates."),
         )),
-        Some(age) => out.push(Finding::ok("Définitions antivirus", &format!("À jour ({age} jour(s))."))),
-        None => out.push(Finding::unknown("Définitions antivirus", "Information indisponible.")),
+        Some(age) => out.push(Finding::ok(tr("Définitions antivirus", "Antivirus definitions"), &tf!("À jour ({age} jour(s)).", "Up to date ({age} day(s))."))),
+        None => out.push(Finding::unknown(tr("Définitions antivirus", "Antivirus definitions"), tr("Information indisponible.", "Information unavailable."))),
     }
-    for (name, label) in [("Domain", "domaine"), ("Private", "privé"), ("Public", "public")] {
+    for (name, label) in [("Domain", tr("domaine", "domain")), ("Private", tr("privé", "private")), ("Public", "public")] {
         check(
             &mut out,
-            &format!("Pare-feu Windows (réseau {label})"),
+            &tf!("Pare-feu Windows (réseau {label})", "Windows Firewall ({label} network)"),
             flag(v, &format!("fw.{name}")),
             false,
             Level::High,
-            "Le pare-feu est désactivé pour ce type de réseau.",
-            "Pare-feu actif.",
-            "Sécurité Windows > Pare-feu et protection du réseau > choisissez le réseau > activez le Pare-feu Microsoft Defender.",
+            tr("Le pare-feu est désactivé pour ce type de réseau.", "The firewall is turned off for this type of network."),
+            tr("Pare-feu actif.", "Firewall is on."),
+            tr("Sécurité Windows > Pare-feu et protection du réseau > choisissez le réseau > activez le Pare-feu Microsoft Defender.", "Windows Security > Firewall & network protection > choose the network > turn on Microsoft Defender Firewall."),
         );
     }
     check(
         &mut out,
-        "Contrôle de compte d'utilisateur (UAC)",
+        tr("Contrôle de compte d'utilisateur (UAC)", "User Account Control (UAC)"),
         flag(v, "uac"),
         false,
         Level::High,
-        "L'UAC est désactivé : un programme peut s'exécuter avec les droits administrateur sans demander.",
-        "UAC actif.",
-        "Panneau de configuration > Comptes d'utilisateurs > Modifier les paramètres UAC, puis redémarrez.",
+        tr("L'UAC est désactivé : un programme peut s'exécuter avec les droits administrateur sans demander.", "UAC is turned off: a program can run with administrator rights without asking."),
+        tr("UAC actif.", "UAC is on."),
+        tr("Panneau de configuration > Comptes d'utilisateurs > Modifier les paramètres UAC, puis redémarrez.", "Control Panel > User Accounts > Change User Account Control settings, then restart."),
     );
     check(
         &mut out,
-        "Protocole SMBv1",
+        tr("Protocole SMBv1", "SMBv1 protocol"),
         flag(v, "smb1"),
         true,
         Level::Critical,
-        "SMBv1 est activé : protocole obsolète exploité par des vers comme WannaCry (EternalBlue).",
-        "SMBv1 désactivé.",
-        "PowerShell (administrateur) : Set-SmbServerConfiguration -EnableSMB1Protocol $false  puis redémarrez.",
+        tr("SMBv1 est activé : protocole obsolète exploité par des vers comme WannaCry (EternalBlue).", "SMBv1 is enabled: an obsolete protocol exploited by worms such as WannaCry (EternalBlue)."),
+        tr("SMBv1 désactivé.", "SMBv1 disabled."),
+        tr("PowerShell (administrateur) : Set-SmbServerConfiguration -EnableSMB1Protocol $false  puis redémarrez.", "PowerShell (administrator): Set-SmbServerConfiguration -EnableSMB1Protocol $false  then restart."),
     );
     // fDenyTSConnections = 0 : le Bureau à distance est AUTORISÉ.
     check(
         &mut out,
-        "Bureau à distance (RDP)",
+        tr("Bureau à distance (RDP)", "Remote Desktop (RDP)"),
         flag(v, "rdp.deny").map(|deny| !deny),
         true,
         Level::Medium,
-        "Le Bureau à distance est activé : à n'exposer qu'au réseau local ou via VPN.",
-        "Bureau à distance désactivé.",
-        "Paramètres > Système > Bureau à distance > désactivez-le si vous ne vous en servez pas. Sinon, mot de passe fort et pare-feu limité au réseau local.",
+        tr("Le Bureau à distance est activé : à n'exposer qu'au réseau local ou via VPN.", "Remote Desktop is enabled: expose it only to the local network or through a VPN."),
+        tr("Bureau à distance désactivé.", "Remote Desktop disabled."),
+        tr("Paramètres > Système > Bureau à distance > désactivez-le si vous ne vous en servez pas. Sinon, mot de passe fort et pare-feu limité au réseau local.", "Settings > System > Remote Desktop > turn it off if you do not use it. Otherwise, a strong password and a firewall limited to the local network."),
     );
     // La NLA n'a de sens que si le Bureau à distance est activé.
     if flag(v, "rdp.deny") == Some(false) {
         check(
             &mut out,
-            "Authentification réseau du Bureau à distance (NLA)",
+            tr("Authentification réseau du Bureau à distance (NLA)", "Remote Desktop network authentication (NLA)"),
             flag(v, "rdp.nla"),
             false,
             Level::High,
-            "L'authentification au niveau du réseau est désactivée : n'importe qui atteint l'écran de connexion.",
-            "NLA exigée.",
-            "Paramètres > Système > Bureau à distance > cochez « Exiger l'authentification au niveau du réseau ».",
+            tr("L'authentification au niveau du réseau est désactivée : n'importe qui atteint l'écran de connexion.", "Network-level authentication is turned off: anyone can reach the sign-in screen."),
+            tr("NLA exigée.", "NLA required."),
+            tr("Paramètres > Système > Bureau à distance > cochez « Exiger l'authentification au niveau du réseau ».", "Settings > System > Remote Desktop > tick “Require devices to use Network Level Authentication”."),
         );
     }
     check(
         &mut out,
-        "Compte Invité",
+        tr("Compte Invité", "Guest account"),
         flag(v, "guest"),
         true,
         Level::Medium,
-        "Le compte Invité est activé.",
-        "Compte Invité désactivé.",
-        "PowerShell (administrateur) : Disable-LocalUser -Name Guest",
+        tr("Le compte Invité est activé.", "The Guest account is enabled."),
+        tr("Compte Invité désactivé.", "Guest account disabled."),
+        tr("PowerShell (administrateur) : Disable-LocalUser -Name Guest", "PowerShell (administrator): Disable-LocalUser -Name Guest"),
     );
     check(
         &mut out,
-        "Ouverture de session automatique",
+        tr("Ouverture de session automatique", "Automatic sign-in"),
         flag(v, "autologon"),
         true,
         Level::Medium,
-        "Windows ouvre la session sans mot de passe au démarrage.",
-        "Pas d'ouverture automatique.",
-        "Touches Windows+R, tapez netplwiz, cochez « Les utilisateurs doivent entrer un nom et un mot de passe ».",
+        tr("Windows ouvre la session sans mot de passe au démarrage.", "Windows signs in without a password at startup."),
+        tr("Pas d'ouverture automatique.", "No automatic sign-in."),
+        tr("Touches Windows+R, tapez netplwiz, cochez « Les utilisateurs doivent entrer un nom et un mot de passe ».", "Press Windows+R, type netplwiz, tick “Users must enter a user name and password to use this computer”."),
     );
     check(
         &mut out,
-        "Démarrage sécurisé (Secure Boot)",
+        tr("Démarrage sécurisé (Secure Boot)", "Secure Boot"),
         flag(v, "secureboot"),
         false,
         Level::Medium,
-        "Secure Boot est désactivé : un programme malveillant peut s'installer avant Windows.",
-        "Secure Boot actif.",
-        "Activez Secure Boot dans le BIOS/UEFI (le disque doit être en GPT).",
+        tr("Secure Boot est désactivé : un programme malveillant peut s'installer avant Windows.", "Secure Boot is turned off: malware can install itself before Windows."),
+        tr("Secure Boot actif.", "Secure Boot is on."),
+        tr("Activez Secure Boot dans le BIOS/UEFI (le disque doit être en GPT).", "Turn on Secure Boot in the BIOS/UEFI (the disk must be GPT)."),
     );
     match number(v, "hotfix.days") {
         Some(days) if days > 60 => out.push(Finding::new(
             if days > 120 { Level::High } else { Level::Medium },
-            "Mises à jour Windows",
-            &format!("La dernière mise à jour installée date de {days} jours."),
-            "Paramètres > Windows Update > Rechercher des mises à jour, puis installez-les et redémarrez.",
+            tr("Mises à jour Windows", "Windows updates"),
+            &tf!("La dernière mise à jour installée date de {days} jours.", "The last installed update is {days} days old."),
+            tr("Paramètres > Windows Update > Rechercher des mises à jour, puis installez-les et redémarrez.", "Settings > Windows Update > Check for updates, then install them and restart."),
         )),
-        Some(days) => out.push(Finding::ok("Mises à jour Windows", &format!("Dernière mise à jour il y a {days} jour(s)."))),
-        None => out.push(Finding::unknown("Mises à jour Windows", "Date de dernière mise à jour indisponible.")),
+        Some(days) => out.push(Finding::ok(tr("Mises à jour Windows", "Windows updates"), &tf!("Dernière mise à jour il y a {days} jour(s).", "Last update {days} day(s) ago."))),
+        None => out.push(Finding::unknown(tr("Mises à jour Windows", "Windows updates"), tr("Date de dernière mise à jour indisponible.", "Date of the last update unavailable."))),
     }
     check(
         &mut out,
-        "Chiffrement du disque système (BitLocker)",
+        tr("Chiffrement du disque système (BitLocker)", "System disk encryption (BitLocker)"),
         flag(v, "bitlocker"),
         false,
         Level::Medium,
-        "Le disque système n'est pas chiffré : un vol de l'ordinateur expose tous les fichiers.",
-        "Disque chiffré.",
-        "Paramètres > Confidentialité et sécurité > Chiffrement de l'appareil (ou BitLocker, selon l'édition de Windows).",
+        tr("Le disque système n'est pas chiffré : un vol de l'ordinateur expose tous les fichiers.", "The system disk is not encrypted: if the computer is stolen, all files are exposed."),
+        tr("Disque chiffré.", "Disk encrypted."),
+        tr("Paramètres > Confidentialité et sécurité > Chiffrement de l'appareil (ou BitLocker, selon l'édition de Windows).", "Settings > Privacy & security > Device encryption (or BitLocker, depending on the Windows edition)."),
     );
     out
 }

@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use std::collections::HashMap;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::i18n::LocalDecimal;
 use multitool_core::{
     format_size, Field, Input, Output, ProgressUpdate, ResultAction, Selection, Treemap,
@@ -24,14 +26,14 @@ impl Utility for DiskUsage {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "disk_usage",
-            "Analyseur d'espace disque",
-            "Montre ce qui occupe la place dans un dossier ou un disque, du plus gros au plus petit, et permet de descendre dans les sous-dossiers.",
-            "Fichiers",
+            tr("Analyseur d'espace disque", "Disk space analyser"),
+            tr("Montre ce qui occupe la place dans un dossier ou un disque, du plus gros au plus petit, et permet de descendre dans les sous-dossiers.", "Shows what takes up the space in a folder or a disk, from the biggest to the smallest, and lets you drill down into the subfolders."),
+            tr("Fichiers", "Files"),
         ).order(10)
     }
 
     fn fields(&self) -> Vec<Field> {
-        let mut folder = Field::folder("folder", "Dossier ou disque à analyser");
+        let mut folder = Field::folder("folder", tr("Dossier ou disque à analyser", "Folder or disk to analyse"));
         if let Some(home) = home_dir() {
             folder = folder.default_value(serde_json::json!(home.to_string_lossy()));
         }
@@ -50,10 +52,10 @@ impl Utility for DiskUsage {
         let text = input.string("folder");
         let root = PathBuf::from(text.trim().trim_matches('"'));
         if text.trim().is_empty() {
-            return Err(UtilityError::InvalidInput("Choisissez le dossier ou le disque à analyser.".into()));
+            return Err(UtilityError::InvalidInput(tr("Choisissez le dossier ou le disque à analyser.", "Choose the folder or disk to analyse.").into()));
         }
         if !root.is_dir() {
-            return Err(UtilityError::InvalidInput("Dossier introuvable : vérifiez le chemin.".into()));
+            return Err(UtilityError::InvalidInput(tr("Dossier introuvable : vérifiez le chemin.", "Folder not found: check the path.").into()));
         }
         Ok(report(&analyze(&root, progress)))
     }
@@ -69,22 +71,22 @@ impl Utility for DiskUsage {
         let target = match action {
             "open" => {
                 let [key] = keys else {
-                    return Err(UtilityError::InvalidInput("Cochez un seul dossier.".into()));
+                    return Err(UtilityError::InvalidInput(tr("Cochez un seul dossier.", "Tick a single folder.").into()));
                 };
                 let path = key.strip_prefix("dir:").ok_or_else(|| {
-                    UtilityError::InvalidInput("Cochez un dossier (pas un fichier) pour l'ouvrir.".into())
+                    UtilityError::InvalidInput(tr("Cochez un dossier (pas un fichier) pour l'ouvrir.", "Tick a folder (not a file) to open it.").into())
                 })?;
                 PathBuf::from(path)
             }
             "parent" => Path::new(context)
                 .parent()
                 .map(Path::to_path_buf)
-                .ok_or_else(|| UtilityError::InvalidInput("Ce dossier n'a pas de dossier parent.".into()))?,
+                .ok_or_else(|| UtilityError::InvalidInput(tr("Ce dossier n'a pas de dossier parent.", "This folder has no parent folder.").into()))?,
             "refresh" => PathBuf::from(context),
-            other => return Err(UtilityError::NotFound(format!("action « {other} »"))),
+            other => return Err(UtilityError::NotFound(tf!("action « {other} »", "action “{other}”"))),
         };
         if !target.is_dir() {
-            return Err(UtilityError::Failed("Ce dossier n'existe plus.".into()));
+            return Err(UtilityError::Failed(tr("Ce dossier n'existe plus.", "This folder no longer exists.").into()));
         }
         Ok(report(&analyze(&target, progress)))
     }
@@ -101,15 +103,20 @@ pub struct Item {
 pub fn kind_of(path: &Path) -> &'static str {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     match ext.as_str() {
-        "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "m4v" => "Vidéos",
-        "jpg" | "jpeg" | "png" | "gif" | "bmp" | "tif" | "tiff" | "webp" | "heic" | "raw" | "cr2" | "nef" | "svg" | "psd" => "Images",
-        "mp3" | "flac" | "wav" | "aac" | "ogg" | "m4a" | "wma" => "Musique",
-        "zip" | "7z" | "rar" | "tar" | "gz" | "bz2" | "xz" | "iso" | "img" | "dmg" => "Archives et images disque",
-        "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "odt" | "ods" | "txt" | "md" | "csv" | "epub" => "Documents",
-        "exe" | "msi" | "dll" | "so" | "app" | "deb" | "rpm" | "appimage" | "apk" => "Programmes",
-        "rs" | "js" | "ts" | "py" | "java" | "c" | "cpp" | "h" | "go" | "rb" | "php" | "html" | "css" | "json" | "xml" | "log" => "Code et journaux",
-        _ => "Autres",
+        "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "m4v" => tr("Vidéos", "Videos"),
+        "jpg" | "jpeg" | "png" | "gif" | "bmp" | "tif" | "tiff" | "webp" | "heic" | "raw" | "cr2" | "nef" | "svg" | "psd" => tr("Images", "Images"),
+        "mp3" | "flac" | "wav" | "aac" | "ogg" | "m4a" | "wma" => tr("Musique", "Music"),
+        "zip" | "7z" | "rar" | "tar" | "gz" | "bz2" | "xz" | "iso" | "img" | "dmg" => tr("Archives et images disque", "Archives and disc images"),
+        "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "odt" | "ods" | "txt" | "md" | "csv" | "epub" => tr("Documents", "Documents"),
+        "exe" | "msi" | "dll" | "so" | "app" | "deb" | "rpm" | "appimage" | "apk" => tr("Programmes", "Programs"),
+        "rs" | "js" | "ts" | "py" | "java" | "c" | "cpp" | "h" | "go" | "rb" | "php" | "html" | "css" | "json" | "xml" | "log" => tr("Code et journaux", "Code and logs"),
+        _ => other_kind(),
     }
+}
+
+/// Type des fichiers qui ne sont dans aucune famille (et couleur des éléments regroupés sur la carte).
+fn other_kind() -> &'static str {
+    tr("Autres", "Other")
 }
 
 const OLD_BIG: u64 = 100 * 1024 * 1024;
@@ -151,7 +158,7 @@ fn dominant_kind(kinds: &HashMap<&'static str, u64>) -> &'static str {
     kinds
         .iter()
         .max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0)))
-        .map_or("Autres", |(kind, _)| kind)
+        .map_or(other_kind(), |(kind, _)| kind)
 }
 
 /// Compteurs et « plus gros fichiers » mis à jour pendant le parcours.
@@ -218,7 +225,7 @@ impl Collector {
                     seen.push((path.to_path_buf(), len));
                 }
             },
-            |s| progress(ProgressUpdate::indeterminate(format!("Analyse de {name} : {} fichiers vus", before + s.files))),
+            |s| progress(ProgressUpdate::indeterminate(tf!("Analyse de {name} : {} fichiers vus", "Analysing {name}: {} files seen", before + s.files))),
         );
         for (path, len) in seen {
             self.note_large(path, len);
@@ -273,7 +280,7 @@ pub fn analyze(root: &Path, progress: &dyn Fn(ProgressUpdate)) -> Analysis {
     }
     if loose_files > 0 {
         items.push(Item {
-            path: root.join(if loose_files == 1 { "(1 fichier directement ici)".to_string() } else { format!("({loose_files} fichiers directement ici)") }),
+            path: root.join(if loose_files == 1 { tr("(1 fichier directement ici)", "(1 file directly here)").to_string() } else { tf!("({loose_files} fichiers directement ici)", "({loose_files} files directly here)") }),
             is_dir: false,
             size: loose_size,
         });
@@ -295,7 +302,7 @@ pub fn analyze(root: &Path, progress: &dyn Fn(ProgressUpdate)) -> Analysis {
 /// « 4,2 Go · 35,0 % · Vidéos » : taille, part du total et type, pour l'infobulle d'un rectangle.
 fn map_detail(size: u64, total: u64, kind: &str) -> String {
     let share = if total == 0 { 0.0 } else { size as f64 * 100.0 / total as f64 };
-    format!("{} · {} % · {kind}", format_size(size), format!("{share:.1}").local_decimal())
+    tf!("{} · {} % · {kind}", "{} · {}% · {kind}", format_size(size), format!("{share:.1}").local_decimal())
 }
 
 /// Carte du contenu : un rectangle par élément du dossier (sous-dossier ou fichier), qui montre à l'intérieur
@@ -310,8 +317,8 @@ fn build_treemap(
     kinds: &[(&'static str, u64, u64)],
 ) -> Option<Treemap> {
     let mut groups: Vec<String> = kinds.iter().map(|k| k.0.to_string()).collect();
-    if !groups.iter().any(|g| g == "Autres") {
-        groups.push("Autres".into()); // couleur des éléments regroupés
+    if !groups.iter().any(|g| g == other_kind()) {
+        groups.push(other_kind().into()); // couleur des éléments regroupés
     }
     let group_of = |kind: &str| groups.iter().position(|g| g == kind).unwrap_or(groups.len());
     let name_of = |path: &Path| path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
@@ -341,7 +348,7 @@ fn build_treemap(
                     label: child.name.clone(),
                     size: child.size,
                     group: group_of(child.dominant()),
-                    detail: format!("{} : {}", child.name, map_detail(child.size, total, child.dominant())),
+                    detail: tf!("{} : {}", "{}: {}", child.name, map_detail(child.size, total, child.dominant())),
                     key: if child.is_dir { format!("dir:{}", path.join(&child.name).display()) } else { String::new() },
                     children: Vec::new(),
                 })
@@ -355,16 +362,16 @@ fn build_treemap(
                     }
                 }
                 let kind = dominant_kind(&merged);
-                let label = format!("Autres ({} éléments)", more.len());
+                let label = tf!("Autres ({} éléments)", "Other ({} items)", more.len());
                 let size = more.iter().map(|c| c.size).sum();
-                children.push(TreemapNode { detail: format!("{label} : {}", map_detail(size, total, kind)), label, size, group: group_of(kind), ..TreemapNode::default() });
+                children.push(TreemapNode { detail: tf!("{label} : {}", "{label}: {}", map_detail(size, total, kind)), label, size, group: group_of(kind), ..TreemapNode::default() });
             }
         } else {
             by_kind.insert(kind_of(path), size);
         }
         let kind = dominant_kind(&by_kind);
         nodes.push(TreemapNode {
-            detail: format!("{name} : {}", map_detail(size, total, kind)),
+            detail: tf!("{name} : {}", "{name}: {}", map_detail(size, total, kind)),
             label: name,
             size,
             group: group_of(kind),
@@ -375,11 +382,11 @@ fn build_treemap(
     let hidden = &entries[entries.len().min(MAP_TOP)..];
     if !hidden.is_empty() {
         let size = hidden.iter().map(|e| e.1).sum();
-        let label = format!("Autres éléments ({})", hidden.len());
-        nodes.push(TreemapNode { detail: format!("{label} : {}", map_detail(size, total, "Autres")), label, size, group: group_of("Autres"), ..TreemapNode::default() });
+        let label = tf!("Autres éléments ({})", "Other items ({})", hidden.len());
+        nodes.push(TreemapNode { detail: tf!("{label} : {}", "{label}: {}", map_detail(size, total, other_kind())), label, size, group: group_of(other_kind()), ..TreemapNode::default() });
     }
     (!nodes.is_empty()).then(|| Treemap {
-        caption: format!("Carte de l'espace occupé dans {}", root.display()),
+        caption: tf!("Carte de l'espace occupé dans {}", "Map of the space used in {}", root.display()),
         groups,
         action: "open".into(),
         nodes,
@@ -389,11 +396,11 @@ fn build_treemap(
 /// Présente le contenu du dossier trié par taille (part du total, type), avec les plus gros fichiers.
 fn report(analysis: &Analysis) -> Output {
     let mut selection = Selection::new(
-        &format!("Contenu de {}", analysis.root.display()),
-        &["Élément", "Taille", "Part", "Type"],
+        &tf!("Contenu de {}", "Contents of {}", analysis.root.display()),
+        &[tr("Élément", "Item"), tr("Taille", "Size"), tr("Part", "Share"), tr("Type", "Type")],
     );
     selection.context = analysis.root.to_string_lossy().into_owned();
-    selection.empty_message = "Ce dossier est vide.".into();
+    selection.empty_message = tr("Ce dossier est vide.", "This folder is empty.").into();
     for item in &analysis.items {
         let share = if analysis.total == 0 { 0.0 } else { item.size as f64 * 100.0 / analysis.total as f64 };
         let name = item
@@ -406,48 +413,48 @@ fn report(analysis: &Analysis) -> Output {
             vec![
                 name,
                 format_size(item.size),
-                format!("{share:.1} %").local_decimal(),
-                if item.is_dir { "Dossier" } else { "Fichiers" }.into(),
+                tf!("{share:.1} %", "{share:.1}%").local_decimal(),
+                if item.is_dir { tr("Dossier", "Folder") } else { tr("Fichiers", "Files") }.into(),
             ],
             false,
         );
     }
     selection.actions = vec![
-        ResultAction::new("open", "Ouvrir le dossier coché").selecting(1, Some(1)),
-        ResultAction::new("parent", "Dossier parent"),
-        ResultAction::new("refresh", "Actualiser"),
+        ResultAction::new("open", tr("Ouvrir le dossier coché", "Open the ticked folder")).selecting(1, Some(1)),
+        ResultAction::new("parent", tr("Dossier parent", "Parent folder")),
+        ResultAction::new("refresh", tr("Actualiser", "Refresh")),
     ];
     let mut rows = vec![
-        ("Dossier analysé".to_string(), analysis.root.display().to_string()),
-        ("Taille totale".to_string(), format_size(analysis.total)),
-        ("Fichiers".to_string(), analysis.stats.files.to_string()),
-        ("Dossiers".to_string(), analysis.stats.folders.to_string()),
+        (tr("Dossier analysé", "Analysed folder").to_string(), analysis.root.display().to_string()),
+        (tr("Taille totale", "Total size").to_string(), format_size(analysis.total)),
+        (tr("Fichiers", "Files").to_string(), analysis.stats.files.to_string()),
+        (tr("Dossiers", "Folders").to_string(), analysis.stats.folders.to_string()),
     ];
     if analysis.stats.unreadable > 0 {
-        rows.push(("Éléments illisibles (droits)".into(), analysis.stats.unreadable.to_string()));
+        rows.push((tr("Éléments illisibles (droits)", "Unreadable items (permissions)").into(), analysis.stats.unreadable.to_string()));
     }
     let mut text = String::new();
     if analysis.stats.truncated {
-        text.push_str("Analyse interrompue (dossier énorme) : les tailles sont partielles.\n");
+        text.push_str(tr("Analyse interrompue (dossier énorme) : les tailles sont partielles.\n", "Analysis interrupted (huge folder): the sizes are partial.\n"));
     }
     if !analysis.largest_files.is_empty() {
-        text.push_str("Les plus gros fichiers :\n");
+        text.push_str(tr("Les plus gros fichiers :\n", "Largest files:\n"));
         for (path, size) in &analysis.largest_files {
             text.push_str(&format!("  {:>9}  {}\n", format_size(*size), path.display()));
         }
     }
     if analysis.total > 0 && !analysis.kinds.is_empty() {
-        text.push_str("Par type de fichier :\n");
+        text.push_str(tr("Par type de fichier :\n", "By file type:\n"));
         for (kind, size, count) in &analysis.kinds {
             let share = *size as f64 * 100.0 / analysis.total as f64;
-            text.push_str(&format!("  {:<28} {:>9}  {:>5} %  ({count} fichier(s))\n", kind, format_size(*size), format!("{share:.0}")));
+            text.push_str(&tf!("  {:<28} {:>9}  {:>5} %  ({count} fichier(s))\n", "  {:<28} {:>9}  {:>5}%  ({count} file(s))\n", kind, format_size(*size), format!("{share:.0}")));
         }
     }
     if !analysis.old_big.is_empty() {
         let total: u64 = analysis.old_big.iter().map(|f| f.1).sum();
-        text.push_str(&format!("Gros fichiers (plus de 100 Mo) non modifiés depuis plus d'un an, {} à récupérer peut-être :\n", format_size(total)));
+        text.push_str(&tf!("Gros fichiers (plus de 100 Mo) non modifiés depuis plus d'un an, {} à récupérer peut-être :\n", "Large files (over 100 MB) not modified for over a year, {} possibly recoverable:\n", format_size(total)));
         for (path, size, days) in &analysis.old_big {
-            text.push_str(&format!("  {:>9}  {} j  {}\n", format_size(*size), days, path.display()));
+            text.push_str(&tf!("  {:>9}  {} j  {}\n", "  {:>9}  {} d  {}\n", format_size(*size), days, path.display()));
         }
     }
     let output = Output::table(rows);
@@ -640,5 +647,43 @@ mod tests {
         assert!(analysis.old_big[0].0.ends_with("ancien.iso"));
         assert!(analysis.old_big[0].2 >= 730);
         assert!(report(&analysis).text.contains("non modifiés depuis plus d'un an"));
+    }
+
+
+    #[test]
+    fn the_english_analysis_names_types_and_labels_in_english() {
+        use multitool_core::i18n::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let root = scratch("usage-english");
+            put(&root.join("big/a.mp4"), &[0; 5000]);
+            put(&root.join("big/sub/b.png"), &[0; 2000]);
+            put(&root.join("small/c.txt"), &[0; 100]);
+            put(&root.join("loose1.bin"), &[0; 50]);
+            put(&root.join("loose2.bin"), &[0; 50]);
+            let analysis = analyze(&root, &|_| {});
+            let map = analysis.treemap.as_ref().unwrap();
+            assert_eq!(map.groups, ["Videos", "Images", "Documents", "Other"]);
+            assert!(map.caption.starts_with("Map of the space used in"), "{}", map.caption);
+            let big = &map.nodes[0];
+            assert_eq!(big.detail, "big: 6.8 KB · 97.2% · Videos");
+            assert_eq!(big.children[0].detail, "a.mp4: 4.9 KB · 69.4% · Videos");
+            let output = report(&analysis);
+            let selection = output.selection.as_ref().unwrap();
+            assert_eq!(selection.columns, ["Item", "Size", "Share", "Type"]);
+            assert_eq!(selection.rows[0].cells[3], "Folder");
+            assert!(selection.rows.iter().any(|r| r.cells[0] == "(2 files directly here)" && r.cells[3] == "Files"));
+            assert_eq!(selection.actions.iter().map(|a| a.label.as_str()).collect::<Vec<_>>(), ["Open the ticked folder", "Parent folder", "Refresh"]);
+            assert_eq!(output.table[1].label, "Total size");
+            assert!(output.text.contains("By file type:") && output.text.contains("(1 file(s))"), "{}", output.text);
+            assert!(output.text.contains("Videos") && !output.text.contains("Vidéos"));
+            assert_eq!(kind_of(Path::new("a/film.MKV")), "Videos");
+            assert_eq!(kind_of(Path::new("backup.zip")), "Archives and disc images");
+            assert_eq!(kind_of(Path::new("music.flac")), "Music");
+            assert_eq!(kind_of(Path::new("setup.exe")), "Programs");
+            assert_eq!(kind_of(Path::new("main.rs")), "Code and logs");
+            assert_eq!(kind_of(Path::new("no-extension")), "Other");
+            let gone = DiskUsage.result_action("refresh", &[], "/nonexistent-folder", &Input::new(), &|_| {}).unwrap_err().to_string();
+            assert!(gone.contains("no longer exists") || gone.contains("not found"), "{gone}");
+        });
     }
 }

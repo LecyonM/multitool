@@ -15,6 +15,8 @@ mod program;
 mod system;
 mod usage;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{
     format_size, Field, Input, Output, ProgressUpdate, Registry, ResultAction, Selection, Utility,
     UtilityError, UtilityInfo,
@@ -49,8 +51,8 @@ impl Utility for ProgramUninstaller {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "program_uninstaller",
-            "Désinstalleur de programmes",
-            "Désinstalle un programme, puis cherche et supprime ce qu'il a laissé sur la machine (comme Revo Uninstaller).",
+            tr("Désinstalleur de programmes", "Program uninstaller"),
+            tr("Désinstalle un programme, puis cherche et supprime ce qu'il a laissé sur la machine (comme Revo Uninstaller).", "Uninstalls a program, then finds and deletes what it left behind on the machine (like Revo Uninstaller)."),
             "Système",
         ).watchable().order(30)
     }
@@ -59,24 +61,24 @@ impl Utility for ProgramUninstaller {
         vec![
             Field::select(
                 "mode",
-                "Que voulez-vous faire ?",
+                tr("Que voulez-vous faire ?", "What do you want to do?"),
                 &[
-                    (MODE_INSTALLED, "Choisir un programme installé"),
-                    (MODE_UNUSED, "Repérer les programmes rarement utilisés"),
-                    (MODE_GHOST, "Chercher les restes d'un programme déjà désinstallé"),
+                    (MODE_INSTALLED, tr("Choisir un programme installé", "Pick an installed program")),
+                    (MODE_UNUSED, tr("Repérer les programmes rarement utilisés", "Find rarely used programs")),
+                    (MODE_GHOST, tr("Chercher les restes d'un programme déjà désinstallé", "Look for the leftovers of an already uninstalled program")),
                 ],
             )
             .default_value(serde_json::json!(MODE_INSTALLED)),
-            Field::text("name", "Nom du programme")
-                .placeholder("Filtre de la liste, ou nom du programme déjà désinstallé")
+            Field::text("name", tr("Nom du programme", "Program name"))
+                .placeholder(tr("Filtre de la liste, ou nom du programme déjà désinstallé", "List filter, or name of an already uninstalled program"))
                 .optional(),
             Field::select(
                 "unused_days",
-                "Rarement utilisé = pas lancé depuis (mode « rarement utilisés »)",
-                &[("90", "3 mois"), ("180", "6 mois"), ("365", "1 an"), ("730", "2 ans")],
+                tr("Rarement utilisé = pas lancé depuis (mode « rarement utilisés »)", "Rarely used = not launched since (“rarely used” mode)"),
+                &[("90", tr("3 mois", "3 months")), ("180", tr("6 mois", "6 months")), ("365", tr("1 an", "1 year")), ("730", tr("2 ans", "2 years"))],
             )
             .default_value(serde_json::json!("180")),
-            Field::checkbox("restore_point", "Créer un point de restauration Windows avant de désinstaller (droits administrateur)"),
+            Field::checkbox("restore_point", tr("Créer un point de restauration Windows avant de désinstaller (droits administrateur)", "Create a Windows restore point before uninstalling (administrator rights)")),
         ]
     }
 
@@ -85,7 +87,7 @@ impl Utility for ProgramUninstaller {
         if input.string("mode") == MODE_GHOST {
             if program::normalize(&name).chars().count() < 3 {
                 return Err(UtilityError::InvalidInput(
-                    "Saisissez le nom du programme déjà désinstallé (3 lettres au moins).".into(),
+                    tr("Saisissez le nom du programme déjà désinstallé (3 lettres au moins).", "Enter the name of the already uninstalled program (at least 3 letters).").into(),
                 ));
             }
             let ghost = Program {
@@ -115,50 +117,50 @@ impl Utility for ProgramUninstaller {
                 // Point de restauration d'abord, et on ne désinstalle pas s'il a été demandé et n'a pas pu être créé :
                 // l'utilisateur choisit alors, en connaissance de cause, de décocher la case.
                 let restore = if input.bool("restore_point") {
-                    progress(ProgressUpdate::indeterminate("Création du point de restauration (peut prendre une minute)…"));
-                    let description = format!("Multitool : avant désinstallation de {}", restore_label(&program.name));
+                    progress(ProgressUpdate::indeterminate(tr("Création du point de restauration (peut prendre une minute)…", "Creating the restore point (may take a minute)…")));
+                    let description = tf!("Multitool : avant désinstallation de {}", "Multitool: before uninstalling {}", restore_label(&program.name));
                     Some(self.system.create_restore_point(&description).map_err(|reason| {
-                        UtilityError::Failed(format!(
-                            "Point de restauration impossible : {reason}. Rien n'a été désinstallé ; décochez la case pour désinstaller sans point de restauration."
+                        UtilityError::Failed(tf!(
+                            "Point de restauration impossible : {reason}. Rien n'a été désinstallé ; décochez la case pour désinstaller sans point de restauration.", "Restore point impossible: {reason}. Nothing was uninstalled; untick the box to uninstall without a restore point."
                         ))
                     })?)
                 } else {
                     None
                 };
-                progress(ProgressUpdate::indeterminate(format!(
-                    "Désinstallation de {} en cours : suivez la fenêtre de son désinstalleur…",
+                progress(ProgressUpdate::indeterminate(tf!(
+                    "Désinstallation de {} en cours : suivez la fenêtre de son désinstalleur…", "Uninstalling {} in progress: follow the window of its uninstaller…",
                     program.name
                 )));
                 let report = self
                     .system
                     .run_uninstaller(&program.uninstall_command)
                     .map_err(UtilityError::Failed)?;
-                progress(ProgressUpdate::indeterminate("Recherche des restes…"));
+                progress(ProgressUpdate::indeterminate(tr("Recherche des restes…", "Looking for leftovers…")));
                 let mut output = self.leftovers_output(&program, Some(report));
                 if let Some(note) = restore {
-                    output.table.insert(1, multitool_core::Entry { label: "Point de restauration".into(), value: note });
+                    output.table.insert(1, multitool_core::Entry { label: tr("Point de restauration", "Restore point").into(), value: note });
                 }
                 Ok(output)
             }
             "leftovers" => {
                 let program = self.program_by_key(keys)?;
-                progress(ProgressUpdate::indeterminate("Recherche des restes…"));
+                progress(ProgressUpdate::indeterminate(tr("Recherche des restes…", "Looking for leftovers…")));
                 Ok(self.leftovers_output(&program, None))
             }
             "rescan" => {
                 let program = parse_context(context)?;
-                progress(ProgressUpdate::indeterminate("Recherche des restes…"));
+                progress(ProgressUpdate::indeterminate(tr("Recherche des restes…", "Looking for leftovers…")));
                 Ok(self.leftovers_output(&program, None))
             }
             "delete" => {
                 let program = parse_context(context)?;
                 if keys.is_empty() {
-                    return Err(UtilityError::InvalidInput("Cochez au moins un élément à supprimer.".into()));
+                    return Err(UtilityError::InvalidInput(tr("Cochez au moins un élément à supprimer.", "Tick at least one item to delete.").into()));
                 }
-                progress(ProgressUpdate::indeterminate("Suppression en cours…"));
+                progress(ProgressUpdate::indeterminate(tr("Suppression en cours…", "Deleting…")));
                 Ok(self.delete_output(&program, keys))
             }
-            other => Err(UtilityError::NotFound(format!("action « {other} »"))),
+            other => Err(UtilityError::NotFound(tf!("action « {other} »", "action “{other}”"))),
         }
     }
 }
@@ -189,7 +191,7 @@ fn restore_label(name: &str) -> String {
 /// Échoue si le contexte est vide ou corrompu, par exemple après un rechargement de l'interface.
 fn parse_context(context: &str) -> Result<Program, UtilityError> {
     serde_json::from_str(context).map_err(|_| {
-        UtilityError::Failed("Le contexte de la sélection est perdu : relancez la recherche.".into())
+        UtilityError::Failed(tr("Le contexte de la sélection est perdu : relancez la recherche.", "The context of the selection is lost: run the search again.").into())
     })
 }
 
@@ -198,13 +200,13 @@ impl ProgramUninstaller {
     /// la liste, donc échoue si le programme a disparu entre-temps.
     fn program_by_key(&self, keys: &[String]) -> Result<Program, UtilityError> {
         let [key] = keys else {
-            return Err(UtilityError::InvalidInput("Cochez un seul programme.".into()));
+            return Err(UtilityError::InvalidInput(tr("Cochez un seul programme.", "Tick a single program.").into()));
         };
         program::installed(self.system.registry())
             .into_iter()
             .find(|p| &p.key == key)
             .ok_or_else(|| {
-                UtilityError::Failed("Ce programme n'est plus dans la liste : relancez la recherche.".into())
+                UtilityError::Failed(tr("Ce programme n'est plus dans la liste : relancez la recherche.", "This program is no longer in the list: run the search again.").into())
             })
     }
 
@@ -242,10 +244,10 @@ impl ProgramUninstaller {
         let rare = rows.iter().filter(|(_, _, v)| v.is_rarely_used()).count();
         let rare_kb: u64 = rows.iter().filter(|(_, _, v)| v.is_rarely_used()).map(|(p, _, _)| p.size_kb).sum();
         let mut selection = Selection::new(
-            &format!("Programmes classés du moins au plus utilisé ({} rarement utilisés sur {})", rare, rows.len()),
-            &["Nom", "Éditeur", "Taille", "Dernier lancement", "Lancements", "Installé le", "Verdict"],
+            &tf!("Programmes classés du moins au plus utilisé ({} rarement utilisés sur {})", "Programs ranked from least to most used ({} rarely used out of {})", rare, rows.len()),
+            &[tr("Nom", "Name"), tr("Éditeur", "Publisher"), tr("Taille", "Size"), tr("Dernier lancement", "Last launch"), tr("Lancements", "Launches"), tr("Installé le", "Installed on"), tr("Verdict", "Verdict")],
         );
-        selection.empty_message = "Aucun programme ne correspond.".into();
+        selection.empty_message = tr("Aucun programme ne correspond.", "No program matches.").into();
         for (p, last, verdict) in &rows {
             selection.push(
                 p.key.clone(),
@@ -253,7 +255,7 @@ impl ProgramUninstaller {
                     p.name.clone(),
                     p.publisher.clone(),
                     if p.size_kb > 0 { format_size(p.size_kb * 1024) } else { String::new() },
-                    last.map_or_else(|| "aucun relevé".to_string(), |(at, _)| usage::date_text(at)),
+                    last.map_or_else(|| tr("aucun relevé", "no record").to_string(), |(at, _)| usage::date_text(at)),
                     last.map_or_else(String::new, |(_, count)| count.to_string()),
                     usage::parse_install_date(&p.install_date).map_or_else(String::new, usage::date_text),
                     verdict.label().to_string(),
@@ -262,23 +264,23 @@ impl ProgramUninstaller {
             );
         }
         selection.actions = vec![
-            ResultAction::new("uninstall", "Désinstaller puis chercher les restes")
+            ResultAction::new("uninstall", tr("Désinstaller puis chercher les restes", "Uninstall, then look for leftovers"))
                 .selecting(1, Some(1))
-                .confirm("Lancer le désinstalleur de ce programme ? Il s'ouvrira dans sa propre fenêtre ; les restes seront cherchés ensuite."),
-            ResultAction::new("leftovers", "Chercher les restes seulement").selecting(1, Some(1)),
+                .confirm(tr("Lancer le désinstalleur de ce programme ? Il s'ouvrira dans sa propre fenêtre ; les restes seront cherchés ensuite.", "Run this program's uninstaller? It will open in its own window; the leftovers will be searched afterwards.")),
+            ResultAction::new("leftovers", tr("Chercher les restes seulement", "Look for leftovers only")).selecting(1, Some(1)),
         ];
         let mut text = String::from(
-            "Estimation d'après le relevé que l'Explorateur de Windows tient des programmes qu'il lance (double-clic, menu Démarrer, barre des tâches). Un programme lancé par un autre programme, par une tâche planifiée ou en ligne de commande n'y figure pas : « aucun lancement relevé » ne veut pas dire « jamais utilisé ». Vérifiez avant de désinstaller ; rien n'est coché.",
+            tr("Estimation d'après le relevé que l'Explorateur de Windows tient des programmes qu'il lance (double-clic, menu Démarrer, barre des tâches). Un programme lancé par un autre programme, par une tâche planifiée ou en ligne de commande n'y figure pas : « aucun lancement relevé » ne veut pas dire « jamais utilisé ». Vérifiez avant de désinstaller ; rien n'est coché.", "Estimate based on the record that Windows Explorer keeps of the programs it launches (double-click, Start menu, taskbar). A program launched by another program, by a scheduled task or from the command line does not appear in it: “no launch recorded” does not mean “never used”. Check before uninstalling; nothing is ticked."),
         );
         if !reliable {
-            text.push_str("
-Aucun lancement n'a pu être relevé sur cette machine (relevé désactivé ou vide) : aucun verdict n'est donné.");
+            text.push_str(tr("
+Aucun lancement n'a pu être relevé sur cette machine (relevé désactivé ou vide) : aucun verdict n'est donné.", "\nNo launch could be recorded on this machine (record turned off or empty): no verdict is given."));
         }
         Output::table(vec![
-            ("Programmes examinés", rows.len().to_string()),
-            ("Seuil « rarement utilisé »", format!("{days} jours sans lancement")),
-            ("Rarement utilisés", rare.to_string()),
-            ("Espace qu'ils occupent (estimé)", if rare_kb > 0 { format_size(rare_kb * 1024) } else { "inconnu".to_string() }),
+            (tr("Programmes examinés", "Programs examined"), rows.len().to_string()),
+            (tr("Seuil « rarement utilisé »", "“Rarely used” threshold"), tf!("{days} jours sans lancement", "{days} days without launch")),
+            (tr("Rarement utilisés", "Rarely used"), rare.to_string()),
+            (tr("Espace qu'ils occupent (estimé)", "Space they take up (estimated)"), if rare_kb > 0 { format_size(rare_kb * 1024) } else { tr("inconnu", "unknown").to_string() }),
         ])
         .with_selection(selection)
         .with_text(text)
@@ -293,10 +295,10 @@ Aucun lancement n'a pu être relevé sur cette machine (relevé désactivé ou v
             .filter(|p| filter.is_empty() || program::normalize(&p.name).contains(&filter))
             .collect();
         let mut selection = Selection::new(
-            &format!("Programmes installés ({})", programs.len()),
-            &["Nom", "Éditeur", "Version", "Taille"],
+            &tf!("Programmes installés ({})", "Installed programs ({})", programs.len()),
+            &[tr("Nom", "Name"), tr("Éditeur", "Publisher"), tr("Version", "Version"), tr("Taille", "Size")],
         );
-        selection.empty_message = "Aucun programme ne correspond.".into();
+        selection.empty_message = tr("Aucun programme ne correspond.", "No program matches.").into();
         for p in &programs {
             let size = if p.size_kb > 0 { format_size(p.size_kb * 1024) } else { String::new() };
             selection.push(
@@ -306,10 +308,10 @@ Aucun lancement n'a pu être relevé sur cette machine (relevé désactivé ou v
             );
         }
         selection.actions = vec![
-            ResultAction::new("uninstall", "Désinstaller puis chercher les restes")
+            ResultAction::new("uninstall", tr("Désinstaller puis chercher les restes", "Uninstall, then look for leftovers"))
                 .selecting(1, Some(1))
-                .confirm("Lancer le désinstalleur de ce programme ? Il s'ouvrira dans sa propre fenêtre ; les restes seront cherchés ensuite."),
-            ResultAction::new("leftovers", "Chercher les restes seulement").selecting(1, Some(1)),
+                .confirm(tr("Lancer le désinstalleur de ce programme ? Il s'ouvrira dans sa propre fenêtre ; les restes seront cherchés ensuite.", "Run this program's uninstaller? It will open in its own window; the leftovers will be searched afterwards.")),
+            ResultAction::new("leftovers", tr("Chercher les restes seulement", "Look for leftovers only")).selecting(1, Some(1)),
         ];
         Output::default().with_selection(selection)
     }
@@ -320,16 +322,16 @@ Aucun lancement n'a pu être relevé sur cette machine (relevé désactivé ou v
     fn leftovers_output(&self, program: &Program, uninstall_report: Option<String>) -> Output {
         let found = leftovers::scan(self.system.as_ref(), program);
         let mut selection = Selection::new(
-            &format!("Restes de « {} » ({})", program.name, found.len()),
-            &["Type", "Emplacement", "Taille", "Correspondance"],
+            &tf!("Restes de « {} » ({})", "Leftovers of “{}” ({})", program.name, found.len()),
+            &[tr("Type", "Type"), tr("Emplacement", "Location"), tr("Taille", "Size"), tr("Correspondance", "Match")],
         );
         selection.context = serde_json::to_string(program).unwrap_or_default();
-        selection.empty_message = "Aucun reste trouvé : la machine est propre.".into();
+        selection.empty_message = tr("Aucun reste trouvé : la machine est propre.", "No leftovers found: the machine is clean.").into();
         for item in &found {
             let size = if item.kind == Kind::RegistryKey { String::new() } else { format_size(item.size) };
             let confidence = match item.confidence {
-                Confidence::High => "Élevée",
-                Confidence::Medium => "À vérifier",
+                Confidence::High => tr("Élevée", "High"),
+                Confidence::Medium => tr("À vérifier", "To check"),
             };
             selection.push(
                 item.key(),
@@ -338,27 +340,27 @@ Aucun lancement n'a pu être relevé sur cette machine (relevé désactivé ou v
             );
         }
         selection.actions = vec![
-            ResultAction::new("delete", "Supprimer définitivement la sélection")
+            ResultAction::new("delete", tr("Supprimer définitivement la sélection", "Permanently delete the selection"))
                 .danger()
                 .selecting(1, None)
-                .confirm("Supprimer définitivement {n} élément(s) ? Les fichiers et dossiers ne passent pas par la corbeille et ne pourront pas être récupérés. Les clés de registre sont sauvegardées avant suppression."),
-            ResultAction::new("rescan", "Chercher de nouveau"),
+                .confirm(tr("Supprimer définitivement {n} élément(s) ? Les fichiers et dossiers ne passent pas par la corbeille et ne pourront pas être récupérés. Les clés de registre sont sauvegardées avant suppression.", "Permanently delete {n} item(s)? Files and folders do not go through the recycle bin and cannot be recovered. Registry keys are backed up before deletion.")),
+            ResultAction::new("rescan", tr("Chercher de nouveau", "Search again")),
         ];
         let high = found.iter().filter(|i| i.confidence == Confidence::High).count();
         let mut text = String::from(
-            "Les éléments à correspondance « Élevée » sont cochés d'office ; ceux « À vérifier » ont un nom voisin : regardez-les avant de les cocher.",
+            tr("Les éléments à correspondance « Élevée » sont cochés d'office ; ceux « À vérifier » ont un nom voisin : regardez-les avant de les cocher.", "Items with a “High” match are ticked by default; those marked “To check” have a similar name: look at them before ticking them."),
         );
         if uninstall_report.is_some() {
-            text.push_str("\nSi le désinstalleur s'est relancé à part et n'a pas fini, attendez sa fin puis cliquez sur « Chercher de nouveau ».");
+            text.push_str(tr("\nSi le désinstalleur s'est relancé à part et n'a pas fini, attendez sa fin puis cliquez sur « Chercher de nouveau ».", "\nIf the uninstaller relaunched separately and has not finished, wait for it to finish then click “Search again”."));
         }
         let mut output = Output::table(vec![
-            ("Programme", program.name.clone()),
-            ("Restes trouvés", format!("{} ({} à correspondance élevée)", found.len(), high)),
+            (tr("Programme", "Program"), program.name.clone()),
+            (tr("Restes trouvés", "Leftovers found"), tf!("{} ({} à correspondance élevée)", "{} ({} with a high match)", found.len(), high)),
         ]);
         if let Some(report) = uninstall_report {
             output.table.insert(
                 1,
-                multitool_core::Entry { label: "Désinstallation".into(), value: report },
+                multitool_core::Entry { label: tr("Désinstallation", "Uninstallation").into(), value: report },
             );
         }
         output.with_selection(selection).with_text(text)
@@ -369,25 +371,25 @@ Aucun lancement n'a pu être relevé sur cette machine (relevé désactivé ou v
     fn delete_output(&self, program: &Program, keys: &[String]) -> Output {
         let report = leftovers::delete(self.system.as_ref(), program, keys);
         let freed: u64 = report.deleted.iter().map(|(_, size)| size).sum();
-        let mut grid = multitool_core::Grid::new(&["Résultat", "Type", "Emplacement"]);
+        let mut grid = multitool_core::Grid::new(&[tr("Résultat", "Result"), tr("Type", "Type"), tr("Emplacement", "Location")]);
         for (item, _) in &report.deleted {
-            grid.push(vec!["Supprimé".into(), item.kind.label().into(), item.location.clone()]);
+            grid.push(vec![tr("Supprimé", "Deleted").into(), item.kind.label().into(), item.location.clone()]);
         }
         for (key, reason) in &report.skipped {
             let location = key.split_once(':').map_or(key.as_str(), |(_, rest)| rest);
-            grid.push(vec![format!("Non supprimé : {reason}"), String::new(), location.to_string()]);
+            grid.push(vec![tf!("Non supprimé : {reason}", "Not deleted: {reason}"), String::new(), location.to_string()]);
         }
         let mut table = vec![
-            ("Supprimés".to_string(), report.deleted.len().to_string()),
-            ("Non supprimés".to_string(), report.skipped.len().to_string()),
-            ("Espace libéré".to_string(), format_size(freed)),
+            (tr("Supprimés", "Deleted").to_string(), report.deleted.len().to_string()),
+            (tr("Non supprimés", "Not deleted").to_string(), report.skipped.len().to_string()),
+            (tr("Espace libéré", "Space freed").to_string(), format_size(freed)),
         ];
         if let Some(dir) = &report.backup {
-            table.push(("Sauvegarde du registre".to_string(), dir.display().to_string()));
+            table.push((tr("Sauvegarde du registre", "Registry backup").to_string(), dir.display().to_string()));
         }
         Output::table(table)
             .with_grid(grid)
-            .with_text("Pour revérifier, relancez « Chercher les restes ». Une clé de registre supprimée par erreur se restaure en double-cliquant sur son fichier .reg de sauvegarde.")
+            .with_text(tr("Pour revérifier, relancez « Chercher les restes ». Une clé de registre supprimée par erreur se restaure en double-cliquant sur son fichier .reg de sauvegarde.", "To check again, run “Look for leftovers only” again. A registry key deleted by mistake can be restored by double-clicking its backup .reg file."))
     }
 }
 
@@ -558,5 +560,81 @@ mod tests {
         assert!(tool.result_action("delete", &[], "{}", &Input::new(), &silent).is_err());
         assert!(tool.result_action("delete", &["file:/etc".into()], "pas du json", &Input::new(), &silent).is_err());
         let _ = fs::remove_dir_all(base);
+    }
+
+
+    #[test]
+    fn the_english_flow_uses_english_labels_actions_and_messages() {
+        use multitool_core::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let (tool, base) = utility("flow-en");
+            let listing = tool.run(&Input::new().with("mode", MODE_INSTALLED)).unwrap();
+            let selection = listing.selection.expect("list");
+            assert_eq!(selection.title, "Installed programs (1)");
+            assert_eq!(selection.columns, ["Name", "Publisher", "Version", "Size"]);
+            assert_eq!(selection.empty_message, "No program matches.");
+            assert_eq!(selection.actions.iter().map(|a| a.label.as_str()).collect::<Vec<_>>(), ["Uninstall, then look for leftovers", "Look for leftovers only"]);
+            let key = selection.rows[0].key.clone();
+            let error = tool.result_action("uninstall", &[key.clone(), "other".into()], "", &Input::new(), &silent).unwrap_err().to_string();
+            assert!(error.contains("Tick a single program"), "{error}");
+            let after = tool.result_action("uninstall", &[key], "", &Input::new(), &silent).unwrap();
+            let value = |out: &Output, label: &str| out.table.iter().find(|e| e.label == label).map(|e| e.value.clone());
+            assert_eq!(value(&after, "Program").as_deref(), Some("Bar Studio 4.0"));
+            assert_eq!(value(&after, "Uninstallation").as_deref(), Some("The program's uninstaller finished (code 0)."));
+            assert!(value(&after, "Leftovers found").is_some_and(|v| v.contains("with a high match")), "{:?}", after.table);
+            assert!(after.text.contains("“High” match") && after.text.contains("“Search again”"), "{}", after.text);
+            let leftovers = after.selection.expect("leftovers");
+            assert_eq!(leftovers.columns, ["Type", "Location", "Size", "Match"]);
+            assert!(leftovers.title.starts_with("Leftovers of “Bar Studio 4.0”"), "{}", leftovers.title);
+            let kinds: Vec<&str> = leftovers.rows.iter().map(|r| r.cells[0].as_str()).collect();
+            assert!(kinds.contains(&"Folder") && kinds.contains(&"Registry key"), "{kinds:?}");
+            assert!(leftovers.rows.iter().all(|r| r.cells[3] == "High"));
+            let delete = leftovers.actions.iter().find(|a| a.id == "delete").unwrap();
+            assert_eq!(delete.label, "Permanently delete the selection");
+            assert!(delete.confirm.as_deref().is_some_and(|c| c.contains("{n} item(s)") && c.contains("recycle bin")));
+            let keys: Vec<String> = leftovers.rows.iter().map(|r| r.key.clone()).collect();
+            let done = tool.result_action("delete", &keys, &leftovers.context, &Input::new(), &silent).unwrap();
+            assert_eq!(value(&done, "Deleted").as_deref(), Some("2"));
+            assert!(done.table.iter().any(|e| e.label == "Registry backup"), "{:?}", done.table);
+            let grid = done.grid.expect("result table");
+            assert_eq!(grid.columns, ["Result", "Type", "Location"]);
+            assert!(grid.rows.iter().all(|r| r[0] == "Deleted"));
+            let none = tool.result_action("delete", &[], &leftovers.context, &Input::new(), &silent).unwrap_err().to_string();
+            assert!(none.contains("Tick at least one item"), "{none}");
+            let lost = tool.result_action("rescan", &[], "garbage", &Input::new(), &silent).unwrap_err().to_string();
+            assert!(lost.contains("context of the selection is lost"), "{lost}");
+            let short = tool.run(&Input::new().with("mode", MODE_GHOST).with("name", "ab")).unwrap_err().to_string();
+            assert!(short.contains("at least 3 letters"), "{short}");
+            let _ = fs::remove_dir_all(base);
+        });
+    }
+
+    #[test]
+    fn the_english_usage_ranking_has_english_verdicts_dates_and_notes() {
+        use multitool_core::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let (tool, base) = usage_tool("rank-en", true);
+            let out = tool.unused_output("", 180, NOW);
+            let selection = out.selection.expect("list");
+            assert_eq!(selection.columns, ["Name", "Publisher", "Size", "Last launch", "Launches", "Installed on", "Verdict"]);
+            let verdicts: Vec<&str> = selection.rows.iter().map(|r| r.cells[6].as_str()).collect();
+            assert_eq!(verdicts, ["Rarely used", "No launch recorded", "Unknown", "Recently used"]);
+            assert_eq!(selection.rows[0].cells[5], "2020-01-01", "ISO date in English");
+            assert_eq!(selection.rows[1].cells[3], "no record");
+            assert!(selection.title.contains("2 rarely used out of 4"), "{}", selection.title);
+            let value = |label: &str| out.table.iter().find(|e| e.label == label).map(|e| e.value.clone()).unwrap_or_default();
+            assert_eq!(value("Programs examined"), "4");
+            assert_eq!(value("“Rarely used” threshold"), "180 days without launch");
+            assert_eq!(value("Space they take up (estimated)"), "6 MB");
+            assert!(out.text.contains("does not mean “never used”") && out.text.contains("nothing is ticked"), "{}", out.text);
+            let (blind, blind_base) = usage_tool("blind-en", false);
+            let text = blind.unused_output("", 180, NOW).text;
+            assert!(text.contains("no verdict is given"), "{text}");
+            let fields = tool.fields();
+            let mode = fields.iter().find(|f| f.id == "mode").unwrap();
+            assert_eq!(mode.label, "What do you want to do?");
+            let _ = fs::remove_dir_all(base);
+            let _ = fs::remove_dir_all(blind_base);
+        });
     }
 }

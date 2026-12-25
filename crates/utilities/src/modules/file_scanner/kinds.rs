@@ -2,6 +2,9 @@
 
 use super::model::{Class, Detected, Finding, Format, Level};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Raccourci de construction d'un `Detected`.
 fn d(format: Format, class: Class, label: &'static str) -> Detected {
     Detected { format, class, label }
@@ -25,7 +28,7 @@ fn printable_ratio(sample: &[u8]) -> f64 {
 pub fn detect(bytes: &[u8], ext: &str) -> Detected {
     by_signature(bytes, ext)
         .or_else(|| text_kind(bytes, ext))
-        .unwrap_or_else(|| d(Format::Unknown, Class::Unknown, "Type non reconnu (données binaires)"))
+        .unwrap_or_else(|| d(Format::Unknown, Class::Unknown, tr("Type non reconnu (données binaires)", "Unrecognised type (binary data)")))
 }
 
 /// Exécutable Windows : un vrai a une signature « PE\0\0 » à l'adresse donnée en 0x3C.
@@ -33,9 +36,9 @@ fn windows_executable(b: &[u8], ext: &str) -> Detected {
     let is_pe = b.get(0x3C..0x40).map(|o| u32::from_le_bytes([o[0], o[1], o[2], o[3]]) as usize).is_some_and(|off| b.get(off..off + 4) == Some(b"PE\0\0"));
     if is_pe {
         let dll = matches!(ext, "dll" | "ocx" | "cpl" | "sys");
-        d(Format::Pe, Class::Executable, if dll { "Bibliothèque ou pilote Windows (PE)" } else { "Exécutable Windows (PE)" })
+        d(Format::Pe, Class::Executable, if dll { tr("Bibliothèque ou pilote Windows (PE)", "Windows library or driver (PE)") } else { tr("Exécutable Windows (PE)", "Windows executable (PE)") })
     } else {
-        d(Format::Pe, Class::Executable, "Exécutable DOS/Windows (MZ)")
+        d(Format::Pe, Class::Executable, tr("Exécutable DOS/Windows (MZ)", "DOS/Windows executable (MZ)"))
     }
 }
 
@@ -45,57 +48,57 @@ fn by_signature(b: &[u8], ext: &str) -> Option<Detected> {
         return Some(windows_executable(b, ext));
     }
     if b.starts_with(b"\x7fELF") {
-        return Some(d(Format::Elf, Class::Executable, "Exécutable Linux (ELF)"));
+        return Some(d(Format::Elf, Class::Executable, tr("Exécutable Linux (ELF)", "Linux executable (ELF)")));
     }
     // Mach-O 32/64 bits (little-endian) ou binaire universel (0xCAFEBABE, aussi la signature des `.class` Java, d'où l'exclusion).
     if b.starts_with(&[0xCF, 0xFA, 0xED, 0xFE]) || b.starts_with(&[0xCE, 0xFA, 0xED, 0xFE]) || b.starts_with(&[0xCA, 0xFE, 0xBA, 0xBE]) && ext != "class" {
-        return Some(d(Format::MachO, Class::Executable, "Exécutable macOS (Mach-O)"));
+        return Some(d(Format::MachO, Class::Executable, tr("Exécutable macOS (Mach-O)", "macOS executable (Mach-O)")));
     }
     if b.starts_with(b"PK\x03\x04") || b.starts_with(b"PK\x05\x06") {
-        return Some(d(Format::Zip, Class::Archive, "Archive ZIP (ou document Office, JAR, APK…)"));
+        return Some(d(Format::Zip, Class::Archive, tr("Archive ZIP (ou document Office, JAR, APK…)", "ZIP archive (or Office document, JAR, APK…)")));
     }
     if b.starts_with(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) {
-        return Some(d(Format::Ole, Class::Document, "Document OLE (Office ancien, MSI…)"));
+        return Some(d(Format::Ole, Class::Document, tr("Document OLE (Office ancien, MSI…)", "OLE document (old Office, MSI…)")));
     }
     // Les lecteurs PDF tolèrent du bruit avant l'en-tête : on le cherche dans le premier Kio.
     if b.starts_with(b"%PDF-") || b.get(..1024.min(b.len())).is_some_and(|h| h.windows(5).any(|w| w == b"%PDF-")) {
-        return Some(d(Format::Pdf, Class::Document, "Document PDF"));
+        return Some(d(Format::Pdf, Class::Document, tr("Document PDF", "PDF document")));
     }
     if b.starts_with(b"{\\rtf") {
-        return Some(d(Format::Rtf, Class::Document, "Document RTF"));
+        return Some(d(Format::Rtf, Class::Document, tr("Document RTF", "RTF document")));
     }
     // En-tête fixe d'un .lnk : taille 0x4C puis CLSID {00021401-0000-0000-C000-000000000046}.
     if b.starts_with(&[0x4C, 0, 0, 0, 0x01, 0x14, 0x02, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46]) {
-        return Some(d(Format::Lnk, Class::Shortcut, "Raccourci Windows (.lnk)"));
+        return Some(d(Format::Lnk, Class::Shortcut, tr("Raccourci Windows (.lnk)", "Windows shortcut (.lnk)")));
     }
     if b.starts_with(b"Rar!\x1a\x07") {
-        return Some(d(Format::Rar, Class::Archive, "Archive RAR"));
+        return Some(d(Format::Rar, Class::Archive, tr("Archive RAR", "RAR archive")));
     }
     if b.starts_with(&[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]) {
-        return Some(d(Format::SevenZip, Class::Archive, "Archive 7-Zip"));
+        return Some(d(Format::SevenZip, Class::Archive, tr("Archive 7-Zip", "7-Zip archive")));
     }
     if b.starts_with(&[0x1F, 0x8B]) {
-        return Some(d(Format::Gzip, Class::Archive, "Archive GZIP"));
+        return Some(d(Format::Gzip, Class::Archive, tr("Archive GZIP", "GZIP archive")));
     }
     // Descripteur de volume ISO 9660 : « CD001 » à l'offset 0x8001.
     if b.get(0x8001..0x8006) == Some(b"CD001") {
-        return Some(d(Format::Iso, Class::DiskImage, "Image disque ISO"));
+        return Some(d(Format::Iso, Class::DiskImage, tr("Image disque ISO", "ISO disc image")));
     }
     if b.starts_with(b"SQLite format 3\0") {
-        return Some(d(Format::Sqlite, Class::Database, "Base de données SQLite"));
+        return Some(d(Format::Sqlite, Class::Database, tr("Base de données SQLite", "SQLite database")));
     }
     if b.starts_with(&[0x89, b'P', b'N', b'G']) {
-        return Some(d(Format::Png, Class::Image, "Image PNG"));
+        return Some(d(Format::Png, Class::Image, tr("Image PNG", "PNG image")));
     }
     if b.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        return Some(d(Format::Jpeg, Class::Image, "Image JPEG"));
+        return Some(d(Format::Jpeg, Class::Image, tr("Image JPEG", "JPEG image")));
     }
     if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") {
-        return Some(d(Format::Gif, Class::Image, "Image GIF"));
+        return Some(d(Format::Gif, Class::Image, tr("Image GIF", "GIF image")));
     }
     // Conteneurs audio/vidéo courants : RIFF (WAV/AVI), ID3 (MP3), `ftyp` (MP4/MOV), Ogg, EBML (MKV/WebM). Le format précis n'importe pas ici.
     if b.starts_with(b"RIFF") || b.starts_with(b"ID3") || b.get(4..8) == Some(b"ftyp") || b.starts_with(b"OggS") || b.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
-        return Some(d(Format::Unknown, Class::Media, "Fichier audio ou vidéo"));
+        return Some(d(Format::Unknown, Class::Media, tr("Fichier audio ou vidéo", "Audio or video file")));
     }
     None
 }
@@ -111,18 +114,18 @@ fn text_kind(b: &[u8], ext: &str) -> Option<Detected> {
     let lower = String::from_utf8_lossy(head).to_lowercase();
     let trimmed = lower.trim_start_matches('\u{feff}').trim_start();
     if trimmed.starts_with("#!") {
-        return Some(d(Format::Script, Class::Script, "Script (shebang)"));
+        return Some(d(Format::Script, Class::Script, tr("Script (shebang)", "Script (shebang)")));
     }
     if trimmed.starts_with("<?php") || lower.contains("<?php") {
-        return Some(d(Format::Script, Class::Script, "Script PHP"));
+        return Some(d(Format::Script, Class::Script, tr("Script PHP", "PHP script")));
     }
     if trimmed.starts_with("<!doctype html") || trimmed.starts_with("<html") || lower.contains("<script") {
-        return Some(d(Format::Html, Class::Script, "Page HTML ou SVG avec contenu actif possible"));
+        return Some(d(Format::Html, Class::Script, tr("Page HTML ou SVG avec contenu actif possible", "HTML or SVG page with possible active content")));
     }
     if matches!(ext, "ps1" | "psm1" | "psd1" | "vbs" | "vbe" | "js" | "jse" | "wsf" | "wsh" | "hta" | "bat" | "cmd" | "sh" | "py" | "pl" | "rb" | "php" | "asp" | "aspx" | "jsp" | "reg" | "inf" | "sct" | "vb") {
-        return Some(d(Format::Script, Class::Script, "Script"));
+        return Some(d(Format::Script, Class::Script, tr("Script", "Script")));
     }
-    Some(d(Format::Text, Class::Text, "Texte"))
+    Some(d(Format::Text, Class::Text, tr("Texte", "Text")))
 }
 
 /// Extensions qui, ouvertes d'un double clic, **exécutent** quelque chose sous Windows (ou macOS / Linux).
@@ -161,9 +164,9 @@ pub fn name_findings(name: &str, detected: &Detected) -> Vec<Finding> {
     if base.chars().any(|c| matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')) {
         out.push(Finding::new(
             Level::Critical,
-            "Nom de fichier truqué (caractère d'inversion)",
-            "Le nom contient un caractère invisible qui inverse le sens d'écriture : « photo\u{FF3F}gpj.exe » peut s'afficher « photoexe.jpg ». C'est une technique classique pour cacher la vraie extension.",
-            "Ne l'ouvrez pas. Supprimez-le, ou analysez-le dans une machine virtuelle.",
+            tr("Nom de fichier truqué (caractère d'inversion)", "Spoofed file name (reversal character)"),
+            tr("Le nom contient un caractère invisible qui inverse le sens d'écriture : « photo\u{FF3F}gpj.exe » peut s'afficher « photoexe.jpg ». C'est une technique classique pour cacher la vraie extension.", "The name contains an invisible character that reverses the writing direction: “photo\u{FF3F}gpj.exe” can be displayed as “photoexe.jpg”. It is a classic technique for hiding the real extension."),
+            tr("Ne l'ouvrez pas. Supprimez-le, ou analysez-le dans une machine virtuelle.", "Do not open it. Delete it, or analyse it in a virtual machine."),
         ));
     }
     let stem = base.trim_end_matches([' ', '.']);
@@ -173,43 +176,43 @@ pub fn name_findings(name: &str, detected: &Detected) -> Vec<Finding> {
         if parts.len() >= 2 && HARMLESS.contains(&before.as_str()) && RUNNABLE.contains(&ext.as_str()) {
             out.push(Finding::new(
                 Level::Critical,
-                "Double extension",
-                format!("Le nom finit par « .{before}.{ext} » : il imite un document « .{before} » mais c'est un fichier « .{ext} » qui s'exécute. Windows masque les extensions connues par défaut, ce qui rend le piège invisible."),
-                "Ne l'ouvrez pas. Dans l'Explorateur, activez Affichage > Afficher > Extensions de noms de fichiers.",
+                tr("Double extension", "Double extension"),
+                tf!("Le nom finit par « .{before}.{ext} » : il imite un document « .{before} » mais c'est un fichier « .{ext} » qui s'exécute. Windows masque les extensions connues par défaut, ce qui rend le piège invisible.", "The name ends with “.{before}.{ext}”: it imitates a “.{before}” document but it is an “.{ext}” file that runs. Windows hides known extensions by default, which makes the trap invisible."),
+                tr("Ne l'ouvrez pas. Dans l'Explorateur, activez Affichage > Afficher > Extensions de noms de fichiers.", "Do not open it. In File Explorer, turn on View > Show > File name extensions."),
             ));
         }
     }
     if base.contains("          ") {
-        out.push(Finding::new(Level::High, "Nom rempli d'espaces", "Une longue suite d'espaces repousse la vraie extension hors de la zone visible de l'Explorateur.", "Vérifiez l'extension réelle (clic droit > Propriétés) avant toute ouverture."));
+        out.push(Finding::new(Level::High, tr("Nom rempli d'espaces", "Name padded with spaces"), tr("Une longue suite d'espaces repousse la vraie extension hors de la zone visible de l'Explorateur.", "A long run of spaces pushes the real extension out of the visible area of File Explorer."), tr("Vérifiez l'extension réelle (clic droit > Propriétés) avant toute ouverture.", "Check the real extension (right-click > Properties) before opening it.")));
     }
     if base.ends_with(' ') || base.ends_with('.') {
-        out.push(Finding::new(Level::Medium, "Nom terminé par un espace ou un point", "Windows retire ces caractères, ce qui peut cacher la vraie nature du fichier.", "Renommez-le et vérifiez son extension."));
+        out.push(Finding::new(Level::Medium, tr("Nom terminé par un espace ou un point", "Name ending with a space or a dot"), tr("Windows retire ces caractères, ce qui peut cacher la vraie nature du fichier.", "Windows removes these characters, which can hide the true nature of the file."), tr("Renommez-le et vérifiez son extension.", "Rename it and check its extension.")));
     }
     let content_runs = matches!(detected.class, Class::Executable | Class::Shortcut) || (detected.class == Class::Script && detected.format != Format::Html);
     if HARMLESS.contains(&ext.as_str()) && content_runs {
         out.push(Finding::new(
             Level::Critical,
-            "Programme déguisé en document ou en média",
-            format!("Le nom annonce « .{ext} » mais le contenu est : {}. Un vrai fichier de ce type ne ressemble jamais à cela.", detected.label),
-            "Ne l'ouvrez pas et ne l'exécutez pas. Supprimez-le.",
+            tr("Programme déguisé en document ou en média", "Program disguised as a document or media file"),
+            tf!("Le nom annonce « .{ext} » mais le contenu est : {}. Un vrai fichier de ce type ne ressemble jamais à cela.", "The name says “.{ext}” but the content is: {}. A genuine file of this type never looks like this.", detected.label),
+            tr("Ne l'ouvrez pas et ne l'exécutez pas. Supprimez-le.", "Do not open it and do not run it. Delete it."),
         ));
     } else if ext == "pdf" && detected.format != Format::Pdf && detected.class != Class::Unknown
         || matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "gif") && detected.class != Class::Image && detected.class != Class::Unknown && !content_runs
     {
-        out.push(Finding::new(Level::Medium, "Le contenu ne correspond pas à l'extension", format!("Le nom annonce « .{ext} » mais le contenu est : {}.", detected.label), "Ne vous fiez pas à ce fichier tant que vous n'en connaissez pas l'origine."));
+        out.push(Finding::new(Level::Medium, tr("Le contenu ne correspond pas à l'extension", "The content does not match the extension"), tf!("Le nom annonce « .{ext} » mais le contenu est : {}.", "The name says “.{ext}” but the content is: {}.", detected.label), tr("Ne vous fiez pas à ce fichier tant que vous n'en connaissez pas l'origine.", "Do not trust this file until you know where it comes from.")));
     } else if RUNNABLE.contains(&ext.as_str()) && matches!(detected.class, Class::Image | Class::Media) {
-        out.push(Finding::new(Level::Medium, "Extension exécutable sur un contenu inoffensif", format!("Le nom annonce « .{ext} » mais le contenu est : {}.", detected.label), "Renommez-le avec la bonne extension si vous êtes sûr de son origine."));
+        out.push(Finding::new(Level::Medium, tr("Extension exécutable sur un contenu inoffensif", "Executable extension on harmless content"), tf!("Le nom annonce « .{ext} » mais le contenu est : {}.", "The name says “.{ext}” but the content is: {}.", detected.label), tr("Renommez-le avec la bonne extension si vous êtes sûr de son origine.", "Rename it with the right extension if you are sure of where it comes from.")));
     }
     if RUNNABLE.contains(&ext.as_str()) && (content_runs || matches!(detected.class, Class::Unknown | Class::Archive | Class::DiskImage | Class::Document)) {
         let (level, why) = match ext.as_str() {
-            "docm" | "xlsm" | "pptm" | "dotm" | "xlam" => (Level::Medium, "document Office pouvant contenir des macros"),
-            "iso" | "img" | "vhd" | "vhdx" => (Level::Medium, "image disque : son contenu échappe aux protections de téléchargement de Windows"),
-            _ => (Level::Medium, "type de fichier qui s'exécute quand on l'ouvre"),
+            "docm" | "xlsm" | "pptm" | "dotm" | "xlam" => (Level::Medium, tr("document Office pouvant contenir des macros", "Office document that can contain macros")),
+            "iso" | "img" | "vhd" | "vhdx" => (Level::Medium, tr("image disque : son contenu échappe aux protections de téléchargement de Windows", "disc image: its contents escape Windows' download protections")),
+            _ => (Level::Medium, tr("type de fichier qui s'exécute quand on l'ouvre", "file type that runs when you open it")),
         };
-        out.push(Finding::new(level, &format!("Extension « .{ext} » : {why}"), "Ce type de fichier peut lancer des commandes ; il n'est pas dangereux en soi, mais ne doit venir que d'une source de confiance.", "Vérifiez l'éditeur et l'origine avant de l'ouvrir."));
+        out.push(Finding::new(level, &tf!("Extension « .{ext} » : {why}", "Extension “.{ext}”: {why}"), tr("Ce type de fichier peut lancer des commandes ; il n'est pas dangereux en soi, mais ne doit venir que d'une source de confiance.", "This type of file can run commands; it is not dangerous in itself, but it must only come from a trusted source."), tr("Vérifiez l'éditeur et l'origine avant de l'ouvrir.", "Check the publisher and the origin before opening it.")));
     }
     if matches!(ext.as_str(), "iso" | "img" | "vhd" | "vhdx") || matches!(detected.class, Class::DiskImage) {
-        out.push(Finding::new(Level::Medium, "Image disque", "Les fichiers contenus dans une image disque montée échappent à l'avertissement « fichier téléchargé depuis Internet » de Windows.", "Montez-la seulement si la source est sûre, puis analysez chaque fichier qu'elle contient."));
+        out.push(Finding::new(Level::Medium, tr("Image disque", "Disc image"), tr("Les fichiers contenus dans une image disque montée échappent à l'avertissement « fichier téléchargé depuis Internet » de Windows.", "The files inside a mounted disc image escape Windows' “file downloaded from the Internet” warning."), tr("Montez-la seulement si la source est sûre, puis analysez chaque fichier qu'elle contient.", "Mount it only if the source is safe, then analyse each file it contains.")));
     }
     out
 }

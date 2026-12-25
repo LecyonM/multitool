@@ -6,23 +6,28 @@ use std::collections::BTreeSet;
 use super::host::{Host, Os};
 use super::{Finding, Level};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// (port, service, gravité, conseil)
-const RISKY: [(u16, &str, Level, &str); 14] = [
-    (23, "Telnet", Level::Critical, "Telnet circule en clair : désactivez-le et utilisez SSH."),
-    (21, "FTP", Level::High, "FTP circule en clair : préférez SFTP, ou désactivez le service."),
-    (445, "Partage de fichiers Windows (SMB)", Level::High, "Bloquez le port 445 au pare-feu pour les réseaux publics et désactivez le partage inutile."),
-    (135, "Appel de procédure distante Windows (RPC)", Level::Medium, "Gardez le pare-feu actif ; le port ne doit pas être joignable depuis internet."),
-    (3389, "Bureau à distance (RDP)", Level::High, "Désactivez le Bureau à distance, ou limitez-le au réseau local / à un VPN avec authentification NLA."),
-    (5900, "VNC", Level::High, "VNC est peu protégé : passez par un tunnel SSH ou un VPN, ou arrêtez-le."),
-    (3306, "MySQL / MariaDB", Level::High, "Faites écouter la base sur 127.0.0.1 uniquement (bind-address)."),
-    (5432, "PostgreSQL", Level::High, "Faites écouter la base sur localhost uniquement (listen_addresses)."),
-    (6379, "Redis", Level::Critical, "Redis sans mot de passe est souvent pris en quelques minutes : bind 127.0.0.1 et requirepass."),
-    (27017, "MongoDB", Level::High, "Faites écouter MongoDB sur 127.0.0.1 et activez l'authentification."),
-    (11211, "Memcached", Level::High, "Faites écouter memcached sur 127.0.0.1 uniquement."),
-    (9200, "Elasticsearch", Level::High, "Limitez network.host à localhost et activez l'authentification."),
-    (2375, "API Docker non chiffrée", Level::Critical, "Quiconque l'atteint prend le contrôle de la machine : désactivez-la ou utilisez TLS (port 2376)."),
-    (22, "SSH", Level::Low, "Normal si voulu ; sinon arrêtez le service. Sinon, interdisez le mot de passe (clés seulement)."),
-];
+fn risky() -> [(u16, &'static str, Level, &'static str); 14] {
+    [
+    (23, "Telnet", Level::Critical, tr("Telnet circule en clair : désactivez-le et utilisez SSH.", "Telnet is sent in clear text: disable it and use SSH.")),
+    (21, "FTP", Level::High, tr("FTP circule en clair : préférez SFTP, ou désactivez le service.", "FTP is sent in clear text: prefer SFTP, or disable the service.")),
+    (445, tr("Partage de fichiers Windows (SMB)", "Windows file sharing (SMB)"), Level::High, tr("Bloquez le port 445 au pare-feu pour les réseaux publics et désactivez le partage inutile.", "Block port 445 on the firewall for public networks and disable unneeded sharing.")),
+    (135, tr("Appel de procédure distante Windows (RPC)", "Windows remote procedure call (RPC)"), Level::Medium, tr("Gardez le pare-feu actif ; le port ne doit pas être joignable depuis internet.", "Keep the firewall on; the port must not be reachable from the internet.")),
+    (3389, tr("Bureau à distance (RDP)", "Remote Desktop (RDP)"), Level::High, tr("Désactivez le Bureau à distance, ou limitez-le au réseau local / à un VPN avec authentification NLA.", "Disable Remote Desktop, or limit it to the local network / a VPN with NLA authentication.")),
+    (5900, "VNC", Level::High, tr("VNC est peu protégé : passez par un tunnel SSH ou un VPN, ou arrêtez-le.", "VNC is poorly protected: go through an SSH tunnel or a VPN, or stop it.")),
+    (3306, "MySQL / MariaDB", Level::High, tr("Faites écouter la base sur 127.0.0.1 uniquement (bind-address).", "Make the database listen on 127.0.0.1 only (bind-address).")),
+    (5432, "PostgreSQL", Level::High, tr("Faites écouter la base sur localhost uniquement (listen_addresses).", "Make the database listen on localhost only (listen_addresses).")),
+    (6379, "Redis", Level::Critical, tr("Redis sans mot de passe est souvent pris en quelques minutes : bind 127.0.0.1 et requirepass.", "Redis without a password is often taken over within minutes: bind 127.0.0.1 and requirepass.")),
+    (27017, "MongoDB", Level::High, tr("Faites écouter MongoDB sur 127.0.0.1 et activez l'authentification.", "Make MongoDB listen on 127.0.0.1 and enable authentication.")),
+    (11211, "Memcached", Level::High, tr("Faites écouter memcached sur 127.0.0.1 uniquement.", "Make memcached listen on 127.0.0.1 only.")),
+    (9200, "Elasticsearch", Level::High, tr("Limitez network.host à localhost et activez l'authentification.", "Limit network.host to localhost and enable authentication.")),
+    (2375, tr("API Docker non chiffrée", "Unencrypted Docker API"), Level::Critical, tr("Quiconque l'atteint prend le contrôle de la machine : désactivez-la ou utilisez TLS (port 2376).", "Anyone who reaches it takes control of the machine: disable it or use TLS (port 2376).")),
+    (22, "SSH", Level::Low, tr("Normal si voulu ; sinon arrêtez le service. Sinon, interdisez le mot de passe (clés seulement).", "Normal if intended; otherwise stop the service. If it stays on, forbid passwords (keys only).")),
+    ]
+}
 
 /// Ports TCP en écoute sur toutes les interfaces, ou `None` si la liste est illisible (fichiers `/proc` ou commande `netstat`
 /// indisponibles). Tout système qui n'est ni Linux ni Windows est traité comme macOS.
@@ -88,26 +93,26 @@ fn parse_mac(text: &str) -> BTreeSet<u16> {
 
 /// Un constat par port risqué exposé, puis un constat de synthèse sur les autres ports ; « Non vérifié » si la liste est illisible.
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
-    let title = "Ports ouverts au réseau";
+    let title = tr("Ports ouverts au réseau", "Ports open to the network");
     let Some(open) = exposed(host) else {
-        return vec![Finding::unknown(title, "La liste des ports en écoute n'a pas pu être lue.")];
+        return vec![Finding::unknown(title, tr("La liste des ports en écoute n'a pas pu être lue.", "The list of listening ports could not be read."))];
     };
     let mut findings = Vec::new();
-    for (port, service, level, advice) in RISKY {
+    for (port, service, level, advice) in risky() {
         if open.contains(&port) {
             findings.push(Finding::new(
                 level,
-                &format!("Port {port} ouvert : {service}"),
-                &format!("Le port {port} accepte les connexions venant du réseau."),
+                &tf!("Port {port} ouvert : {service}", "Port {port} open: {service}"),
+                &tf!("Le port {port} accepte les connexions venant du réseau.", "Port {port} accepts connections coming from the network."),
                 advice,
             ));
         }
     }
-    let others = open.iter().filter(|p| !RISKY.iter().any(|r| r.0 == **p)).count();
+    let others = open.iter().filter(|p| !risky().iter().any(|r| r.0 == **p)).count();
     findings.push(if findings.is_empty() {
-        Finding::ok(title, &format!("Aucun service sensible n'est exposé ({} autre(s) port(s) en écoute).", others))
+        Finding::ok(title, &tf!("Aucun service sensible n'est exposé ({} autre(s) port(s) en écoute).", "No sensitive service is exposed ({} other port(s) listening).", others))
     } else {
-        Finding::ok("Autres ports en écoute", &format!("{others} autre(s) port(s) ouverts au réseau ; vérifiez qu'ils sont voulus."))
+        Finding::ok(tr("Autres ports en écoute", "Other listening ports"), &tf!("{others} autre(s) port(s) ouverts au réseau ; vérifiez qu'ils sont voulus.", "{others} other port(s) open to the network; check that they are intended."))
     });
     findings
 }

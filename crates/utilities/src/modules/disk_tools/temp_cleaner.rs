@@ -10,6 +10,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{
     format_size, Field, Grid, Input, Output, ProgressUpdate, ResultAction, Selection, Utility,
     UtilityError, UtilityInfo,
@@ -38,7 +40,20 @@ pub struct Location {
 }
 
 pub struct TempCleaner {
-    locations: Vec<Location>,
+    source: Source,
+}
+
+/// D'où viennent les emplacements. La liste est reconstruite à chaque usage : ses noms et ses notes suivent ainsi la langue
+/// de l'interface au moment de l'affichage (ils n'ont pas à être figés à celle du démarrage).
+enum Source {
+    /// Emplacements temporaires du système et de l'utilisateur.
+    System,
+    /// Dossier d'essai unique, choisi par l'essai de bout en bout.
+    #[cfg(feature = "uninstaller-fixture")]
+    Fixture(PathBuf),
+    /// Liste fournie par un test.
+    #[cfg(test)]
+    Fixed(Vec<Location>),
 }
 
 impl TempCleaner {
@@ -48,15 +63,25 @@ impl TempCleaner {
         // pas nettoyer le vrai dossier temporaire de la machine de test.
         #[cfg(feature = "uninstaller-fixture")]
         if let Some(dir) = std::env::var_os("MULTITOOL_FIXTURE_TEMP").filter(|v| !v.is_empty()) {
-            let fixture = location("fixture_temp", "Dossier temporaire d'essai", "", vec![PathBuf::from(dir)], true).warned("Dossier d'essai.");
-            return Self { locations: vec![fixture] };
+            return Self { source: Source::Fixture(PathBuf::from(dir)) };
         }
-        Self { locations: system_locations() }
+        Self { source: Source::System }
     }
 
     #[cfg(test)]
     pub fn with_locations(locations: Vec<Location>) -> Self {
-        Self { locations }
+        Self { source: Source::Fixed(locations) }
+    }
+
+    /// Emplacements connus, dans la langue courante.
+    fn locations(&self) -> Vec<Location> {
+        match &self.source {
+            Source::System => system_locations(),
+            #[cfg(feature = "uninstaller-fixture")]
+            Source::Fixture(dir) => vec![location("fixture_temp", tr("Dossier temporaire d'essai", "Test temporary folder"), "", vec![dir.clone()], true).warned(tr("Dossier d'essai.", "Test folder."))],
+            #[cfg(test)]
+            Source::Fixed(list) => list.clone(),
+        }
     }
 }
 
@@ -64,14 +89,14 @@ impl Utility for TempCleaner {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "temp_cleaner",
-            "Nettoyeur de fichiers temporaires",
-            "Liste les fichiers temporaires et les caches qui prennent de la place, et supprime ceux que vous cochez.",
-            "Fichiers",
+            tr("Nettoyeur de fichiers temporaires", "Temporary files cleaner"),
+            tr("Liste les fichiers temporaires et les caches qui prennent de la place, et supprime ceux que vous cochez.", "Lists the temporary files and caches that take up space, and deletes the ones you tick."),
+            tr("Fichiers", "Files"),
         ).order(30)
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::number("hours", "Ignorer les fichiers modifiés depuis moins de (heures)")
+        vec![Field::number("hours", tr("Ignorer les fichiers modifiés depuis moins de (heures)", "Ignore files modified less than (hours) ago"))
             .range(0.0, 720.0)
             .default_value(json!(24))]
     }
@@ -81,8 +106,8 @@ impl Utility for TempCleaner {
     }
 
     fn elevation_needed(&self, _input: &Input) -> Option<String> {
-        let protected: Vec<&str> = self
-            .locations
+        let locations = self.locations();
+        let protected: Vec<&str> = locations
             .iter()
             .filter(|l| l.needs_admin)
             .map(|l| l.label.as_str())
@@ -90,9 +115,9 @@ impl Utility for TempCleaner {
         if protected.is_empty() || multitool_core::is_elevated() {
             return None;
         }
-        Some(format!(
-            "Pour analyser et nettoyer « {} », Windows exige les droits administrateur. Sans eux, ces fichiers seront ignorés.",
-            protected.join(" », « ")
+        Some(tf!(
+            "Pour analyser et nettoyer « {} », Windows exige les droits administrateur. Sans eux, ces fichiers seront ignorés.", "To analyse and clean “{}”, Windows requires administrator rights. Without them, these files will be skipped.",
+            protected.join(tr(" », « ", "”, “"))
         ))
     }
 
@@ -120,11 +145,11 @@ impl Utility for TempCleaner {
             "clean_scheduled" => Ok(self.clean_output(&self.scheduled_keys(), hours, progress)),
             "clean" => {
                 if keys.is_empty() {
-                    return Err(UtilityError::InvalidInput("Cochez au moins un emplacement.".into()));
+                    return Err(UtilityError::InvalidInput(tr("Cochez au moins un emplacement.", "Tick at least one location.").into()));
                 }
                 Ok(self.clean_output(keys, hours, progress))
             }
-            other => Err(UtilityError::NotFound(format!("action « {other} »"))),
+            other => Err(UtilityError::NotFound(tf!("action « {other} »", "action “{other}”"))),
         }
     }
 }
@@ -133,7 +158,7 @@ fn join_notes(first: &str, second: &str) -> String {
     if first.is_empty() {
         second.to_string()
     } else {
-        format!("{first} ; {second}")
+        tf!("{first} ; {second}", "{first}; {second}")
     }
 }
 
@@ -143,15 +168,16 @@ fn hours_of(input: &Input) -> f64 {
 
 impl TempCleaner {
     fn scan_output(&self, hours: f64, progress: &dyn Fn(ProgressUpdate)) -> Output {
-        let mut selection = Selection::new("Fichiers temporaires et caches", &["Emplacement", "Fichiers", "Taille", "À savoir"]);
+        let mut selection = Selection::new(tr("Fichiers temporaires et caches", "Temporary files and caches"), &[tr("Emplacement", "Location"), tr("Fichiers", "Files"), tr("Taille", "Size"), tr("À savoir", "Good to know")]);
         selection.context = hours.to_string();
-        selection.empty_message = "Aucun emplacement connu sur ce système.".into();
+        selection.empty_message = tr("Aucun emplacement connu sur ce système.", "No known location on this system.").into();
         let (mut total_files, mut total_size) = (0u64, 0u64);
         let elevated = multitool_core::is_elevated();
-        for (index, location) in self.locations.iter().enumerate() {
+        let locations = self.locations();
+        for (index, location) in locations.iter().enumerate() {
             progress(ProgressUpdate::new(
-                index as f64 / self.locations.len().max(1) as f64,
-                format!("Analyse : {}", location.label),
+                index as f64 / locations.len().max(1) as f64,
+                tf!("Analyse : {}", "Analysing: {}", location.label),
             ));
             let found = measure(location, hours);
             if found.files == 0 && !location.always_listed {
@@ -161,10 +187,10 @@ impl TempCleaner {
             total_size += found.size;
             let mut note = location.note.clone();
             if location.needs_admin && !elevated {
-                note = join_notes(&note, "lancez Multitool en administrateur pour tout voir");
+                note = join_notes(&note, tr("lancez Multitool en administrateur pour tout voir", "run Multitool as administrator to see everything"));
             }
             if found.files == 0 {
-                note = join_notes(&note, "rien d'assez ancien à supprimer");
+                note = join_notes(&note, tr("rien d'assez ancien à supprimer", "nothing old enough to delete"));
             }
             selection.push_warned(
                 location.id.clone(),
@@ -174,20 +200,20 @@ impl TempCleaner {
             );
         }
         selection.actions = vec![
-            ResultAction::new("clean", "Supprimer définitivement la sélection")
+            ResultAction::new("clean", tr("Supprimer définitivement la sélection", "Permanently delete the selection"))
                 .danger()
                 .selecting(1, None)
-                .confirm("Supprimer définitivement les fichiers temporaires de {n} emplacement(s) ? Ils ne passent pas par la corbeille. Fermez d'abord les navigateurs dont vous videz le cache. Les dossiers marqués d'un avertissement sont rappelés ci-dessous."),
-            ResultAction::new("rescan", "Analyser de nouveau"),
+                .confirm(tr("Supprimer définitivement les fichiers temporaires de {n} emplacement(s) ? Ils ne passent pas par la corbeille. Fermez d'abord les navigateurs dont vous videz le cache. Les dossiers marqués d'un avertissement sont rappelés ci-dessous.", "Permanently delete the temporary files of {n} location(s)? They do not go through the recycle bin. Close first the browsers whose cache you are emptying. Folders marked with a warning are recalled below.")),
+            ResultAction::new("rescan", tr("Analyser de nouveau", "Scan again")),
         ];
-        let mut text = String::from("Seuls les fichiers non modifiés depuis le délai indiqué sont concernés : ceux utilisés en ce moment par un programme sont laissés tranquilles. Vider un cache de navigateur est sans danger mais les pages se rechargeront plus lentement la première fois.");
+        let mut text = String::from(tr("Seuls les fichiers non modifiés depuis le délai indiqué sont concernés : ceux utilisés en ce moment par un programme sont laissés tranquilles. Vider un cache de navigateur est sans danger mais les pages se rechargeront plus lentement la première fois.", "Only files not modified since the delay shown are affected: those a program is using right now are left alone. Emptying a browser cache is harmless but pages will load more slowly the first time."));
         if selection.rows.is_empty() {
-            text = "Rien à nettoyer : aucun fichier temporaire assez ancien n'a été trouvé.".into();
+            text = tr("Rien à nettoyer : aucun fichier temporaire assez ancien n'a été trouvé.", "Nothing to clean: no temporary file old enough was found.").into();
         }
         Output::table(vec![
-            ("Emplacements concernés", selection.rows.len().to_string()),
-            ("Fichiers", total_files.to_string()),
-            ("Espace récupérable", format_size(total_size)),
+            (tr("Emplacements concernés", "Locations concerned"), selection.rows.len().to_string()),
+            (tr("Fichiers", "Files"), total_files.to_string()),
+            (tr("Espace récupérable", "Recoverable space"), format_size(total_size)),
         ])
         .with_selection(selection)
         .with_text(text)
@@ -195,40 +221,42 @@ impl TempCleaner {
 
     /// Identifiants des emplacements que le nettoyage planifié a le droit de vider.
     fn scheduled_keys(&self) -> Vec<String> {
-        self.locations.iter().filter(|l| l.scheduled).map(|l| l.id.clone()).collect()
+        self.locations().iter().filter(|l| l.scheduled).map(|l| l.id.clone()).collect()
     }
 
     /// Ce que le nettoyage planifié supprimerait maintenant : les emplacements autorisés et ce qu'ils contiennent d'assez ancien.
     fn scheduled_preview(&self, hours: f64, progress: &dyn Fn(ProgressUpdate)) -> Output {
-        let mut grid = Grid::new(&["Emplacement", "Fichiers", "Taille"]);
+        let mut grid = Grid::new(&[tr("Emplacement", "Location"), tr("Fichiers", "Files"), tr("Taille", "Size")]);
         let (mut files, mut size) = (0u64, 0u64);
-        let scheduled: Vec<&Location> = self.locations.iter().filter(|l| l.scheduled).collect();
+        let locations = self.locations();
+        let scheduled: Vec<&Location> = locations.iter().filter(|l| l.scheduled).collect();
         for (index, location) in scheduled.iter().enumerate() {
-            progress(ProgressUpdate::new(index as f64 / scheduled.len().max(1) as f64, format!("Analyse : {}", location.label)));
+            progress(ProgressUpdate::new(index as f64 / scheduled.len().max(1) as f64, tf!("Analyse : {}", "Analysing: {}", location.label)));
             let found = measure(location, hours);
             files += found.files;
             size += found.size;
             grid.push(vec![location.label.clone(), found.files.to_string(), format_size(found.size)]);
         }
         Output::table(vec![
-            ("Emplacements nettoyés", scheduled.len().to_string()),
-            ("Fichiers concernés maintenant", files.to_string()),
-            ("Espace récupérable", format_size(size)),
+            (tr("Emplacements nettoyés", "Locations cleaned"), scheduled.len().to_string()),
+            (tr("Fichiers concernés maintenant", "Files affected now"), files.to_string()),
+            (tr("Espace récupérable", "Recoverable space"), format_size(size)),
         ])
         .with_grid(grid)
     }
 
     fn clean_output(&self, keys: &[String], hours: f64, progress: &dyn Fn(ProgressUpdate)) -> Output {
-        let mut grid = Grid::new(&["Emplacement", "Supprimés", "Ignorés", "Espace libéré"]);
+        let mut grid = Grid::new(&[tr("Emplacement", "Location"), tr("Supprimés", "Deleted"), tr("Ignorés", "Skipped"), tr("Espace libéré", "Space freed")]);
         let (mut deleted, mut skipped, mut freed) = (0u64, 0u64, 0u64);
+        let locations = self.locations();
         for (index, key) in keys.iter().enumerate() {
-            let Some(location) = self.locations.iter().find(|l| &l.id == key) else {
-                grid.push(vec![key.clone(), "0".into(), "emplacement inconnu : refusé".into(), String::new()]);
+            let Some(location) = locations.iter().find(|l| &l.id == key) else {
+                grid.push(vec![key.clone(), "0".into(), tr("emplacement inconnu : refusé", "unknown location: refused").into(), String::new()]);
                 continue;
             };
             progress(ProgressUpdate::new(
                 index as f64 / keys.len() as f64,
-                format!("Nettoyage : {}", location.label),
+                tf!("Nettoyage : {}", "Cleaning: {}", location.label),
             ));
             let result = clean(location, hours);
             deleted += result.deleted;
@@ -242,12 +270,12 @@ impl TempCleaner {
             ]);
         }
         Output::table(vec![
-            ("Fichiers supprimés", deleted.to_string()),
-            ("Fichiers ignorés", skipped.to_string()),
-            ("Espace libéré", format_size(freed)),
+            (tr("Fichiers supprimés", "Files deleted"), deleted.to_string()),
+            (tr("Fichiers ignorés", "Files skipped"), skipped.to_string()),
+            (tr("Espace libéré", "Space freed"), format_size(freed)),
         ])
         .with_grid(grid)
-        .with_text("« Ignorés » = fichiers utilisés par un programme ou protégés (certains dossiers Windows demandent de lancer Multitool en administrateur). Cliquez sur « Analyser de nouveau » pour vérifier.")
+        .with_text(tr("« Ignorés » = fichiers utilisés par un programme ou protégés (certains dossiers Windows demandent de lancer Multitool en administrateur). Cliquez sur « Analyser de nouveau » pour vérifier.", "“Skipped” = files in use by a program or protected (some Windows folders require Multitool to be run as administrator). Click “Scan again” to check."))
     }
 }
 
@@ -399,24 +427,24 @@ fn system_locations() -> Vec<Location> {
                 all
             });
         list.push(
-            location("user_temp", "Fichiers temporaires de l'utilisateur (%TEMP%)", "", temps, true)
-                .warned("%TEMP% : fermez les programmes en cours d'installation ou d'utilisation, ils y gardent des fichiers de travail."),
+            location("user_temp", tr("Fichiers temporaires de l'utilisateur (%TEMP%)", "User temporary files (%TEMP%)"), "", temps, true)
+                .warned(tr("%TEMP% : fermez les programmes en cours d'installation ou d'utilisation, ils y gardent des fichiers de travail.", "%TEMP%: close the programs being installed or in use, they keep working files there.")),
         );
         list.push(
-            location("windows_temp", "Fichiers temporaires de Windows (C:\\Windows\\Temp)", "", env_path("WINDIR").map(|p| p.join("Temp")).into_iter().collect(), true)
-                .warned("Dossier Temp de Windows : ne supprimez pas pendant une installation ou une mise à jour de Windows. Il demande les droits administrateur.")
+            location("windows_temp", tr("Fichiers temporaires de Windows (C:\\Windows\\Temp)", "Windows temporary files (C:\\Windows\\Temp)"), "", env_path("WINDIR").map(|p| p.join("Temp")).into_iter().collect(), true)
+                .warned(tr("Dossier Temp de Windows : ne supprimez pas pendant une installation ou une mise à jour de Windows. Il demande les droits administrateur.", "Windows Temp folder: do not delete during a Windows installation or update. It requires administrator rights."))
                 .admin_only(),
         );
         list.push(
-            location("recent", "Éléments récents (Recent)", "raccourcis seulement, vos fichiers restent en place", env_path("APPDATA").map(|p| p.join(r"Microsoft\Windows\Recent")).into_iter().collect(), true)
-                .warned("Éléments récents : la liste « Fichiers récents » de l'Explorateur et des listes de raccourcis sera vidée. Vos fichiers d'origine ne sont pas touchés.")
+            location("recent", tr("Éléments récents (Recent)", "Recent items (Recent)"), tr("raccourcis seulement, vos fichiers restent en place", "shortcuts only, your files stay in place"), env_path("APPDATA").map(|p| p.join(r"Microsoft\Windows\Recent")).into_iter().collect(), true)
+                .warned(tr("Éléments récents : la liste « Fichiers récents » de l'Explorateur et des listes de raccourcis sera vidée. Vos fichiers d'origine ne sont pas touchés.", "Recent items: the “Recent files” list of File Explorer and the jump lists will be emptied. Your original files are not touched."))
                 .manual_only(),
         );
-        list.push(location("thumbnails", "Cache des miniatures", "se reconstruit tout seul", under(r"Microsoft\Windows\Explorer"), true));
-        list.push(location("inet_cache", "Cache internet de Windows", "", under(r"Microsoft\Windows\INetCache"), true));
-        list.push(location("crash", "Rapports d'erreurs et vidages mémoire", "", [under("CrashDumps"), under(r"Microsoft\Windows\WER")].concat(), true));
-        list.push(location("chrome_cache", "Cache de Google Chrome", "fermez Chrome avant", under(r"Google\Chrome\User Data\Default\Cache"), false));
-        list.push(location("edge_cache", "Cache de Microsoft Edge", "fermez Edge avant", under(r"Microsoft\Edge\User Data\Default\Cache"), false));
+        list.push(location("thumbnails", tr("Cache des miniatures", "Thumbnail cache"), tr("se reconstruit tout seul", "rebuilds itself"), under(r"Microsoft\Windows\Explorer"), true));
+        list.push(location("inet_cache", tr("Cache internet de Windows", "Windows internet cache"), "", under(r"Microsoft\Windows\INetCache"), true));
+        list.push(location("crash", tr("Rapports d'erreurs et vidages mémoire", "Error reports and memory dumps"), "", [under("CrashDumps"), under(r"Microsoft\Windows\WER")].concat(), true));
+        list.push(location("chrome_cache", tr("Cache de Google Chrome", "Google Chrome cache"), tr("fermez Chrome avant", "close Chrome first"), under(r"Google\Chrome\User Data\Default\Cache"), false));
+        list.push(location("edge_cache", tr("Cache de Microsoft Edge", "Microsoft Edge cache"), tr("fermez Edge avant", "close Edge first"), under(r"Microsoft\Edge\User Data\Default\Cache"), false));
         let firefox: Vec<PathBuf> = local
             .as_ref()
             .map(|p| p.join(r"Mozilla\Firefox\Profiles"))
@@ -424,19 +452,19 @@ fn system_locations() -> Vec<Location> {
             .into_iter()
             .flat_map(|entries| entries.flatten().map(|e| e.path().join("cache2")))
             .collect();
-        list.push(location("firefox_cache", "Cache de Firefox", "fermez Firefox avant", firefox, false));
+        list.push(location("firefox_cache", tr("Cache de Firefox", "Firefox cache"), tr("fermez Firefox avant", "close Firefox first"), firefox, false));
     } else if cfg!(target_os = "macos") {
         let under = |tail: &str| home.as_ref().map(|p| p.join(tail)).into_iter().collect::<Vec<_>>();
-        list.push(location("app_caches", "Caches des applications", "se reconstruisent tout seuls", under("Library/Caches"), false));
-        list.push(location("logs", "Journaux des applications", "", under("Library/Logs"), true));
+        list.push(location("app_caches", tr("Caches des applications", "Application caches"), tr("se reconstruisent tout seuls", "rebuild themselves"), under("Library/Caches"), false));
+        list.push(location("logs", tr("Journaux des applications", "Application logs"), "", under("Library/Logs"), true));
     } else {
         let under = |tail: &str| home.as_ref().map(|p| p.join(tail)).into_iter().collect::<Vec<_>>();
         list.push(
-            location("tmp", "Fichiers temporaires (/tmp)", "", vec![PathBuf::from("/tmp")], true)
-                .warned("/tmp : des programmes en cours peuvent y garder des fichiers de travail ; fermez-les d'abord."),
+            location("tmp", tr("Fichiers temporaires (/tmp)", "Temporary files (/tmp)"), "", vec![PathBuf::from("/tmp")], true)
+                .warned(tr("/tmp : des programmes en cours peuvent y garder des fichiers de travail ; fermez-les d'abord.", "/tmp: running programs may keep working files there; close them first.")),
         );
-        list.push(location("thumbnails", "Cache des miniatures", "se reconstruit tout seul", under(".cache/thumbnails"), true));
-        list.push(location("app_caches", "Caches des applications", "se reconstruisent tout seuls", under(".cache"), false));
+        list.push(location("thumbnails", tr("Cache des miniatures", "Thumbnail cache"), tr("se reconstruit tout seul", "rebuilds itself"), under(".cache/thumbnails"), true));
+        list.push(location("app_caches", tr("Caches des applications", "Application caches"), tr("se reconstruisent tout seuls", "rebuild themselves"), under(".cache"), false));
     }
     list.retain(|l| !l.paths.is_empty());
     list
@@ -624,5 +652,50 @@ mod tests {
         put(&base.join("t/f"), b"x");
         assert!(same_folder(&base.join("t"), &base.join("t")));
         assert!(!same_folder(&base.join("t"), &base));
+    }
+
+
+    #[test]
+    fn the_english_report_uses_english_words_and_the_frozen_row_labels() {
+        use multitool_core::i18n::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let base = scratch("cleaner-english");
+            put(&base.join("temp/old.tmp"), &[0; 1000]);
+            put(&base.join("cache/c.bin"), &[0; 2000]);
+            for old in ["temp/old.tmp", "cache/c.bin"] {
+                age(&base.join(old), 100);
+            }
+            let tool = cleaner(&base);
+            let scan = tool.run(&Input::new().with("hours", 24)).unwrap();
+            assert_eq!(scan.table[0].label, "Locations concerned");
+            assert_eq!(scan.table[2].label, "Recoverable space");
+            let sel = scan.selection.as_ref().unwrap();
+            assert_eq!(sel.columns, ["Location", "Files", "Size", "Good to know"]);
+            assert_eq!(sel.actions[0].label, "Permanently delete the selection");
+            assert_eq!(sel.actions[1].label, "Scan again");
+            assert!(scan.text.starts_with("Only files not modified since the delay shown"), "{}", scan.text);
+            // Les libellés que le tableau de bord et les surveillances lisent sont figés.
+            let preview = tool.result_action("preview_scheduled", &[], &sel.context, &Input::new(), &|_| {}).unwrap();
+            assert_eq!(preview.table[1].label, "Files affected now");
+            assert_eq!(preview.table[2].label, "Recoverable space");
+            assert_eq!(preview.grid.as_ref().unwrap().columns, ["Location", "Files", "Size"]);
+            let denied = tool.result_action("clean", &["/etc".to_string()], &sel.context, &Input::new(), &|_| {}).unwrap();
+            let grid = denied.grid.unwrap();
+            assert_eq!(grid.columns, ["Location", "Deleted", "Skipped", "Space freed"]);
+            assert_eq!(grid.rows[0][2], "unknown location: refused");
+            let done = tool.result_action("clean", &["temp".to_string()], &sel.context, &Input::new(), &|_| {}).unwrap();
+            assert_eq!(done.table[0].label, "Files deleted");
+            assert!(done.text.contains("“Skipped” = files in use"), "{}", done.text);
+            let nothing = tool.result_action("clean", &[], &sel.context, &Input::new(), &|_| {}).unwrap_err().to_string();
+            assert!(nothing.contains("Tick at least one location"), "{nothing}");
+            let unknown = tool.result_action("zzz", &[], &sel.context, &Input::new(), &|_| {}).unwrap_err().to_string();
+            assert!(unknown.contains("action “zzz”"), "{unknown}");
+            // Les emplacements du système suivent la langue au moment de l'usage, pas celle du démarrage.
+            let real = TempCleaner::real();
+            let labels: Vec<String> = real.locations().iter().map(|l| l.label.clone()).collect();
+            assert!(labels.iter().all(|l| !l.contains("Fichiers") && !l.contains("Cache des")), "{labels:?}");
+        });
+        let french: Vec<String> = TempCleaner::real().locations().iter().map(|l| l.label.clone()).collect();
+        assert!(french.iter().all(|l| !l.contains("Thumbnail") && !l.contains("Application caches")), "{french:?}");
     }
 }

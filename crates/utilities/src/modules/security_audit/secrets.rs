@@ -5,6 +5,9 @@
 use super::host::Host;
 use super::{Finding, Level};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Assemble un dossier et un chemin relatif avec le séparateur du système d'origine (Windows ou Unix).
 fn join(home: &str, rel: &str) -> String {
     let sep = if home.contains('\\') { '\\' } else { '/' };
@@ -83,7 +86,7 @@ fn leaks_secret(line: &str) -> bool {
 /// Cherche les secrets exposés dans le dossier personnel : clés SSH non chiffrées ou trop ouvertes, fichiers de secrets et historiques de commandes.
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let Some(home) = host.home() else {
-        return vec![Finding::unknown("Secrets dans le dossier personnel", "Dossier personnel introuvable : contrôle non effectué.")];
+        return vec![Finding::unknown(tr("Secrets dans le dossier personnel", "Secrets in the home folder"), tr("Dossier personnel introuvable : contrôle non effectué.", "Home folder not found: check not performed."))];
     };
     let mut out = ssh_key_findings(host, &home);
     out.extend(authorized_keys_finding(host, &home));
@@ -118,19 +121,19 @@ fn ssh_key_findings(host: &dyn Host, home: &str) -> Vec<Finding> {
     if !plain.is_empty() {
         out.push(Finding::new(
             Level::Medium,
-            "Clés SSH sans phrase secrète",
-            &format!("Clé(s) privée(s) non protégée(s) dans ~/.ssh : {}. Quiconque copie ce fichier se connecte à vos serveurs.", plain.join(", ")),
-            "Ajoutez une phrase secrète : ssh-keygen -p -f ~/.ssh/<clé>. Utilisez ssh-agent pour ne la saisir qu'une fois.",
+            tr("Clés SSH sans phrase secrète", "SSH keys without a passphrase"),
+            &tf!("Clé(s) privée(s) non protégée(s) dans ~/.ssh : {}. Quiconque copie ce fichier se connecte à vos serveurs.", "Unprotected private key(s) in ~/.ssh: {}. Anyone who copies this file can log in to your servers.", plain.join(", ")),
+            tr("Ajoutez une phrase secrète : ssh-keygen -p -f ~/.ssh/<clé>. Utilisez ssh-agent pour ne la saisir qu'une fois.", "Add a passphrase: ssh-keygen -p -f ~/.ssh/<key>. Use ssh-agent to type it only once."),
         ));
     } else if seen_keys > 0 {
-        out.push(Finding::ok("Clés SSH", &format!("{seen_keys} clé(s) privée(s), toutes protégées par une phrase secrète.")));
+        out.push(Finding::ok(tr("Clés SSH", "SSH keys"), &tf!("{seen_keys} clé(s) privée(s), toutes protégées par une phrase secrète.", "{seen_keys} private key(s), all protected by a passphrase.")));
     }
     if !loose.is_empty() {
         out.push(Finding::new(
             Level::High,
-            "Clés SSH lisibles par d'autres utilisateurs",
-            &format!("Droits trop ouverts sur : {}. OpenSSH refuse d'ailleurs ces clés.", loose.join(", ")),
-            "chmod 600 ~/.ssh/<clé> et chmod 700 ~/.ssh",
+            tr("Clés SSH lisibles par d'autres utilisateurs", "SSH keys readable by other users"),
+            &tf!("Droits trop ouverts sur : {}. OpenSSH refuse d'ailleurs ces clés.", "Permissions too open on: {}. OpenSSH refuses these keys anyway.", loose.join(", ")),
+            tr("chmod 600 ~/.ssh/<clé> et chmod 700 ~/.ssh", "chmod 600 ~/.ssh/<key> and chmod 700 ~/.ssh"),
         ));
     }
     out
@@ -143,9 +146,9 @@ fn authorized_keys_finding(host: &dyn Host, home: &str) -> Option<Finding> {
     (n > 0).then(|| {
         Finding::new(
             Level::Low,
-            "Clés autorisées à se connecter (authorized_keys)",
-            &format!("{n} clé(s) publique(s) permettent d'entrer sur ce compte sans mot de passe."),
-            "Vérifiez que vous reconnaissez chacune (commentaire en fin de ligne) et supprimez les autres dans ~/.ssh/authorized_keys.",
+            tr("Clés autorisées à se connecter (authorized_keys)", "Keys allowed to log in (authorized_keys)"),
+            &tf!("{n} clé(s) publique(s) permettent d'entrer sur ce compte sans mot de passe.", "{n} public key(s) allow logging in to this account without a password."),
+            tr("Vérifiez que vous reconnaissez chacune (commentaire en fin de ligne) et supprimez les autres dans ~/.ssh/authorized_keys.", "Check that you recognise each one (comment at the end of the line) and delete the others in ~/.ssh/authorized_keys."),
         )
     })
 }
@@ -166,9 +169,9 @@ fn credential_files_finding(host: &dyn Host, home: &str) -> Option<Finding> {
     let open: Vec<&str> = creds.iter().filter(|c| c.1).map(|c| c.0).collect();
     let all: Vec<&str> = creds.iter().map(|c| c.0).collect();
     Some(if open.is_empty() {
-        Finding::new(Level::Low, "Identifiants stockés en clair", &format!("Fichiers contenant des mots de passe ou des jetons : {}. C'est courant mais ils sont lisibles par tout programme lancé sous votre compte.", all.join(", ")), "Préférez un gestionnaire d'identifiants (credential helper, trousseau) et révoquez les jetons inutiles.")
+        Finding::new(Level::Low, tr("Identifiants stockés en clair", "Credentials stored in clear text"), &tf!("Fichiers contenant des mots de passe ou des jetons : {}. C'est courant mais ils sont lisibles par tout programme lancé sous votre compte.", "Files containing passwords or tokens: {}. This is common but they can be read by any program run under your account.", all.join(", ")), tr("Préférez un gestionnaire d'identifiants (credential helper, trousseau) et révoquez les jetons inutiles.", "Prefer a credential manager (credential helper, keychain) and revoke unused tokens."))
     } else {
-        Finding::new(Level::High, "Identifiants lisibles par d'autres utilisateurs", &format!("Fichiers d'identifiants avec des droits trop ouverts : {}.", open.join(", ")), "chmod 600 sur ces fichiers, et changez les mots de passe ou jetons concernés.")
+        Finding::new(Level::High, tr("Identifiants lisibles par d'autres utilisateurs", "Credentials readable by other users"), &tf!("Fichiers d'identifiants avec des droits trop ouverts : {}.", "Credential files with permissions that are too open: {}.", open.join(", ")), tr("chmod 600 sur ces fichiers, et changez les mots de passe ou jetons concernés.", "chmod 600 on these files, and change the passwords or tokens concerned."))
     })
 }
 
@@ -190,9 +193,9 @@ fn named_secret_files_finding(host: &dyn Host, home: &str) -> Option<Finding> {
     let shown: Vec<&str> = named.iter().take(6).map(String::as_str).collect();
     Some(Finding::new(
         Level::Medium,
-        "Fichiers de mots de passe ou de clés laissés dans vos dossiers",
-        &format!("{} fichier(s) au nom évocateur : {}{}.", named.len(), shown.join(", "), if named.len() > 6 { "…" } else { "" }),
-        "Déplacez-les dans un gestionnaire de mots de passe chiffré (Bitwarden, KeePass) puis supprimez les copies en clair.",
+        tr("Fichiers de mots de passe ou de clés laissés dans vos dossiers", "Password or key files left in your folders"),
+        &tf!("{} fichier(s) au nom évocateur : {}{}.", "{} file(s) with a telling name: {}{}.", named.len(), shown.join(", "), if named.len() > 6 { "…" } else { "" }),
+        tr("Déplacez-les dans un gestionnaire de mots de passe chiffré (Bitwarden, KeePass) puis supprimez les copies en clair.", "Move them into an encrypted password manager (Bitwarden, KeePass) then delete the clear-text copies."),
     ))
 }
 
@@ -203,16 +206,16 @@ fn history_finding(host: &dyn Host, home: &str) -> Option<Finding> {
         if let Some(text) = host.read(&join(home, rel)) {
             let n = text.lines().filter(|l| leaks_secret(l)).count();
             if n > 0 {
-                leaky.push(format!("{} ({n} ligne(s))", rel.rsplit('/').next().unwrap_or(rel)));
+                leaky.push(tf!("{} ({n} ligne(s))", "{} ({n} line(s))", rel.rsplit('/').next().unwrap_or(rel)));
             }
         }
     }
     (!leaky.is_empty()).then(|| {
         Finding::new(
             Level::Medium,
-            "Mots de passe ou jetons dans l'historique des commandes",
-            &format!("Des commandes tapées avec un secret en clair sont conservées : {}.", leaky.join(", ")),
-            "Effacez ces lignes de l'historique, changez les secrets concernés, et saisissez-les à l'avenir via une invite ou une variable d'environnement.",
+            tr("Mots de passe ou jetons dans l'historique des commandes", "Passwords or tokens in the command history"),
+            &tf!("Des commandes tapées avec un secret en clair sont conservées : {}.", "Commands typed with a secret in clear text are kept: {}.", leaky.join(", ")),
+            tr("Effacez ces lignes de l'historique, changez les secrets concernés, et saisissez-les à l'avenir via une invite ou une variable d'environnement.", "Delete these lines from the history, change the secrets concerned, and in future enter them through a prompt or an environment variable."),
         )
     })
 }

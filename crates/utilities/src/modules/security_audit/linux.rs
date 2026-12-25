@@ -4,6 +4,9 @@
 use super::host::Host;
 use super::{Finding, Level};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Contrôles de base de Linux : ASLR, pare-feu, SSH, comptes, droits des fichiers sensibles et redémarrage en attente.
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
     let mut out = vec![aslr(host), firewall(host)];
@@ -13,9 +16,9 @@ pub fn checks(host: &dyn Host) -> Vec<Finding> {
     if host.read("/var/run/reboot-required").is_some() || host.read("/run/reboot-required").is_some() {
         out.push(Finding::new(
             Level::Low,
-            "Redémarrage en attente",
-            "Des mises à jour (souvent du noyau) attendent un redémarrage pour être actives.",
-            "Redémarrez la machine.",
+            tr("Redémarrage en attente", "Pending restart"),
+            tr("Des mises à jour (souvent du noyau) attendent un redémarrage pour être actives.", "Updates (often kernel updates) are waiting for a restart to take effect."),
+            tr("Redémarrez la machine.", "Restart the machine."),
         ));
     }
     out
@@ -23,32 +26,32 @@ pub fn checks(host: &dyn Host) -> Vec<Finding> {
 
 /// Vérifie que la randomisation de l'espace mémoire (ASLR) est complète.
 fn aslr(host: &dyn Host) -> Finding {
-    let title = "Randomisation de l'espace mémoire (ASLR)";
+    let title = tr("Randomisation de l'espace mémoire (ASLR)", "Memory layout randomisation (ASLR)");
     match host.read("/proc/sys/kernel/randomize_va_space").map(|s| s.trim().to_string()) {
-        Some(v) if v == "2" => Finding::ok(title, "ASLR complet."),
+        Some(v) if v == "2" => Finding::ok(title, tr("ASLR complet.", "Full ASLR.")),
         Some(v) => Finding::new(
             Level::High,
             title,
-            &format!("ASLR est réduit ou désactivé (valeur {v})."),
-            "En root : sysctl -w kernel.randomize_va_space=2, et mettez-le dans /etc/sysctl.d/ pour le garder après redémarrage.",
+            &tf!("ASLR est réduit ou désactivé (valeur {v}).", "ASLR is reduced or disabled (value {v})."),
+            tr("En root : sysctl -w kernel.randomize_va_space=2, et mettez-le dans /etc/sysctl.d/ pour le garder après redémarrage.", "As root: sysctl -w kernel.randomize_va_space=2, and put it in /etc/sysctl.d/ to keep it after a restart."),
         ),
-        None => Finding::unknown(title, "Réglage illisible."),
+        None => Finding::unknown(title, tr("Réglage illisible.", "Setting unreadable.")),
     }
 }
 
 /// Vérifie qu'un pare-feu courant (ufw ou firewalld) est actif ; un pare-feu écrit à la main n'est pas détecté sans les droits root.
 fn firewall(host: &dyn Host) -> Finding {
-    let title = "Pare-feu";
+    let title = tr("Pare-feu", "Firewall");
     let ufw = host.read("/etc/ufw/ufw.conf").is_some_and(|c| c.lines().any(|l| l.trim().eq_ignore_ascii_case("ENABLED=yes")));
     let firewalld = host.run("systemctl", &["is-active", "firewalld"]).is_some_and(|s| s.trim() == "active");
     if ufw || firewalld {
-        return Finding::ok(title, if ufw { "ufw est activé." } else { "firewalld est actif." });
+        return Finding::ok(title, if ufw { tr("ufw est activé.", "ufw is enabled.") } else { tr("firewalld est actif.", "firewalld is active.") });
     }
     Finding::new(
         Level::Medium,
         title,
-        "Aucun pare-feu courant (ufw, firewalld) n'est actif. Un pare-feu nftables ou iptables écrit à la main n'est pas détecté sans droits root.",
-        "Installez et activez ufw : sudo apt install ufw && sudo ufw default deny incoming && sudo ufw enable (autorisez d'abord SSH si besoin : sudo ufw allow ssh).",
+        tr("Aucun pare-feu courant (ufw, firewalld) n'est actif. Un pare-feu nftables ou iptables écrit à la main n'est pas détecté sans droits root.", "No common firewall (ufw, firewalld) is active. A hand-written nftables or iptables firewall is not detected without root rights."),
+        tr("Installez et activez ufw : sudo apt install ufw && sudo ufw default deny incoming && sudo ufw enable (autorisez d'abord SSH si besoin : sudo ufw allow ssh).", "Install and enable ufw: sudo apt install ufw && sudo ufw default deny incoming && sudo ufw enable (allow SSH first if needed: sudo ufw allow ssh)."),
     )
 }
 
@@ -81,20 +84,20 @@ fn ssh(host: &dyn Host) -> Vec<Finding> {
     out.push(match root.as_deref() {
         Some("yes") => Finding::new(
             Level::High,
-            "SSH : connexion directe en root",
-            "PermitRootLogin est à « yes ».",
-            "Dans /etc/ssh/sshd_config : PermitRootLogin no (ou prohibit-password), puis sudo systemctl restart ssh.",
+            tr("SSH : connexion directe en root", "SSH: direct root login"),
+            tr("PermitRootLogin est à « yes ».", "PermitRootLogin is set to “yes”."),
+            tr("Dans /etc/ssh/sshd_config : PermitRootLogin no (ou prohibit-password), puis sudo systemctl restart ssh.", "In /etc/ssh/sshd_config: PermitRootLogin no (or prohibit-password), then sudo systemctl restart ssh."),
         ),
-        _ => Finding::ok("SSH : connexion directe en root", "Refusée ou limitée aux clés."),
+        _ => Finding::ok(tr("SSH : connexion directe en root", "SSH: direct root login"), tr("Refusée ou limitée aux clés.", "Refused or limited to keys.")),
     });
     let password = directive(&text, "PasswordAuthentication");
     out.push(match password.as_deref() {
-        Some("no") => Finding::ok("SSH : connexion par mot de passe", "Désactivée (clés seulement)."),
+        Some("no") => Finding::ok(tr("SSH : connexion par mot de passe", "SSH: password login"), tr("Désactivée (clés seulement).", "Disabled (keys only).")),
         _ => Finding::new(
             Level::Medium,
-            "SSH : connexion par mot de passe",
-            "Les mots de passe sont acceptés : exposés à l'essai massif de mots de passe si SSH est joignable.",
-            "Installez une clé (ssh-copy-id), puis dans /etc/ssh/sshd_config : PasswordAuthentication no, et sudo systemctl restart ssh.",
+            tr("SSH : connexion par mot de passe", "SSH: password login"),
+            tr("Les mots de passe sont acceptés : exposés à l'essai massif de mots de passe si SSH est joignable.", "Passwords are accepted: exposed to mass password guessing if SSH is reachable."),
+            tr("Installez une clé (ssh-copy-id), puis dans /etc/ssh/sshd_config : PasswordAuthentication no, et sudo systemctl restart ssh.", "Install a key (ssh-copy-id), then in /etc/ssh/sshd_config: PasswordAuthentication no, and sudo systemctl restart ssh."),
         ),
     });
     out
@@ -102,9 +105,9 @@ fn ssh(host: &dyn Host) -> Vec<Finding> {
 
 /// Cherche les comptes qui n'ont pas de mot de passe (lecture de `/etc/shadow`).
 fn accounts(host: &dyn Host) -> Vec<Finding> {
-    let title = "Comptes sans mot de passe";
+    let title = tr("Comptes sans mot de passe", "Accounts without a password");
     let Some(shadow) = host.read("/etc/shadow") else {
-        return vec![Finding::unknown(title, "/etc/shadow n'est lisible que par root : relancez l'audit en administrateur pour ce contrôle.")];
+        return vec![Finding::unknown(title, tr("/etc/shadow n'est lisible que par root : relancez l'audit en administrateur pour ce contrôle.", "/etc/shadow can only be read by root: run the audit again as administrator for this check."))];
     };
     let empty: Vec<&str> = shadow
         .lines()
@@ -115,13 +118,13 @@ fn accounts(host: &dyn Host) -> Vec<Finding> {
         })
         .collect();
     if empty.is_empty() {
-        vec![Finding::ok(title, "Tous les comptes ont un mot de passe ou sont verrouillés.")]
+        vec![Finding::ok(title, tr("Tous les comptes ont un mot de passe ou sont verrouillés.", "All accounts have a password or are locked."))]
     } else {
         vec![Finding::new(
             Level::Critical,
             title,
-            &format!("Compte(s) sans mot de passe : {}.", empty.join(", ")),
-            "Définissez un mot de passe (sudo passwd <compte>) ou verrouillez le compte (sudo passwd -l <compte>).",
+            &tf!("Compte(s) sans mot de passe : {}.", "Account(s) without a password: {}.", empty.join(", ")),
+            tr("Définissez un mot de passe (sudo passwd <compte>) ou verrouillez le compte (sudo passwd -l <compte>).", "Set a password (sudo passwd <account>) or lock the account (sudo passwd -l <account>)."),
         )]
     }
 }
@@ -131,20 +134,20 @@ fn permissions(host: &dyn Host) -> Vec<Finding> {
     let mut out = Vec::new();
     // (fichier, bits interdits, gravité, constat)
     let rules: [(&str, u32, Level, &str); 2] = [
-        ("/etc/shadow", 0o006, Level::Critical, "est lisible ou modifiable par tous les utilisateurs : les empreintes des mots de passe sont exposées."),
-        ("/etc/passwd", 0o002, Level::Critical, "est modifiable par tous les utilisateurs : n'importe qui peut créer un compte root."),
+        ("/etc/shadow", 0o006, Level::Critical, tr("est lisible ou modifiable par tous les utilisateurs : les empreintes des mots de passe sont exposées.", "is readable or writable by all users: the password hashes are exposed.")),
+        ("/etc/passwd", 0o002, Level::Critical, tr("est modifiable par tous les utilisateurs : n'importe qui peut créer un compte root.", "is writable by all users: anyone can create a root account.")),
     ];
     for (path, forbidden, level, bad) in rules {
-        let title = format!("Droits de {path}");
+        let title = tf!("Droits de {path}", "Permissions of {path}");
         out.push(match host.mode(path) {
-            None => Finding::unknown(&title, "Fichier illisible ou absent."),
+            None => Finding::unknown(&title, tr("Fichier illisible ou absent.", "File unreadable or missing.")),
             Some(mode) if mode & forbidden != 0 => Finding::new(
                 level,
                 &title,
-                &format!("{path} {bad} (droits {mode:o})."),
-                &format!("En root : chmod {} {path}", if path == "/etc/shadow" { "640" } else { "644" }),
+                &tf!("{path} {bad} (droits {mode:o}).", "{path} {bad} (permissions {mode:o})."),
+                &tf!("En root : chmod {} {path}", "As root: chmod {} {path}", if path == "/etc/shadow" { "640" } else { "644" }),
             ),
-            Some(mode) => Finding::ok(&title, &format!("Droits corrects ({mode:o}).")),
+            Some(mode) => Finding::ok(&title, &tf!("Droits corrects ({mode:o}).", "Correct permissions ({mode:o}).")),
         });
     }
     out

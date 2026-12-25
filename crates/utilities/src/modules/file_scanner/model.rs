@@ -1,5 +1,7 @@
 //! Types communs de l'analyse d'un fichier.
 
+use multitool_core::i18n::tr;
+
 /// Gravité d'un constat, de la plus sévère à la plus bénigne.
 /// L'ordre des variantes compte : le `Ord` dérivé place `Critical` avant `Info`, ce qui sert au tri.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -12,14 +14,14 @@ pub enum Level {
 }
 
 impl Level {
-    /// Libellé français affiché dans l'interface pour ce niveau.
+    /// Libellé affiché dans l'interface pour ce niveau (dans la langue courante).
     pub fn label(self) -> &'static str {
         match self {
-            Level::Critical => "Critique",
-            Level::High => "Élevée",
-            Level::Medium => "Moyenne",
-            Level::Low => "Faible",
-            Level::Info => "Information",
+            Level::Critical => tr("Critique", "Critical"),
+            Level::High => tr("Élevée", "High"),
+            Level::Medium => tr("Moyenne", "Medium"),
+            Level::Low => tr("Faible", "Low"),
+            Level::Info => tr("Information", "Information"),
         }
     }
 

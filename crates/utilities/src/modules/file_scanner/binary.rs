@@ -1,6 +1,8 @@
 //! Analyse statique des programmes (PE Windows, ELF Linux) : structure, packers, imports suspects.
 //! Le programme est seulement lu, jamais lancé.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use goblin::pe::PE;
 
 use super::model::{entropy, Finding, Level};
@@ -24,17 +26,19 @@ struct Group {
     detail: &'static str,
 }
 
-/// Catalogue des comportements recherchés dans les imports d'un PE. Les seuils `min` sont choisis pour éviter les faux positifs : une fonction isolée comme `CreateProcessW` est banale.
-const GROUPS: &[Group] = &[
-    Group { names: &["VirtualAllocEx", "WriteProcessMemory", "CreateRemoteThread", "NtCreateThreadEx", "QueueUserAPC", "SetThreadContext", "NtUnmapViewOfSection", "RtlCreateUserThread"], min: 2, level: Level::High, title: "Injection de code dans d'autres processus", detail: "Le programme sait écrire du code dans la mémoire d'un autre programme et l'y exécuter." },
-    Group { names: &["URLDownloadToFileA", "URLDownloadToFileW", "InternetOpenUrlA", "InternetOpenUrlW", "InternetReadFile", "WinHttpOpen", "WinHttpReadData", "HttpSendRequestA", "HttpSendRequestW"], min: 1, level: Level::Low, title: "Accès à Internet", detail: "Le programme communique sur le réseau (normal pour beaucoup de logiciels)." },
-    Group { names: &["SetWindowsHookExA", "SetWindowsHookExW", "GetAsyncKeyState", "GetKeyboardState", "GetForegroundWindow"], min: 2, level: Level::High, title: "Surveillance du clavier", detail: "Le programme lit les touches tapées ou la fenêtre active : fonctionnement d'un enregistreur de frappe." },
-    Group { names: &["IsDebuggerPresent", "CheckRemoteDebuggerPresent", "NtQueryInformationProcess", "OutputDebugStringA", "GetTickCount", "QueryPerformanceCounter"], min: 3, level: Level::Medium, title: "Détection d'analyse (anti-débogage)", detail: "Le programme cherche à savoir s'il est observé, ce que font les logiciels qui ont quelque chose à cacher." },
-    Group { names: &["RegSetValueExA", "RegSetValueExW", "RegCreateKeyExA", "RegCreateKeyExW", "CreateServiceA", "CreateServiceW", "StartServiceA", "StartServiceW"], min: 2, level: Level::Medium, title: "Écriture dans le registre ou création de service", detail: "Le programme peut s'installer pour démarrer avec Windows." },
-    Group { names: &["CryptEncrypt", "CryptGenKey", "CryptAcquireContextA", "CryptAcquireContextW", "BCryptEncrypt", "FindFirstFileW", "FindNextFileW", "FindFirstFileA", "FindNextFileA", "MoveFileExW", "DeleteFileW"], min: 4, level: Level::Medium, title: "Chiffrement et parcours de fichiers", detail: "Chiffrer des données et parcourir les dossiers est la combinaison d'un rançongiciel — ou d'un outil de sauvegarde ou de chiffrement." },
-    Group { names: &["AdjustTokenPrivileges", "LookupPrivilegeValueA", "LookupPrivilegeValueW", "OpenProcessToken", "ImpersonateLoggedOnUser", "DuplicateTokenEx"], min: 3, level: Level::Medium, title: "Manipulation de privilèges", detail: "Le programme cherche à obtenir des droits plus élevés." },
-    Group { names: &["WinExec", "ShellExecuteA", "ShellExecuteW", "CreateProcessA", "CreateProcessW"], min: 1, level: Level::Info, title: "Lancement d'autres programmes", detail: "Le programme peut lancer d'autres programmes." },
-];
+/// Catalogue des comportements recherchés dans les imports d'un PE (construit à chaque usage : les textes suivent la langue courante). Les seuils `min` sont choisis pour éviter les faux positifs : une fonction isolée comme `CreateProcessW` est banale.
+fn groups() -> Vec<Group> {
+    vec![
+    Group { names: &["VirtualAllocEx", "WriteProcessMemory", "CreateRemoteThread", "NtCreateThreadEx", "QueueUserAPC", "SetThreadContext", "NtUnmapViewOfSection", "RtlCreateUserThread"], min: 2, level: Level::High, title: tr("Injection de code dans d'autres processus", "Code injection into other processes"), detail: tr("Le programme sait écrire du code dans la mémoire d'un autre programme et l'y exécuter.", "The program can write code into the memory of another program and run it there.") },
+    Group { names: &["URLDownloadToFileA", "URLDownloadToFileW", "InternetOpenUrlA", "InternetOpenUrlW", "InternetReadFile", "WinHttpOpen", "WinHttpReadData", "HttpSendRequestA", "HttpSendRequestW"], min: 1, level: Level::Low, title: tr("Accès à Internet", "Internet access"), detail: tr("Le programme communique sur le réseau (normal pour beaucoup de logiciels).", "The program communicates over the network (normal for many programs).") },
+    Group { names: &["SetWindowsHookExA", "SetWindowsHookExW", "GetAsyncKeyState", "GetKeyboardState", "GetForegroundWindow"], min: 2, level: Level::High, title: tr("Surveillance du clavier", "Keyboard monitoring"), detail: tr("Le programme lit les touches tapées ou la fenêtre active : fonctionnement d'un enregistreur de frappe.", "The program reads the keys typed or the active window: how a keylogger works.") },
+    Group { names: &["IsDebuggerPresent", "CheckRemoteDebuggerPresent", "NtQueryInformationProcess", "OutputDebugStringA", "GetTickCount", "QueryPerformanceCounter"], min: 3, level: Level::Medium, title: tr("Détection d'analyse (anti-débogage)", "Analysis detection (anti-debugging)"), detail: tr("Le programme cherche à savoir s'il est observé, ce que font les logiciels qui ont quelque chose à cacher.", "The program tries to find out whether it is being observed, which is what software with something to hide does.") },
+    Group { names: &["RegSetValueExA", "RegSetValueExW", "RegCreateKeyExA", "RegCreateKeyExW", "CreateServiceA", "CreateServiceW", "StartServiceA", "StartServiceW"], min: 2, level: Level::Medium, title: tr("Écriture dans le registre ou création de service", "Registry writes or service creation"), detail: tr("Le programme peut s'installer pour démarrer avec Windows.", "The program can install itself to start with Windows.") },
+    Group { names: &["CryptEncrypt", "CryptGenKey", "CryptAcquireContextA", "CryptAcquireContextW", "BCryptEncrypt", "FindFirstFileW", "FindNextFileW", "FindFirstFileA", "FindNextFileA", "MoveFileExW", "DeleteFileW"], min: 4, level: Level::Medium, title: tr("Chiffrement et parcours de fichiers", "Encryption and file browsing"), detail: tr("Chiffrer des données et parcourir les dossiers est la combinaison d'un rançongiciel — ou d'un outil de sauvegarde ou de chiffrement.", "Encrypting data and browsing folders is the combination of ransomware — or of a backup or encryption tool.") },
+    Group { names: &["AdjustTokenPrivileges", "LookupPrivilegeValueA", "LookupPrivilegeValueW", "OpenProcessToken", "ImpersonateLoggedOnUser", "DuplicateTokenEx"], min: 3, level: Level::Medium, title: tr("Manipulation de privilèges", "Privilege manipulation"), detail: tr("Le programme cherche à obtenir des droits plus élevés.", "The program tries to obtain higher rights.") },
+    Group { names: &["WinExec", "ShellExecuteA", "ShellExecuteW", "CreateProcessA", "CreateProcessW"], min: 1, level: Level::Info, title: tr("Lancement d'autres programmes", "Launching other programs"), detail: tr("Le programme peut lancer d'autres programmes.", "The program can launch other programs.") },
+    ]
+}
 
 /// Analyse statique d'un exécutable Windows (jamais lancé) : sections, packers, entropie, point d'entrée, signature, imports.
 /// Renvoie les constats ; si l'en-tête est illisible, un unique constat de gravité élevée et rien d'autre.
@@ -43,13 +47,13 @@ pub fn analyze_pe(bytes: &[u8]) -> Vec<Finding> {
     let pe = match PE::parse(bytes) {
         Ok(pe) => pe,
         Err(e) => {
-            out.push(Finding::new(Level::High, "Programme Windows illisible", format!("L'en-tête annonce un programme Windows mais sa structure est incorrecte ({e}). Les fichiers corrompus ou truqués pour tromper les analyseurs ont cet aspect."), "Ne l'exécutez pas ; retéléchargez-le depuis la source officielle."));
+            out.push(Finding::new(Level::High, tr("Programme Windows illisible", "Unreadable Windows program"), tf!("L'en-tête annonce un programme Windows mais sa structure est incorrecte ({e}). Les fichiers corrompus ou truqués pour tromper les analyseurs ont cet aspect.", "The header announces a Windows program but its structure is incorrect ({e}). Corrupted files, or files tampered with to fool analysers, look like this."), tr("Ne l'exécutez pas ; retéléchargez-le depuis la source officielle.", "Do not run it; download it again from the official source.")));
             return out;
         }
     };
     // (Nom trompeur : il s'agit du genre — DLL ou programme —, pas de l'adresse de base.)
-    let image_base_kind = if pe.is_lib { "bibliothèque (DLL)" } else { "programme" };
-    out.push(Finding::info("Type de programme", format!("{image_base_kind} Windows {}, {} section(s).", if pe.is_64 { "64 bits" } else { "32 bits" }, pe.sections.len())));
+    let image_base_kind = if pe.is_lib { tr("bibliothèque (DLL)", "DLL") } else { tr("programme", "program") };
+    out.push(Finding::info(tr("Type de programme", "Program type"), tf!("{image_base_kind} Windows {}, {} section(s).", "Windows {image_base_kind} ({}), {} section(s).", if pe.is_64 { tr("64 bits", "64-bit") } else { tr("32 bits", "32-bit") }, pe.sections.len())));
 
     let mut packers: Vec<&str> = Vec::new();
     let mut high_entropy = Vec::new();
@@ -86,21 +90,21 @@ pub fn analyze_pe(bytes: &[u8]) -> Vec<Finding> {
         }
     }
     if !packers.is_empty() {
-        out.push(Finding::new(Level::Medium, "Programme compressé ou protégé", format!("Sections typiques de : {}. Ces outils sont utilisés par des logiciels légitimes, mais aussi pour cacher le vrai code des logiciels malveillants.", packers.join(", ")), "Redoublez de prudence si l'éditeur n'est pas connu."));
+        out.push(Finding::new(Level::Medium, tr("Programme compressé ou protégé", "Packed or protected program"), tf!("Sections typiques de : {}. Ces outils sont utilisés par des logiciels légitimes, mais aussi pour cacher le vrai code des logiciels malveillants.", "Typical sections of: {}. These tools are used by legitimate software, but also to hide the real code of malware.", packers.join(", ")), tr("Redoublez de prudence si l'éditeur n'est pas connu.", "Be extra careful if the publisher is not known.")));
     }
     if !high_entropy.is_empty() {
-        out.push(Finding::new(Level::Medium, "Code très « aléatoire » (chiffré ou compressé)", format!("Section(s) {} à forte entropie : le vrai code est probablement caché et ne se révèle qu'à l'exécution.", high_entropy.join(", ")), "À éviter si l'éditeur n'est pas connu."));
+        out.push(Finding::new(Level::Medium, tr("Code très « aléatoire » (chiffré ou compressé)", "Very “random” code (encrypted or compressed)"), tf!("Section(s) {} à forte entropie : le vrai code est probablement caché et ne se révèle qu'à l'exécution.", "High-entropy section(s) {}: the real code is probably hidden and only shows itself when it runs.", high_entropy.join(", ")), tr("À éviter si l'éditeur n'est pas connu.", "Avoid if the publisher is not known.")));
     }
     if !rwx.is_empty() {
-        out.push(Finding::new(Level::Medium, "Section à la fois modifiable et exécutable", format!("{} : le programme peut écrire du code puis l'exécuter, ce qui est typique de l'auto-modification.", rwx.join(", ")), "Vérifiez l'éditeur."));
+        out.push(Finding::new(Level::Medium, tr("Section à la fois modifiable et exécutable", "Section that is both writable and executable"), tf!("{} : le programme peut écrire du code puis l'exécuter, ce qui est typique de l'auto-modification.", "{}: the program can write code then run it, which is typical of self-modification.", rwx.join(", ")), tr("Vérifiez l'éditeur.", "Check the publisher.")));
     }
     if !empty_raw.is_empty() {
-        out.push(Finding::new(Level::Medium, "Section vide sur le disque mais grande en mémoire", format!("{} : le code sera décompressé dans cet espace au lancement.", empty_raw.join(", ")), "Typique des programmes compressés."));
+        out.push(Finding::new(Level::Medium, tr("Section vide sur le disque mais grande en mémoire", "Section empty on disk but large in memory"), tf!("{} : le code sera décompressé dans cet espace au lancement.", "{}: the code will be unpacked into this space at launch.", empty_raw.join(", ")), tr("Typique des programmes compressés.", "Typical of packed programs.")));
     }
     // « Overlay » : octets après la dernière section. Signalé s'il dépasse 4 Kio et 30 % du fichier (installateurs, mais aussi charges cachées).
     let overlay = bytes.len().saturating_sub(raw_end);
     if raw_end > 0 && overlay > 4096 && overlay * 100 / bytes.len().max(1) > 30 {
-        out.push(Finding::new(Level::Low, "Données ajoutées après la fin du programme", format!("{} Ko ({} % du fichier) à la suite du programme : fréquent pour les installateurs, mais aussi pour cacher une charge utile.", overlay / 1024, overlay * 100 / bytes.len()), "Vérifiez la signature et l'éditeur."));
+        out.push(Finding::new(Level::Low, tr("Données ajoutées après la fin du programme", "Data appended after the end of the program"), tf!("{} Ko ({} % du fichier) à la suite du programme : fréquent pour les installateurs, mais aussi pour cacher une charge utile.", "{} KB ({}% of the file) after the program: common for installers, but also used to hide a payload.", overlay / 1024, overlay * 100 / bytes.len()), tr("Vérifiez la signature et l'éditeur.", "Check the signature and the publisher.")));
     }
     // Point d'entrée hors de la section de code.
     let entry = pe.entry as u32;
@@ -109,35 +113,35 @@ pub fn analyze_pe(bytes: &[u8]) -> Vec<Finding> {
             s.characteristics & 0x2000_0000 != 0 && entry >= s.virtual_address && entry < s.virtual_address + s.virtual_size.max(s.size_of_raw_data)
         });
         if !in_code {
-            out.push(Finding::new(Level::High, "Point d'entrée hors du code", "Le programme démarre dans une zone qui n'est pas prévue pour du code : technique des programmes compressés ou infectés.", "Ne l'exécutez pas."));
+            out.push(Finding::new(Level::High, tr("Point d'entrée hors du code", "Entry point outside the code"), tr("Le programme démarre dans une zone qui n'est pas prévue pour du code : technique des programmes compressés ou infectés.", "The program starts in an area that is not meant for code: a technique of packed or infected programs."), tr("Ne l'exécutez pas.", "Do not run it.")));
         }
     }
     if pe.header.coff_header.time_date_stamp == 0 {
-        out.push(Finding::info("Date de compilation effacée", "La date de fabrication est à zéro : certains compilateurs le font, mais c'est aussi un moyen de masquer l'origine."));
+        out.push(Finding::info(tr("Date de compilation effacée", "Compilation date erased"), tr("La date de fabrication est à zéro : certains compilateurs le font, mais c'est aussi un moyen de masquer l'origine.", "The build date is zero: some compilers do this, but it is also a way to hide the origin.")));
     // 4 102 444 800 = 1er janvier 2100 en secondes Unix : au-delà, l'horodatage est forcément falsifié.
     } else if pe.header.coff_header.time_date_stamp > 4_102_444_800 {
-        out.push(Finding::new(Level::Low, "Date de compilation impossible", "La date de fabrication est dans un futur lointain : valeur falsifiée.", "Vérifiez l'éditeur."));
+        out.push(Finding::new(Level::Low, tr("Date de compilation impossible", "Impossible compilation date"), tr("La date de fabrication est dans un futur lointain : valeur falsifiée.", "The build date is in the distant future: forged value."), tr("Vérifiez l'éditeur.", "Check the publisher.")));
     }
     let signed = pe.header.optional_header.as_ref().and_then(|o| o.data_directories.get_certificate_table().copied()).is_some_and(|d| d.size > 0);
-    out.push(Finding::info("Signature numérique intégrée", if signed { "Le fichier contient une signature (sa validité est vérifiée séparément sous Windows)." } else { "Aucune signature numérique : on ne peut pas vérifier l'éditeur." }));
+    out.push(Finding::info(tr("Signature numérique intégrée", "Embedded digital signature"), if signed { tr("Le fichier contient une signature (sa validité est vérifiée séparément sous Windows).", "The file contains a signature (its validity is checked separately under Windows).") } else { tr("Aucune signature numérique : on ne peut pas vérifier l'éditeur.", "No digital signature: the publisher cannot be verified.") }));
     if !signed {
-        out.push(Finding::new(Level::Low, "Programme non signé", "Un logiciel d'un éditeur sérieux est presque toujours signé. L'absence de signature ne prouve rien, mais empêche de vérifier l'auteur.", "Téléchargez-le seulement depuis le site officiel de l'éditeur."));
+        out.push(Finding::new(Level::Low, tr("Programme non signé", "Unsigned program"), tr("Un logiciel d'un éditeur sérieux est presque toujours signé. L'absence de signature ne prouve rien, mais empêche de vérifier l'auteur.", "A program from a serious publisher is almost always signed. The absence of a signature proves nothing, but prevents the author from being verified."), tr("Téléchargez-le seulement depuis le site officiel de l'éditeur.", "Download it only from the publisher's official site.")));
     }
 
     let imports: Vec<String> = pe.imports.iter().map(|i| i.name.to_string()).collect();
     if imports.len() < 8 && !pe.is_lib {
-        out.push(Finding::new(Level::Medium, "Presque aucune fonction importée", format!("Seulement {} fonction(s) déclarée(s) : le programme charge le reste dynamiquement pour ne pas être lu facilement.", imports.len()), "Typique des programmes compressés."));
+        out.push(Finding::new(Level::Medium, tr("Presque aucune fonction importée", "Almost no imported functions"), tf!("Seulement {} fonction(s) déclarée(s) : le programme charge le reste dynamiquement pour ne pas être lu facilement.", "Only {} function(s) declared: the program loads the rest dynamically so as not to be read easily.", imports.len()), tr("Typique des programmes compressés.", "Typical of packed programs.")));
     }
     // Un programme qui n'importe presque que `LoadLibrary`/`GetProcAddress` résout ses fonctions à l'exécution pour masquer ce qu'il fait.
     let dyn_loaders = ["LoadLibraryA", "LoadLibraryW", "GetProcAddress", "LoadLibraryExA", "LoadLibraryExW"];
     let dyn_count = imports.iter().filter(|n| dyn_loaders.contains(&n.as_str())).count();
     if dyn_count >= 2 && imports.len() < 25 {
-        out.push(Finding::new(Level::Low, "Imports chargés dynamiquement", "LoadLibrary et GetProcAddress dominent les imports : le programme cache les fonctions qu'il utilise.", "À considérer avec les autres signes."));
+        out.push(Finding::new(Level::Low, tr("Imports chargés dynamiquement", "Dynamically loaded imports"), tr("LoadLibrary et GetProcAddress dominent les imports : le programme cache les fonctions qu'il utilise.", "LoadLibrary and GetProcAddress dominate the imports: the program hides the functions it uses."), tr("À considérer avec les autres signes.", "To be considered with the other signs.")));
     }
-    for g in GROUPS {
+    for g in groups() {
         let hit: Vec<&str> = g.names.iter().copied().filter(|n| imports.iter().any(|i| i == n)).collect();
         if hit.len() >= g.min {
-            out.push(Finding::new(g.level, g.title, format!("{} Fonctions repérées : {}.", g.detail, hit.join(", ")), if g.level <= Level::Medium { "Vérifiez que l'éditeur est connu avant de l'exécuter." } else { "" }));
+            out.push(Finding::new(g.level, g.title, tf!("{} Fonctions repérées : {}.", "{} Functions found: {}.", g.detail, hit.join(", ")), if g.level <= Level::Medium { tr("Vérifiez que l'éditeur est connu avant de l'exécuter.", "Check that the publisher is known before running it.") } else { "" }));
         }
     }
     out
@@ -149,33 +153,33 @@ pub fn analyze_elf(bytes: &[u8]) -> Vec<Finding> {
     let mut out = Vec::new();
     match goblin::elf::Elf::parse(bytes) {
         Ok(elf) => {
-            out.push(Finding::info("Type de programme", format!("Exécutable Linux {}.", if elf.is_64 { "64 bits" } else { "32 bits" })));
+            out.push(Finding::info(tr("Type de programme", "Program type"), tf!("Exécutable Linux {}.", "Linux executable ({}).", if elf.is_64 { tr("64 bits", "64-bit") } else { tr("32 bits", "32-bit") })));
             if elf.section_headers.is_empty() {
-                out.push(Finding::new(Level::Medium, "Aucune table de sections", "Le programme a été dépouillé de sa table de sections, ce que font les compresseurs (UPX) et certains logiciels malveillants.", "Vérifiez la provenance."));
+                out.push(Finding::new(Level::Medium, tr("Aucune table de sections", "No section table"), tr("Le programme a été dépouillé de sa table de sections, ce que font les compresseurs (UPX) et certains logiciels malveillants.", "The program has been stripped of its section table, which is what packers (UPX) and some malware do."), tr("Vérifiez la provenance.", "Check where it comes from.")));
             }
             // `p_flags` : bit 1 = exécutable, 2 = inscriptible, 4 = lisible ; 7 = les trois à la fois, sur un segment chargé en mémoire.
             let rwx = elf.program_headers.iter().any(|p| p.p_type == goblin::elf::program_header::PT_LOAD && p.p_flags & 7 == 7);
             if rwx {
-                out.push(Finding::new(Level::Medium, "Segment modifiable et exécutable", "Une zone mémoire est à la fois inscriptible et exécutable : auto-modification ou code injecté.", "Vérifiez la provenance."));
+                out.push(Finding::new(Level::Medium, tr("Segment modifiable et exécutable", "Writable and executable segment"), tr("Une zone mémoire est à la fois inscriptible et exécutable : auto-modification ou code injecté.", "A memory area is both writable and executable: self-modification or injected code."), tr("Vérifiez la provenance.", "Check where it comes from.")));
             }
             let libs = elf.libraries.len();
             if libs == 0 && !elf.section_headers.is_empty() {
-                out.push(Finding::info("Programme autonome", "Aucune bibliothèque externe (compilation statique)."));
+                out.push(Finding::info(tr("Programme autonome", "Standalone program"), tr("Aucune bibliothèque externe (compilation statique).", "No external library (static build).")));
             }
             let sus = ["ptrace", "fork", "execve", "dlopen", "mprotect", "setuid", "prctl"];
             let found: Vec<&str> = sus.iter().copied().filter(|s| elf.dynsyms.iter().any(|d| elf.dynstrtab.get_at(d.st_name) == Some(s))).collect();
             if found.len() >= 4 {
-                out.push(Finding::new(Level::Low, "Appels système sensibles", format!("Fonctions repérées : {}.", found.join(", ")), "Vérifiez la provenance."));
+                out.push(Finding::new(Level::Low, tr("Appels système sensibles", "Sensitive system calls"), tf!("Fonctions repérées : {}.", "Functions found: {}.", found.join(", ")), tr("Vérifiez la provenance.", "Check where it comes from.")));
             }
         }
-        Err(e) => out.push(Finding::new(Level::High, "Programme Linux illisible", format!("L'en-tête annonce un exécutable Linux mais sa structure est incorrecte ({e})."), "Ne l'exécutez pas.")),
+        Err(e) => out.push(Finding::new(Level::High, tr("Programme Linux illisible", "Unreadable Linux program"), tf!("L'en-tête annonce un exécutable Linux mais sa structure est incorrecte ({e}).", "The header announces a Linux executable but its structure is incorrect ({e})."), tr("Ne l'exécutez pas.", "Do not run it."))),
     }
     // Marque laissée par UPX dans les binaires qu'il compresse.
     if bytes.windows(4).take(4096).any(|w| w == b"UPX!") || bytes.windows(4).any(|w| w == b"UPX!") {
-        out.push(Finding::new(Level::Medium, "Programme compressé avec UPX", "La marque UPX est présente : le vrai code est compressé.", "Redoublez de prudence si l'éditeur n'est pas connu."));
+        out.push(Finding::new(Level::Medium, tr("Programme compressé avec UPX", "Program packed with UPX"), tr("La marque UPX est présente : le vrai code est compressé.", "The UPX mark is present: the real code is packed."), tr("Redoublez de prudence si l'éditeur n'est pas connu.", "Be extra careful if the publisher is not known.")));
     }
     if entropy(&bytes[..bytes.len().min(4 * 1024 * 1024)]) > 7.4 {
-        out.push(Finding::new(Level::Medium, "Contenu presque aléatoire", "Le fichier est chiffré ou compressé : son contenu réel est caché.", "À éviter si l'origine est inconnue."));
+        out.push(Finding::new(Level::Medium, tr("Contenu presque aléatoire", "Almost random content"), tr("Le fichier est chiffré ou compressé : son contenu réel est caché.", "The file is encrypted or compressed: its real content is hidden."), tr("À éviter si l'origine est inconnue.", "Avoid if the publisher is unknown.")));
     }
     out
 }

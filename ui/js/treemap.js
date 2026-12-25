@@ -108,8 +108,11 @@
 
   /** « 4,2 Go · 35,0 % · Vidéos » : la partie de l'infobulle qui suit le nom. */
   function summary(node) {
-    const prefix = `${node.label} : `;
-    return node.detail.startsWith(prefix) ? node.detail.slice(prefix.length) : node.detail;
+    // Le moteur écrit « nom : détail » en français et « nom: détail » en anglais.
+    for (const prefix of [`${node.label} : `, `${node.label}: `]) {
+      if (node.detail.startsWith(prefix)) return node.detail.slice(prefix.length);
+    }
+    return node.detail;
   }
 
   /** Un rectangle : bouton si l'élément peut s'ouvrir, simple image sinon. */

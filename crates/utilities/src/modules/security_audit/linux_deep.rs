@@ -4,18 +4,24 @@
 use super::host::Host;
 use super::{Finding, Level};
 
-const SYSCTLS: &[(&str, &str, Level, &str, &str)] = &[
-    ("net/ipv4/tcp_syncookies", "1", Level::Low, "Protection contre l'inondation SYN (SYN cookies)", "sysctl -w net.ipv4.tcp_syncookies=1"),
-    ("net/ipv4/conf/all/accept_redirects", "0", Level::Low, "Redirections ICMP acceptées", "sysctl -w net.ipv4.conf.all.accept_redirects=0 (et net.ipv6.conf.all.accept_redirects=0)"),
-    ("net/ipv4/conf/all/accept_source_route", "0", Level::Low, "Routage par la source accepté", "sysctl -w net.ipv4.conf.all.accept_source_route=0"),
-    ("net/ipv4/conf/all/rp_filter", "1", Level::Low, "Filtrage du chemin inverse (rp_filter)", "sysctl -w net.ipv4.conf.all.rp_filter=1"),
-    ("net/ipv4/icmp_echo_ignore_broadcasts", "1", Level::Low, "Réponse aux pings de diffusion (attaque Smurf)", "sysctl -w net.ipv4.icmp_echo_ignore_broadcasts=1"),
-    ("kernel/kptr_restrict", "1", Level::Medium, "Adresses du noyau visibles", "sysctl -w kernel.kptr_restrict=2"),
-    ("kernel/dmesg_restrict", "1", Level::Low, "Journal du noyau lisible par tous", "sysctl -w kernel.dmesg_restrict=1"),
-    ("fs/protected_symlinks", "1", Level::Medium, "Protection des liens symboliques", "sysctl -w fs.protected_symlinks=1"),
-    ("fs/protected_hardlinks", "1", Level::Medium, "Protection des liens physiques", "sysctl -w fs.protected_hardlinks=1"),
-    ("fs/suid_dumpable", "0", Level::Low, "Vidage mémoire des programmes setuid", "sysctl -w fs.suid_dumpable=0"),
-];
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
+/// Réglages du noyau à vérifier : (fichier de `/proc/sys`, valeur attendue, gravité, libellé, commande de correction).
+fn sysctls() -> Vec<(&'static str, &'static str, Level, &'static str, &'static str)> {
+    vec![
+    ("net/ipv4/tcp_syncookies", "1", Level::Low, tr("Protection contre l'inondation SYN (SYN cookies)", "SYN flood protection (SYN cookies)"), "sysctl -w net.ipv4.tcp_syncookies=1"),
+    ("net/ipv4/conf/all/accept_redirects", "0", Level::Low, tr("Redirections ICMP acceptées", "ICMP redirects accepted"), tr("sysctl -w net.ipv4.conf.all.accept_redirects=0 (et net.ipv6.conf.all.accept_redirects=0)", "sysctl -w net.ipv4.conf.all.accept_redirects=0 (and net.ipv6.conf.all.accept_redirects=0)")),
+    ("net/ipv4/conf/all/accept_source_route", "0", Level::Low, tr("Routage par la source accepté", "Source routing accepted"), "sysctl -w net.ipv4.conf.all.accept_source_route=0"),
+    ("net/ipv4/conf/all/rp_filter", "1", Level::Low, tr("Filtrage du chemin inverse (rp_filter)", "Reverse path filtering (rp_filter)"), "sysctl -w net.ipv4.conf.all.rp_filter=1"),
+    ("net/ipv4/icmp_echo_ignore_broadcasts", "1", Level::Low, tr("Réponse aux pings de diffusion (attaque Smurf)", "Replies to broadcast pings (Smurf attack)"), "sysctl -w net.ipv4.icmp_echo_ignore_broadcasts=1"),
+    ("kernel/kptr_restrict", "1", Level::Medium, tr("Adresses du noyau visibles", "Kernel addresses visible"), "sysctl -w kernel.kptr_restrict=2"),
+    ("kernel/dmesg_restrict", "1", Level::Low, tr("Journal du noyau lisible par tous", "Kernel log readable by everyone"), "sysctl -w kernel.dmesg_restrict=1"),
+    ("fs/protected_symlinks", "1", Level::Medium, tr("Protection des liens symboliques", "Symbolic link protection"), "sysctl -w fs.protected_symlinks=1"),
+    ("fs/protected_hardlinks", "1", Level::Medium, tr("Protection des liens physiques", "Hard link protection"), "sysctl -w fs.protected_hardlinks=1"),
+    ("fs/suid_dumpable", "0", Level::Low, tr("Vidage mémoire des programmes setuid", "Memory dump of setuid programs"), "sysctl -w fs.suid_dumpable=0"),
+    ]
+}
 
 /// Contrôles approfondis de Linux : réglages du noyau, routage, ptrace, AppArmor/SELinux, sudo, comptes UID 0, programmes setuid, fichiers modifiables par tous, persistance et droits du dossier personnel.
 pub fn checks(host: &dyn Host) -> Vec<Finding> {
@@ -39,7 +45,8 @@ fn sysctl(host: &dyn Host) -> Vec<Finding> {
     let mut read = 0;
     let mut level = Level::Low;
     let mut fixes = Vec::new();
-    for (path, want, lvl, label, fix) in SYSCTLS {
+    let table = sysctls();
+    for (path, want, lvl, label, fix) in &table {
         let Some(v) = host.read(&format!("/proc/sys/{path}")) else { continue };
         read += 1;
         let v = v.trim();
@@ -54,55 +61,55 @@ fn sysctl(host: &dyn Host) -> Vec<Finding> {
         }
     }
     if read == 0 {
-        return vec![Finding::unknown("Réglages réseau et noyau (sysctl)", "/proc/sys illisible.")];
+        return vec![Finding::unknown(tr("Réglages réseau et noyau (sysctl)", "Network and kernel settings (sysctl)"), tr("/proc/sys illisible.", "/proc/sys unreadable."))];
     }
     if bad.is_empty() {
-        vec![Finding::ok("Réglages réseau et noyau (sysctl)", &format!("{read} réglage(s) de durcissement conformes."))]
+        vec![Finding::ok(tr("Réglages réseau et noyau (sysctl)", "Network and kernel settings (sysctl)"), &tf!("{read} réglage(s) de durcissement conformes.", "{read} hardening setting(s) compliant."))]
     } else {
-        vec![Finding::new(level, "Réglages réseau et noyau à durcir", &format!("{} réglage(s) faibles : {}.", bad.len(), bad.join(" ; ")), &format!("En root, puis à rendre permanent dans /etc/sysctl.d/99-durcissement.conf : {}.", fixes.join(" ; ")))]
+        vec![Finding::new(level, tr("Réglages réseau et noyau à durcir", "Network and kernel settings to harden"), &tf!("{} réglage(s) faibles : {}.", "{} weak setting(s): {}.", bad.len(), bad.join(tr(" ; ", "; "))), &tf!("En root, puis à rendre permanent dans /etc/sysctl.d/99-durcissement.conf : {}.", "As root, then make permanent in /etc/sysctl.d/99-hardening.conf: {}.", fixes.join(tr(" ; ", "; "))))]
     }
 }
 
 /// Vérifie si la machine fait suivre les paquets d'un réseau à un autre (normal pour un routeur ou un VPN).
 fn ip_forward(host: &dyn Host) -> Finding {
-    let title = "Routage IP (ip_forward)";
+    let title = tr("Routage IP (ip_forward)", "IP routing (ip_forward)");
     match host.read("/proc/sys/net/ipv4/ip_forward").map(|s| s.trim().to_string()).as_deref() {
-        Some("1") => Finding::new(Level::Low, title, "Cette machine fait suivre les paquets d'un réseau à un autre : normal pour un routeur, un VPN ou Docker, inutile sinon.", "Si vous n'en avez pas l'usage : sysctl -w net.ipv4.ip_forward=0"),
-        Some(_) => Finding::ok(title, "Désactivé."),
-        None => Finding::unknown(title, "Réglage illisible."),
+        Some("1") => Finding::new(Level::Low, title, tr("Cette machine fait suivre les paquets d'un réseau à un autre : normal pour un routeur, un VPN ou Docker, inutile sinon.", "This machine forwards packets from one network to another: normal for a router, a VPN or Docker, useless otherwise."), tr("Si vous n'en avez pas l'usage : sysctl -w net.ipv4.ip_forward=0", "If you have no use for it: sysctl -w net.ipv4.ip_forward=0")),
+        Some(_) => Finding::ok(title, tr("Désactivé.", "Disabled.")),
+        None => Finding::unknown(title, tr("Réglage illisible.", "Setting unreadable.")),
     }
 }
 
 /// Vérifie que Yama limite l'examen de la mémoire d'un programme par un autre (`ptrace_scope`).
 fn ptrace(host: &dyn Host) -> Finding {
-    let title = "Espionnage entre processus (ptrace)";
+    let title = tr("Espionnage entre processus (ptrace)", "Spying between processes (ptrace)");
     match host.read("/proc/sys/kernel/yama/ptrace_scope").map(|s| s.trim().to_string()).as_deref() {
-        Some("0") => Finding::new(Level::Medium, title, "Tout programme peut examiner la mémoire des autres programmes de l'utilisateur (ptrace_scope = 0) : un logiciel malveillant y lit mots de passe et clés.", "sysctl -w kernel.yama.ptrace_scope=1, à rendre permanent dans /etc/sysctl.d/."),
-        Some(_) => Finding::ok(title, "Limité par le module Yama."),
-        None => Finding::unknown(title, "Module Yama non disponible."),
+        Some("0") => Finding::new(Level::Medium, title, tr("Tout programme peut examiner la mémoire des autres programmes de l'utilisateur (ptrace_scope = 0) : un logiciel malveillant y lit mots de passe et clés.", "Any program can examine the memory of the user's other programs (ptrace_scope = 0): malware reads passwords and keys there."), tr("sysctl -w kernel.yama.ptrace_scope=1, à rendre permanent dans /etc/sysctl.d/.", "sysctl -w kernel.yama.ptrace_scope=1, to be made permanent in /etc/sysctl.d/.")),
+        Some(_) => Finding::ok(title, tr("Limité par le module Yama.", "Limited by the Yama module.")),
+        None => Finding::unknown(title, tr("Module Yama non disponible.", "Yama module not available.")),
     }
 }
 
 /// Vérifie qu'AppArmor ou SELinux confine les programmes.
 fn mandatory_access(host: &dyn Host) -> Option<Finding> {
-    let title = "Confinement des programmes (AppArmor / SELinux)";
+    let title = tr("Confinement des programmes (AppArmor / SELinux)", "Program confinement (AppArmor / SELinux)");
     let apparmor = host.read("/sys/module/apparmor/parameters/enabled").is_some_and(|s| s.trim() == "Y");
     let selinux = host.read("/sys/fs/selinux/enforce").map(|s| s.trim().to_string());
     if apparmor || selinux.as_deref() == Some("1") {
-        return Some(Finding::ok(title, if apparmor { "AppArmor actif." } else { "SELinux en mode enforcing." }));
+        return Some(Finding::ok(title, if apparmor { tr("AppArmor actif.", "AppArmor active.") } else { tr("SELinux en mode enforcing.", "SELinux in enforcing mode.") }));
     }
     if selinux.as_deref() == Some("0") {
-        return Some(Finding::new(Level::Medium, title, "SELinux est installé mais en mode permissif : il signale sans bloquer.", "sudo setenforce 1, puis SELINUX=enforcing dans /etc/selinux/config."));
+        return Some(Finding::new(Level::Medium, title, tr("SELinux est installé mais en mode permissif : il signale sans bloquer.", "SELinux is installed but in permissive mode: it reports without blocking."), tr("sudo setenforce 1, puis SELINUX=enforcing dans /etc/selinux/config.", "sudo setenforce 1, then SELINUX=enforcing in /etc/selinux/config.")));
     }
     if host.read("/proc/self/status").is_none() && host.read("/sys/module/apparmor/parameters/enabled").is_none() {
         return None;
     }
-    Some(Finding::new(Level::Low, title, "Ni AppArmor ni SELinux n'est actif : un programme compromis n'est pas confiné.", "Debian/Ubuntu : sudo apt install apparmor apparmor-utils et activez-le dans les paramètres du noyau ; Fedora : SELinux est livré actif."))
+    Some(Finding::new(Level::Low, title, tr("Ni AppArmor ni SELinux n'est actif : un programme compromis n'est pas confiné.", "Neither AppArmor nor SELinux is active: a compromised program is not confined."), tr("Debian/Ubuntu : sudo apt install apparmor apparmor-utils et activez-le dans les paramètres du noyau ; Fedora : SELinux est livré actif.", "Debian/Ubuntu: sudo apt install apparmor apparmor-utils and enable it in the kernel parameters; Fedora: SELinux ships enabled.")))
 }
 
 /// Cherche les droits sudo accordés sans mot de passe (`NOPASSWD`) dans `/etc/sudoers` et `sudoers.d`.
 fn sudo(host: &dyn Host) -> Vec<Finding> {
-    let title = "Droits sudo sans mot de passe";
+    let title = tr("Droits sudo sans mot de passe", "Sudo rights without a password");
     let mut texts = Vec::new();
     let mut readable = false;
     if let Some(t) = host.read("/etc/sudoers") {
@@ -116,20 +123,20 @@ fn sudo(host: &dyn Host) -> Vec<Finding> {
         }
     }
     if !readable {
-        return vec![Finding::unknown(title, "Les règles sudo ne sont lisibles que par root : relancez l'audit en administrateur.")];
+        return vec![Finding::unknown(title, tr("Les règles sudo ne sont lisibles que par root : relancez l'audit en administrateur.", "The sudo rules can only be read by root: run the audit again as administrator."))];
     }
     let mut risky = Vec::new();
     for (file, text) in &texts {
         for line in text.lines().map(str::trim).filter(|l| !l.starts_with('#') && !l.is_empty()) {
             if line.contains("NOPASSWD") && line.contains("ALL") && !line.starts_with("Defaults") {
-                risky.push(format!("{file} : {}", line.split_whitespace().collect::<Vec<_>>().join(" ")));
+                risky.push(tf!("{file} : {}", "{file}: {}", line.split_whitespace().collect::<Vec<_>>().join(" ")));
             }
         }
     }
     if risky.is_empty() {
-        vec![Finding::ok(title, "Aucune règle donnant tous les droits sans mot de passe.")]
+        vec![Finding::ok(title, tr("Aucune règle donnant tous les droits sans mot de passe.", "No rule granting all rights without a password."))]
     } else {
-        vec![Finding::new(Level::High, title, &format!("Règle(s) : {}. Tout programme lancé par ce compte devient root sans rien demander.", risky.join(" ; ")), "Ouvrez avec sudo visudo -f <fichier> et retirez NOPASSWD, ou limitez la règle à des commandes précises.")]
+        vec![Finding::new(Level::High, title, &tf!("Règle(s) : {}. Tout programme lancé par ce compte devient root sans rien demander.", "Rule(s): {}. Any program run by this account becomes root without asking anything.", risky.join(tr(" ; ", "; "))), tr("Ouvrez avec sudo visudo -f <fichier> et retirez NOPASSWD, ou limitez la règle à des commandes précises.", "Open with sudo visudo -f <file> and remove NOPASSWD, or limit the rule to specific commands."))]
     }
 }
 
@@ -138,9 +145,9 @@ fn uid_zero(host: &dyn Host) -> Option<Finding> {
     let passwd = host.read("/etc/passwd")?;
     let extra: Vec<&str> = passwd.lines().filter_map(|l| { let f: Vec<&str> = l.split(':').collect(); (f.get(2) == Some(&"0") && f.first() != Some(&"root")).then(|| f[0]) }).collect();
     Some(if extra.is_empty() {
-        Finding::ok("Comptes avec les droits de root (UID 0)", "Seul root a l'UID 0.")
+        Finding::ok(tr("Comptes avec les droits de root (UID 0)", "Accounts with root rights (UID 0)"), tr("Seul root a l'UID 0.", "Only root has UID 0."))
     } else {
-        Finding::new(Level::Critical, "Compte caché avec les droits de root", &format!("Compte(s) autre(s) que root ayant l'UID 0 : {}. C'est une porte dérobée classique.", extra.join(", ")), "Si vous ne l'avez pas créé : verrouillez-le (sudo usermod -L <compte>), supprimez-le, puis faites analyser la machine, elle est probablement compromise.")
+        Finding::new(Level::Critical, tr("Compte caché avec les droits de root", "Hidden account with root rights"), &tf!("Compte(s) autre(s) que root ayant l'UID 0 : {}. C'est une porte dérobée classique.", "Account(s) other than root with UID 0: {}. This is a classic backdoor.", extra.join(", ")), tr("Si vous ne l'avez pas créé : verrouillez-le (sudo usermod -L <compte>), supprimez-le, puis faites analyser la machine, elle est probablement compromise.", "If you did not create it: lock it (sudo usermod -L <account>), delete it, then have the machine analysed, it is probably compromised."))
     })
 }
 
@@ -152,10 +159,10 @@ fn suid(host: &dyn Host) -> Option<Finding> {
     let out = host.run("find", &["/usr", "/bin", "/sbin", "/opt", "/home", "/tmp", "/var/tmp", "-xdev", "-type", "f", "-perm", "-4000"])?;
     let odd: Vec<&str> = out.lines().map(str::trim).filter(|p| !p.is_empty()).filter(|p| { let name = p.rsplit('/').next().unwrap_or(p); !KNOWN_SUID.contains(&name) || p.starts_with("/tmp") || p.starts_with("/home") || p.starts_with("/var/tmp") }).collect();
     Some(if odd.is_empty() {
-        Finding::ok("Programmes setuid inattendus", "Uniquement des programmes setuid courants.")
+        Finding::ok(tr("Programmes setuid inattendus", "Unexpected setuid programs"), tr("Uniquement des programmes setuid courants.", "Only common setuid programs."))
     } else {
         let dangerous = odd.iter().any(|p| p.starts_with("/tmp") || p.starts_with("/home") || p.starts_with("/var/tmp"));
-        Finding::new(if dangerous { Level::Critical } else { Level::Medium }, "Programmes setuid inattendus", &format!("{} programme(s) s'exécutent avec les droits de leur propriétaire (souvent root) : {}.{}", odd.len(), odd.iter().take(6).copied().collect::<Vec<_>>().join(", "), if dangerous { " Certains sont dans un dossier utilisateur ou temporaire : c'est typique d'une élévation de privilèges." } else { "" }), "Pour chacun : dpkg -S <chemin> (ou rpm -qf) pour savoir quel paquet l'a installé. Si aucun : sudo chmod u-s <chemin> et analysez-le. Retirez le bit setuid des programmes inutiles.")
+        Finding::new(if dangerous { Level::Critical } else { Level::Medium }, tr("Programmes setuid inattendus", "Unexpected setuid programs"), &tf!("{} programme(s) s'exécutent avec les droits de leur propriétaire (souvent root) : {}.{}", "{} program(s) run with the rights of their owner (often root): {}.{}", odd.len(), odd.iter().take(6).copied().collect::<Vec<_>>().join(", "), if dangerous { tr(" Certains sont dans un dossier utilisateur ou temporaire : c'est typique d'une élévation de privilèges.", " Some are in a user or temporary folder: this is typical of a privilege escalation.") } else { "" }), tr("Pour chacun : dpkg -S <chemin> (ou rpm -qf) pour savoir quel paquet l'a installé. Si aucun : sudo chmod u-s <chemin> et analysez-le. Retirez le bit setuid des programmes inutiles.", "For each one: dpkg -S <path> (or rpm -qf) to find out which package installed it. If none: sudo chmod u-s <path> and analyse it. Remove the setuid bit from unneeded programs."))
     })
 }
 
@@ -164,9 +171,9 @@ fn world_writable(host: &dyn Host) -> Option<Finding> {
     let out = host.run("find", &["/etc", "/usr/local/bin", "/usr/local/sbin", "/usr/bin", "/usr/sbin", "-xdev", "-type", "f", "-perm", "-0002"])?;
     let files: Vec<&str> = out.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
     Some(if files.is_empty() {
-        Finding::ok("Fichiers système modifiables par tous", "Aucun dans /etc ni dans les dossiers de programmes.")
+        Finding::ok(tr("Fichiers système modifiables par tous", "System files writable by everyone"), tr("Aucun dans /etc ni dans les dossiers de programmes.", "None in /etc or in the program folders."))
     } else {
-        Finding::new(Level::High, "Fichiers système modifiables par tous", &format!("{} fichier(s) que n'importe quel utilisateur peut modifier : {}. Un simple compte peut y glisser du code exécuté par root.", files.len(), files.iter().take(5).copied().collect::<Vec<_>>().join(", ")), "En root : chmod o-w <fichier> pour chacun, puis vérifiez qu'ils n'ont pas été altérés (dpkg -V / rpm -Va).")
+        Finding::new(Level::High, tr("Fichiers système modifiables par tous", "System files writable by everyone"), &tf!("{} fichier(s) que n'importe quel utilisateur peut modifier : {}. Un simple compte peut y glisser du code exécuté par root.", "{} file(s) that any user can modify: {}. A simple account can slip code into them that is run by root.", files.len(), files.iter().take(5).copied().collect::<Vec<_>>().join(", ")), tr("En root : chmod o-w <fichier> pour chacun, puis vérifiez qu'ils n'ont pas été altérés (dpkg -V / rpm -Va).", "As root: chmod o-w <file> for each one, then check they have not been tampered with (dpkg -V / rpm -Va)."))
     })
 }
 
@@ -176,7 +183,7 @@ fn persistence(host: &dyn Host) -> Vec<Finding> {
     if let Some(t) = host.read("/etc/ld.so.preload") {
         let libs: Vec<&str> = t.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
         if !libs.is_empty() {
-            out.push(Finding::new(Level::Critical, "Bibliothèque préchargée dans tous les programmes", &format!("/etc/ld.so.preload charge : {}. C'est la technique des rootkits pour se cacher et espionner tous les programmes.", libs.join(", ")), "Si vous ne l'avez pas voulu : videz ce fichier, redémarrez, et faites analyser la machine (chkrootkit, rkhunter) ; réinstallez en cas de doute."));
+            out.push(Finding::new(Level::Critical, tr("Bibliothèque préchargée dans tous les programmes", "Library preloaded into every program"), &tf!("/etc/ld.so.preload charge : {}. C'est la technique des rootkits pour se cacher et espionner tous les programmes.", "/etc/ld.so.preload loads: {}. This is the technique rootkits use to hide and spy on every program.", libs.join(", ")), tr("Si vous ne l'avez pas voulu : videz ce fichier, redémarrez, et faites analyser la machine (chkrootkit, rkhunter) ; réinstallez en cas de doute.", "If you did not intend this: empty this file, restart, and have the machine analysed (chkrootkit, rkhunter); reinstall if in doubt.")));
         }
     }
     let mut bad = Vec::new();
@@ -193,12 +200,12 @@ fn persistence(host: &dyn Host) -> Vec<Finding> {
             let net = (l.contains("curl ") || l.contains("wget ")) && (l.contains("| sh") || l.contains("|sh") || l.contains("| bash") || l.contains("|bash"));
             let odd = l.contains("/tmp/") || l.contains("/dev/shm") || l.contains("/dev/tcp/") || l.contains("base64 -d") || l.contains("nc -e");
             if net || odd {
-                bad.push(format!("{f} : {}", line.chars().take(80).collect::<String>()));
+                bad.push(tf!("{f} : {}", "{f}: {}", line.chars().take(80).collect::<String>()));
             }
         }
     }
     if !bad.is_empty() {
-        out.push(Finding::new(Level::High, "Tâches cron suspectes", &format!("{} tâche(s) planifiée(s) : {}.", bad.len(), bad.iter().take(3).cloned().collect::<Vec<_>>().join(" ; ")), "Éditez la table concernée (crontab -e ou le fichier de /etc/cron.d), retirez la ligne, et cherchez le programme qui l'a ajoutée."));
+        out.push(Finding::new(Level::High, tr("Tâches cron suspectes", "Suspicious cron jobs"), &tf!("{} tâche(s) planifiée(s) : {}.", "{} scheduled task(s): {}.", bad.len(), bad.iter().take(3).cloned().collect::<Vec<_>>().join(tr(" ; ", "; "))), tr("Éditez la table concernée (crontab -e ou le fichier de /etc/cron.d), retirez la ligne, et cherchez le programme qui l'a ajoutée.", "Edit the table concerned (crontab -e or the file in /etc/cron.d), remove the line, and look for the program that added it.")));
     }
     let mut autostart = Vec::new();
     if let Some(home) = host.home() {
@@ -220,7 +227,7 @@ fn persistence(host: &dyn Host) -> Vec<Finding> {
         }
     }
     if !autostart.is_empty() {
-        out.push(Finding::new(Level::High, "Lancement automatique suspect dans votre session", &format!("Fichier(s) exécutés à l'ouverture de session : {}. Ils téléchargent, décodent ou ouvrent une connexion distante.", autostart.join(", ")), "Ouvrez chaque fichier, supprimez les lignes que vous n'avez pas écrites, puis changez vos mots de passe et vérifiez ~/.ssh/authorized_keys."));
+        out.push(Finding::new(Level::High, tr("Lancement automatique suspect dans votre session", "Suspicious automatic launch in your session"), &tf!("Fichier(s) exécutés à l'ouverture de session : {}. Ils téléchargent, décodent ou ouvrent une connexion distante.", "File(s) run when your session opens: {}. They download, decode or open a remote connection.", autostart.join(", ")), tr("Ouvrez chaque fichier, supprimez les lignes que vous n'avez pas écrites, puis changez vos mots de passe et vérifiez ~/.ssh/authorized_keys.", "Open each file, delete the lines you did not write, then change your passwords and check ~/.ssh/authorized_keys.")));
     }
     out
 }
@@ -229,13 +236,13 @@ fn persistence(host: &dyn Host) -> Vec<Finding> {
 fn home_permissions(host: &dyn Host) -> Option<Finding> {
     let home = host.home()?;
     let mode = host.mode(&home)?;
-    let title = "Droits du dossier personnel";
+    let title = tr("Droits du dossier personnel", "Home folder permissions");
     Some(if mode & 0o002 != 0 {
-        Finding::new(Level::High, title, &format!("Votre dossier personnel est modifiable par tous (droits {mode:o})."), "chmod o-w ~ (et idéalement chmod 750 ~)")
+        Finding::new(Level::High, title, &tf!("Votre dossier personnel est modifiable par tous (droits {mode:o}).", "Your home folder is writable by everyone (permissions {mode:o})."), tr("chmod o-w ~ (et idéalement chmod 750 ~)", "chmod o-w ~ (and ideally chmod 750 ~)"))
     } else if mode & 0o005 != 0 {
-        Finding::new(Level::Low, title, &format!("Votre dossier personnel est lisible par les autres utilisateurs (droits {mode:o})."), "chmod 750 ~ si la machine est partagée.")
+        Finding::new(Level::Low, title, &tf!("Votre dossier personnel est lisible par les autres utilisateurs (droits {mode:o}).", "Your home folder is readable by other users (permissions {mode:o})."), tr("chmod 750 ~ si la machine est partagée.", "chmod 750 ~ if the machine is shared."))
     } else {
-        Finding::ok(title, &format!("Réservé à votre compte (droits {mode:o})."))
+        Finding::ok(title, &tf!("Réservé à votre compte (droits {mode:o}).", "Reserved to your account (permissions {mode:o})."))
     })
 }
 
@@ -250,7 +257,7 @@ mod tests {
 
     fn hardened() -> FakeHost {
         let mut h = FakeHost::linux_good();
-        for (p, w, ..) in SYSCTLS {
+        for (p, w, ..) in sysctls() {
             h.files.insert(format!("/proc/sys/{p}"), format!("{w}\n"));
         }
         h.files.insert("/proc/sys/net/ipv4/ip_forward".into(), "0\n".into());

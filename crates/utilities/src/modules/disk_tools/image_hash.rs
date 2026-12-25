@@ -15,6 +15,9 @@ use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Côté de la grille de comparaison (la grille de zones fait un cran de plus pour comparer les voisines).
 const GRID: usize = 16;
 const CELLS: usize = GRID + 1;
@@ -57,6 +60,11 @@ pub fn similarity_percent(distance: u32) -> u32 {
     100 - (distance.min(BITS) * 100 + BITS / 2) / BITS
 }
 
+/// Vrai si la raison d'écart d'une image dit qu'elle est trop uniforme pour être comparée (dans les deux langues).
+pub fn is_too_flat(reason: &str) -> bool {
+    reason.contains("uniforme") || reason.contains("too uniform")
+}
+
 /// Vrai si l'extension est celle d'un format que l'on sait lire.
 pub fn is_image(path: &Path) -> bool {
     path.extension()
@@ -66,22 +74,22 @@ pub fn is_image(path: &Path) -> bool {
 
 /// Empreinte d'un fichier image ; l'erreur dit pourquoi le fichier est écarté (illisible, trop grand, format inconnu, trop uniforme).
 pub fn fingerprint(path: &Path) -> Result<Fingerprint, String> {
-    let meta = std::fs::metadata(path).map_err(|e| format!("illisible ({e})"))?;
+    let meta = std::fs::metadata(path).map_err(|e| tf!("illisible ({e})", "unreadable ({e})"))?;
     if meta.len() > MAX_FILE {
-        return Err("fichier trop volumineux (plus de 200 Mo)".into());
+        return Err(tr("fichier trop volumineux (plus de 200 Mo)", "file too large (over 200 MB)").into());
     }
-    let mut file = File::open(path).map_err(|e| format!("illisible ({e})"))?;
+    let mut file = File::open(path).map_err(|e| tf!("illisible ({e})", "unreadable ({e})"))?;
     let mut magic = [0u8; 3];
-    let read = file.read(&mut magic).map_err(|e| format!("illisible ({e})"))?;
+    let read = file.read(&mut magic).map_err(|e| tf!("illisible ({e})", "unreadable ({e})"))?;
     drop(file);
     let (width, height, gray) = if read == 3 && magic == [0xFF, 0xD8, 0xFF] { decode_jpeg(path)? } else { decode_other(path)? };
     if width == 0 || height == 0 || gray.w == 0 || gray.h == 0 || gray.pixels.len() != gray.w * gray.h {
-        return Err("image vide".into());
+        return Err(tr("image vide", "empty image").into());
     }
     let grid = grid_of(&gray);
     let (min, max) = grid.iter().fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(*v), hi.max(*v)));
     if max - min < FLAT_RANGE {
-        return Err("image trop uniforme pour être comparée".into());
+        return Err(tr("image trop uniforme pour être comparée", "image too uniform to be compared").into());
     }
     Ok(Fingerprint { width, height, bits: bits_of(&grid) })
 }
@@ -95,29 +103,29 @@ struct Gray {
 
 /// JPEG lu à taille réduite : renvoie les dimensions d'origine et les gris de l'image réduite.
 fn decode_jpeg(path: &Path) -> Result<(u32, u32, Gray), String> {
-    let file = File::open(path).map_err(|e| format!("illisible ({e})"))?;
+    let file = File::open(path).map_err(|e| tf!("illisible ({e})", "unreadable ({e})"))?;
     let mut decoder = jpeg_decoder::Decoder::new(BufReader::new(file));
-    decoder.read_info().map_err(|e| format!("JPEG invalide ({e})"))?;
-    let info = decoder.info().ok_or("JPEG invalide")?;
+    decoder.read_info().map_err(|e| tf!("JPEG invalide ({e})", "invalid JPEG ({e})"))?;
+    let info = decoder.info().ok_or(tr("JPEG invalide", "invalid JPEG"))?;
     let (width, height) = (u32::from(info.width), u32::from(info.height));
     if u64::from(width) * u64::from(height) > MAX_PIXELS {
-        return Err("image trop grande (plus de 200 millions de pixels)".into());
+        return Err(tr("image trop grande (plus de 200 millions de pixels)", "image too large (over 200 million pixels)").into());
     }
     // On demande 64 points sur le petit côté : assez pour une grille de 17 zones, et jusqu'à 64 fois moins de calcul.
     let short = u32::from(info.width.min(info.height)).max(1);
     let scale = |side: u16| (u32::from(side) * 64 / short).clamp(1, u32::from(u16::MAX)) as u16;
-    let (out_w, out_h) = decoder.scale(scale(info.width), scale(info.height)).map_err(|e| format!("JPEG invalide ({e})"))?;
-    let pixels = decoder.decode().map_err(|e| format!("JPEG invalide ({e})"))?;
-    let info = decoder.info().ok_or("JPEG invalide")?;
+    let (out_w, out_h) = decoder.scale(scale(info.width), scale(info.height)).map_err(|e| tf!("JPEG invalide ({e})", "invalid JPEG ({e})"))?;
+    let pixels = decoder.decode().map_err(|e| tf!("JPEG invalide ({e})", "invalid JPEG ({e})"))?;
+    let info = decoder.info().ok_or(tr("JPEG invalide", "invalid JPEG"))?;
     let count = usize::from(out_w) * usize::from(out_h);
     let pixels: Vec<u8> = match info.pixel_format {
         jpeg_decoder::PixelFormat::L8 => pixels,
         jpeg_decoder::PixelFormat::L16 => pixels.chunks_exact(2).map(|c| c[0]).collect(),
         jpeg_decoder::PixelFormat::RGB24 => pixels.chunks_exact(3).map(|c| luma(c[0], c[1], c[2])).collect(),
-        jpeg_decoder::PixelFormat::CMYK32 => return Err("JPEG en couleurs CMJN non pris en charge".into()),
+        jpeg_decoder::PixelFormat::CMYK32 => return Err(tr("JPEG en couleurs CMJN non pris en charge", "CMYK JPEG not supported").into()),
     };
     if pixels.len() != count {
-        return Err("JPEG invalide (taille de l'image décodée inattendue)".into());
+        return Err(tr("JPEG invalide (taille de l'image décodée inattendue)", "invalid JPEG (unexpected size of the decoded image)").into());
     }
     Ok((width, height, Gray { w: usize::from(out_w), h: usize::from(out_h), pixels }))
 }
@@ -125,20 +133,20 @@ fn decode_jpeg(path: &Path) -> Result<(u32, u32, Gray), String> {
 /// PNG, GIF (première image), BMP, WebP : décodage complet puis conversion en niveaux de gris.
 fn decode_other(path: &Path) -> Result<(u32, u32, Gray), String> {
     // Le format se devine au contenu seulement : une extension trompeuse ne compte pas.
-    let file = File::open(path).map_err(|e| format!("illisible ({e})"))?;
-    let mut reader = image::ImageReader::new(BufReader::new(file)).with_guessed_format().map_err(|e| format!("illisible ({e})"))?;
+    let file = File::open(path).map_err(|e| tf!("illisible ({e})", "unreadable ({e})"))?;
+    let mut reader = image::ImageReader::new(BufReader::new(file)).with_guessed_format().map_err(|e| tf!("illisible ({e})", "unreadable ({e})"))?;
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(40_000);
     limits.max_image_height = Some(40_000);
     limits.max_alloc = Some(1024 * 1024 * 1024);
     reader.limits(limits);
     if reader.format().is_none() {
-        return Err("format d'image non reconnu".into());
+        return Err(tr("format d'image non reconnu", "unrecognised image format").into());
     }
-    let decoded = reader.decode().map_err(|e| format!("image invalide ({e})"))?;
+    let decoded = reader.decode().map_err(|e| tf!("image invalide ({e})", "invalid image ({e})"))?;
     let (width, height) = (decoded.width(), decoded.height());
     if u64::from(width) * u64::from(height) > MAX_PIXELS {
-        return Err("image trop grande (plus de 200 millions de pixels)".into());
+        return Err(tr("image trop grande (plus de 200 millions de pixels)", "image too large (over 200 million pixels)").into());
     }
     let pixels = decoded.to_luma8().into_raw();
     Ok((width, height, Gray { w: width as usize, h: height as usize, pixels }))

@@ -6,6 +6,8 @@
 
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use serde_json::Value;
 
 use super::model::{Finding, Level};
@@ -24,11 +26,11 @@ pub enum Reputation {
 pub fn parse(status: u16, body: &str) -> Reputation {
     match status {
         404 => Reputation::Unknown,
-        429 => Reputation::Failed("trop de demandes au service, réessayez dans quelques minutes".into()),
+        429 => Reputation::Failed(tr("trop de demandes au service, réessayez dans quelques minutes", "too many requests to the service, try again in a few minutes").into()),
         200 => {
-            let Ok(value) = serde_json::from_str::<Value>(body) else { return Reputation::Failed("réponse illisible du service".into()) };
+            let Ok(value) = serde_json::from_str::<Value>(body) else { return Reputation::Failed(tr("réponse illisible du service", "unreadable response from the service").into()) };
             if !value.is_object() {
-                return Reputation::Failed("réponse inattendue du service".into());
+                return Reputation::Failed(tr("réponse inattendue du service", "unexpected response from the service").into());
             }
             let text = |key: &str| match value.get(key) {
                 Some(Value::String(s)) => s.trim().to_string(),
@@ -44,14 +46,14 @@ pub fn parse(status: u16, body: &str) -> Reputation {
                 malicious,
             }
         }
-        other => Reputation::Failed(format!("erreur du service (code {other})")),
+        other => Reputation::Failed(tf!("erreur du service (code {other})", "service error (code {other})")),
     }
 }
 
 /// Interroge le service pour un SHA-256 (64 caractères hexadécimaux, sinon refusé avant tout envoi).
 pub fn lookup(base: &str, sha256: &str) -> Reputation {
     if sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Reputation::Failed("empreinte SHA-256 invalide".into());
+        return Reputation::Failed(tr("empreinte SHA-256 invalide", "invalid SHA-256 fingerprint").into());
     }
     let config = ureq::Agent::config_builder()
         .user_agent("Multitool (réputation d'un fichier)")
@@ -61,9 +63,9 @@ pub fn lookup(base: &str, sha256: &str) -> Reputation {
     let url = format!("{}/lookup/sha256/{}", base.trim_end_matches('/'), sha256.to_ascii_lowercase());
     let mut response = match ureq::Agent::new_with_config(config).get(&url).header("Accept", "application/json").call() {
         Ok(response) => response,
-        Err(ureq::Error::HostNotFound) => return Reputation::Failed("service introuvable (pas de connexion internet ?)".into()),
-        Err(ureq::Error::Timeout(_)) => return Reputation::Failed("le service ne répond pas (délai dépassé)".into()),
-        Err(other) => return Reputation::Failed(format!("requête impossible : {other}")),
+        Err(ureq::Error::HostNotFound) => return Reputation::Failed(tr("service introuvable (pas de connexion internet ?)", "service not found (no internet connection?)").into()),
+        Err(ureq::Error::Timeout(_)) => return Reputation::Failed(tr("le service ne répond pas (délai dépassé)", "the service is not responding (timed out)").into()),
+        Err(other) => return Reputation::Failed(tf!("requête impossible : {other}", "request impossible: {other}")),
     };
     let status = response.status().as_u16();
     let body = response.body_mut().read_to_string().unwrap_or_default();
@@ -78,11 +80,11 @@ pub fn service() -> String {
 /// Phrase du résumé.
 pub fn summary(reputation: &Reputation) -> String {
     match reputation {
-        Reputation::Known { malicious: Some(list), .. } => format!("SIGNALÉ MALVEILLANT ({list})"),
-        Reputation::Known { source, .. } if !source.is_empty() => format!("connu ({source})"),
-        Reputation::Known { .. } => "connu".into(),
-        Reputation::Unknown => "inconnu du service (ni bon ni mauvais signe)".into(),
-        Reputation::Failed(why) => format!("indisponible : {why}"),
+        Reputation::Known { malicious: Some(list), .. } => tf!("SIGNALÉ MALVEILLANT ({list})", "FLAGGED AS MALICIOUS ({list})"),
+        Reputation::Known { source, .. } if !source.is_empty() => tf!("connu ({source})", "known ({source})"),
+        Reputation::Known { .. } => tr("connu", "known").into(),
+        Reputation::Unknown => tr("inconnu du service (ni bon ni mauvais signe)", "unknown to the service (neither a good nor a bad sign)").into(),
+        Reputation::Failed(why) => tf!("indisponible : {why}", "unavailable: {why}"),
     }
 }
 
@@ -91,33 +93,33 @@ pub fn finding(reputation: &Reputation) -> Finding {
     match reputation {
         Reputation::Known { malicious: Some(list), name, .. } => Finding::new(
             Level::Critical,
-            "Fichier signalé comme malveillant (CIRCL hashlookup)",
-            format!("L'empreinte de ce fichier{} figure dans une liste de fichiers malveillants du service CIRCL hashlookup : {list}.", if name.is_empty() { String::new() } else { format!(" (« {} »)", super::model::snippet(name)) }),
-            "Ne l'ouvrez pas et supprimez-le ; vérifiez la machine avec un antivirus à jour si vous l'avez déjà lancé.",
+            tr("Fichier signalé comme malveillant (CIRCL hashlookup)", "File flagged as malicious (CIRCL hashlookup)"),
+            tf!("L'empreinte de ce fichier{} figure dans une liste de fichiers malveillants du service CIRCL hashlookup : {list}.", "The fingerprint of this file{} appears in a list of malicious files of the CIRCL hashlookup service: {list}.", if name.is_empty() { String::new() } else { format!(" (« {} »)", super::model::snippet(name)) }),
+            tr("Ne l'ouvrez pas et supprimez-le ; vérifiez la machine avec un antivirus à jour si vous l'avez déjà lancé.", "Do not open it and delete it; check the machine with an up-to-date antivirus if you have already run it."),
         ),
         Reputation::Known { name, size, source, trust, .. } => {
-            let mut detail = String::from("L'empreinte de ce fichier est connue de la base CIRCL hashlookup");
+            let mut detail = String::from(tr("L'empreinte de ce fichier est connue de la base CIRCL hashlookup", "The fingerprint of this file is known to the CIRCL hashlookup database"));
             if !source.is_empty() {
-                detail.push_str(&format!(" (source : {})", super::model::snippet(source)));
+                detail.push_str(&tf!(" (source : {})", " (source: {})", super::model::snippet(source)));
             }
             detail.push('.');
             if !name.is_empty() {
-                detail.push_str(&format!(" Nom connu : « {} ».", super::model::snippet(name)));
+                detail.push_str(&tf!(" Nom connu : « {} ».", " Known name: “{}”.", super::model::snippet(name)));
             }
             if !size.is_empty() {
-                detail.push_str(&format!(" Taille connue : {size} octets."));
+                detail.push_str(&tf!(" Taille connue : {size} octets.", " Known size: {size} bytes."));
             }
             if let Some(trust) = trust {
-                detail.push_str(&format!(" Indice de confiance du service : {trust:.0} sur 100."));
+                detail.push_str(&tf!(" Indice de confiance du service : {trust:.0} sur 100.", " Service trust score: {trust:.0} out of 100."));
             }
-            detail.push_str(" Un fichier connu est en général un fichier courant et légitime, mais ce n'est pas une garantie : cela ne dit pas que ce fichier est celui que vous croyez avoir téléchargé.");
-            Finding::info("Fichier connu (CIRCL hashlookup)", detail)
+            detail.push_str(tr(" Un fichier connu est en général un fichier courant et légitime, mais ce n'est pas une garantie : cela ne dit pas que ce fichier est celui que vous croyez avoir téléchargé.", " A known file is usually a common, legitimate file, but this is no guarantee: it does not say that this file is the one you think you downloaded."));
+            Finding::info(tr("Fichier connu (CIRCL hashlookup)", "Known file (CIRCL hashlookup)"), detail)
         }
         Reputation::Unknown => Finding::info(
-            "Fichier inconnu de CIRCL hashlookup",
-            "Le service ne connaît pas l'empreinte de ce fichier. Ce n'est ni bon ni mauvais signe : un fichier récent, rare ou qui vous appartient n'y figure pas.",
+            tr("Fichier inconnu de CIRCL hashlookup", "File unknown to CIRCL hashlookup"),
+            tr("Le service ne connaît pas l'empreinte de ce fichier. Ce n'est ni bon ni mauvais signe : un fichier récent, rare ou qui vous appartient n'y figure pas.", "The service does not know the fingerprint of this file. This is neither a good nor a bad sign: a recent or rare file, or one of your own, will not be listed."),
         ),
-        Reputation::Failed(why) => Finding::info("Réputation indisponible", format!("Le service CIRCL hashlookup n'a pas pu répondre : {why}. L'analyse locale n'en dépend pas.")),
+        Reputation::Failed(why) => Finding::info(tr("Réputation indisponible", "Reputation unavailable"), tf!("Le service CIRCL hashlookup n'a pas pu répondre : {why}. L'analyse locale n'en dépend pas.", "The CIRCL hashlookup service could not answer: {why}. The local analysis does not depend on it.")),
     }
 }
 

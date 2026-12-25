@@ -6,6 +6,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{
     Field, Input, Output, ProgressUpdate, ResultAction, Selection, Utility, UtilityError, UtilityInfo,
 };
@@ -23,34 +25,34 @@ impl Utility for BulkRename {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "bulk_rename",
-            "Renommage en masse",
-            "Renomme d'un coup les fichiers d'un dossier (remplacer un texte, préfixe, suffixe, numérotation, minuscules, nettoyage) après un aperçu. Rien n'est écrasé.",
-            "Fichiers",
+            tr("Renommage en masse", "Bulk rename"),
+            tr("Renomme d'un coup les fichiers d'un dossier (remplacer un texte, préfixe, suffixe, numérotation, minuscules, nettoyage) après un aperçu. Rien n'est écrasé.", "Renames the files of a folder in one go (replace a text, prefix, suffix, numbering, lowercase, clean-up) after a preview. Nothing is overwritten."),
+            tr("Fichiers", "Files"),
         )
         .order(40)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::folder("folder", "Dossier"),
+            Field::folder("folder", tr("Dossier", "Folder")),
             Field::select(
                 "mode",
-                "Transformation",
+                tr("Transformation", "Transformation"),
                 &[
-                    ("replace", "Remplacer un texte par un autre"),
-                    ("prefix", "Ajouter un préfixe"),
-                    ("suffix", "Ajouter un suffixe (avant l'extension)"),
-                    ("number", "Numéroter : « nom 001, nom 002… »"),
-                    ("lower", "Tout en minuscules"),
-                    ("upper", "Tout en majuscules"),
-                    ("clean", "Nettoyer : sans accents, espaces remplacés par « _ »"),
+                    ("replace", tr("Remplacer un texte par un autre", "Replace one text with another")),
+                    ("prefix", tr("Ajouter un préfixe", "Add a prefix")),
+                    ("suffix", tr("Ajouter un suffixe (avant l'extension)", "Add a suffix (before the extension)")),
+                    ("number", tr("Numéroter : « nom 001, nom 002… »", "Number: “name 001, name 002…”")),
+                    ("lower", tr("Tout en minuscules", "All lowercase")),
+                    ("upper", tr("Tout en majuscules", "All uppercase")),
+                    ("clean", tr("Nettoyer : sans accents, espaces remplacés par « _ »", "Clean up: no accents, spaces replaced by “_”")),
                 ],
             )
             .default_value(json!("replace")),
-            Field::text("text", "Texte (à chercher, préfixe, suffixe ou nom de base selon la transformation)").optional(),
-            Field::text("with", "Remplacer par (transformation « Remplacer »)").optional(),
-            Field::text("extensions", "Seulement ces extensions").placeholder("ex. jpg, png (vide = tous les fichiers)").optional(),
-            Field::checkbox("recursive", "Inclure les sous-dossiers"),
+            Field::text("text", tr("Texte (à chercher, préfixe, suffixe ou nom de base selon la transformation)", "Text (what to look for, prefix, suffix or base name depending on the transformation)")).optional(),
+            Field::text("with", tr("Remplacer par (transformation « Remplacer »)", "Replace with (“Replace” transformation)")).optional(),
+            Field::text("extensions", tr("Seulement ces extensions", "Only these extensions")).placeholder(tr("ex. jpg, png (vide = tous les fichiers)", "e.g. jpg, png (empty = all files)")).optional(),
+            Field::checkbox("recursive", tr("Inclure les sous-dossiers", "Include subfolders")),
         ]
     }
 
@@ -62,13 +64,13 @@ impl Utility for BulkRename {
         let text = input.string("folder");
         let root = PathBuf::from(text.trim().trim_matches('"'));
         if text.trim().is_empty() || !root.is_dir() {
-            return Err(UtilityError::InvalidInput("Choisissez un dossier existant.".into()));
+            return Err(UtilityError::InvalidInput(tr("Choisissez un dossier existant.", "Choose an existing folder.").into()));
         }
-        let mode = Mode::from_id(&input.string("mode")).ok_or_else(|| UtilityError::InvalidInput("Transformation inconnue.".into()))?;
+        let mode = Mode::from_id(&input.string("mode")).ok_or_else(|| UtilityError::InvalidInput(tr("Transformation inconnue.", "Unknown transformation.").into()))?;
         let (text, with) = (input.string("text"), input.string("with"));
         mode.check(&text)?;
         let extensions = parse_extensions(&input.string("extensions"));
-        progress(ProgressUpdate::indeterminate("Lecture du dossier…"));
+        progress(ProgressUpdate::indeterminate(tr("Lecture du dossier…", "Reading the folder…")));
         let files = list_files(&root, input.bool("recursive"), &extensions)?;
         let plan = make_plan(&files, mode, &text, &with);
         Ok(preview(&root, &plan, files.len()))
@@ -83,13 +85,13 @@ impl Utility for BulkRename {
         progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
         if action != "rename" {
-            return Err(UtilityError::NotFound(format!("action « {action} »")));
+            return Err(UtilityError::NotFound(tf!("action « {action} »", "action “{action}”")));
         }
         if keys.is_empty() {
-            return Err(UtilityError::InvalidInput("Cochez au moins un fichier à renommer.".into()));
+            return Err(UtilityError::InvalidInput(tr("Cochez au moins un fichier à renommer.", "Tick at least one file to rename.").into()));
         }
         let plan: Vec<Planned> = serde_json::from_str(context)
-            .map_err(|_| UtilityError::Failed("Le contexte est perdu : relancez l'aperçu.".into()))?;
+            .map_err(|_| UtilityError::Failed(tr("Le contexte est perdu : relancez l'aperçu.", "The context is lost: run the preview again.").into()))?;
         Ok(apply(&plan, keys, progress))
     }
 }
@@ -125,9 +127,9 @@ impl Mode {
         let needs_text = matches!(self, Self::Replace | Self::Prefix | Self::Suffix | Self::Number);
         if needs_text && text.is_empty() {
             return Err(UtilityError::InvalidInput(match self {
-                Self::Replace => "Saisissez le texte à chercher dans les noms.".into(),
-                Self::Number => "Saisissez le nom de base de la numérotation (ex. Vacances).".into(),
-                _ => "Saisissez le texte à ajouter.".into(),
+                Self::Replace => tr("Saisissez le texte à chercher dans les noms.", "Enter the text to look for in the names.").into(),
+                Self::Number => tr("Saisissez le nom de base de la numérotation (ex. Vacances).", "Enter the base name of the numbering (e.g. Holidays).").into(),
+                _ => tr("Saisissez le texte à ajouter.", "Enter the text to add.").into(),
             }));
         }
         Ok(())
@@ -152,7 +154,7 @@ pub(super) fn list_files(root: &Path, recursive: bool, extensions: &HashSet<Stri
             }
         }, |_| {});
     } else {
-        for entry in fs::read_dir(root).map_err(|e| UtilityError::Failed(format!("Dossier illisible : {e}")))?.flatten() {
+        for entry in fs::read_dir(root).map_err(|e| UtilityError::Failed(tf!("Dossier illisible : {e}", "Unreadable folder: {e}")))?.flatten() {
             let path = entry.path();
             if fs::symlink_metadata(&path).is_ok_and(|m| m.is_file() && !is_link(&m)) && wanted(&path) {
                 files.push(path);
@@ -161,8 +163,8 @@ pub(super) fn list_files(root: &Path, recursive: bool, extensions: &HashSet<Stri
     }
     files.sort();
     if files.len() > MAX_FILES {
-        return Err(UtilityError::InvalidInput(format!(
-            "{} fichiers : trop pour un aperçu fiable (limite {MAX_FILES}). Filtrez par extension ou choisissez un sous-dossier.",
+        return Err(UtilityError::InvalidInput(tf!(
+            "{} fichiers : trop pour un aperçu fiable (limite {MAX_FILES}). Filtrez par extension ou choisissez un sous-dossier.", "{} files: too many for a reliable preview (limit {MAX_FILES}). Filter by extension or choose a subfolder.",
             files.len()
         )));
     }
@@ -277,6 +279,25 @@ pub fn invalid_name(name: &str) -> Option<&'static str> {
     }
 }
 
+/// Texte affiché d'une raison de refus. Les raisons restent en français dans le plan (elles y servent aussi de clés,
+/// par exemple « inchangé ») ; on les traduit seulement à l'affichage. Toute autre raison (message du système) passe telle quelle.
+pub fn problem_label(reason: &str) -> String {
+    match reason {
+        "nom vide" => tr("nom vide", "empty name"),
+        "nom trop long" => tr("nom trop long", "name too long"),
+        "caractère interdit" => tr("caractère interdit", "forbidden character"),
+        "finit par un point ou une espace" => tr("finit par un point ou une espace", "ends with a dot or a space"),
+        "inchangé" => tr("inchangé", "unchanged"),
+        "plusieurs fichiers auraient le même nom" => tr("plusieurs fichiers auraient le même nom", "several files would get the same name"),
+        "ce nom existe déjà" => tr("ce nom existe déjà", "this name already exists"),
+        "ne fait pas partie de l'aperçu" => tr("ne fait pas partie de l'aperçu", "is not part of the preview"),
+        "n'existe plus" => tr("n'existe plus", "no longer exists"),
+        "n'est plus un fichier ordinaire" => tr("n'est plus un fichier ordinaire", "is no longer an ordinary file"),
+        other => return other.to_string(),
+    }
+    .to_string()
+}
+
 /// Repère ce qui ne sera pas renommé : nom invalide, identique, déjà pris, ou visé deux fois.
 fn mark_problems(plan: &mut [Planned]) {
     let existing: HashSet<PathBuf> = plan.iter().map(|p| PathBuf::from(&p.old)).collect();
@@ -312,36 +333,36 @@ fn preview(root: &Path, plan: &[Planned], examined: usize) -> Output {
     let ready = plan.iter().filter(|p| p.problem.is_empty()).count();
     let unchanged = plan.iter().filter(|p| p.problem == "inchangé").count();
     let conflicts = plan.len() - ready - unchanged;
-    let mut selection = Selection::new(&format!("Aperçu du renommage dans {}", root.display()), &["Ancien nom", "Nouveau nom", "Dossier", "État"]);
-    selection.empty_message = "Aucun fichier ne correspond.".into();
+    let mut selection = Selection::new(&tf!("Aperçu du renommage dans {}", "Rename preview in {}", root.display()), &[tr("Ancien nom", "Old name"), tr("Nouveau nom", "New name"), tr("Dossier", "Folder"), tr("État", "Status")]);
+    selection.empty_message = tr("Aucun fichier ne correspond.", "No file matches.").into();
     for p in plan.iter().filter(|p| p.problem != "inchangé") {
         let (old_name, folder) = split_for_display(Path::new(&p.old));
         selection.push(
             p.old.clone(),
-            vec![old_name, p.new_name.clone(), folder, if p.problem.is_empty() { "Prêt".into() } else { format!("Ignoré : {}", p.problem) }],
+            vec![old_name, p.new_name.clone(), folder, if p.problem.is_empty() { tr("Prêt", "Ready").into() } else { tf!("Ignoré : {}", "Skipped: {}", problem_label(&p.problem)) }],
             p.problem.is_empty(),
         );
     }
     selection.context = serde_json::to_string(plan).unwrap_or_default();
-    selection.actions = vec![ResultAction::new("rename", "Renommer les fichiers cochés")
+    selection.actions = vec![ResultAction::new("rename", tr("Renommer les fichiers cochés", "Rename the ticked files"))
         .selecting(1, None)
-        .confirm("Renommer {n} fichier(s) ? Aucun fichier existant ne sera écrasé.")];
+        .confirm(tr("Renommer {n} fichier(s) ? Aucun fichier existant ne sera écrasé.", "Rename {n} file(s)? No existing file will be overwritten."))];
     Output::table(vec![
-        ("Fichiers examinés", examined.to_string()),
-        ("Prêts à renommer", ready.to_string()),
-        ("Inchangés", unchanged.to_string()),
-        ("Ignorés (conflit ou nom invalide)", conflicts.to_string()),
+        (tr("Fichiers examinés", "Files examined"), examined.to_string()),
+        (tr("Prêts à renommer", "Ready to rename"), ready.to_string()),
+        (tr("Inchangés", "Unchanged"), unchanged.to_string()),
+        (tr("Ignorés (conflit ou nom invalide)", "Skipped (conflict or invalid name)"), conflicts.to_string()),
     ])
     .with_selection(selection)
-    .with_text("Vérifiez la colonne « Nouveau nom » : rien n'est renommé avant le clic sur le bouton. Les lignes en conflit sont décochées et ne seront pas renommées. Les noms sont modifiés tels que listés ; l'extension n'est jamais changée, sauf mise en minuscules ou majuscules.")
+    .with_text(tr("Vérifiez la colonne « Nouveau nom » : rien n'est renommé avant le clic sur le bouton. Les lignes en conflit sont décochées et ne seront pas renommées. Les noms sont modifiés tels que listés ; l'extension n'est jamais changée, sauf mise en minuscules ou majuscules.", "Check the “New name” column: nothing is renamed until you click the button. Rows in conflict are unticked and will not be renamed. Names are changed exactly as listed; the extension is never changed, except when switching to lowercase or uppercase."))
 }
 
 /// Applique le plan montré : revérifie chaque fichier au moment du clic (il a pu changer entre-temps).
 fn apply(plan: &[Planned], keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Output {
-    let mut grid = multitool_core::Grid::new(&["Résultat", "Ancien nom", "Nouveau nom"]);
+    let mut grid = multitool_core::Grid::new(&[tr("Résultat", "Result"), tr("Ancien nom", "Old name"), tr("Nouveau nom", "New name")]);
     let (mut done, mut skipped) = (0u64, 0u64);
     for (index, key) in keys.iter().enumerate() {
-        progress(ProgressUpdate::new(index as f64 / keys.len() as f64, format!("Renommage : {} sur {}", index + 1, keys.len())));
+        progress(ProgressUpdate::new(index as f64 / keys.len() as f64, tf!("Renommage : {} sur {}", "Renaming: {} of {}", index + 1, keys.len())));
         let verdict = (|| -> Result<(), String> {
             let p = plan.iter().find(|p| &p.old == key).ok_or("ne fait pas partie de l'aperçu")?;
             if !p.problem.is_empty() {
@@ -364,17 +385,17 @@ fn apply(plan: &[Planned], keys: &[String], progress: &dyn Fn(ProgressUpdate)) -
         match verdict {
             Ok(()) => {
                 done += 1;
-                grid.push(vec!["Renommé".into(), name(key), new_name]);
+                grid.push(vec![tr("Renommé", "Renamed").into(), name(key), new_name]);
             }
             Err(reason) => {
                 skipped += 1;
-                grid.push(vec![format!("Ignoré : {reason}"), name(key), new_name]);
+                grid.push(vec![tf!("Ignoré : {}", "Skipped: {}", problem_label(&reason)), name(key), new_name]);
             }
         }
     }
-    Output::table(vec![("Renommés", done.to_string()), ("Ignorés", skipped.to_string())])
+    Output::table(vec![(tr("Renommés", "Renamed"), done.to_string()), (tr("Ignorés", "Skipped"), skipped.to_string())])
         .with_grid(grid)
-        .with_text("Pour revenir en arrière, relancez l'outil avec la transformation inverse (la colonne « Ancien nom » ci-dessus garde la trace).")
+        .with_text(tr("Pour revenir en arrière, relancez l'outil avec la transformation inverse (la colonne « Ancien nom » ci-dessus garde la trace).", "To go back, run the tool again with the reverse transformation (the “Old name” column above keeps a record)."))
 }
 
 #[cfg(test)]
@@ -491,5 +512,46 @@ mod tests {
         assert!(BulkRename.result_action("rename", &["x".into()], "pas du json", &flat, &|_| {}).is_err());
         assert!(BulkRename.result_action("autre", &["x".into()], "[]", &flat, &|_| {}).is_err());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+
+    #[test]
+    fn the_english_preview_and_report_use_english_words() {
+        use multitool_core::i18n::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let dir = scratch("rename-english");
+            put(&dir.join("photo 1.jpg"), b"1");
+            put(&dir.join("photo 2.jpg"), b"2");
+            put(&dir.join("photo_1.jpg"), b"taken");
+            let input = Input::new().with("folder", dir.to_string_lossy().as_ref()).with("mode", "clean");
+            let output = BulkRename.run(&input).unwrap();
+            assert_eq!(output.table[0].label, "Files examined");
+            assert_eq!(output.table[1].label, "Ready to rename");
+            let selection = output.selection.unwrap();
+            assert_eq!(selection.columns, ["Old name", "New name", "Folder", "Status"]);
+            let row = |name: &str| selection.rows.iter().find(|r| r.cells[0] == name).unwrap();
+            assert_eq!(row("photo 1.jpg").cells[3], "Skipped: several files would get the same name");
+            assert_eq!(row("photo 2.jpg").cells[3], "Ready");
+            assert_eq!(selection.actions[0].label, "Rename the ticked files");
+            // Un fichier apparu entre l'aperçu et le clic : refus, dit en anglais.
+            put(&dir.join("photo_2.jpg"), b"appeared");
+            let keys: Vec<String> = selection.rows.iter().map(|r| r.key.clone()).collect();
+            let result = BulkRename.result_action("rename", &keys, &selection.context, &input, &|_| {}).unwrap();
+            let grid = result.grid.unwrap();
+            assert_eq!(grid.columns, ["Result", "Old name", "New name"]);
+            assert!(grid.rows.iter().any(|r| r[0] == "Skipped: this name already exists"), "{:?}", grid.rows);
+            assert_eq!(result.table[0].label, "Renamed");
+            assert_eq!(result.table[1].label, "Skipped");
+            fs::remove_file(dir.join("photo 2.jpg")).unwrap();
+            let gone = BulkRename.result_action("rename", &keys, &selection.context, &input, &|_| {}).unwrap();
+            assert!(gone.grid.unwrap().rows.iter().any(|r| r[0] == "Skipped: no longer exists"));
+            let unknown = BulkRename.result_action("other", &keys, &selection.context, &input, &|_| {}).unwrap_err().to_string();
+            assert!(unknown.contains("action “other”"), "{unknown}");
+            let no_text = BulkRename.run(&Input::new().with("folder", dir.to_string_lossy().as_ref()).with("mode", "prefix")).unwrap_err().to_string();
+            assert!(no_text.contains("Enter the text to add"), "{no_text}");
+            let bad = BulkRename.run(&Input::new().with("folder", "/nonexistent-folder")).unwrap_err().to_string();
+            assert!(bad.contains("Choose an existing folder"), "{bad}");
+            let _ = fs::remove_dir_all(&dir);
+        });
     }
 }

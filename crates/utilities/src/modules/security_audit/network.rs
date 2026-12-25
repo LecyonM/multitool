@@ -4,6 +4,9 @@
 use super::host::{Host, Os};
 use super::{Finding, Level};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Fragments de noms de domaine d'éditeurs de sécurité et de sites de mises à jour. Une entrée du fichier
 /// hosts qui les vise (blocage ou redirection) est typique d'un logiciel malveillant qui veut se protéger.
 const SECURITY_DOMAINS: &[&str] = &["microsoft", "windowsupdate", "windows.com", "avast", "avg.com", "kaspersky", "eset", "malwarebytes", "symantec", "norton", "mcafee", "bitdefender", "sophos", "trendmicro", "defender", "avira", "virustotal", "clamav", "ubuntu.com", "debian.org", "archlinux", "fedoraproject"];
@@ -29,19 +32,19 @@ pub fn is_private(ip: &str) -> bool {
 /// Évalue la liste des serveurs DNS : tout serveur ni privé (routeur) ni dans `KNOWN_DNS` est jugé
 /// inhabituel (niveau moyen). Liste vide : résultat « inconnu » plutôt que « sain ».
 pub fn dns_finding(servers: &[String]) -> Finding {
-    let title = "Serveurs DNS";
+    let title = tr("Serveurs DNS", "DNS servers");
     if servers.is_empty() {
-        return Finding::unknown(title, "Aucun serveur DNS lu.");
+        return Finding::unknown(title, tr("Aucun serveur DNS lu.", "No DNS server read."));
     }
     let odd: Vec<&String> = servers.iter().filter(|s| !is_private(s) && !KNOWN_DNS.contains(&s.as_str())).collect();
     if odd.is_empty() {
-        Finding::ok(title, &format!("DNS habituels : {}.", servers.join(", ")))
+        Finding::ok(title, &tf!("DNS habituels : {}.", "Usual DNS: {}.", servers.join(", ")))
     } else {
         Finding::new(
             Level::Medium,
-            "Serveur DNS inhabituel",
-            &format!("Adresse(s) DNS non reconnue(s) : {}. Un logiciel malveillant ou un routeur piraté peut changer le DNS pour rediriger vers de faux sites (banque, messagerie).", odd.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")),
-            "Vérifiez qu'il s'agit bien de celui de votre fournisseur. Sinon, remettez le DNS en automatique (ou 1.1.1.1 / 9.9.9.9) dans les paramètres de la carte réseau, et contrôlez le routeur.",
+            tr("Serveur DNS inhabituel", "Unusual DNS server"),
+            &tf!("Adresse(s) DNS non reconnue(s) : {}. Un logiciel malveillant ou un routeur piraté peut changer le DNS pour rediriger vers de faux sites (banque, messagerie).", "Unrecognised DNS address(es): {}. Malware or a hacked router can change the DNS to redirect you to fake sites (bank, mail).", odd.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")),
+            tr("Vérifiez qu'il s'agit bien de celui de votre fournisseur. Sinon, remettez le DNS en automatique (ou 1.1.1.1 / 9.9.9.9) dans les paramètres de la carte réseau, et contrôlez le routeur.", "Check that it really is your provider's. Otherwise set the DNS back to automatic (or 1.1.1.1 / 9.9.9.9) in the network adapter settings, and check the router."),
         )
     }
 }
@@ -50,8 +53,8 @@ pub fn dns_finding(servers: &[String]) -> Finding {
 /// détournés (haut), redirections vers une IP précise (moyen), sinon sain. Les domaines simplement
 /// bloqués vers `0.0.0.0`/`127.0.0.1` (bloqueurs de pub) ne sont pas suspects.
 pub fn hosts_finding(text: Option<String>) -> Finding {
-    let title = "Fichier hosts";
-    let Some(text) = text else { return Finding::unknown(title, "Fichier hosts illisible.") };
+    let title = tr("Fichier hosts", "Hosts file");
+    let Some(text) = text else { return Finding::unknown(title, tr("Fichier hosts illisible.", "Hosts file unreadable.")) };
     let mut security = Vec::new();
     let mut redirects = Vec::new();
     let mut blocked = 0usize;
@@ -80,20 +83,20 @@ pub fn hosts_finding(text: Option<String>) -> Finding {
     if !security.is_empty() {
         return Finding::new(
             Level::High,
-            "Fichier hosts : sites de sécurité ou de mises à jour détournés",
-            &format!("Des entrées bloquent ou redirigent des sites d'antivirus ou de mises à jour : {}. Les logiciels malveillants s'en servent pour empêcher leur détection.", security.iter().take(4).cloned().collect::<Vec<_>>().join(" ; ")),
-            "Supprimez ces lignes (éditeur en administrateur : C:\\Windows\\System32\\drivers\\etc\\hosts ou /etc/hosts), puis lancez un scan antivirus complet.",
+            tr("Fichier hosts : sites de sécurité ou de mises à jour détournés", "Hosts file: security or update sites hijacked"),
+            &tf!("Des entrées bloquent ou redirigent des sites d'antivirus ou de mises à jour : {}. Les logiciels malveillants s'en servent pour empêcher leur détection.", "Some entries block or redirect antivirus or update sites: {}. Malware uses this to prevent its own detection.", security.iter().take(4).cloned().collect::<Vec<_>>().join(" ; ")),
+            tr("Supprimez ces lignes (éditeur en administrateur : C:\\Windows\\System32\\drivers\\etc\\hosts ou /etc/hosts), puis lancez un scan antivirus complet.", "Delete these lines (editor as administrator: C:\\Windows\\System32\\drivers\\etc\\hosts or /etc/hosts), then run a full antivirus scan."),
         );
     }
     if !redirects.is_empty() {
         return Finding::new(
             Level::Medium,
-            "Fichier hosts : sites redirigés",
-            &format!("{} site(s) pointent vers une adresse précise, par exemple : {}. C'est parfois voulu (serveur de test), mais c'est aussi la méthode des faux sites bancaires.", redirects.len(), redirects.iter().take(3).cloned().collect::<Vec<_>>().join(" ; ")),
-            "Supprimez les lignes que vous ne reconnaissez pas.",
+            tr("Fichier hosts : sites redirigés", "Hosts file: redirected sites"),
+            &tf!("{} site(s) pointent vers une adresse précise, par exemple : {}. C'est parfois voulu (serveur de test), mais c'est aussi la méthode des faux sites bancaires.", "{} site(s) point to a specific address, for example: {}. This is sometimes intended (test server), but it is also the method of fake bank sites.", redirects.len(), redirects.iter().take(3).cloned().collect::<Vec<_>>().join(" ; ")),
+            tr("Supprimez les lignes que vous ne reconnaissez pas.", "Delete the lines you do not recognise."),
         );
     }
-    Finding::ok(title, &if blocked > 0 { format!("Aucune redirection suspecte ({blocked} domaine(s) simplement bloqués, par exemple par un bloqueur de publicité).") } else { "Aucune redirection.".to_string() })
+    Finding::ok(title, &if blocked > 0 { tf!("Aucune redirection suspecte ({blocked} domaine(s) simplement bloqués, par exemple par un bloqueur de publicité).", "No suspicious redirection ({blocked} domain(s) simply blocked, for example by an ad blocker).") } else { tr("Aucune redirection.", "No redirection.").to_string() })
 }
 
 /// Programmes à l'écoute sur toutes les interfaces : liste `(port, programme)`.
@@ -107,9 +110,9 @@ pub fn listeners_finding(list: &[(u16, String)]) -> Option<Finding> {
     let unknown = list.iter().filter(|(_, n)| n.is_empty() || n == "?").count();
     Some(Finding::new(
         Level::Low,
-        "Programmes joignables depuis le réseau",
-        &format!("{} programme(s) acceptent des connexions extérieures : {}{}.", items.len(), items.iter().take(8).cloned().collect::<Vec<_>>().join(", "), if unknown > 0 { " ; le nom de certains n'a pas pu être lu sans droits administrateur" } else { "" }),
-        "Pour chaque programme que vous n'utilisez pas depuis un autre appareil, arrêtez-le ou limitez-le à 127.0.0.1 dans sa configuration, ou bloquez son port au pare-feu.",
+        tr("Programmes joignables depuis le réseau", "Programs reachable from the network"),
+        &tf!("{} programme(s) acceptent des connexions extérieures : {}{}.", "{} program(s) accept outside connections: {}{}.", items.len(), items.iter().take(8).cloned().collect::<Vec<_>>().join(", "), if unknown > 0 { tr(" ; le nom de certains n'a pas pu être lu sans droits administrateur", "; the name of some could not be read without administrator rights") } else { "" }),
+        tr("Pour chaque programme que vous n'utilisez pas depuis un autre appareil, arrêtez-le ou limitez-le à 127.0.0.1 dans sa configuration, ou bloquez son port au pare-feu.", "For each program you do not use from another device, stop it or limit it to 127.0.0.1 in its configuration, or block its port on the firewall."),
     ))
 }
 
@@ -145,10 +148,10 @@ pub fn checks(host: &dyn Host) -> Vec<Finding> {
             out.push(dns_finding(&host.read("/etc/resolv.conf").map(|t| parse_resolv(&t)).unwrap_or_default()));
             match host.run("ss", &["-H", "-tulpn"]) {
                 Some(t) => out.extend(listeners_finding(&parse_ss(&t))),
-                None => out.push(Finding::unknown("Programmes joignables depuis le réseau", "La commande ss n'a pas répondu.")),
+                None => out.push(Finding::unknown(tr("Programmes joignables depuis le réseau", "Programs reachable from the network"), tr("La commande ss n'a pas répondu.", "The ss command did not answer."))),
             }
             if host.read("/etc/environment").is_some_and(|t| t.to_lowercase().contains("proxy=")) {
-                out.push(Finding::new(Level::Low, "Proxy système configuré", "Un proxy est défini dans /etc/environment : tout le trafic web peut transiter par lui.", "Vérifiez que ce proxy est bien celui de votre organisation ; sinon supprimez la ligne."));
+                out.push(Finding::new(Level::Low, tr("Proxy système configuré", "System proxy configured"), tr("Un proxy est défini dans /etc/environment : tout le trafic web peut transiter par lui.", "A proxy is set in /etc/environment: all web traffic may go through it."), tr("Vérifiez que ce proxy est bien celui de votre organisation ; sinon supprimez la ligne.", "Check that this proxy is your organisation's; otherwise delete the line.")));
             }
         }
         Os::Other => {}

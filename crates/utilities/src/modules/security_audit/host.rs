@@ -2,6 +2,7 @@
 
 #[cfg(test)]
 use std::collections::HashMap;
+use multitool_core::i18n::tr;
 use std::fs;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -18,7 +19,7 @@ impl Os {
         match self {
             Os::Windows => "Windows",
             Os::Linux => "Linux",
-            Os::Other => "macOS ou autre (ports seulement)",
+            Os::Other => tr("macOS ou autre (ports seulement)", "macOS or other (ports only)"),
         }
     }
 }

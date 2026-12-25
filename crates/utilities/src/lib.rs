@@ -122,22 +122,6 @@ mod tests {
         assert!(seen > 0, "aucune fiche anglaise trouvée");
     }
 
-    /// Outils dont les textes anglais ne sont pas encore écrits (chantier B9) : la liste ne fait que rétrécir, et doit
-    /// être vide à la fin. Un outil retiré d'ici est contrôlé par `english_descriptors_contain_no_french`.
-    const NOT_YET_TRANSLATED: &[&str] = &[
-        "program_uninstaller",
-        "security_audit",
-        "file_scanner",
-        "disk_usage",
-        "duplicates",
-        "folder_compare",
-        "temp_cleaner",
-        "bulk_rename",
-        "file_hash",
-        "folder_tidy",
-        "secure_eraser",
-    ];
-
     /// En anglais, aucun texte d'un outil (nom, description, catégorie, champs, options, aide à la saisie) ne doit
     /// contenir de lettre accentuée : c'est le signe d'un texte français oublié.
     #[test]
@@ -148,9 +132,6 @@ mod tests {
         let mut found = Vec::new();
         for descriptor in &descriptors {
             let id = descriptor.info.id.as_str();
-            if NOT_YET_TRANSLATED.contains(&id) {
-                continue;
-            }
             let json = serde_json::to_string(descriptor).unwrap();
             if let Some(position) = json.find(|c| accents.contains(c)) {
                 let start = json[..position]
@@ -170,26 +151,6 @@ mod tests {
             "textes français restés dans la version anglaise :\n{}",
             found.join("\n")
         );
-    }
-
-    /// La liste « pas encore traduits » ne doit citer que des outils qui existent (sinon elle ne rétrécirait jamais).
-    /// Contrôle fait sous Linux seulement : certains outils (gestionnaire de démarrage…) n'existent pas partout.
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn untranslated_list_only_names_existing_tools() {
-        let ids: HashSet<String> = registry()
-            .descriptors()
-            .iter()
-            .map(|d| d.info.id.clone())
-            .collect();
-        // Outils qui n'existent que sur certains systèmes (désinstalleur : Windows).
-        const OTHER_SYSTEMS_ONLY: &[&str] = &["program_uninstaller"];
-        for id in NOT_YET_TRANSLATED {
-            assert!(
-                ids.contains(*id) || OTHER_SYSTEMS_ONLY.contains(id),
-                "{id} : outil inconnu dans NOT_YET_TRANSLATED"
-            );
-        }
     }
 
     /// Un outil « surveillable » est relancé tout seul, parfois toutes les minutes : il ne doit rien modifier, ne pas être

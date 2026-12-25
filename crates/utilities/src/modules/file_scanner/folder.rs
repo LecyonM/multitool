@@ -7,11 +7,13 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{format_size, Grid, Output, ProgressUpdate, UtilityError};
 
 use super::super::disk_tools::walk::{is_link, walk_files, Limits};
 use super::model::Level;
-use super::{analyze, classify, inspect, Analysis, Custom, Hashes, Verdict};
+use super::{analyze, classify, hashes_cover_sentence, inspect, partial_title, Analysis, Custom, Hashes, Verdict};
 
 /// Nombre de fichiers analysés par défaut et maximal.
 pub const DEFAULT_FILES: usize = 500;
@@ -82,8 +84,8 @@ fn scan_one(root: &Path, path: &Path, size: u64, custom: &Custom) -> Result<Entr
     let inspected = inspect(path, size, HEAD_LIMIT, HASH_LIMIT, &|_| {})?;
     let mut analysis = analyze(&name, &inspected.head, size);
     if inspected.hashes.is_none() {
-        for finding in analysis.findings.iter_mut().filter(|f| f.title == "Analyse partielle") {
-            finding.detail = finding.detail.replace("Les empreintes couvrent tout le fichier.", "Les empreintes n'ont pas été calculées : le fichier dépasse 512 Mo.");
+        for finding in analysis.findings.iter_mut().filter(|f| f.title == partial_title()) {
+            finding.detail = finding.detail.replace(hashes_cover_sentence(), tr("Les empreintes n'ont pas été calculées : le fichier dépasse 512 Mo.", "The fingerprints were not computed: the file exceeds 512 MB."));
         }
     }
     analysis.findings.extend(custom.findings(&inspected.head, size, inspected.hashes.as_ref()));
@@ -94,7 +96,7 @@ fn scan_one(root: &Path, path: &Path, size: u64, custom: &Custom) -> Result<Entr
 
 /// Analyse le dossier. Les entrées sont classées du plus grave au moins grave, puis par chemin.
 pub fn scan(root: &Path, options: &Options, custom: &Custom, progress: &dyn Fn(ProgressUpdate)) -> Scanned {
-    progress(ProgressUpdate::indeterminate("Recherche des fichiers…"));
+    progress(ProgressUpdate::indeterminate(tr("Recherche des fichiers…", "Looking for files…")));
     let (files, walk_stopped) = list_files(root, options.recursive);
     let found = files.len();
     let selected = &files[..found.min(options.max_files)];
@@ -102,7 +104,7 @@ pub fn scan(root: &Path, options: &Options, custom: &Custom, progress: &dyn Fn(P
     let mut unreadable = Vec::new();
     for (index, (path, size)) in selected.iter().enumerate() {
         let shown = relative(root, path);
-        progress(ProgressUpdate::new(index as f64 / selected.len().max(1) as f64, format!("Fichier {} sur {} : {shown}", index + 1, selected.len())));
+        progress(ProgressUpdate::new(index as f64 / selected.len().max(1) as f64, tf!("Fichier {} sur {} : {shown}", "File {} of {}: {shown}", index + 1, selected.len())));
         match scan_one(root, path, *size, custom) {
             Ok(entry) => entries.push(entry),
             Err(error) => unreadable.push((shown, error.to_string())),
@@ -118,14 +120,14 @@ fn main_finding(analysis: &Analysis) -> String {
         .findings
         .iter()
         .find(|f| f.level != Level::Info)
-        .map_or_else(|| "—".to_string(), |f| format!("{} : {}", f.level.label(), f.title))
+        .map_or_else(|| "—".to_string(), |f| tf!("{} : {}", "{}: {}", f.level.label(), f.title))
 }
 
 /// Analyse le dossier et présente le rapport.
 pub fn run(root: &Path, options: &Options, custom: &Custom, progress: &dyn Fn(ProgressUpdate)) -> Result<Output, UtilityError> {
-    let meta = std::fs::metadata(root).map_err(|_| UtilityError::InvalidInput("Dossier introuvable : vérifiez le chemin.".into()))?;
+    let meta = std::fs::metadata(root).map_err(|_| UtilityError::InvalidInput(tr("Dossier introuvable : vérifiez le chemin.", "Folder not found: check the path.").into()))?;
     if !meta.is_dir() {
-        return Err(UtilityError::InvalidInput("Ce chemin est un fichier : utilisez le champ « fichier ».".into()));
+        return Err(UtilityError::InvalidInput(tr("Ce chemin est un fichier : utilisez le champ « fichier ».", "This path is a file: use the “file” field.").into()));
     }
     let scanned = scan(root, options, custom, progress);
     Ok(report(root, &scanned, options, custom))
@@ -134,31 +136,31 @@ pub fn run(root: &Path, options: &Options, custom: &Custom, progress: &dyn Fn(Pr
 fn report(root: &Path, scanned: &Scanned, options: &Options, custom: &Custom) -> Output {
     let count = |verdict: Verdict| scanned.entries.iter().filter(|e| e.verdict == verdict).count();
     let mut rows: Vec<(&str, String)> = vec![
-        ("Dossier", root.display().to_string()),
-        ("Parcours", if options.recursive { "avec les sous-dossiers".into() } else { "ce dossier seulement".into() }),
-        ("Fichiers analysés", scanned.entries.len().to_string()),
-        ("Très suspects", count(Verdict::VerySuspicious).to_string()),
-        ("Suspects", count(Verdict::Suspicious).to_string()),
-        ("À vérifier", count(Verdict::Check).to_string()),
-        ("Sans signe inquiétant", count(Verdict::Clean).to_string()),
+        (tr("Dossier", "Folder"), root.display().to_string()),
+        (tr("Parcours", "Scan"), if options.recursive { tr("avec les sous-dossiers", "with subfolders").into() } else { tr("ce dossier seulement", "this folder only").into() }),
+        (tr("Fichiers analysés", "Files analysed"), scanned.entries.len().to_string()),
+        (tr("Très suspects", "Very suspicious"), count(Verdict::VerySuspicious).to_string()),
+        (tr("Suspects", "Suspicious"), count(Verdict::Suspicious).to_string()),
+        (tr("À vérifier", "To check"), count(Verdict::Check).to_string()),
+        (tr("Sans signe inquiétant", "No sign of concern"), count(Verdict::Clean).to_string()),
     ];
     if let Some(first) = scanned.entries.first().filter(|e| e.verdict != Verdict::Clean) {
-        rows.push(("Fichier le plus inquiétant", format!("{} (note {}, {})", first.path, first.score, first.verdict.label())));
+        rows.push((tr("Fichier le plus inquiétant", "Most worrying file"), tf!("{} (note {}, {})", "{} (score {}, {})", first.path, first.score, first.verdict.label())));
     }
     let skipped = scanned.found.saturating_sub(options.max_files);
     if skipped > 0 {
-        rows.push(("Fichiers non analysés", format!("{skipped} : le plafond de {} fichiers est atteint (les premiers par ordre alphabétique sont analysés ; relevez le plafond ou choisissez un sous-dossier)", options.max_files)));
+        rows.push((tr("Fichiers non analysés", "Files not analysed"), tf!("{skipped} : le plafond de {} fichiers est atteint (les premiers par ordre alphabétique sont analysés ; relevez le plafond ou choisissez un sous-dossier)", "{skipped}: the limit of {} files is reached (the first ones in alphabetical order are analysed; raise the limit or choose a subfolder)", options.max_files)));
     }
     if scanned.walk_stopped {
-        rows.push(("Parcours interrompu", "le dossier contient trop d'éléments ou le parcours a pris trop de temps : choisissez un dossier plus petit".into()));
+        rows.push((tr("Parcours interrompu", "Scan interrupted"), tr("le dossier contient trop d'éléments ou le parcours a pris trop de temps : choisissez un dossier plus petit", "the folder contains too many items or the scan took too long: choose a smaller folder").into()));
     }
     if !scanned.unreadable.is_empty() {
-        let shown: Vec<String> = scanned.unreadable.iter().take(5).map(|(path, why)| format!("{path} ({why})")).collect();
-        rows.push(("Fichiers illisibles", format!("{} : {}", scanned.unreadable.len(), shown.join(" ; "))));
+        let shown: Vec<String> = scanned.unreadable.iter().take(5).map(|(path, why)| tf!("{path} ({why})", "{path} ({why})")).collect();
+        rows.push((tr("Fichiers illisibles", "Unreadable files"), tf!("{} : {}", "{}: {}", scanned.unreadable.len(), shown.join(tr(" ; ", "; ")))));
     }
     rows.extend(custom.summary(&scanned.entries.iter().flat_map(|e| e.analysis.findings.clone()).collect::<Vec<_>>()));
 
-    let mut grid = Grid::new(&["Verdict", "Note", "Fichier", "Type", "Taille", "Constat principal", "SHA-256"]);
+    let mut grid = Grid::new(&[tr("Verdict", "Verdict"), tr("Note", "Score"), tr("Fichier", "File"), tr("Type", "Type"), tr("Taille", "Size"), tr("Constat principal", "Main finding"), "SHA-256"]);
     for entry in &scanned.entries {
         grid.push(vec![
             entry.verdict.label().to_string(),
@@ -167,12 +169,12 @@ fn report(root: &Path, scanned: &Scanned, options: &Options, custom: &Custom) ->
             entry.analysis.detected.label.to_string(),
             format_size(entry.size),
             main_finding(&entry.analysis),
-            entry.hashes.as_ref().map_or_else(|| "non calculée".to_string(), |h| h.sha256.clone()),
+            entry.hashes.as_ref().map_or_else(|| tr("non calculée", "not computed").to_string(), |h| h.sha256.clone()),
         ]);
     }
-    let note = "Mode dossier : chaque fichier est examiné comme en mode fichier (les 16 premiers Mo sont analysés, les empreintes couvrent tout le fichier jusqu'à 512 Mo), sans jamais être ouvert ni exécuté. \
+    let note = tr("Mode dossier : chaque fichier est examiné comme en mode fichier (les 16 premiers Mo sont analysés, les empreintes couvrent tout le fichier jusqu'à 512 Mo), sans jamais être ouvert ni exécuté. \
 La signature numérique et la marque « téléchargé depuis Internet » ne sont lues qu'en mode fichier. Les liens symboliques et les jonctions ne sont pas suivis. \
-Ce n'est pas un antivirus : un dossier sans signe inquiétant n'est pas pour autant sain. Pour voir le détail d'un fichier, relancez l'analyse sur ce seul fichier.";
+Ce n'est pas un antivirus : un dossier sans signe inquiétant n'est pas pour autant sain. Pour voir le détail d'un fichier, relancez l'analyse sur ce seul fichier.", "Folder mode: each file is examined as in file mode (the first 16 MB are analysed, the fingerprints cover the whole file up to 512 MB), without ever being opened or run. The digital signature and the “downloaded from the Internet” mark are only read in file mode. Symbolic links and junctions are not followed. This is not an antivirus: a folder with no sign of concern is not necessarily healthy. To see the details of a file, run the analysis again on that file alone.");
     Output::table(rows).with_grid(grid).with_text(note)
 }
 

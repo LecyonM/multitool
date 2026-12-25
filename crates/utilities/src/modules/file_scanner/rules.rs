@@ -19,6 +19,8 @@
 //! `strings`, `condition`, `and`, `or`, `not`, `of`, `them`, `any`, `all`, `filesize`) sont acceptés ; `règle`, `chaînes`,
 //! `gravité`, `conseil` le sont aussi.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use regex::bytes::{Regex, RegexBuilder};
 
 use super::model::{Finding, Level};
@@ -94,7 +96,7 @@ impl Lexer {
 
     /// Erreur préfixée par le numéro de ligne.
     fn error<T>(&self, message: impl std::fmt::Display) -> Result<T, String> {
-        Err(format!("ligne {} : {message}", self.line))
+        Err(tf!("ligne {} : {message}", "line {}: {message}", self.line))
     }
 
     fn run(mut self) -> Result<Vec<Spanned>, String> {
@@ -125,7 +127,7 @@ impl Lexer {
                 '$' | '#' => self.reference(c)?,
                 c if c.is_ascii_digit() => self.number(c)?,
                 c if c.is_alphabetic() || c == '_' => self.identifier(),
-                other => return self.error(format!("caractère « {other} » inattendu")),
+                other => return self.error(tf!("caractère « {other} » inattendu", "unexpected character “{other}”")),
             }
         }
         Ok(self.out)
@@ -143,7 +145,7 @@ impl Lexer {
         self.i += 2;
         loop {
             match self.peek(0) {
-                None => return self.error("commentaire /* … */ jamais refermé"),
+                None => return self.error(tr("commentaire /* … */ jamais refermé", "comment /* … */ never closed")),
                 Some('*') if self.peek(1) == Some('/') => {
                     self.i += 2;
                     return Ok(());
@@ -163,7 +165,7 @@ impl Lexer {
         self.i += 1;
         loop {
             match self.peek(0) {
-                None | Some('\n') => return self.error("expression régulière jamais refermée par « / »"),
+                None | Some('\n') => return self.error(tr("expression régulière jamais refermée par « / »", "regular expression never closed by “/”")),
                 Some('\\') if self.peek(1) == Some('/') => {
                     pattern.push('/');
                     self.i += 2;
@@ -200,13 +202,13 @@ impl Lexer {
         self.i += 1;
         loop {
             match self.peek(0) {
-                None | Some('\n') => return self.error("chaîne entre guillemets jamais refermée"),
+                None | Some('\n') => return self.error(tr("chaîne entre guillemets jamais refermée", "quoted string never closed")),
                 Some('"') => {
                     self.i += 1;
                     break;
                 }
                 Some('\\') => {
-                    let Some(next) = self.peek(1) else { return self.error("séquence « \\ » incomplète") };
+                    let Some(next) = self.peek(1) else { return self.error(tr("séquence « \\ » incomplète", "incomplete “\\” sequence")) };
                     match next {
                         '"' => bytes.push(b'"'),
                         '\\' => bytes.push(b'\\'),
@@ -217,12 +219,12 @@ impl Lexer {
                             let hi = self.peek(2).and_then(|c| c.to_digit(16));
                             let lo = self.peek(3).and_then(|c| c.to_digit(16));
                             let (Some(hi), Some(lo)) = (hi, lo) else {
-                                return self.error("« \\x » doit être suivi de deux chiffres hexadécimaux");
+                                return self.error(tr("« \\x » doit être suivi de deux chiffres hexadécimaux", "“\\x” must be followed by two hexadecimal digits"));
                             };
                             bytes.push((hi * 16 + lo) as u8);
                             self.i += 2;
                         }
-                        other => return self.error(format!("séquence « \\{other} » inconnue dans une chaîne")),
+                        other => return self.error(tf!("séquence « \\{other} » inconnue dans une chaîne", "unknown sequence “\\{other}” in a string")),
                     }
                     self.i += 2;
                 }
@@ -243,7 +245,7 @@ impl Lexer {
         self.i += 1;
         loop {
             match self.peek(0) {
-                None => return self.error("motif hexadécimal jamais refermé par « } »"),
+                None => return self.error(tr("motif hexadécimal jamais refermé par « } »", "hexadecimal pattern never closed by “}”")),
                 Some('}') => {
                     self.i += 1;
                     break;
@@ -290,7 +292,7 @@ impl Lexer {
             self.i += 1;
         }
         if name.is_empty() {
-            return self.error(format!("nom de chaîne manquant après « {c} »"));
+            return self.error(tf!("nom de chaîne manquant après « {c} »", "string name missing after “{c}”"));
         }
         self.out.push((if c == '$' { Tok::StrId(name) } else { Tok::CountId(name) }, self.line));
         Ok(())
@@ -308,7 +310,7 @@ impl Lexer {
         }
         let digits: String = self.chars[start..self.i].iter().collect();
         let parsed = if hex { u64::from_str_radix(&digits[2..], 16) } else { digits.parse::<u64>() };
-        let Ok(value) = parsed else { return self.error(format!("nombre « {digits} » invalide")) };
+        let Ok(value) = parsed else { return self.error(tf!("nombre « {digits} » invalide", "invalid number “{digits}”")) };
         let multiplier = match (self.peek(0), self.peek(1)) {
             (Some('K' | 'k'), Some('B' | 'b')) => {
                 self.i += 2;
@@ -320,7 +322,7 @@ impl Lexer {
             }
             _ => 1,
         };
-        let Some(value) = value.checked_mul(multiplier) else { return self.error(format!("nombre « {digits} » trop grand")) };
+        let Some(value) = value.checked_mul(multiplier) else { return self.error(tf!("nombre « {digits} » trop grand", "number “{digits}” too large")) };
         self.out.push((Tok::Num(value), self.line));
         Ok(())
     }
@@ -339,13 +341,13 @@ impl Lexer {
 fn parse_hex(content: &str) -> Result<Vec<Option<u8>>, String> {
     let compact: Vec<char> = content.chars().filter(|c| !c.is_whitespace()).collect();
     if compact.is_empty() {
-        return Err("motif hexadécimal vide".into());
+        return Err(tr("motif hexadécimal vide", "empty hexadecimal pattern").into());
     }
     if compact.iter().any(|c| matches!(c, '[' | ']' | '(' | ')' | '|' | '~' | '-')) {
-        return Err("motif hexadécimal : les sauts, alternatives et négations ne sont pas gérés (seuls les octets et les jokers « ?? » le sont)".into());
+        return Err(tr("motif hexadécimal : les sauts, alternatives et négations ne sont pas gérés (seuls les octets et les jokers « ?? » le sont)", "hexadecimal pattern: jumps, alternatives and negations are not supported (only bytes and “??” wildcards are)").into());
     }
     if !compact.len().is_multiple_of(2) {
-        return Err("motif hexadécimal : les octets s'écrivent par deux chiffres (4D 5A) ou par un joker « ?? »".into());
+        return Err(tr("motif hexadécimal : les octets s'écrivent par deux chiffres (4D 5A) ou par un joker « ?? »", "hexadecimal pattern: bytes are written with two digits (4D 5A) or with a “??” wildcard").into());
     }
     let mut out = Vec::new();
     for pair in compact.chunks(2) {
@@ -353,12 +355,12 @@ fn parse_hex(content: &str) -> Result<Vec<Option<u8>>, String> {
             ('?', '?') => out.push(None),
             (hi, lo) => match (hi.to_digit(16), lo.to_digit(16)) {
                 (Some(hi), Some(lo)) => out.push(Some((hi * 16 + lo) as u8)),
-                _ => return Err("motif hexadécimal : seuls les octets (4D) et les jokers (??) sont gérés".into()),
+                _ => return Err(tr("motif hexadécimal : seuls les octets (4D) et les jokers (??) sont gérés", "hexadecimal pattern: only bytes (4D) and wildcards (??) are supported").into()),
             },
         }
     }
     if out.iter().all(Option::is_none) {
-        return Err("motif hexadécimal : il faut au moins un octet précis, pas seulement des jokers".into());
+        return Err(tr("motif hexadécimal : il faut au moins un octet précis, pas seulement des jokers", "hexadecimal pattern: at least one exact byte is needed, not only wildcards").into());
     }
     Ok(out)
 }
@@ -474,7 +476,7 @@ impl Parser {
     }
 
     fn error<T>(&self, message: impl Into<String>) -> Result<T, String> {
-        Err(format!("ligne {} : {}", self.line(), message.into()))
+        Err(tf!("ligne {} : {}", "line {}: {}", self.line(), message.into()))
     }
 
     fn eat(&mut self, expected: &Tok) -> bool {
@@ -490,7 +492,7 @@ impl Parser {
         if self.eat(expected) {
             Ok(())
         } else {
-            self.error(format!("{what} attendu"))
+            self.error(tf!("{what} attendu", "{what} expected"))
         }
     }
 
@@ -512,7 +514,7 @@ impl Parser {
 /// Lit un texte de règles. Texte vide ou blanc = aucune règle. Les erreurs citent la ligne en cause.
 pub fn parse_rules(text: &str) -> Result<RuleSet, String> {
     if text.len() > MAX_RULES_TEXT {
-        return Err(format!("le texte des règles dépasse {} Ko", MAX_RULES_TEXT / 1024));
+        return Err(tf!("le texte des règles dépasse {} Ko", "the text of the rules exceeds {} KB", MAX_RULES_TEXT / 1024));
     }
     if text.trim().is_empty() {
         return Ok(RuleSet::default());
@@ -522,10 +524,10 @@ pub fn parse_rules(text: &str) -> Result<RuleSet, String> {
     while parser.peek().is_some() {
         let rule = parse_rule(&mut parser)?;
         if rules.iter().any(|r| r.name == rule.name) {
-            return Err(format!("la règle « {} » est définie deux fois", rule.name));
+            return Err(tf!("la règle « {} » est définie deux fois", "the rule “{}” is defined twice", rule.name));
         }
         if rules.len() >= MAX_RULES {
-            return Err(format!("{MAX_RULES} règles au plus"));
+            return Err(tf!("{MAX_RULES} règles au plus", "{MAX_RULES} rules at most"));
         }
         rules.push(rule);
     }
@@ -535,13 +537,13 @@ pub fn parse_rules(text: &str) -> Result<RuleSet, String> {
 
 fn parse_rule(p: &mut Parser) -> Result<Rule, String> {
     if !p.eat_word(&["rule", "regle"]) {
-        return p.error("une règle commence par le mot « rule » (ou « règle »)");
+        return p.error(tr("une règle commence par le mot « rule » (ou « règle »)", "a rule starts with the word “rule” (or “règle”)"));
     }
     let name = match p.next() {
         Some(Tok::Ident(name)) => name,
-        _ => return p.error("nom de règle attendu après « rule »"),
+        _ => return p.error(tr("nom de règle attendu après « rule »", "rule name expected after “rule”")),
     };
-    p.expect(&Tok::LBrace, "« { » après le nom de la règle")?;
+    p.expect(&Tok::LBrace, tr("« { » après le nom de la règle", "“{” after the rule name"))?;
     let mut level = Level::High;
     let mut description = String::new();
     let mut advice = String::new();
@@ -553,7 +555,7 @@ fn parse_rule(p: &mut Parser) -> Result<Rule, String> {
         }
         let section = match (p.peek().cloned(), p.peek_at(1)) {
             (Some(Tok::Ident(word)), Some(Tok::Colon)) => fold(&word),
-            _ => return p.error(format!("section « meta: », « strings: » ou « condition: » attendue dans la règle « {name} », ou « }} » pour la terminer")),
+            _ => return p.error(tf!("section « meta: », « strings: » ou « condition: » attendue dans la règle « {name} », ou « }} » pour la terminer", "section “meta:”, “strings:” or “condition:” expected in the rule “{name}”, or “}}” to end it")),
         };
         p.pos += 2;
         match section.as_str() {
@@ -561,15 +563,15 @@ fn parse_rule(p: &mut Parser) -> Result<Rule, String> {
             "strings" | "chaines" | "chaine" => parse_strings(p, &mut patterns)?,
             "condition" => {
                 if condition.is_some() {
-                    return p.error(format!("la règle « {name} » a deux conditions"));
+                    return p.error(tf!("la règle « {name} » a deux conditions", "the rule “{name}” has two conditions"));
                 }
                 condition = Some(parse_or(p, &patterns)?);
             }
-            other => return p.error(format!("section « {other}: » inconnue (meta, strings, condition)")),
+            other => return p.error(tf!("section « {other}: » inconnue (meta, strings, condition)", "unknown section “{other}:” (meta, strings, condition)")),
         }
     }
     let Some(condition) = condition else {
-        return Err(format!("la règle « {name} » n'a pas de condition"));
+        return Err(tf!("la règle « {name} » n'a pas de condition", "the rule “{name}” has no condition"));
     };
     Ok(Rule { name, level, description, advice, patterns, condition })
 }
@@ -581,12 +583,12 @@ fn parse_meta(p: &mut Parser, level: &mut Level, description: &mut String, advic
             Some(Tok::Str(bytes)) => String::from_utf8_lossy(&bytes).into_owned(),
             Some(Tok::Num(n)) => n.to_string(),
             Some(Tok::Ident(word)) => word,
-            _ => return p.error(format!("valeur attendue pour « {key} »")),
+            _ => return p.error(tf!("valeur attendue pour « {key} »", "value expected for “{key}”")),
         };
         match fold(&key).as_str() {
             "severity" | "gravite" => match parse_level(&value) {
                 Some(parsed) => *level = parsed,
-                None => return p.error(format!("gravité « {value} » inconnue (critique, élevée, moyenne, faible ou information)")),
+                None => return p.error(tf!("gravité « {value} » inconnue (critique, élevée, moyenne, faible ou information)", "unknown severity “{value}” (critical, high, medium, low or information)")),
             },
             "description" => *description = value,
             "advice" | "conseil" => *advice = value,
@@ -600,10 +602,10 @@ fn parse_strings(p: &mut Parser, patterns: &mut Vec<Pattern>) -> Result<(), Stri
     while let (Some(Tok::StrId(id)), Some(Tok::Assign)) = (p.peek().cloned(), p.peek_at(1)) {
         p.pos += 2;
         if id.ends_with('*') {
-            return p.error("un nom de chaîne ne peut pas finir par « * » ici");
+            return p.error(tr("un nom de chaîne ne peut pas finir par « * » ici", "a string name cannot end with “*” here"));
         }
         if patterns.iter().any(|existing| existing.id == id) {
-            return p.error(format!("la chaîne ${id} est définie deux fois"));
+            return p.error(tf!("la chaîne ${id} est définie deux fois", "the string ${id} is defined twice"));
         }
         let value = p.next();
         let mut modifiers: Vec<String> = Vec::new();
@@ -616,12 +618,12 @@ fn parse_strings(p: &mut Parser, patterns: &mut Vec<Pattern>) -> Result<(), Stri
         }
         let has = |m: &str| modifiers.iter().any(|x| x == m);
         if let Some(unknown) = modifiers.iter().find(|m| !matches!(m.as_str(), "nocase" | "wide" | "ascii")) {
-            return p.error(format!("modificateur « {unknown} » non géré (nocase, wide, ascii)"));
+            return p.error(tf!("modificateur « {unknown} » non géré (nocase, wide, ascii)", "unsupported modifier “{unknown}” (nocase, wide, ascii)"));
         }
         let matchers = match value {
             Some(Tok::Str(bytes)) => {
                 if bytes.is_empty() {
-                    return p.error(format!("la chaîne ${id} est vide"));
+                    return p.error(tf!("la chaîne ${id} est vide", "the string ${id} is empty"));
                 }
                 let nocase = has("nocase");
                 let base: Vec<u8> = if nocase { bytes.to_ascii_lowercase() } else { bytes };
@@ -637,13 +639,13 @@ fn parse_strings(p: &mut Parser, patterns: &mut Vec<Pattern>) -> Result<(), Stri
             }
             Some(Tok::Hex(pattern)) => {
                 if !modifiers.is_empty() {
-                    return p.error("les modificateurs ne s'appliquent pas à un motif hexadécimal");
+                    return p.error(tr("les modificateurs ne s'appliquent pas à un motif hexadécimal", "modifiers do not apply to a hexadecimal pattern"));
                 }
                 vec![Matcher::Bytes { pattern, fold: false }]
             }
             Some(Tok::Regex(source, flags)) => {
                 if !modifiers.is_empty() {
-                    return p.error("pour une expression régulière, utilisez les options /i et /s à la place des modificateurs");
+                    return p.error(tr("pour une expression régulière, utilisez les options /i et /s à la place des modificateurs", "for a regular expression, use the /i and /s options instead of modifiers"));
                 }
                 let mut builder = RegexBuilder::new(&source);
                 builder.unicode(false).size_limit(2 * 1024 * 1024);
@@ -655,19 +657,19 @@ fn parse_strings(p: &mut Parser, patterns: &mut Vec<Pattern>) -> Result<(), Stri
                         's' => {
                             builder.dot_matches_new_line(true);
                         }
-                        other => return p.error(format!("option /{other} non gérée pour une expression régulière (i, s)")),
+                        other => return p.error(tf!("option /{other} non gérée pour une expression régulière (i, s)", "unsupported option /{other} for a regular expression (i, s)")),
                     }
                 }
                 match builder.build() {
                     Ok(regex) => vec![Matcher::Regex(regex)],
                     Err(e) => {
                         let reason = e.to_string();
-                        let reason = reason.lines().last().unwrap_or("expression invalide").trim().to_string();
-                        return p.error(format!("expression régulière de ${id} invalide : {reason}"));
+                        let reason = reason.lines().last().unwrap_or(tr("expression invalide", "invalid expression")).trim().to_string();
+                        return p.error(tf!("expression régulière de ${id} invalide : {reason}", "invalid regular expression for ${id}: {reason}"));
                     }
                 }
             }
-            _ => return p.error(format!("valeur de ${id} attendue : \"texte\", {{ octets }} ou /expression/")),
+            _ => return p.error(tf!("valeur de ${id} attendue : \"texte\", {{ octets }} ou /expression/", "value of ${id} expected: \"text\", {{ bytes }} or /expression/")),
         };
         patterns.push(Pattern { id, matchers });
     }
@@ -706,7 +708,7 @@ fn parse_not(p: &mut Parser, patterns: &[Pattern]) -> Result<Expr, String> {
 }
 
 fn index_of(p: &Parser, patterns: &[Pattern], id: &str) -> Result<usize, String> {
-    patterns.iter().position(|pattern| pattern.id == id).ok_or_else(|| format!("ligne {} : la chaîne ${id} n'est pas définie dans « strings: »", p.line()))
+    patterns.iter().position(|pattern| pattern.id == id).ok_or_else(|| tf!("ligne {} : la chaîne ${id} n'est pas définie dans « strings: »", "line {}: the string ${id} is not defined in “strings:”", p.line()))
 }
 
 fn parse_atom(p: &mut Parser, patterns: &[Pattern]) -> Result<Expr, String> {
@@ -761,8 +763,8 @@ fn parse_atom(p: &mut Parser, patterns: &[Pattern]) -> Result<Expr, String> {
                 }
                 "uint8" | "uint16" | "uint32" | "uint16be" | "uint32be" => {
                     p.pos += 1;
-                    p.expect(&Tok::LParen, "« ( » après la fonction de lecture")?;
-                    let Some(Tok::Num(offset)) = p.next() else { return p.error("position (nombre) attendue") };
+                    p.expect(&Tok::LParen, tr("« ( » après la fonction de lecture", "“(” after the read function"))?;
+                    let Some(Tok::Num(offset)) = p.next() else { return p.error(tr("position (nombre) attendue", "position (number) expected")) };
                     p.expect(&Tok::RParen, "« ) »")?;
                     let width = match word.as_str() {
                         "uint8" => 1,
@@ -771,11 +773,11 @@ fn parse_atom(p: &mut Parser, patterns: &[Pattern]) -> Result<Expr, String> {
                     };
                     Ok(Expr::UInt { width, big: word.ends_with("be"), offset })
                 }
-                _ => p.error(format!("« {word} » n'est pas compris dans la condition")),
+                _ => p.error(tf!("« {word} » n'est pas compris dans la condition", "“{word}” is not understood in the condition")),
             }
         }
-        Some(other) => p.error(format!("élément inattendu dans la condition : {other:?}")),
-        None => p.error("la condition est incomplète"),
+        Some(other) => p.error(tf!("élément inattendu dans la condition : {other:?}", "unexpected element in the condition: {other:?}")),
+        None => p.error(tr("la condition est incomplète", "the condition is incomplete")),
     }
 }
 
@@ -784,15 +786,15 @@ fn parse_set(p: &mut Parser, patterns: &[Pattern]) -> Result<Vec<usize>, String>
     if p.eat_word(&["them", "elles", "eux"]) {
         return Ok((0..patterns.len()).collect());
     }
-    p.expect(&Tok::LParen, "« them » ou « ( » après « of »")?;
+    p.expect(&Tok::LParen, tr("« them » ou « ( » après « of »", "“them” or “(” after “of”"))?;
     let mut set = Vec::new();
     loop {
-        let Some(Tok::StrId(id)) = p.next() else { return p.error("nom de chaîne ($nom) attendu") };
+        let Some(Tok::StrId(id)) = p.next() else { return p.error(tr("nom de chaîne ($nom) attendu", "string name ($name) expected")) };
         if let Some(prefix) = id.strip_suffix('*') {
             let before = set.len();
             set.extend(patterns.iter().enumerate().filter(|(_, pattern)| pattern.id.starts_with(prefix)).map(|(i, _)| i));
             if set.len() == before {
-                return p.error(format!("aucune chaîne ne commence par ${prefix}"));
+                return p.error(tf!("aucune chaîne ne commence par ${prefix}", "no string starts with ${prefix}"));
             }
         } else {
             set.push(index_of(p, patterns, &id)?);
@@ -800,7 +802,7 @@ fn parse_set(p: &mut Parser, patterns: &[Pattern]) -> Result<Vec<usize>, String>
         if p.eat(&Tok::RParen) {
             break;
         }
-        p.expect(&Tok::Comma, "« , » ou « ) »")?;
+        p.expect(&Tok::Comma, tr("« , » ou « ) »", "“,” or “)”"))?;
     }
     Ok(set)
 }
@@ -922,13 +924,13 @@ impl RuleSet {
             if scan.eval(&rule.condition) == 0 {
                 continue;
             }
-            let hits: Vec<String> = rule.patterns.iter().zip(&scan.counts).filter(|(_, n)| **n > 0).map(|(p, n)| format!("${} ({} fois)", p.id, n)).collect();
-            let mut detail = if rule.description.is_empty() { "Ce fichier vérifie la condition de votre règle.".to_string() } else { rule.description.clone() };
+            let hits: Vec<String> = rule.patterns.iter().zip(&scan.counts).filter(|(_, n)| **n > 0).map(|(p, n)| tf!("${} ({} fois)", "${} (×{})", p.id, n)).collect();
+            let mut detail = if rule.description.is_empty() { tr("Ce fichier vérifie la condition de votre règle.", "This file satisfies the condition of your rule.").to_string() } else { rule.description.clone() };
             if !hits.is_empty() {
-                detail.push_str(&format!(" Correspondances : {}.", hits.join(", ")));
+                detail.push_str(&tf!(" Correspondances : {}.", " Matches: {}.", hits.join(", ")));
             }
-            let advice = if rule.advice.is_empty() { "Contrôlez ce fichier selon la consigne associée à votre règle." } else { &rule.advice };
-            findings.push(Finding::new(rule.level, &format!("Règle personnalisée « {} »", rule.name), detail, advice));
+            let advice = if rule.advice.is_empty() { tr("Contrôlez ce fichier selon la consigne associée à votre règle.", "Check this file according to the instruction attached to your rule.") } else { &rule.advice };
+            findings.push(Finding::new(rule.level, &tf!("Règle personnalisée « {} »", "Custom rule “{}”", rule.name), detail, advice));
         }
         findings
     }
@@ -959,10 +961,10 @@ pub fn parse_known_hashes(text: &str) -> Result<KnownHashes, String> {
         let hash = parts.next().unwrap_or("").to_ascii_lowercase();
         let label = parts.next().unwrap_or("").trim().trim_start_matches('*').trim().to_string();
         if !matches!(hash.len(), 32 | 40 | 64) || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
-            return Err(format!("empreintes connues, ligne {} : « {} » n'est ni un SHA-256 (64 caractères), ni un SHA-1 (40), ni un MD5 (32)", number + 1, super::model::snippet(&hash)));
+            return Err(tf!("empreintes connues, ligne {} : « {} » n'est ni un SHA-256 (64 caractères), ni un SHA-1 (40), ni un MD5 (32)", "known fingerprints, line {}: “{}” is neither a SHA-256 (64 characters), a SHA-1 (40) nor an MD5 (32)", number + 1, super::model::snippet(&hash)));
         }
         if entries.len() >= MAX_KNOWN_HASHES {
-            return Err(format!("empreintes connues : {MAX_KNOWN_HASHES} au plus"));
+            return Err(tf!("empreintes connues : {MAX_KNOWN_HASHES} au plus", "known fingerprints: {MAX_KNOWN_HASHES} at most"));
         }
         entries.push((hash, label));
     }
@@ -983,12 +985,12 @@ impl KnownHashes {
         let mut findings = Vec::new();
         for (kind, value) in [("SHA-256", &hashes.sha256), ("SHA-1", &hashes.sha1), ("MD5", &hashes.md5)] {
             if let Some((_, label)) = self.entries.iter().find(|(known, _)| known == value) {
-                let name = if label.is_empty() { String::new() } else { format!(" ({label})") };
+                let name = if label.is_empty() { String::new() } else { tf!(" ({label})", " ({label})") };
                 findings.push(Finding::new(
                     Level::Critical,
-                    &format!("Empreinte connue{name}"),
-                    format!("L'empreinte {kind} de ce fichier figure dans votre liste d'empreintes à signaler : c'est exactement le fichier que vous avez demandé de repérer."),
-                    "Ne l'ouvrez pas ; supprimez-le ou isolez-le.",
+                    &tf!("Empreinte connue{name}", "Known fingerprint{name}"),
+                    tf!("L'empreinte {kind} de ce fichier figure dans votre liste d'empreintes à signaler : c'est exactement le fichier que vous avez demandé de repérer.", "The {kind} fingerprint of this file is in your list of fingerprints to flag: it is exactly the file you asked to spot."),
+                    tr("Ne l'ouvrez pas ; supprimez-le ou isolez-le.", "Do not open it; delete it or isolate it."),
                 ));
                 break;
             }
@@ -1225,5 +1227,37 @@ mod tests {
         assert!(error.contains("ligne 2") && error.contains("abc123"), "{error}");
         assert!(parse_known_hashes(&format!("{} x", "g".repeat(64))).is_err());
         assert!(parse_known_hashes(&"a".repeat(63)).is_err());
+    }
+
+
+    #[test]
+    fn the_english_rule_errors_and_findings_are_in_english() {
+        use multitool_core::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let cases = [
+                ("rule { condition: true }", "rule name expected"),
+                ("rule a condition: true", "after the rule name expected"),
+                ("rule a { strings: $x = \"\" condition: $x }", "is empty"),
+                ("rule a { strings: $x = { 4D 5 } condition: $x }", "two digits"),
+                ("rule a { strings: $x = /(/ condition: $x }", "invalid regular expression"),
+                ("rule a { strings: $x = \"a\" condition: $y }", "is not defined"),
+                ("rule a { strings: $x = \"a\" }", "has no condition"),
+                ("rule a { condition: bidule }", "is not understood"),
+                ("rule a { meta: severity = \"enormous\" condition: true }", "unknown severity"),
+                ("rule a { strings: $x = \"abc condition: true }", "never closed"),
+                ("rule a { condition: true } rule a { condition: true }", "defined twice"),
+            ];
+            for (text, expected) in cases {
+                let error = parse_rules(text).err().unwrap_or_default();
+                assert!(error.contains(expected), "{text} : {error}");
+            }
+            let rules = parse_rules("rule demo { meta: severity = \"high\" description = \"x\" strings: $a = \"hello\" condition: $a }").unwrap();
+            let found = rules.evaluate(b"say hello", 9);
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].level, Level::High);
+            assert!(found[0].title.starts_with("Custom rule") && found[0].detail.contains("Matches: $a (×1)"), "{} / {}", found[0].title, found[0].detail);
+            let error = parse_known_hashes("zzz\n").err().unwrap_or_default();
+            assert!(error.contains("known fingerprints, line 1") && error.contains("neither a SHA-256"), "{error}");
+        });
     }
 }

@@ -7,6 +7,8 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use winreg::enums::{
     HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_ALL_ACCESS, KEY_READ, KEY_WOW64_64KEY,
 };
@@ -81,8 +83,8 @@ impl RegistryApi for WindowsRegistry {
     /// Supprime la clé et tout son contenu. Refuse une clé directement sous la ruche (pas de `\`) par sécurité ;
     /// les erreurs sont traduites en français par [`describe`].
     fn delete_tree(&self, path: &str) -> Result<(), String> {
-        let (root, sub) = split_hive(path).ok_or("chemin de registre non pris en charge")?;
-        let (parent, leaf) = sub.rsplit_once('\\').ok_or("clé trop proche de la racine")?;
+        let (root, sub) = split_hive(path).ok_or(tr("chemin de registre non pris en charge", "registry path not supported"))?;
+        let (parent, leaf) = sub.rsplit_once('\\').ok_or(tr("clé trop proche de la racine", "key too close to the root"))?;
         let parent_key = root
             .open_subkey_with_flags(parent, KEY_ALL_ACCESS | KEY_WOW64_64KEY)
             .map_err(describe)?;
@@ -99,7 +101,7 @@ impl RegistryApi for WindowsRegistry {
             .arg("/y")
             .creation_flags(CREATE_NO_WINDOW)
             .output()
-            .map_err(|e| format!("reg.exe introuvable : {e}"))?;
+            .map_err(|e| tf!("reg.exe introuvable : {e}", "reg.exe not found: {e}"))?;
         if output.status.success() {
             Ok(())
         } else {
@@ -128,7 +130,7 @@ fn known_folder(entry: &str) -> Option<String> {
 /// Message français pour une erreur d'entrée/sortie du registre ; l'accès refusé suggère l'élévation en administrateur.
 fn describe(error: std::io::Error) -> String {
     if error.kind() == ErrorKind::PermissionDenied {
-        "accès refusé (relancez Multitool en tant qu'administrateur pour supprimer cette clé)".into()
+        tr("accès refusé (relancez Multitool en tant qu'administrateur pour supprimer cette clé)", "access denied (run Multitool as administrator to delete this key)").into()
     } else {
         error.to_string()
     }
@@ -195,13 +197,13 @@ impl System for WindowsSystem {
             .raw_arg(format!("/C start \"\" /wait {command}"))
             .creation_flags(CREATE_NO_WINDOW)
             .status()
-            .map_err(|e| format!("impossible de lancer le désinstalleur : {e}"))?;
+            .map_err(|e| tf!("impossible de lancer le désinstalleur : {e}", "could not start the uninstaller: {e}"))?;
         match status.code() {
-            Some(0) => Ok("Le désinstalleur du programme s'est terminé (code 0).".into()),
-            Some(code) => Ok(format!(
-                "Le désinstalleur du programme s'est terminé avec le code {code} (annulé ou échec : les restes ci-dessous sont peut-être encore utilisés)."
+            Some(0) => Ok(tr("Le désinstalleur du programme s'est terminé (code 0).", "The program's uninstaller finished (code 0).").into()),
+            Some(code) => Ok(tf!(
+                "Le désinstalleur du programme s'est terminé avec le code {code} (annulé ou échec : les restes ci-dessous sont peut-être encore utilisés).", "The program's uninstaller finished with code {code} (cancelled or failed: the leftovers below may still be in use)."
             )),
-            None => Ok("Le désinstalleur du programme s'est terminé.".into()),
+            None => Ok(tr("Le désinstalleur du programme s'est terminé.", "The program's uninstaller finished.").into()),
         }
     }
 
@@ -229,7 +231,7 @@ impl System for WindowsSystem {
     /// programme). Windows limite par défaut à un point par 24 h : il le dit sur son flux d'avertissements, repris tel quel.
     fn create_restore_point(&self, description: &str) -> Result<String, String> {
         if !multitool_core::is_elevated() {
-            return Err("il faut les droits administrateur (relancez Multitool en administrateur)".into());
+            return Err(tr("il faut les droits administrateur (relancez Multitool en administrateur)", "administrator rights are needed (run Multitool as administrator)").into());
         }
         let output = Command::new("powershell")
             .args(["-NoProfile", "-NonInteractive", "-Command"])
@@ -237,18 +239,18 @@ impl System for WindowsSystem {
             .env("MULTITOOL_RESTORE_DESCRIPTION", description)
             .creation_flags(CREATE_NO_WINDOW)
             .output()
-            .map_err(|e| format!("PowerShell introuvable : {e}"))?;
+            .map_err(|e| tf!("PowerShell introuvable : {e}", "PowerShell not found: {e}"))?;
         let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
         if output.status.success() {
             Ok(if text.is_empty() {
-                format!("Point de restauration « {description} » créé.")
+                tf!("Point de restauration « {description} » créé.", "Restore point “{description}” created.")
             } else {
-                format!("Point de restauration demandé à Windows. Réponse : {text}")
+                tf!("Point de restauration demandé à Windows. Réponse : {text}", "Restore point requested from Windows. Answer: {text}")
             })
         } else {
             let error = String::from_utf8_lossy(&output.stderr).trim().to_string();
             let reason = if error.is_empty() { text } else { error };
-            Err(reason.lines().next().unwrap_or("Windows a refusé").trim().to_string())
+            Err(reason.lines().next().unwrap_or(tr("Windows a refusé", "Windows refused")).trim().to_string())
         }
     }
 }

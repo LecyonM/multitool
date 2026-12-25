@@ -10,6 +10,8 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Cursor, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{
     format_size, Field, Input, Output, ProgressUpdate, ResultAction, Selection, Utility, UtilityError, UtilityInfo,
 };
@@ -25,34 +27,40 @@ const MAX_FILES: usize = 5000;
 /// Taille des blocs écrits : un million d'octets, pour ne pas charger un gros fichier en mémoire.
 const CHUNK: usize = 1 << 20;
 
-const LIMITS_TEXT: &str = "Irréversible. Sur un SSD, une clé USB, un système de fichiers qui ne réécrit pas sur place (Btrfs, ZFS, APFS, ReFS), un dossier synchronisé dans le nuage ou un volume avec instantanés, l'écrasement ne garantit pas la disparition des anciennes données : le contrôleur peut les avoir écrites ailleurs. Pour ces supports, chiffrez le disque ou utilisez l'effacement proposé par le constructeur. Les liens ne sont jamais suivis ni effacés.";
+/// Avertissement sur les limites de l'écrasement, dans la langue courante.
+fn limits_text() -> &'static str {
+    tr(
+        "Irréversible. Sur un SSD, une clé USB, un système de fichiers qui ne réécrit pas sur place (Btrfs, ZFS, APFS, ReFS), un dossier synchronisé dans le nuage ou un volume avec instantanés, l'écrasement ne garantit pas la disparition des anciennes données : le contrôleur peut les avoir écrites ailleurs. Pour ces supports, chiffrez le disque ou utilisez l'effacement proposé par le constructeur. Les liens ne sont jamais suivis ni effacés.",
+        "Irreversible. On an SSD, a USB stick, a file system that does not rewrite in place (Btrfs, ZFS, APFS, ReFS), a folder synced to the cloud or a volume with snapshots, overwriting does not guarantee that the old data is gone: the controller may have written it elsewhere. For such media, encrypt the disk or use the erase function provided by the manufacturer. Links are never followed or erased.",
+    )
+}
 
 impl Utility for SecureEraser {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "secure_eraser",
-            "Effaceur sécurisé de fichiers",
-            "Écrase puis supprime un fichier ou tous les fichiers d'un dossier, pour qu'un logiciel de récupération ne retrouve pas leur contenu. Aperçu et confirmation avant tout effacement ; irréversible, et peu fiable sur un SSD.",
-            "Fichiers",
+            tr("Effaceur sécurisé de fichiers", "Secure file eraser"),
+            tr("Écrase puis supprime un fichier ou tous les fichiers d'un dossier, pour qu'un logiciel de récupération ne retrouve pas leur contenu. Aperçu et confirmation avant tout effacement ; irréversible, et peu fiable sur un SSD.", "Overwrites then deletes a file or all the files of a folder, so that recovery software cannot get their contents back. Preview and confirmation before any erasure; irreversible, and unreliable on an SSD."),
+            tr("Fichiers", "Files"),
         )
         .order(60)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::file("file", "Fichier à effacer").optional(),
-            Field::folder("folder", "ou dossier à effacer (tous ses fichiers)").optional(),
+            Field::file("file", tr("Fichier à effacer", "File to erase")).optional(),
+            Field::folder("folder", tr("ou dossier à effacer (tous ses fichiers)", "or folder to erase (all its files)")).optional(),
             Field::select(
                 "passes",
-                "Écrasement",
+                tr("Écrasement", "Overwriting"),
                 &[
-                    ("1", "1 passage de données aléatoires"),
-                    ("3", "3 passages : aléatoire, aléatoire, zéros"),
-                    ("7", "7 passages : six aléatoires puis zéros (très lent)"),
+                    ("1", tr("1 passage de données aléatoires", "1 pass of random data")),
+                    ("3", tr("3 passages : aléatoire, aléatoire, zéros", "3 passes: random, random, zeros")),
+                    ("7", tr("7 passages : six aléatoires puis zéros (très lent)", "7 passes: six random then zeros (very slow)")),
                 ],
             )
             .default_value(json!("3")),
-            Field::checkbox("remove_folders", "Supprimer aussi les dossiers devenus vides (cas d'un dossier)").default_value(json!(true)),
+            Field::checkbox("remove_folders", tr("Supprimer aussi les dossiers devenus vides (cas d'un dossier)", "Also delete the folders that became empty (for a folder)")).default_value(json!(true)),
         ]
     }
 
@@ -61,8 +69,8 @@ impl Utility for SecureEraser {
         let clean = |s: &str| s.trim().trim_matches('"').to_string();
         let (file, folder) = (clean(&file), clean(&folder));
         let (path, is_folder) = match (file.is_empty(), folder.is_empty()) {
-            (true, true) => return Err(UtilityError::InvalidInput("Choisissez un fichier ou un dossier à effacer.".into())),
-            (false, false) => return Err(UtilityError::InvalidInput("Choisissez un fichier OU un dossier, pas les deux à la fois.".into())),
+            (true, true) => return Err(UtilityError::InvalidInput(tr("Choisissez un fichier ou un dossier à effacer.", "Choose a file or a folder to erase.").into())),
+            (false, false) => return Err(UtilityError::InvalidInput(tr("Choisissez un fichier OU un dossier, pas les deux à la fois.", "Choose a file OR a folder, not both at once.").into())),
             (false, true) => (PathBuf::from(file), false),
             (true, false) => (PathBuf::from(folder), true),
         };
@@ -81,12 +89,12 @@ impl Utility for SecureEraser {
         progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
         if action != "erase" {
-            return Err(UtilityError::NotFound(format!("action « {action} »")));
+            return Err(UtilityError::NotFound(tf!("action « {action} »", "action “{action}”")));
         }
         if keys.is_empty() {
-            return Err(UtilityError::InvalidInput("Cochez au moins un fichier à effacer.".into()));
+            return Err(UtilityError::InvalidInput(tr("Cochez au moins un fichier à effacer.", "Tick at least one file to erase.").into()));
         }
-        let context: Context = serde_json::from_str(context).map_err(|_| UtilityError::Failed("Le contexte est perdu : relancez l'aperçu.".into()))?;
+        let context: Context = serde_json::from_str(context).map_err(|_| UtilityError::Failed(tr("Le contexte est perdu : relancez l'aperçu.", "The context is lost: run the preview again.").into()))?;
         // Les garde-fous sont revérifiés au moment du clic.
         guard(Path::new(&context.root), context.is_folder).map_err(UtilityError::InvalidInput)?;
         Ok(erase_all(&context, keys, progress))
@@ -114,22 +122,22 @@ fn parse_passes(text: &str) -> u32 {
 /// Refuse ce qu'on ne doit jamais effacer d'un coup : un chemin inexistant, un lien, la racine d'un disque, le dossier personnel
 /// (ou un dossier qui le contient) et les dossiers du système. Renvoie le chemin canonique.
 fn guard(path: &Path, is_folder: bool) -> Result<PathBuf, String> {
-    let meta = fs::symlink_metadata(path).map_err(|_| "Ce chemin n'existe pas.".to_string())?;
+    let meta = fs::symlink_metadata(path).map_err(|_| tr("Ce chemin n'existe pas.", "This path does not exist.").to_string())?;
     if is_link(&meta) {
-        return Err("Ce chemin est un lien : choisissez le fichier ou le dossier réel, les liens ne sont jamais suivis.".into());
+        return Err(tr("Ce chemin est un lien : choisissez le fichier ou le dossier réel, les liens ne sont jamais suivis.", "This path is a link: choose the actual file or folder, links are never followed.").into());
     }
     if is_folder != meta.is_dir() {
-        return Err(if is_folder { "Ce n'est pas un dossier.".into() } else { "Ce n'est pas un fichier ordinaire.".into() });
+        return Err(if is_folder { tr("Ce n'est pas un dossier.", "This is not a folder.").into() } else { tr("Ce n'est pas un fichier ordinaire.", "This is not an ordinary file.").into() });
     }
-    let canonical = fs::canonicalize(path).map_err(|e| format!("Chemin illisible : {e}"))?;
+    let canonical = fs::canonicalize(path).map_err(|e| tf!("Chemin illisible : {e}", "Unreadable path: {e}"))?;
     if is_folder {
         // Le chemin tel que donné ET le chemin réel : sous macOS, « /etc » mène en réalité à « /private/etc ».
         if too_general(path) || too_general(&canonical) {
-            return Err("Ce dossier est trop général ou appartient au système : choisissez un dossier précis, plus bas dans l'arborescence.".into());
+            return Err(tr("Ce dossier est trop général ou appartient au système : choisissez un dossier précis, plus bas dans l'arborescence.", "This folder is too general or belongs to the system: choose a specific folder, lower in the tree.").into());
         }
         let home = home_dir().and_then(|h| fs::canonicalize(h).ok());
         if home.is_some_and(|home| home.starts_with(&canonical)) {
-            return Err("Ce dossier est votre dossier personnel (ou en contient un) : choisissez un sous-dossier précis.".into());
+            return Err(tr("Ce dossier est votre dossier personnel (ou en contient un) : choisissez un sous-dossier précis.", "This folder is your home folder (or contains it): choose a specific subfolder.").into());
         }
     }
     Ok(canonical)
@@ -162,8 +170,8 @@ fn list(root: &Path, is_folder: bool) -> Result<Vec<(PathBuf, u64)>, UtilityErro
     }
     files.sort();
     if files.len() > MAX_FILES {
-        return Err(UtilityError::InvalidInput(format!(
-            "{} fichiers : trop pour un aperçu fiable (limite {MAX_FILES}). Effacez un sous-dossier à la fois.",
+        return Err(UtilityError::InvalidInput(tf!(
+            "{} fichiers : trop pour un aperçu fiable (limite {MAX_FILES}). Effacez un sous-dossier à la fois.", "{} files: too many for a reliable preview (limit {MAX_FILES}). Erase one subfolder at a time.",
             files.len()
         )));
     }
@@ -173,24 +181,25 @@ fn list(root: &Path, is_folder: bool) -> Result<Vec<(PathBuf, u64)>, UtilityErro
 /// Aperçu : un récapitulatif et le tableau des fichiers (tous cochés) avec le bouton rouge d'effacement.
 fn preview(root: &Path, is_folder: bool, passes: u32, remove_folders: bool, files: &[(PathBuf, u64)]) -> Output {
     let total: u64 = files.iter().map(|(_, size)| size).sum();
-    let mut selection = Selection::new(&format!("Fichiers qui seront effacés dans {}", root.display()), &["Fichier", "Taille", "Dossier"]);
-    selection.empty_message = "Ce dossier ne contient aucun fichier.".into();
+    let mut selection = Selection::new(&tf!("Fichiers qui seront effacés dans {}", "Files that will be erased in {}", root.display()), &[tr("Fichier", "File"), tr("Taille", "Size"), tr("Dossier", "Folder")]);
+    selection.empty_message = tr("Ce dossier ne contient aucun fichier.", "This folder contains no files.").into();
     for (path, size) in files {
         let (name, folder) = split_for_display(path);
         selection.push(path.to_string_lossy().into_owned(), vec![name, format_size(*size), folder], true);
     }
     selection.context = serde_json::to_string(&Context { root: root.to_string_lossy().into_owned(), is_folder, passes, remove_folders }).unwrap_or_default();
-    selection.actions = vec![ResultAction::new("erase", "Effacer définitivement les fichiers cochés")
+    selection.actions = vec![ResultAction::new("erase", tr("Effacer définitivement les fichiers cochés", "Permanently erase the ticked files"))
         .danger()
         .selecting(1, None)
-        .confirm("Effacer définitivement {n} fichier(s) ? C'est irréversible : le contenu sera écrasé puis le fichier supprimé, sans corbeille.")];
+        .confirm(tr("Effacer définitivement {n} fichier(s) ? C'est irréversible : le contenu sera écrasé puis le fichier supprimé, sans corbeille.", "Permanently erase {n} file(s)? This is irreversible: the contents will be overwritten then the file deleted, bypassing the recycle bin."))];
+    let limits = limits_text();
     Output::table(vec![
-        ("Cible", root.display().to_string()),
-        ("Fichiers", files.len().to_string()),
-        ("Volume à écraser", format!("{} × {} passage(s) = {}", format_size(total), passes, format_size(total.saturating_mul(u64::from(passes))))),
+        (tr("Cible", "Target"), root.display().to_string()),
+        (tr("Fichiers", "Files"), files.len().to_string()),
+        (tr("Volume à écraser", "Volume to overwrite"), tf!("{} × {} passage(s) = {}", "{} × {} pass(es) = {}", format_size(total), passes, format_size(total.saturating_mul(u64::from(passes))))),
     ])
     .with_selection(selection)
-    .with_text(format!("Rien n'est effacé avant le clic sur le bouton rouge. {LIMITS_TEXT}"))
+    .with_text(tf!("Rien n'est effacé avant le clic sur le bouton rouge. {limits}", "Nothing is erased until you click the red button. {limits}"))
 }
 
 /// Écriture sur place avec synchronisation entre les passages (sans elle, le système peut ne jamais écrire que le dernier).
@@ -238,9 +247,9 @@ fn overwrite<S: Sink>(out: &mut S, len: u64, passes: u32, mut tick: impl FnMut(u
 
 /// Efface un fichier : écrasement, troncature, nom brouillé, suppression. Renvoie la taille écrasée.
 fn erase_one(path: &Path, passes: u32, tick: impl FnMut(u64)) -> Result<u64, String> {
-    let meta = fs::symlink_metadata(path).map_err(|_| "n'existe plus".to_string())?;
+    let meta = fs::symlink_metadata(path).map_err(|_| tr("n'existe plus", "no longer exists").to_string())?;
     if !meta.is_file() || is_link(&meta) {
-        return Err("n'est plus un fichier ordinaire".into());
+        return Err(tr("n'est plus un fichier ordinaire", "is no longer an ordinary file").into());
     }
     let len = meta.len();
     let mut permissions = meta.permissions();
@@ -248,13 +257,13 @@ fn erase_one(path: &Path, passes: u32, tick: impl FnMut(u64)) -> Result<u64, Str
         // Un fichier en lecture seule ne peut pas être ouvert en écriture : l'utilisateur a demandé l'effacement, on lève la protection.
         #[allow(clippy::permissions_set_readonly_false)]
         permissions.set_readonly(false);
-        fs::set_permissions(path, permissions).map_err(|e| format!("protection en écriture impossible à lever ({e})"))?;
+        fs::set_permissions(path, permissions).map_err(|e| tf!("protection en écriture impossible à lever ({e})", "cannot remove the write protection ({e})"))?;
     }
     if len > 0 {
-        let mut file = OpenOptions::new().write(true).open(path).map_err(|e| format!("ouverture impossible ({}), le fichier est peut-être utilisé", e.kind()))?;
-        overwrite(&mut file, len, passes, tick).map_err(|e| format!("écrasement interrompu ({e})"))?;
-        file.set_len(0).map_err(|e| format!("troncature impossible ({e})"))?;
-        file.sync_all().map_err(|e| format!("synchronisation impossible ({e})"))?;
+        let mut file = OpenOptions::new().write(true).open(path).map_err(|e| tf!("ouverture impossible ({}), le fichier est peut-être utilisé", "cannot open ({}), the file may be in use", e.kind()))?;
+        overwrite(&mut file, len, passes, tick).map_err(|e| tf!("écrasement interrompu ({e})", "overwriting interrupted ({e})"))?;
+        file.set_len(0).map_err(|e| tf!("troncature impossible ({e})", "cannot truncate ({e})"))?;
+        file.sync_all().map_err(|e| tf!("synchronisation impossible ({e})", "cannot synchronise ({e})"))?;
     }
     // Le nom d'origine peut être révélateur : on le brouille avant de supprimer (sans importance si cela échoue).
     let mut random = [0u8; 8];
@@ -263,7 +272,7 @@ fn erase_one(path: &Path, passes: u32, tick: impl FnMut(u64)) -> Result<u64, Str
         Err(_) => path.to_path_buf(),
     };
     let final_path = if fs::symlink_metadata(&target).is_err() && fs::rename(path, &target).is_ok() { target } else { path.to_path_buf() };
-    fs::remove_file(&final_path).map_err(|e| format!("suppression impossible ({e})"))?;
+    fs::remove_file(&final_path).map_err(|e| tf!("suppression impossible ({e})", "cannot delete ({e})"))?;
     Ok(len)
 }
 
@@ -273,40 +282,40 @@ fn erase_all(context: &Context, keys: &[String], progress: &dyn Fn(ProgressUpdat
     let sizes: Vec<u64> = keys.iter().map(|k| fs::symlink_metadata(k).map_or(0, |m| m.len())).collect();
     let work: u64 = sizes.iter().sum::<u64>().saturating_mul(u64::from(context.passes)).max(1);
     let done = std::cell::Cell::new(0u64);
-    let mut grid = multitool_core::Grid::new(&["Résultat", "Fichier", "Taille"]);
+    let mut grid = multitool_core::Grid::new(&[tr("Résultat", "Result"), tr("Fichier", "File"), tr("Taille", "Size")]);
     let (mut erased, mut skipped, mut bytes) = (0u64, 0u64, 0u64);
     for (index, key) in keys.iter().enumerate() {
         let path = Path::new(key);
         let name = split_for_display(path).0;
         let verdict = if !path.starts_with(root) {
-            Err("n'est pas dans le dossier choisi".to_string())
+            Err(tr("n'est pas dans le dossier choisi", "is not in the chosen folder").to_string())
         } else {
             erase_one(path, context.passes, |n| {
                 done.set(done.get() + n);
-                progress(ProgressUpdate::new(done.get() as f64 / work as f64, format!("Effacement : fichier {} sur {} ({name})", index + 1, keys.len())));
+                progress(ProgressUpdate::new(done.get() as f64 / work as f64, tf!("Effacement : fichier {} sur {} ({name})", "Erasing: file {} of {} ({name})", index + 1, keys.len())));
             })
         };
         match verdict {
             Ok(size) => {
                 erased += 1;
                 bytes += size;
-                grid.push(vec!["Effacé".into(), name, format_size(size)]);
+                grid.push(vec![tr("Effacé", "Erased").into(), name, format_size(size)]);
             }
             Err(reason) => {
                 skipped += 1;
-                grid.push(vec![format!("Ignoré : {reason}"), name, format_size(sizes[index])]);
+                grid.push(vec![tf!("Ignoré : {reason}", "Skipped: {reason}"), name, format_size(sizes[index])]);
             }
         }
     }
     let removed = if context.is_folder && context.remove_folders { remove_empty_folders(root) } else { 0 };
     Output::table(vec![
-        ("Fichiers effacés", erased.to_string()),
-        ("Ignorés", skipped.to_string()),
-        ("Données écrasées", format_size(bytes)),
-        ("Dossiers vides supprimés", removed.to_string()),
+        (tr("Fichiers effacés", "Files erased"), erased.to_string()),
+        (tr("Ignorés", "Skipped"), skipped.to_string()),
+        (tr("Données écrasées", "Data overwritten"), format_size(bytes)),
+        (tr("Dossiers vides supprimés", "Empty folders removed"), removed.to_string()),
     ])
     .with_grid(grid)
-    .with_text(LIMITS_TEXT)
+    .with_text(limits_text())
 }
 
 /// Supprime les dossiers vides sous `root`, du plus profond au plus haut, puis `root` lui-même s'il est vide.
@@ -523,5 +532,44 @@ mod tests {
         assert_eq!(done.table[0].value, "1");
         assert!(!root.join("f.txt").exists());
         let _ = fs::remove_dir_all(&root);
+    }
+
+
+    #[test]
+    fn the_english_preview_and_report_use_english_words() {
+        use multitool_core::i18n::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let root = scratch("erase-english");
+            put(&root.join("a.txt"), b"aaa");
+            put(&root.join("keep.txt"), b"keep");
+            let canonical = fs::canonicalize(&root).unwrap();
+            let files = list(&canonical, true).unwrap();
+            let output = preview(&canonical, true, 3, false, &files);
+            assert_eq!(output.table[0].label, "Target");
+            assert_eq!(output.table[2].label, "Volume to overwrite");
+            assert!(output.table[2].value.contains("× 3 pass(es)"), "{}", output.table[2].value);
+            assert!(output.text.starts_with("Nothing is erased until you click the red button. Irreversible."), "{}", output.text);
+            assert!(output.text.contains("SSD") && !output.text.contains("Irréversible"));
+            let selection = output.selection.unwrap();
+            assert_eq!(selection.columns, ["File", "Size", "Folder"]);
+            assert_eq!(selection.actions[0].label, "Permanently erase the ticked files");
+            assert!(selection.actions[0].confirm.as_deref().is_some_and(|c| c.starts_with("Permanently erase {n} file(s)?")));
+            let context: Context = serde_json::from_str(&selection.context).unwrap();
+            let outside = scratch("erase-english-outside").join("x.txt");
+            put(&outside, b"x");
+            let result = erase(&context, &[canonical.join("a.txt"), outside.clone()]);
+            assert_eq!((result.table[0].label.as_str(), result.table[1].label.as_str()), ("Files erased", "Skipped"));
+            assert_eq!(result.table[2].label, "Data overwritten");
+            let grid = result.grid.as_ref().unwrap();
+            assert_eq!(grid.columns, ["Result", "File", "Size"]);
+            let results: Vec<&str> = grid.rows.iter().map(|r| r[0].as_str()).collect();
+            assert_eq!(results, ["Erased", "Skipped: is not in the chosen folder"]);
+            assert!(outside.exists() && !canonical.join("a.txt").exists());
+            assert!(guard(&canonical.join("absent"), true).unwrap_err().contains("does not exist"));
+            assert!(guard(Path::new(if cfg!(windows) { "C:\\" } else { "/" }), true).unwrap_err().contains("too general"));
+            let tool = SecureEraser;
+            assert!(tool.run(&Input::new()).unwrap_err().to_string().contains("Choose a file or a folder"));
+            let _ = fs::remove_dir_all(&root);
+        });
     }
 }

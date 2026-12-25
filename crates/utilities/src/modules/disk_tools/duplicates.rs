@@ -15,6 +15,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{
     format_size, Field, Grid, Input, Output, ProgressUpdate, ResultAction, Selection, Utility,
     UtilityError, UtilityInfo,
@@ -39,14 +41,14 @@ impl Utility for Duplicates {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "duplicates",
-            "Détecteur de doublons",
-            "Trouve les fichiers strictement identiques dans un dossier, ou les images semblables (même photo redimensionnée ou recompressée), et vous laisse supprimer les copies en trop.",
-            "Fichiers",
+            tr("Détecteur de doublons", "Duplicate finder"),
+            tr("Trouve les fichiers strictement identiques dans un dossier, ou les images semblables (même photo redimensionnée ou recompressée), et vous laisse supprimer les copies en trop.", "Finds strictly identical files in a folder, or similar images (the same photo resized or recompressed), and lets you delete the extra copies."),
+            tr("Fichiers", "Files"),
         ).order(20)
     }
 
     fn fields(&self) -> Vec<Field> {
-        let mut folder = Field::folder("folder", "Dossier à analyser");
+        let mut folder = Field::folder("folder", tr("Dossier à analyser", "Folder to analyse"));
         if let Some(home) = home_dir() {
             folder = folder.default_value(json!(home.join("Documents").to_string_lossy()));
         }
@@ -54,24 +56,24 @@ impl Utility for Duplicates {
             folder,
             Field::select(
                 "mode",
-                "Que chercher ?",
+                tr("Que chercher ?", "What to look for?"),
                 &[
-                    ("identical", "Fichiers identiques, octet pour octet"),
-                    ("similar", "Images semblables : même photo redimensionnée ou recompressée"),
+                    ("identical", tr("Fichiers identiques, octet pour octet", "Identical files, byte for byte")),
+                    ("similar", tr("Images semblables : même photo redimensionnée ou recompressée", "Similar images: the same photo resized or recompressed")),
                 ],
             )
             .default_value(json!("identical")),
             Field::select(
                 "sensitivity",
-                "Sensibilité (images semblables seulement)",
+                tr("Sensibilité (images semblables seulement)", "Sensitivity (similar images only)"),
                 &[
-                    ("strict", "Stricte : même image, seulement redimensionnée ou recompressée"),
-                    ("normal", "Normale : retouche légère (luminosité, contraste, petit recadrage)"),
-                    ("large", "Large : à vérifier de près (même scène, cadrage voisin)"),
+                    ("strict", tr("Stricte : même image, seulement redimensionnée ou recompressée", "Strict: same image, only resized or recompressed")),
+                    ("normal", tr("Normale : retouche légère (luminosité, contraste, petit recadrage)", "Normal: light editing (brightness, contrast, small crop)")),
+                    ("large", tr("Large : à vérifier de près (même scène, cadrage voisin)", "Wide: check closely (same scene, similar framing)")),
                 ],
             )
             .default_value(json!("normal")),
-            Field::number("min_kb", "Ignorer les fichiers de moins de (Ko)")
+            Field::number("min_kb", tr("Ignorer les fichiers de moins de (Ko)", "Ignore files smaller than (KB)"))
                 .range(0.0, 10_000_000.0)
                 .default_value(json!(100)),
         ]
@@ -88,11 +90,11 @@ impl Utility for Duplicates {
     ) -> Result<Output, UtilityError> {
         let text = input.string("folder");
         if text.trim().is_empty() {
-            return Err(UtilityError::InvalidInput("Choisissez le dossier à analyser.".into()));
+            return Err(UtilityError::InvalidInput(tr("Choisissez le dossier à analyser.", "Choose the folder to analyse.").into()));
         }
         let root = PathBuf::from(text.trim().trim_matches('"'));
         if !root.is_dir() {
-            return Err(UtilityError::InvalidInput("Dossier introuvable : vérifiez le chemin.".into()));
+            return Err(UtilityError::InvalidInput(tr("Dossier introuvable : vérifiez le chemin.", "Folder not found: check the path.").into()));
         }
         let min = (input.number("min_kb").unwrap_or(100.0).max(0.0) * 1024.0) as u64;
         match input.string("mode").as_str() {
@@ -105,7 +107,7 @@ impl Utility for Duplicates {
                 };
                 Ok(find_similar(&root, min, threshold, progress).into_output(&root))
             }
-            other => Err(UtilityError::InvalidInput(format!("Mode inconnu : « {other} »."))),
+            other => Err(UtilityError::InvalidInput(tf!("Mode inconnu : « {other} ».", "Unknown mode: “{other}”."))),
         }
     }
 
@@ -118,12 +120,12 @@ impl Utility for Duplicates {
         progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
         if !matches!(action, "delete" | "delete_similar") {
-            return Err(UtilityError::NotFound(format!("action « {action} »")));
+            return Err(UtilityError::NotFound(tf!("action « {action} »", "action “{action}”")));
         }
         if keys.is_empty() {
-            return Err(UtilityError::InvalidInput("Cochez au moins un fichier à supprimer.".into()));
+            return Err(UtilityError::InvalidInput(tr("Cochez au moins un fichier à supprimer.", "Tick at least one file to delete.").into()));
         }
-        let lost = || UtilityError::Failed("Le contexte est perdu : relancez l'analyse.".into());
+        let lost = || UtilityError::Failed(tr("Le contexte est perdu : relancez l'analyse.", "The context is lost: run the analysis again.").into());
         if action == "delete_similar" {
             let groups: Vec<SimGroup> = serde_json::from_str(context).map_err(|_| lost())?;
             return Ok(delete_similar(&groups, keys, progress));
@@ -177,7 +179,7 @@ pub fn find(root: &Path, min_size: u64, progress: &dyn Fn(ProgressUpdate)) -> Fo
                 by_size.entry(size).or_default().push(path.to_path_buf());
             }
         },
-        |s| progress(ProgressUpdate::indeterminate(format!("Parcours : {} fichiers vus", s.files))),
+        |s| progress(ProgressUpdate::indeterminate(tf!("Parcours : {} fichiers vus", "Scan: {} files seen", s.files))),
     );
     scanned += stats.files;
     let candidates: Vec<(u64, Vec<PathBuf>)> = by_size.into_iter().filter(|(_, files)| files.len() > 1).collect();
@@ -192,7 +194,7 @@ pub fn find(root: &Path, min_size: u64, progress: &dyn Fn(ProgressUpdate)) -> Fo
             done += 1;
             progress(ProgressUpdate::new(
                 done as f64 / total.max(1) as f64,
-                format!("Comparaison : {done} fichiers sur {total}"),
+                tf!("Comparaison : {done} fichiers sur {total}", "Comparison: {done} files out of {total}"),
             ));
             if let Some(hash) = hash_file(&path, Some(PARTIAL)) {
                 partial.entry(hash).or_default().push(path);
@@ -281,7 +283,7 @@ pub fn find_similar(root: &Path, min_size: u64, threshold: u32, progress: &dyn F
                 }
             }
         },
-        |s| progress(ProgressUpdate::indeterminate(format!("Parcours : {} fichiers vus", s.files))),
+        |s| progress(ProgressUpdate::indeterminate(tf!("Parcours : {} fichiers vus", "Scan: {} files seen", s.files))),
     );
     found.truncated |= stats.truncated;
 
@@ -293,17 +295,17 @@ pub fn find_similar(root: &Path, min_size: u64, threshold: u32, progress: &dyn F
             found.cut_short = true;
             break;
         }
-        progress(ProgressUpdate::new(index as f64 / total.max(1) as f64, format!("Empreintes visuelles : image {} sur {total}", index + 1)));
+        progress(ProgressUpdate::new(index as f64 / total.max(1) as f64, tf!("Empreintes visuelles : image {} sur {total}", "Visual fingerprints: image {} of {total}", index + 1)));
         match image_hash::fingerprint(&path) {
             Ok(print) => {
                 let file = SimFile { path: path.display().to_string(), size, modified, width: print.width, height: print.height, distance: 0 };
                 prints.push((file, print));
             }
-            Err(reason) if reason.contains("uniforme") => found.too_flat += 1,
+            Err(reason) if image_hash::is_too_flat(&reason) => found.too_flat += 1,
             Err(reason) => {
                 found.unreadable += 1;
                 if found.examples.len() < 5 {
-                    found.examples.push(format!("{} : {reason}", path.display()));
+                    found.examples.push(tf!("{} : {reason}", "{}: {reason}", path.display()));
                 }
             }
         }
@@ -347,16 +349,16 @@ impl SimilarFound {
     fn into_output(self, root: &Path) -> Output {
         let wasted: u64 = self.groups.iter().map(SimGroup::waste).sum();
         let mut selection = Selection::new(
-            &format!("Images semblables trouvées dans {}", root.display()),
-            &["Groupe", "Fichier", "Dossier", "Dimensions", "Taille", "Modifié le", "Ressemblance"],
+            &tf!("Images semblables trouvées dans {}", "Similar images found in {}", root.display()),
+            &[tr("Groupe", "Group"), tr("Fichier", "File"), tr("Dossier", "Folder"), tr("Dimensions", "Dimensions"), tr("Taille", "Size"), tr("Modifié le", "Modified on"), tr("Ressemblance", "Likeness")],
         );
-        selection.empty_message = "Aucune image semblable : essayez une sensibilité plus large.".into();
+        selection.empty_message = tr("Aucune image semblable : essayez une sensibilité plus large.", "No similar images: try a wider sensitivity.").into();
         for (index, group) in self.groups.iter().enumerate() {
             for (position, file) in group.files.iter().enumerate() {
                 let (name, folder) = split_for_display(Path::new(&file.path));
                 let when = (file.modified > 0).then(|| SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(file.modified));
                 let likeness = if position == 0 {
-                    "Référence (la plus grande)".to_string()
+                    tr("Référence (la plus grande)", "Reference (the largest)").to_string()
                 } else {
                     format!("{} %", image_hash::similarity_percent(file.distance))
                 };
@@ -369,32 +371,32 @@ impl SimilarFound {
             }
         }
         selection.context = serde_json::to_string(&self.groups).unwrap_or_default();
-        selection.actions = vec![ResultAction::new("delete_similar", "Supprimer définitivement les images cochées")
+        selection.actions = vec![ResultAction::new("delete_similar", tr("Supprimer définitivement les images cochées", "Permanently delete the ticked images"))
             .danger()
             .selecting(1, None)
-            .confirm("Supprimer définitivement {n} image(s) ? Elles ne passent pas par la corbeille et ne sont pas strictement identiques à celles qui restent. Au moins une image de chaque groupe est toujours conservée.")];
-        let mut text = String::from("Dans chaque groupe, la première image est la plus grande (en général la meilleure qualité). Ces images se ressemblent mais ne sont pas identiques : regardez-les avant de supprimer. Aucune case n'est cochée d'avance. Une image n'est jamais supprimée s'il n'en reste pas une autre du groupe, présente et inchangée depuis l'analyse.");
-        text.push_str("\nLes images tournées ou retournées ne sont pas reconnues comme semblables ; la rotation enregistrée dans la photo (EXIF) n'est pas appliquée.");
+            .confirm(tr("Supprimer définitivement {n} image(s) ? Elles ne passent pas par la corbeille et ne sont pas strictement identiques à celles qui restent. Au moins une image de chaque groupe est toujours conservée.", "Permanently delete {n} image(s)? They do not go through the recycle bin and are not strictly identical to the ones that remain. At least one image of each group is always kept."))];
+        let mut text = String::from(tr("Dans chaque groupe, la première image est la plus grande (en général la meilleure qualité). Ces images se ressemblent mais ne sont pas identiques : regardez-les avant de supprimer. Aucune case n'est cochée d'avance. Une image n'est jamais supprimée s'il n'en reste pas une autre du groupe, présente et inchangée depuis l'analyse.", "In each group, the first image is the largest (usually the best quality). These images look alike but are not identical: look at them before deleting. No box is ticked in advance. An image is never deleted unless another image of the group is left, present and unchanged since the analysis."));
+        text.push_str(tr("\nLes images tournées ou retournées ne sont pas reconnues comme semblables ; la rotation enregistrée dans la photo (EXIF) n'est pas appliquée.", "\nImages that are rotated or flipped are not recognised as similar; the rotation stored in the photo (EXIF) is not applied."));
         if self.truncated {
-            text.push_str(&format!("\nL'analyse est limitée à {MAX_IMAGES} images et à {MAX_GROUPS} groupes, et le parcours peut avoir été interrompu : relancez sur un dossier plus petit pour le reste."));
+            text.push_str(&tf!("\nL'analyse est limitée à {MAX_IMAGES} images et à {MAX_GROUPS} groupes, et le parcours peut avoir été interrompu : relancez sur un dossier plus petit pour le reste.", "\nThe analysis is limited to {MAX_IMAGES} images and {MAX_GROUPS} groups, and the scan may have been interrupted: run it again on a smaller folder for the rest."));
         }
         if self.cut_short {
-            text.push_str("\nLe calcul a dépassé 15 minutes et s'est arrêté : seules les images déjà examinées sont comparées.");
+            text.push_str(tr("\nLe calcul a dépassé 15 minutes et s'est arrêté : seules les images déjà examinées sont comparées.", "\nThe computation exceeded 15 minutes and stopped: only the images already examined are compared."));
         }
         if !self.examples.is_empty() {
-            text.push_str("\nImages écartées, par exemple :\n");
+            text.push_str(tr("\nImages écartées, par exemple :\n", "\nImages set aside, for example:\n"));
             text.push_str(&self.examples.join("\n"));
         }
         let mut rows = vec![
-            ("Images comparées", self.compared.to_string()),
-            ("Groupes d'images semblables", self.groups.len().to_string()),
-            ("Espace récupérable", format_size(wasted)),
+            (tr("Images comparées", "Images compared"), self.compared.to_string()),
+            (tr("Groupes d'images semblables", "Groups of similar images"), self.groups.len().to_string()),
+            (tr("Espace récupérable", "Recoverable space"), format_size(wasted)),
         ];
         if self.too_flat > 0 {
-            rows.push(("Images trop uniformes (non comparées)", self.too_flat.to_string()));
+            rows.push((tr("Images trop uniformes (non comparées)", "Images too uniform (not compared)"), self.too_flat.to_string()));
         }
         if self.unreadable > 0 {
-            rows.push(("Images illisibles ou invalides", self.unreadable.to_string()));
+            rows.push((tr("Images illisibles ou invalides", "Unreadable or invalid images"), self.unreadable.to_string()));
         }
         Output::table(rows).with_selection(selection).with_text(text)
     }
@@ -409,26 +411,26 @@ fn stamp(path: &str) -> Option<(u64, u64)> {
 /// Supprime les images cochées d'un groupe d'images semblables, après avoir vérifié pour chacune qu'elle n'a pas changé
 /// depuis l'analyse et qu'une autre image du groupe est toujours là, inchangée ; renvoie le compte rendu.
 fn delete_similar(groups: &[SimGroup], keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Output {
-    let mut grid = Grid::new(&["Résultat", "Fichier"]);
+    let mut grid = Grid::new(&[tr("Résultat", "Result"), tr("Fichier", "File")]);
     let (mut deleted, mut freed, mut refused) = (0u64, 0u64, 0u64);
     // Les moins bonnes images d'abord : si tout est coché, c'est la meilleure (la première du groupe) qui reste.
     let rank = |key: &String| groups.iter().find_map(|g| g.files.iter().position(|f| &f.path == key)).unwrap_or(0);
     let mut ordered: Vec<&String> = keys.iter().collect();
     ordered.sort_by_key(|key| std::cmp::Reverse(rank(key)));
     for (index, key) in ordered.into_iter().enumerate() {
-        progress(ProgressUpdate::new(index as f64 / keys.len() as f64, format!("Vérification et suppression : {} sur {}", index + 1, keys.len())));
+        progress(ProgressUpdate::new(index as f64 / keys.len() as f64, tf!("Vérification et suppression : {} sur {}", "Checking and deleting: {} of {}", index + 1, keys.len())));
         let verdict = (|| -> Result<u64, String> {
-            let group = groups.iter().find(|g| g.files.iter().any(|f| &f.path == key)).ok_or("ne fait partie d'aucun groupe trouvé")?;
-            let file = group.files.iter().find(|f| &f.path == key).ok_or("ne fait partie d'aucun groupe trouvé")?;
+            let group = groups.iter().find(|g| g.files.iter().any(|f| &f.path == key)).ok_or(tr("ne fait partie d'aucun groupe trouvé", "is not part of any group found"))?;
+            let file = group.files.iter().find(|f| &f.path == key).ok_or(tr("ne fait partie d'aucun groupe trouvé", "is not part of any group found"))?;
             match stamp(key) {
-                None => return Err("n'existe plus ou n'est plus un fichier ordinaire".into()),
-                Some(now) if now != (file.size, file.modified) => return Err("a été modifié depuis l'analyse".into()),
+                None => return Err(tr("n'existe plus ou n'est plus un fichier ordinaire", "no longer exists or is no longer an ordinary file").into()),
+                Some(now) if now != (file.size, file.modified) => return Err(tr("a été modifié depuis l'analyse", "was modified since the analysis").into()),
                 Some(_) => {}
             }
             // Une autre image du groupe doit être encore là et inchangée (celles déjà supprimées ne comptent plus).
             let survivor = group.files.iter().filter(|f| &f.path != key).any(|f| stamp(&f.path) == Some((f.size, f.modified)));
             if !survivor {
-                return Err("dernière image du groupe conservée par sécurité".into());
+                return Err(tr("dernière image du groupe conservée par sécurité", "last image of the group kept for safety").into());
             }
             fs::remove_file(key).map_err(|e| e.to_string())?;
             Ok(file.size)
@@ -437,15 +439,15 @@ fn delete_similar(groups: &[SimGroup], keys: &[String], progress: &dyn Fn(Progre
             Ok(size) => {
                 deleted += 1;
                 freed += size;
-                grid.push(vec!["Supprimée".into(), key.clone()]);
+                grid.push(vec![tr("Supprimée", "Deleted").into(), key.clone()]);
             }
             Err(reason) => {
                 refused += 1;
-                grid.push(vec![format!("Conservée : {reason}"), key.clone()]);
+                grid.push(vec![tf!("Conservée : {reason}", "Kept: {reason}"), key.clone()]);
             }
         }
     }
-    Output::table(vec![("Supprimées", deleted.to_string()), ("Conservées", refused.to_string()), ("Espace libéré", format_size(freed))]).with_grid(grid)
+    Output::table(vec![(tr("Supprimées", "Deleted"), deleted.to_string()), (tr("Conservées", "Kept"), refused.to_string()), (tr("Espace libéré", "Space freed"), format_size(freed))]).with_grid(grid)
 }
 
 /// Date de dernière modification d'un fichier, si on peut la lire.
@@ -466,7 +468,7 @@ pub(super) fn date_of(time: Option<SystemTime>) -> String {
     let day = doy - (153 * mp + 2) / 5 + 1;
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + i64::from(month <= 2);
-    format!("{day:02}/{month:02}/{year}")
+    tf!("{day:02}/{month:02}/{year}", "{year}-{month:02}-{day:02}")
 }
 
 impl Found {
@@ -474,10 +476,10 @@ impl Found {
     fn into_output(self, root: &Path) -> Output {
         let wasted: u64 = self.groups.iter().map(|g| g.size * (g.files.len() as u64 - 1)).sum();
         let mut selection = Selection::new(
-            &format!("Doublons trouvés dans {}", root.display()),
-            &["Groupe", "Fichier", "Dossier", "Taille", "Modifié le"],
+            &tf!("Doublons trouvés dans {}", "Duplicates found in {}", root.display()),
+            &[tr("Groupe", "Group"), tr("Fichier", "File"), tr("Dossier", "Folder"), tr("Taille", "Size"), tr("Modifié le", "Modified on")],
         );
-        selection.empty_message = "Aucun doublon : tous les fichiers sont différents.".into();
+        selection.empty_message = tr("Aucun doublon : tous les fichiers sont différents.", "No duplicates: all the files are different.").into();
         for (index, group) in self.groups.iter().enumerate() {
             // On garde par défaut le plus ancien : c'est le plus probablement l'original.
             let keep = group
@@ -495,18 +497,18 @@ impl Found {
             }
         }
         selection.context = serde_json::to_string(&self.groups).unwrap_or_default();
-        selection.actions = vec![ResultAction::new("delete", "Supprimer définitivement les fichiers cochés")
+        selection.actions = vec![ResultAction::new("delete", tr("Supprimer définitivement les fichiers cochés", "Permanently delete the ticked files"))
             .danger()
             .selecting(1, None)
-            .confirm("Supprimer définitivement {n} fichier(s) ? Ils ne passent pas par la corbeille. Au moins une copie de chaque groupe est toujours conservée.")];
-        let mut text = String::from("Dans chaque groupe, le fichier le plus ancien est conservé (décoché) et les autres sont cochés : vérifiez avant de supprimer. Un fichier n'est jamais supprimé s'il n'en reste pas une copie identique.");
+            .confirm(tr("Supprimer définitivement {n} fichier(s) ? Ils ne passent pas par la corbeille. Au moins une copie de chaque groupe est toujours conservée.", "Permanently delete {n} file(s)? They do not go through the recycle bin. At least one copy of each group is always kept."))];
+        let mut text = String::from(tr("Dans chaque groupe, le fichier le plus ancien est conservé (décoché) et les autres sont cochés : vérifiez avant de supprimer. Un fichier n'est jamais supprimé s'il n'en reste pas une copie identique.", "In each group, the oldest file is kept (unticked) and the others are ticked: check before deleting. A file is never deleted unless an identical copy is left."));
         if self.truncated {
-            text.push_str("\nLa liste est limitée aux 2000 groupes les plus lourds (ou l'analyse a été interrompue).");
+            text.push_str(tr("\nLa liste est limitée aux 2000 groupes les plus lourds (ou l'analyse a été interrompue).", "\nThe list is limited to the 2,000 heaviest groups (or the analysis was interrupted)."));
         }
         Output::table(vec![
-            ("Fichiers examinés", self.scanned.to_string()),
-            ("Groupes de doublons", self.groups.len().to_string()),
-            ("Espace récupérable", format_size(wasted)),
+            (tr("Fichiers examinés", "Files examined"), self.scanned.to_string()),
+            (tr("Groupes de doublons", "Duplicate groups"), self.groups.len().to_string()),
+            (tr("Espace récupérable", "Recoverable space"), format_size(wasted)),
         ])
         .with_selection(selection)
         .with_text(text)
@@ -515,21 +517,21 @@ impl Found {
 
 /// Supprime les fichiers cochés, après avoir revérifié pour chacun qu'il reste au moins un exemplaire identique ; renvoie le compte rendu.
 fn delete(groups: &[Group], keys: &[String], progress: &dyn Fn(ProgressUpdate)) -> Output {
-    let mut grid = Grid::new(&["Résultat", "Fichier"]);
+    let mut grid = Grid::new(&[tr("Résultat", "Result"), tr("Fichier", "File")]);
     let (mut deleted, mut freed, mut refused) = (0u64, 0u64, 0u64);
     for (index, key) in keys.iter().enumerate() {
-        progress(ProgressUpdate::new(index as f64 / keys.len() as f64, format!("Vérification et suppression : {} sur {}", index + 1, keys.len())));
+        progress(ProgressUpdate::new(index as f64 / keys.len() as f64, tf!("Vérification et suppression : {} sur {}", "Checking and deleting: {} of {}", index + 1, keys.len())));
         let verdict = (|| -> Result<u64, String> {
             let group = groups
                 .iter()
                 .find(|g| g.files.contains(key))
-                .ok_or("ne fait partie d'aucun groupe trouvé")?;
-            let meta = fs::symlink_metadata(key).map_err(|_| "n'existe plus")?;
+                .ok_or(tr("ne fait partie d'aucun groupe trouvé", "is not part of any group found"))?;
+            let meta = fs::symlink_metadata(key).map_err(|_| tr("n'existe plus", "no longer exists"))?;
             if !meta.is_file() || is_link(&meta) {
-                return Err("n'est plus un fichier ordinaire".into());
+                return Err(tr("n'est plus un fichier ordinaire", "is no longer an ordinary file").into());
             }
             if hash_file(Path::new(key), None).as_deref() != Some(group.sha256.as_str()) {
-                return Err("a été modifié depuis l'analyse".into());
+                return Err(tr("a été modifié depuis l'analyse", "was modified since the analysis").into());
             }
             // Un jumeau encore présent et vraiment identique doit rester (ceux déjà supprimés ne comptent plus) :
             // si tout est coché, la dernière copie est donc épargnée.
@@ -538,7 +540,7 @@ fn delete(groups: &[Group], keys: &[String], progress: &dyn Fn(ProgressUpdate)) 
                     && hash_file(Path::new(f), None).as_deref() == Some(group.sha256.as_str())
             });
             if !survivor {
-                return Err("dernière copie conservée par sécurité".into());
+                return Err(tr("dernière copie conservée par sécurité", "last copy kept for safety").into());
             }
             fs::remove_file(key).map_err(|e| e.to_string())?;
             Ok(group.size)
@@ -547,18 +549,18 @@ fn delete(groups: &[Group], keys: &[String], progress: &dyn Fn(ProgressUpdate)) 
             Ok(size) => {
                 deleted += 1;
                 freed += size;
-                grid.push(vec!["Supprimé".into(), key.clone()]);
+                grid.push(vec![tr("Supprimé", "Deleted").into(), key.clone()]);
             }
             Err(reason) => {
                 refused += 1;
-                grid.push(vec![format!("Conservé : {reason}"), key.clone()]);
+                grid.push(vec![tf!("Conservé : {reason}", "Kept: {reason}"), key.clone()]);
             }
         }
     }
     Output::table(vec![
-        ("Supprimés", deleted.to_string()),
-        ("Conservés", refused.to_string()),
-        ("Espace libéré", format_size(freed)),
+        (tr("Supprimés", "Deleted"), deleted.to_string()),
+        (tr("Conservés", "Kept"), refused.to_string()),
+        (tr("Espace libéré", "Space freed"), format_size(freed)),
     ])
     .with_grid(grid)
 }
@@ -774,5 +776,59 @@ mod tests {
     fn dates_are_formatted_in_french() {
         assert_eq!(date_of(Some(SystemTime::UNIX_EPOCH)), "01/01/1970");
         assert_eq!(date_of(Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(20_423 * 86_400))), "01/12/2025");
+    }
+
+
+    #[test]
+    fn the_english_report_has_english_labels_and_reasons() {
+        use multitool_core::i18n::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            // Images semblables.
+            let root = photo_folder("sim-english");
+            let out = Duplicates.run(&similar_input(&root, "normal")).unwrap();
+            let sel = out.selection.as_ref().unwrap();
+            assert_eq!(sel.columns, ["Group", "File", "Folder", "Dimensions", "Size", "Modified on", "Likeness"]);
+            assert_eq!(sel.rows[0].cells[6], "Reference (the largest)");
+            assert!(sel.rows[1].cells[6].ends_with(" %"));
+            let table: Vec<(&str, &str)> = out.table.iter().map(|e| (e.label.as_str(), e.value.as_str())).collect();
+            assert!(table.contains(&("Images compared", "5")), "{table:?}");
+            assert!(table.contains(&("Groups of similar images", "1")));
+            assert!(table.contains(&("Images too uniform (not compared)", "1")), "the flat image is still recognised");
+            assert!(table.contains(&("Unreadable or invalid images", "1")));
+            assert!(out.text.contains("casse.jpg: unrecognised image format") && out.text.contains("No box is ticked"), "{}", out.text);
+            assert_eq!(sel.actions[0].label, "Permanently delete the ticked images");
+            let foreign = scratch("sim-english-outside").join("x.png");
+            put(&foreign, b"x");
+            let foreign = foreign.to_string_lossy().into_owned();
+            let refused = Duplicates.result_action("delete_similar", std::slice::from_ref(&foreign), &sel.context, &Input::new(), &|_| {}).unwrap();
+            assert_eq!(refused.grid.as_ref().unwrap().columns, ["Result", "File"]);
+            assert_eq!(refused.grid.unwrap().rows[0][0], "Kept: is not part of any group found");
+
+            // Fichiers identiques.
+            let root = scratch("dups-english");
+            let data = big(3, 150_000);
+            for name in ["x/1.bin", "x/2.bin"] {
+                put(&root.join(name), &data);
+            }
+            let out = Duplicates.run(&Input::new().with("folder", root.to_string_lossy().as_ref()).with("min_kb", 10)).unwrap();
+            let sel = out.selection.as_ref().unwrap();
+            assert_eq!(sel.columns, ["Group", "File", "Folder", "Size", "Modified on"]);
+            let all: Vec<String> = sel.rows.iter().map(|r| r.key.clone()).collect();
+            let done = Duplicates.result_action("delete", &all, &sel.context, &Input::new(), &|_| {}).unwrap();
+            let grid = done.grid.unwrap();
+            let results: Vec<&str> = grid.rows.iter().map(|r| r[0].as_str()).collect();
+            assert!(results.contains(&"Deleted") && results.contains(&"Kept: last copy kept for safety"), "{results:?}");
+            assert_eq!(done.table[0].label, "Deleted");
+            assert_eq!(done.table[2].label, "Space freed");
+            let none = Duplicates.run(&Input::new().with("folder", "")).unwrap_err().to_string();
+            assert!(none.contains("Choose the folder to analyse"), "{none}");
+        });
+    }
+
+    #[test]
+    fn dates_are_formatted_in_iso_order_in_english() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let time = Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(20_423 * 86_400));
+        assert_eq!(with_lang(Lang::En, || date_of(time)), "2025-12-01");
     }
 }

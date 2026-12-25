@@ -16,6 +16,9 @@
 use super::program::{core_name, normalize, Program};
 use crate::modules::encoding_toolbox::{civil_from_days, days_from_civil};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Un lancement relevé : chemin complet (ou nom de raccourci `.lnk`) en minuscules, date du dernier lancement
 /// (secondes depuis 1970) et nombre de lancements.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -199,7 +202,7 @@ pub fn parse_install_date(text: &str) -> Option<i64> {
 /// `15/03/2024`.
 pub fn date_text(secs: i64) -> String {
     let (year, month, day) = civil_from_days(secs.div_euclid(86_400));
-    format!("{day:02}/{month:02}/{year:04}")
+    tf!("{day:02}/{month:02}/{year:04}", "{year:04}-{month:02}-{day:02}")
 }
 
 /// Ce que l'on peut dire d'un programme.
@@ -218,10 +221,10 @@ pub enum Verdict {
 impl Verdict {
     pub fn label(self) -> &'static str {
         match self {
-            Verdict::Recent => "Utilisé récemment",
-            Verdict::Rare => "Rarement utilisé",
-            Verdict::NeverSeen => "Aucun lancement relevé",
-            Verdict::Unknown => "Inconnu",
+            Verdict::Recent => tr("Utilisé récemment", "Recently used"),
+            Verdict::Rare => tr("Rarement utilisé", "Rarely used"),
+            Verdict::NeverSeen => tr("Aucun lancement relevé", "No launch recorded"),
+            Verdict::Unknown => tr("Inconnu", "Unknown"),
         }
     }
 

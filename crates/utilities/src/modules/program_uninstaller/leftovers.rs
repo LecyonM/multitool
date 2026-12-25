@@ -11,6 +11,9 @@ use std::path::{Component, Path, PathBuf};
 use super::program::{core_name, normalize, Program};
 use super::system::{System, SOFTWARE_ROOTS, UNINSTALL_ROOTS};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Nature d'un reste trouvé : détermine le mode de suppression (dossier, fichier ou clé de registre).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -23,9 +26,9 @@ impl Kind {
     /// Libellé français du type de reste (dossier, fichier, clé de registre).
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Folder => "Dossier",
-            Kind::File => "Fichier",
-            Kind::RegistryKey => "Clé de registre",
+            Kind::Folder => tr("Dossier", "Folder"),
+            Kind::File => tr("Fichier", "File"),
+            Kind::RegistryKey => tr("Clé de registre", "Registry key"),
         }
     }
 }
@@ -330,7 +333,7 @@ pub fn delete(system: &dyn System, program: &Program, keys: &[String]) -> Delete
         match fresh.iter().find(|item| &item.key() == key) {
             None => report
                 .skipped
-                .push((key.clone(), "n'est plus présent ou ne correspond plus à ce programme".into())),
+                .push((key.clone(), tr("n'est plus présent ou ne correspond plus à ce programme", "is no longer present or no longer matches this program").into())),
             Some(item) => {
                 let allowed = match item.kind {
                     Kind::RegistryKey => registry_key_is_deletable(&item.location),
@@ -339,7 +342,7 @@ pub fn delete(system: &dyn System, program: &Program, keys: &[String]) -> Delete
                 if allowed {
                     to_delete.push(item);
                 } else {
-                    report.skipped.push((key.clone(), "emplacement protégé : refusé par sécurité".into()));
+                    report.skipped.push((key.clone(), tr("emplacement protégé : refusé par sécurité", "protected location: refused for safety").into()));
                 }
             }
         }
@@ -357,7 +360,7 @@ pub fn delete(system: &dyn System, program: &Program, keys: &[String]) -> Delete
             for (index, item) in registry_items.iter().enumerate() {
                 let file = dir.join(format!("{:02} - {}.reg", index + 1, sanitize(&item.location)));
                 if let Err(error) = system.registry().export(&item.location, &file) {
-                    report.skipped.push((item.key(), format!("sauvegarde impossible : {error}")));
+                    report.skipped.push((item.key(), tf!("sauvegarde impossible : {error}", "backup failed: {error}")));
                     backup_failed = true;
                 }
             }
@@ -374,7 +377,7 @@ pub fn delete(system: &dyn System, program: &Program, keys: &[String]) -> Delete
                     continue;
                 }
                 if backup_dir.is_none() {
-                    report.skipped.push((item.key(), "sauvegarde du registre impossible : clé conservée".into()));
+                    report.skipped.push((item.key(), tr("sauvegarde du registre impossible : clé conservée", "registry backup impossible: key kept").into()));
                     continue;
                 }
                 system.registry().delete_tree(&item.location)
@@ -403,7 +406,7 @@ fn remove_dir(path: &Path) -> Result<(), String> {
     }
     fs::remove_dir_all(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::PermissionDenied => {
-            "accès refusé (fichier utilisé ou droits administrateur nécessaires)".to_string()
+            tr("accès refusé (fichier utilisé ou droits administrateur nécessaires)", "access denied (file in use or administrator rights needed)").to_string()
         }
         _ => e.to_string(),
     })
@@ -607,5 +610,27 @@ mod tests {
     fn dates_are_formatted() {
         assert_eq!(civil_from_days(0), (1970, 1, 1));
         assert_eq!(civil_from_days(20_423), (2025, 12, 1));
+    }
+
+
+    #[test]
+    fn the_english_refusals_give_english_reasons() {
+        use multitool_core::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let (system, program) = machine("refuse-en");
+            let b = system.base.to_string_lossy().into_owned();
+            let report = delete(&system, &program, &[format!("file:{b}/AppData"), "reg:HKLM\\SOFTWARE".into(), format!("file:{b}/AppData/Autre Programme")]);
+            assert!(report.deleted.is_empty(), "{:?}", report.deleted);
+            let reasons: Vec<&str> = report.skipped.iter().map(|(_, reason)| reason.as_str()).collect();
+            assert_eq!(reasons.len(), 3, "{reasons:?}");
+            let accents = "àâäçéèêëîïôöùûüÿœ";
+            for reason in &reasons {
+                assert!(!reason.chars().any(|c| accents.contains(c)), "texte français restant : {reason}");
+            }
+            assert!(reasons.iter().any(|r| r.contains("protected location") || r.contains("no longer present")), "{reasons:?}");
+            assert_eq!(Kind::Folder.label(), "Folder");
+            assert_eq!(Kind::File.label(), "File");
+            assert_eq!(Kind::RegistryKey.label(), "Registry key");
+        });
     }
 }

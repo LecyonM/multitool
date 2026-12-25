@@ -18,6 +18,8 @@ mod secrets;
 mod windows;
 mod windows_deep;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use host::{Host, Os, RealHost};
 use multitool_core::{Field, Grid, Input, Output, Registry, Utility, UtilityError, UtilityInfo};
 
@@ -40,12 +42,12 @@ impl Level {
     /// Libellé français du niveau de gravité (Critique, Élevé, Moyen, Faible, OK, Inconnu).
     fn label(self) -> &'static str {
         match self {
-            Level::Critical => "Critique",
-            Level::High => "Élevée",
-            Level::Medium => "Moyenne",
-            Level::Low => "Faible",
-            Level::Ok => "Conforme",
-            Level::Unknown => "Non vérifié",
+            Level::Critical => tr("Critique", "Critical"),
+            Level::High => tr("Élevée", "High"),
+            Level::Medium => tr("Moyenne", "Medium"),
+            Level::Low => tr("Faible", "Low"),
+            Level::Ok => tr("Conforme", "Compliant"),
+            Level::Unknown => tr("Non vérifié", "Not checked"),
         }
     }
 }
@@ -81,14 +83,14 @@ impl Utility for SecurityAudit {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "security_audit",
-            "Audit de sécurité",
-            "Contrôle la configuration de cette machine (pare-feu, antivirus, chiffrement, accès à distance, ports ouverts, mises à jour) et indique comment corriger chaque point faible. Lecture seule : rien n'est modifié.",
+            tr("Audit de sécurité", "Security audit"),
+            tr("Contrôle la configuration de cette machine (pare-feu, antivirus, chiffrement, accès à distance, ports ouverts, mises à jour) et indique comment corriger chaque point faible. Lecture seule : rien n'est modifié.", "Checks the configuration of this machine (firewall, antivirus, encryption, remote access, open ports, updates) and explains how to fix each weak point. Read-only: nothing is changed."),
             "Sécurité",
         ).watchable().order(10)
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::checkbox("show_ok", "Afficher aussi les contrôles réussis")]
+        vec![Field::checkbox("show_ok", tr("Afficher aussi les contrôles réussis", "Also show the checks that passed"))]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
@@ -161,45 +163,45 @@ fn report(host: &dyn Host, show_ok: bool) -> Output {
         count(&[Level::Low]),
     );
     let verdict = if serious > 0 {
-        "Des points importants sont à corriger en priorité."
+        tr("Des points importants sont à corriger en priorité.", "Important issues need to be fixed first.")
     } else if medium + low > 0 {
-        "Aucun point grave ; quelques améliorations sont possibles."
+        tr("Aucun point grave ; quelques améliorations sont possibles.", "No serious issue; a few improvements are possible.")
     } else {
-        "Aucun point faible détecté par ces contrôles."
+        tr("Aucun point faible détecté par ces contrôles.", "No weak point detected by these checks.")
     };
-    let mut grid = Grid::new(&["Gravité", "Contrôle", "Constat", "Comment corriger"]);
+    let mut grid = Grid::new(&[tr("Gravité", "Severity"), tr("Contrôle", "Check"), tr("Constat", "Finding"), tr("Comment corriger", "How to fix")]);
     for f in findings.iter().filter(|f| show_ok || f.level != Level::Ok) {
         grid.push(vec![f.level.label().into(), f.title.clone(), f.detail.clone(), f.fix.clone()]);
     }
     let points = score(&findings);
     let table = vec![
-        ("Système", host.os().label().to_string()),
-        ("Score de sécurité", format!("{points} / 100 (note {})", grade(points))),
-        ("Contrôles effectués", findings.len().to_string()),
-        ("Points graves (critique, élevée)", serious.to_string()),
-        ("Points moyens", medium.to_string()),
-        ("Points faibles", low.to_string()),
-        ("Non vérifiés", count(&[Level::Unknown]).to_string()),
-        ("Bilan", verdict.to_string()),
+        (tr("Système", "System"), host.os().label().to_string()),
+        (tr("Score de sécurité", "Security score"), tf!("{points} / 100 (note {})", "{points} / 100 (grade {})", grade(points))),
+        (tr("Contrôles effectués", "Checks performed"), findings.len().to_string()),
+        (tr("Points graves (critique, élevée)", "Serious issues (critical, high)"), serious.to_string()),
+        (tr("Points moyens", "Medium issues"), medium.to_string()),
+        (tr("Points faibles", "Low issues"), low.to_string()),
+        (tr("Non vérifiés", "Not checked"), count(&[Level::Unknown]).to_string()),
+        (tr("Bilan", "Summary"), verdict.to_string()),
     ];
     let mut text = String::from(
-        "Cet audit ne couvre que des réglages courants : il ne remplace ni un antivirus, ni les mises à jour, ni un audit professionnel. \
-         « Non vérifié » signifie que le système n'a pas répondu (souvent faute de droits administrateur) : cela ne veut pas dire que tout va bien.",
+        tr("Cet audit ne couvre que des réglages courants : il ne remplace ni un antivirus, ni les mises à jour, ni un audit professionnel. \
+         « Non vérifié » signifie que le système n'a pas répondu (souvent faute de droits administrateur) : cela ne veut pas dire que tout va bien.", "This audit only covers common settings: it does not replace an antivirus, updates or a professional audit. “Not checked” means the system did not answer (often for lack of administrator rights): it does not mean everything is fine."),
     );
     if grid.rows.is_empty() {
-        text.push_str("\n\nAucun point à corriger.");
+        text.push_str(tr("\n\nAucun point à corriger.", "\n\nNothing to fix."));
     } else {
         let first: Vec<String> = findings
             .iter()
             .filter(|f| f.level < Level::Ok && !f.fix.is_empty())
             .take(3)
             .enumerate()
-            .map(|(i, f)| format!("{}. {} : {}", i + 1, f.title, f.fix))
+            .map(|(i, f)| tf!("{}. {} : {}", "{}. {}: {}", i + 1, f.title, f.fix))
             .collect();
         if !first.is_empty() {
-            text.push_str("\n\nÀ faire en premier :\n");
+            text.push_str(tr("\n\nÀ faire en premier :\n", "\n\nTo do first:\n"));
             text.push_str(&first.join("\n"));
-            text.push_str("\n\nRelancez l'audit après correction : le bouton « Comparer » montre ce qui a changé depuis le dernier relevé.");
+            text.push_str(tr("\n\nRelancez l'audit après correction : le bouton « Comparer » montre ce qui a changé depuis le dernier relevé.", "\n\nRun the audit again after fixing: the “Compare with the previous reading” button shows what changed since the last reading."));
         }
     }
     Output::table(table).with_grid(grid).with_text(text)
@@ -284,5 +286,59 @@ mod tests {
         let out = report(&FakeHost::linux_bad(), false);
         assert!(out.text.contains("À faire en premier"));
         assert!(out.table.iter().any(|e| e.label == "Score de sécurité"));
+    }
+
+
+    #[test]
+    fn the_english_report_has_english_labels_findings_and_advice() {
+        use multitool_core::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let out = report(&FakeHost::linux_bad(), false);
+            let label = |k: &str| out.table.iter().find(|e| e.label == k).map(|e| e.value.clone());
+            assert_eq!(label("System").as_deref(), Some("Linux"));
+            assert!(label("Security score").is_some_and(|v| v.contains("/ 100 (grade ")), "{:?}", out.table);
+            for expected in ["Checks performed", "Serious issues (critical, high)", "Medium issues", "Low issues", "Not checked", "Summary"] {
+                assert!(label(expected).is_some(), "{expected} absent de {:?}", out.table);
+            }
+            assert_eq!(label("Summary").as_deref(), Some("Important issues need to be fixed first."));
+            let grid = out.grid.as_ref().unwrap();
+            assert_eq!(grid.columns, ["Severity", "Check", "Finding", "How to fix"]);
+            assert_eq!(grid.rows[0][0], "Critical");
+            assert!(out.text.contains("To do first:") && out.text.contains("Compare with the previous reading"), "{}", out.text);
+            assert!(out.text.contains("“Not checked”"), "{}", out.text);
+            // Le contrat avec le tableau de bord : la ligne « Serious issues » existe en anglais.
+            assert!(out.table.iter().any(|e| e.label.starts_with("Serious issues") && e.value.parse::<u32>().is_ok()));
+            let healthy = report(&FakeHost::linux_good(), false);
+            assert!(healthy.grid.unwrap().rows.iter().all(|r| r[0] == "Not checked"));
+            assert!(healthy.table.iter().any(|e| e.label == "Summary" && e.value.starts_with("No ")));
+            assert_eq!(Level::Ok.label(), "Compliant");
+        });
+    }
+
+    #[test]
+    fn every_english_finding_is_fully_translated() {
+        use multitool_core::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let accents = "àâäçéèêëîïôöùûüÿœÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŒ";
+            let hosts = [
+                FakeHost::windows(&[("defender.rt", "False"), ("smb1", "True"), ("rdp.deny", "0"), ("rdp.nla", "0"), ("guest", "True"), ("autologon", "1"), ("secureboot", "False"), ("hotfix.days", "400"), ("bitlocker", "Off"), ("uac", "0"), ("fw.Public", "False")])
+                    .deep_windows("wdigest=1\nautorun=HKCU:|U|powershell -enc AA\nadmin=a|U|L\nadmin=b|U|L\nadmin=c|U|L\nnopwd=bob\npwdnever=eve\nshare=Docs|C:\\Docs|1\nproxy.on=1\nproxy.server=10.0.0.1:8080\nllmnr=default\nnetbios.on=2\neventlog=Stopped\nodd=C:\\Users\\x\\AppData\\Local\\Temp\\a.pdf.exe|10\nexcl=C:\\Temp\\\nwmi=CommandLine|Evil\nsmartscreen=Off\nlsa.ppl=0\nworking=1\n"),
+                FakeHost::linux_bad(),
+                FakeHost::linux_good(),
+            ];
+            for host in &hosts {
+                for f in audit(host) {
+                    let text = format!("{} | {} | {}", f.title, f.detail, f.fix);
+                    assert!(!text.chars().any(|c| accents.contains(c)), "texte français restant : {text}");
+                }
+            }
+            let windows = audit(&hosts[0]);
+            let titles: Vec<&str> = windows.iter().map(|f| f.title.as_str()).collect();
+            for expected in ["SMBv1 protocol", "WDigest: clear-text passwords in memory", "Suspicious programs launched at startup", "Many local administrators", "Accounts without a required password", "Windows Firewall (public network)"] {
+                assert!(titles.iter().any(|t| t.starts_with(expected)), "{expected} absent de {titles:?}");
+            }
+            let serious = windows.iter().filter(|f| f.level < Level::Ok).count();
+            assert!(serious >= 10, "{serious}");
+        });
     }
 }

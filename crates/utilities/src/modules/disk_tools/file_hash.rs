@@ -6,6 +6,8 @@ use std::io::Read;
 use std::path::Path;
 
 use crate::util::hex;
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use md5::Md5;
 use multitool_core::{
     format_size, Field, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo,
@@ -21,20 +23,20 @@ impl Utility for FileHash {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "file_hash",
-            "Vérificateur d'intégrité de fichier",
-            "Calcule les empreintes SHA-256, SHA-1 et MD5 d'un fichier et vérifie qu'il correspond à l'empreinte publiée par le site de téléchargement.",
-            "Fichiers",
+            tr("Vérificateur d'intégrité de fichier", "File integrity checker"),
+            tr("Calcule les empreintes SHA-256, SHA-1 et MD5 d'un fichier et vérifie qu'il correspond à l'empreinte publiée par le site de téléchargement.", "Computes the SHA-256, SHA-1 and MD5 fingerprints of a file and checks that it matches the fingerprint published by the download site."),
+            tr("Fichiers", "Files"),
         ).order(40)
     }
 
     /// Champs du formulaire : fichier à vérifier, empreinte attendue ou fichier de sommes (tous deux facultatifs).
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::file("file", "Fichier à vérifier"),
-            Field::text("expected", "Empreinte attendue")
-                .placeholder("Collez ici l'empreinte indiquée par le site (SHA-512, SHA-256, SHA-1 ou MD5)")
+            Field::file("file", tr("Fichier à vérifier", "File to check")),
+            Field::text("expected", tr("Empreinte attendue", "Expected fingerprint"))
+                .placeholder(tr("Collez ici l'empreinte indiquée par le site (SHA-512, SHA-256, SHA-1 ou MD5)", "Paste the fingerprint shown by the site here (SHA-512, SHA-256, SHA-1 or MD5)"))
                 .optional(),
-            Field::file("sums", "Ou fichier de sommes de contrôle (SHA256SUMS, *.sha256…)").optional(),
+            Field::file("sums", tr("Ou fichier de sommes de contrôle (SHA256SUMS, *.sha256…)", "Or checksum file (SHA256SUMS, *.sha256…)")).optional(),
         ]
     }
 
@@ -54,19 +56,19 @@ impl Utility for FileHash {
         let path_text = input.string("file");
         let path = Path::new(path_text.trim().trim_matches('"'));
         if path_text.trim().is_empty() {
-            return Err(UtilityError::InvalidInput("Choisissez le fichier à vérifier.".into()));
+            return Err(UtilityError::InvalidInput(tr("Choisissez le fichier à vérifier.", "Choose the file to check.").into()));
         }
         let meta = std::fs::metadata(path)
-            .map_err(|_| UtilityError::InvalidInput("Fichier introuvable : vérifiez le chemin.".into()))?;
+            .map_err(|_| UtilityError::InvalidInput(tr("Fichier introuvable : vérifiez le chemin.", "File not found: check the path.").into()))?;
         if !meta.is_file() {
-            return Err(UtilityError::InvalidInput("Ce chemin est un dossier : choisissez un fichier.".into()));
+            return Err(UtilityError::InvalidInput(tr("Ce chemin est un dossier : choisissez un fichier.", "This path is a folder: choose a file.").into()));
         }
         let mut expected = normalize_hash(&input.string("expected"))?;
         let mut from_sums = None;
         let sums_path = input.string("sums");
         if expected.is_none() && !sums_path.trim().is_empty() {
             let text = std::fs::read_to_string(sums_path.trim().trim_matches('"'))
-                .map_err(|e| UtilityError::InvalidInput(format!("Fichier de sommes illisible : {e}")))?;
+                .map_err(|e| UtilityError::InvalidInput(tf!("Fichier de sommes illisible : {e}", "Unreadable checksum file: {e}")))?;
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             match find_in_sums(&text, &name) {
                 Some(hash) => {
@@ -74,8 +76,8 @@ impl Utility for FileHash {
                     from_sums = Some(name);
                 }
                 None => {
-                    return Err(UtilityError::InvalidInput(format!(
-                        "« {name} » ne figure pas dans le fichier de sommes (les noms doivent correspondre)."
+                    return Err(UtilityError::InvalidInput(tf!(
+                        "« {name} » ne figure pas dans le fichier de sommes (les noms doivent correspondre).", "“{name}” is not listed in the checksum file (the names must match)."
                     )))
                 }
             }
@@ -83,8 +85,8 @@ impl Utility for FileHash {
         let hashes = compute(path, meta.len(), progress)?;
 
         let mut rows = vec![
-            ("Fichier", path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())),
-            ("Taille", format!("{} ({} octets)", format_size(meta.len()), meta.len())),
+            (tr("Fichier", "File"), path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())),
+            (tr("Taille", "Size"), tf!("{} ({} octets)", "{} ({} bytes)", format_size(meta.len()), meta.len())),
             ("SHA-512", hashes.sha512.clone()),
             ("SHA-256", hashes.sha256.clone()),
             ("SHA-1", hashes.sha1.clone()),
@@ -100,11 +102,11 @@ impl Utility for FileHash {
                 _ => ("MD5", &hashes.md5),
             };
             if *actual == expected {
-                let source = from_sums.as_ref().map_or(String::new(), |n| format!(" (ligne « {n} » du fichier de sommes)"));
-                rows.push(("Verdict", format!("IDENTIQUE : l'empreinte {name} correspond{source}, le fichier est intact.")));
+                let source = from_sums.as_ref().map_or(String::new(), |n| tf!(" (ligne « {n} » du fichier de sommes)", " (line “{n}” of the checksum file)"));
+                rows.push((tr("Verdict", "Verdict"), tf!("IDENTIQUE : l'empreinte {name} correspond{source}, le fichier est intact.", "IDENTICAL: the {name} fingerprint matches{source}, the file is intact.")));
             } else {
-                rows.push(("Verdict", format!("DIFFÉRENT : l'empreinte {name} ne correspond pas, le fichier est corrompu ou modifié.")));
-                text = "Ne l'utilisez pas : retéléchargez-le depuis le site officiel. Vérifiez aussi que vous avez bien copié l'empreinte entière.".into();
+                rows.push((tr("Verdict", "Verdict"), tf!("DIFFÉRENT : l'empreinte {name} ne correspond pas, le fichier est corrompu ou modifié.", "DIFFERENT: the {name} fingerprint does not match, the file is corrupted or has been modified.")));
+                text = tr("Ne l'utilisez pas : retéléchargez-le depuis le site officiel. Vérifiez aussi que vous avez bien copié l'empreinte entière.", "Do not use it: download it again from the official site. Also check that you copied the whole fingerprint.").into();
             }
         }
         Ok(Output::table(rows).with_text(text))
@@ -144,7 +146,7 @@ fn normalize_hash(text: &str) -> Result<Option<String>, UtilityError> {
         Ok(Some(cleaned))
     } else {
         Err(UtilityError::InvalidInput(
-            "Empreinte invalide : elle doit faire 32 (MD5), 40 (SHA-1), 64 (SHA-256) ou 128 (SHA-512) caractères hexadécimaux.".into(),
+            tr("Empreinte invalide : elle doit faire 32 (MD5), 40 (SHA-1), 64 (SHA-256) ou 128 (SHA-512) caractères hexadécimaux.", "Invalid fingerprint: it must be 32 (MD5), 40 (SHA-1), 64 (SHA-256) or 128 (SHA-512) hexadecimal characters.").into(),
         ))
     }
 }
@@ -161,14 +163,14 @@ pub struct Hashes {
 /// Les trois empreintes en une seule lecture du fichier.
 pub fn compute(path: &Path, size: u64, progress: &dyn Fn(ProgressUpdate)) -> Result<Hashes, UtilityError> {
     let mut file = File::open(path)
-        .map_err(|e| UtilityError::Failed(format!("Impossible d'ouvrir le fichier : {e}")))?;
+        .map_err(|e| UtilityError::Failed(tf!("Impossible d'ouvrir le fichier : {e}", "Cannot open the file: {e}")))?;
     let (mut sha512, mut sha256, mut sha1, mut md5) = (Sha512::new(), Sha256::new(), Sha1::new(), Md5::new());
     let mut buffer = vec![0u8; 1024 * 1024];
     let (mut done, mut last) = (0u64, 0u64);
     loop {
         let read = file
             .read(&mut buffer)
-            .map_err(|e| UtilityError::Failed(format!("Lecture interrompue : {e}")))?;
+            .map_err(|e| UtilityError::Failed(tf!("Lecture interrompue : {e}", "Read interrupted: {e}")))?;
         if read == 0 {
             break;
         }
@@ -182,7 +184,7 @@ pub fn compute(path: &Path, size: u64, progress: &dyn Fn(ProgressUpdate)) -> Res
             last = done;
             progress(ProgressUpdate::new(
                 done as f64 / size as f64,
-                format!("{} lus sur {}", format_size(done), format_size(size)),
+                tf!("{} lus sur {}", "{} read out of {}", format_size(done), format_size(size)),
             ));
         }
     }
@@ -258,5 +260,36 @@ mod tests {
         std::fs::write(&sums, "00  autre.txt\n").unwrap();
         assert!(FileHash.run(&Input::new().with("file", file.to_string_lossy().as_ref()).with("sums", sums.to_string_lossy().as_ref())).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+
+    #[test]
+    fn the_english_report_has_english_labels_and_verdicts() {
+        use multitool_core::i18n::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let abc = temp_file("english", b"abc");
+            let path = abc.to_string_lossy().into_owned();
+            let run = |expected: &str| FileHash.run(&Input::new().with("file", path.as_str()).with("expected", expected));
+            let ok = run("900150983cd24fb0d6963f7d28e17f72").unwrap();
+            assert_eq!(ok.table[0].label, "File");
+            assert_eq!(ok.table[1].label, "Size");
+            assert_eq!(ok.table[1].value, "3 B (3 bytes)");
+            let verdict = ok.table.last().unwrap();
+            assert_eq!(verdict.label, "Verdict");
+            assert!(verdict.value.starts_with("IDENTICAL: the MD5 fingerprint matches"), "{}", verdict.value);
+            let bad = run("00000000000000000000000000000000").unwrap();
+            assert!(bad.table.last().unwrap().value.starts_with("DIFFERENT"));
+            assert!(bad.text.contains("download it again"));
+            assert!(run("xyz").unwrap_err().to_string().contains("Invalid fingerprint"));
+            let missing = FileHash.run(&Input::new().with("file", "")).unwrap_err().to_string();
+            assert!(missing.contains("Choose the file to check"), "{missing}");
+            let sums = std::env::temp_dir().join(format!("mt-sums-en-{}", std::process::id()));
+            std::fs::write(&sums, "00  other.txt\n").unwrap();
+            let unlisted = FileHash.run(&Input::new().with("file", path.as_str()).with("sums", sums.to_string_lossy().as_ref())).unwrap_err().to_string();
+            assert!(unlisted.contains("is not listed in the checksum file"), "{unlisted}");
+            let _ = std::fs::remove_file(&sums);
+            let fields = FileHash.fields();
+            assert_eq!(fields[0].label, "File to check");
+        });
     }
 }

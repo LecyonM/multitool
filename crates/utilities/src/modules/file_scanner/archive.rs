@@ -6,6 +6,9 @@ use super::content::macro_findings;
 use super::kinds::{extension, is_runnable_ext};
 use super::model::{Finding, Level};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 const MAX_ENTRIES: usize = 20_000;
 /// Taille maximale lue pour un projet VBA.
 const MAX_MEMBER_READ: u64 = 8 * 1024 * 1024;
@@ -57,13 +60,13 @@ pub fn analyze_zip(bytes: &[u8], file_ext: &str) -> Vec<Finding> {
     let mut zip = match zip::ZipArchive::new(std::io::Cursor::new(bytes)) {
         Ok(z) => z,
         Err(e) => {
-            return vec![Finding::new(Level::Medium, "Archive illisible", format!("Le fichier annonce une archive ZIP mais ne peut pas être lue ({e}). Corrompue, tronquée ou construite pour tromper les outils."), "Retéléchargez-la ; n'en extrayez rien tant qu'elle n'est pas saine.")];
+            return vec![Finding::new(Level::Medium, tr("Archive illisible", "Unreadable archive"), tf!("Le fichier annonce une archive ZIP mais ne peut pas être lue ({e}). Corrompue, tronquée ou construite pour tromper les outils.", "The file claims to be a ZIP archive but cannot be read ({e}). Corrupted, truncated or built to fool tools."), tr("Retéléchargez-la ; n'en extrayez rien tant qu'elle n'est pas saine.", "Download it again; do not extract anything from it until it is healthy."))];
         }
     };
     let count = zip.len();
-    let mut out = vec![Finding::info("Contenu de l'archive", format!("{count} élément(s)."))];
+    let mut out = vec![Finding::info(tr("Contenu de l'archive", "Archive contents"), tf!("{count} élément(s).", "{count} item(s)."))];
     if count > MAX_ENTRIES {
-        out.push(Finding::new(Level::Medium, "Nombre d'éléments démesuré", format!("{count} éléments : l'analyse est limitée aux {MAX_ENTRIES} premiers. Typique d'une archive-bombe."), "Ne l'extrayez pas."));
+        out.push(Finding::new(Level::Medium, tr("Nombre d'éléments démesuré", "Excessive number of items"), tf!("{count} éléments : l'analyse est limitée aux {MAX_ENTRIES} premiers. Typique d'une archive-bombe.", "{count} items: the analysis is limited to the first {MAX_ENTRIES}. Typical of an archive bomb."), tr("Ne l'extrayez pas.", "Do not extract it.")));
     }
     let mut facts = scan_entries(&mut zip, file_ext);
     find_external_relations(&mut zip, &mut facts);
@@ -167,31 +170,31 @@ fn report(facts: &Facts, file_ext: &str) -> Vec<Finding> {
     let mut out = Vec::new();
     let ratio = facts.declared.checked_div(facts.packed).unwrap_or(0);
     if facts.declared > 4 * 1024 * 1024 * 1024 || (ratio > 200 && facts.declared > 100 * 1024 * 1024) {
-        out.push(Finding::new(Level::High, "Archive-bombe probable", format!("Taille déclarée après extraction : {} Mo pour {} Ko compressés (rapport {}×). L'extraire peut saturer le disque.", facts.declared / 1024 / 1024, facts.packed / 1024, ratio), "Ne l'extrayez pas."));
+        out.push(Finding::new(Level::High, tr("Archive-bombe probable", "Probable archive bomb"), tf!("Taille déclarée après extraction : {} Mo pour {} Ko compressés (rapport {}×). L'extraire peut saturer le disque.", "Declared size after extraction: {} MB for {} KB compressed (ratio {}×). Extracting it can fill the disk.", facts.declared / 1024 / 1024, facts.packed / 1024, ratio), tr("Ne l'extrayez pas.", "Do not extract it.")));
     }
     if let Some(first) = facts.slip.first() {
-        out.push(Finding::new(Level::High, "Chemins piégés dans l'archive (Zip-Slip)", format!("Des éléments sortent du dossier d'extraction ou visent un chemin absolu, par exemple « {first} ». Certains outils d'extraction les écriraient n'importe où sur le disque."), "Ne l'extrayez pas avec un outil non mis à jour."));
+        out.push(Finding::new(Level::High, tr("Chemins piégés dans l'archive (Zip-Slip)", "Booby-trapped paths in the archive (Zip-Slip)"), tf!("Des éléments sortent du dossier d'extraction ou visent un chemin absolu, par exemple « {first} ». Certains outils d'extraction les écriraient n'importe où sur le disque.", "Some items leave the extraction folder or point to an absolute path, for example “{first}”. Some extraction tools would write them anywhere on the disk."), tr("Ne l'extrayez pas avec un outil non mis à jour.", "Do not extract it with a tool that is not up to date.")));
     }
     if facts.encrypted > 0 {
-        out.push(Finding::new(Level::Medium, "Éléments protégés par mot de passe", format!("{} élément(s) chiffré(s) : leur contenu ne peut pas être analysé. Les logiciels malveillants envoyés par courriel utilisent souvent ce procédé pour échapper aux antivirus.", facts.encrypted), "Extrayez-les seulement si vous attendiez ce fichier, puis analysez le résultat."));
+        out.push(Finding::new(Level::Medium, tr("Éléments protégés par mot de passe", "Password-protected items"), tf!("{} élément(s) chiffré(s) : leur contenu ne peut pas être analysé. Les logiciels malveillants envoyés par courriel utilisent souvent ce procédé pour échapper aux antivirus.", "{} encrypted item(s): their content cannot be analysed. Malware sent by email often uses this trick to escape antivirus software.", facts.encrypted), tr("Extrayez-les seulement si vous attendiez ce fichier, puis analysez le résultat.", "Extract them only if you were expecting this file, then analyse the result.")));
     }
     if let Some(first) = facts.double.first() {
-        out.push(Finding::new(Level::Critical, "Programme déguisé dans l'archive", format!("« {first} » : fausse extension de document devant une extension de programme."), "Ne l'ouvrez pas."));
+        out.push(Finding::new(Level::Critical, tr("Programme déguisé dans l'archive", "Program disguised in the archive"), tf!("« {first} » : fausse extension de document devant une extension de programme.", "“{first}”: a fake document extension in front of a program extension."), tr("Ne l'ouvrez pas.", "Do not open it.")));
     }
     if let Some(first) = facts.runnable.first() {
         if !is_container(file_ext) {
             let shown: Vec<&str> = facts.runnable.iter().take(3).map(String::as_str).collect();
-            out.push(Finding::new(Level::Medium, "Programmes ou scripts dans l'archive", format!("{} élément(s) exécutable(s), dont : {}.", facts.runnable.len(), shown.join(", ")), "Extrayez-les dans un dossier séparé, puis analysez-les un à un avant d'en lancer un."));
+            out.push(Finding::new(Level::Medium, tr("Programmes ou scripts dans l'archive", "Programs or scripts in the archive"), tf!("{} élément(s) exécutable(s), dont : {}.", "{} executable item(s), including: {}.", facts.runnable.len(), shown.join(", ")), tr("Extrayez-les dans un dossier séparé, puis analysez-les un à un avant d'en lancer un.", "Extract them into a separate folder, then analyse them one by one before running any.")));
         } else if DOCUMENT_EXTS.contains(&file_ext) {
-            out.push(Finding::new(Level::High, "Programme caché dans un document", format!("Un document Office ne contient jamais de programme, mais celui-ci embarque « {first} »."), "Ne l'ouvrez pas."));
+            out.push(Finding::new(Level::High, tr("Programme caché dans un document", "Program hidden in a document"), tf!("Un document Office ne contient jamais de programme, mais celui-ci embarque « {first} ».", "An Office document never contains a program, but this one embeds “{first}”."), tr("Ne l'ouvrez pas.", "Do not open it.")));
         }
     }
     if let Some(first) = facts.nested.first() {
-        out.push(Finding::new(Level::Low, "Archive dans l'archive", format!("« {first} » : les archives imbriquées servent à cacher le contenu aux analyseurs."), "Analysez aussi son contenu une fois extrait."));
+        out.push(Finding::new(Level::Low, tr("Archive dans l'archive", "Archive inside the archive"), tf!("« {first} » : les archives imbriquées servent à cacher le contenu aux analyseurs.", "“{first}”: nested archives are used to hide the contents from scanners."), tr("Analysez aussi son contenu une fois extrait.", "Also analyse its contents once extracted.")));
     }
     out.extend(macro_report(facts, file_ext));
     if let Some(first) = facts.external.first() {
-        out.push(Finding::new(Level::High, "Document qui charge un modèle ou un objet distant", format!("« {first} » désigne une ressource externe : le document télécharge du contenu à l'ouverture (injection de modèle)."), "Ne l'ouvrez pas."));
+        out.push(Finding::new(Level::High, tr("Document qui charge un modèle ou un objet distant", "Document that loads a remote template or object"), tf!("« {first} » désigne une ressource externe : le document télécharge du contenu à l'ouverture (injection de modèle).", "“{first}” points to an external resource: the document downloads content when opened (template injection)."), tr("Ne l'ouvrez pas.", "Do not open it.")));
     }
     if facts.ooxml {
         out.extend(embedded_report(facts));
@@ -204,15 +207,15 @@ fn macro_report(facts: &Facts, file_ext: &str) -> Vec<Finding> {
     let Some(project) = &facts.vba else {
         let announces_macros = matches!(file_ext, "docm" | "xlsm" | "pptm" | "dotm" | "xlam");
         if announces_macros && facts.ooxml {
-            return vec![Finding::info("Format avec macros", "L'extension annonce un document pouvant contenir des macros ; aucune n'a été trouvée.")];
+            return vec![Finding::info(tr("Format avec macros", "Format with macros"), tr("L'extension annonce un document pouvant contenir des macros ; aucune n'a été trouvée.", "The extension says the document can contain macros; none were found."))];
         }
         return Vec::new();
     };
-    let found: Vec<Finding> = facts.vba_scan.iter().flat_map(|data| macro_findings(data, "Document Office moderne")).collect();
+    let found: Vec<Finding> = facts.vba_scan.iter().flat_map(|data| macro_findings(data, tr("Document Office moderne", "Modern Office document"))).collect();
     if !found.is_empty() {
         return found;
     }
-    vec![Finding::new(Level::Medium, "Document Office moderne : contient des macros", format!("Le fichier « {project} » contient du code VBA."), "N'activez les macros que si vous attendiez ce document d'une source de confiance.")]
+    vec![Finding::new(Level::Medium, tr("Document Office moderne : contient des macros", "Modern Office document: contains macros"), tf!("Le fichier « {project} » contient du code VBA.", "The file “{project}” contains VBA code."), tr("N'activez les macros que si vous attendiez ce document d'une source de confiance.", "Enable macros only if you were expecting this document from a trusted source."))]
 }
 
 /// Constats sur les liens DDE, objets intégrés et contrôles ActiveX d'un document Office.
@@ -220,20 +223,20 @@ fn embedded_report(facts: &Facts) -> Vec<Finding> {
     let count = |kind: &str| facts.embedded.iter().filter(|(_, k)| *k == kind).count();
     let mut out = Vec::new();
     if count("dde") > 0 {
-        out.push(Finding::new(Level::High, "Liens DDE dans le document", "DDE permet de lancer une commande depuis un document.", "Ne l'ouvrez pas."));
+        out.push(Finding::new(Level::High, tr("Liens DDE dans le document", "DDE links in the document"), tr("DDE permet de lancer une commande depuis un document.", "DDE lets a document run a command."), tr("Ne l'ouvrez pas.", "Do not open it.")));
     }
     if count("embedded") > 0 {
-        out.push(Finding::new(Level::Medium, "Objets intégrés au document", format!("{} objet(s) intégré(s) : des fichiers cachés dans le document.", count("embedded")), "Ne double-cliquez sur aucun objet intégré."));
+        out.push(Finding::new(Level::Medium, tr("Objets intégrés au document", "Objects embedded in the document"), tf!("{} objet(s) intégré(s) : des fichiers cachés dans le document.", "{} embedded object(s): files hidden in the document.", count("embedded")), tr("Ne double-cliquez sur aucun objet intégré.", "Do not double-click any embedded object.")));
     }
     if count("activex") > 0 {
-        out.push(Finding::new(Level::Medium, "Contrôles ActiveX", "Le document embarque des contrôles ActiveX, exploités par d'anciennes attaques.", "N'autorisez pas leur exécution."));
+        out.push(Finding::new(Level::Medium, tr("Contrôles ActiveX", "ActiveX controls"), tr("Le document embarque des contrôles ActiveX, exploités par d'anciennes attaques.", "The document embeds ActiveX controls, exploited by old attacks."), tr("N'autorisez pas leur exécution.", "Do not allow them to run.")));
     }
     out
 }
 
 /// Archives que l'on ne sait pas ouvrir.
 pub fn opaque_archive(label: &str) -> Finding {
-    Finding::new(Level::Low, "Contenu non analysé", format!("{label} : le contenu n'a pas été ouvert. Un programme malveillant peut s'y trouver."), "Extrayez l'archive dans un dossier séparé, puis analysez chaque fichier avec cet outil.")
+    Finding::new(Level::Low, tr("Contenu non analysé", "Content not analysed"), tf!("{label} : le contenu n'a pas été ouvert. Un programme malveillant peut s'y trouver.", "{label}: the content was not opened. A malicious program may be inside."), tr("Extrayez l'archive dans un dossier séparé, puis analysez chaque fichier avec cet outil.", "Extract the archive into a separate folder, then analyse each file with this tool."))
 }
 
 #[cfg(test)]

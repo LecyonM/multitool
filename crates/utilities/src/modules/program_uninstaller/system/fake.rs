@@ -9,6 +9,9 @@ use std::sync::Mutex;
 use super::{RegistryApi, System};
 use crate::modules::program_uninstaller::usage::Launch;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Compare deux chemins de registre sans tenir compte de la casse (comme le fait Windows).
 fn same(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b)
@@ -111,7 +114,7 @@ impl RegistryApi for FakeRegistry {
             !(same(key, path) || (key.len() > prefix.len() && key[..prefix.len()].eq_ignore_ascii_case(&prefix)))
         });
         if keys.len() == before {
-            return Err("clé introuvable".into());
+            return Err(tr("clé introuvable", "key not found").into());
         }
         self.save(&keys);
         Ok(())
@@ -214,13 +217,13 @@ impl System for FakeSystem {
     fn run_uninstaller(&self, command: &str) -> Result<String, String> {
         let rest = command
             .strip_prefix("fixture-uninstall ")
-            .ok_or_else(|| format!("commande de test inconnue : {command}"))?;
-        let (folder, key) = rest.split_once('|').ok_or("commande de test mal formée")?;
+            .ok_or_else(|| tf!("commande de test inconnue : {command}", "unknown test command: {command}"))?;
+        let (folder, key) = rest.split_once('|').ok_or(tr("commande de test mal formée", "malformed test command"))?;
         if !folder.is_empty() {
             let _ = fs::remove_dir_all(folder);
         }
         let _ = self.registry.delete_tree(key);
-        Ok("Le désinstalleur du programme s'est terminé (code 0).".into())
+        Ok(tr("Le désinstalleur du programme s'est terminé (code 0).", "The program's uninstaller finished (code 0).").into())
     }
 
     fn last_launches(&self) -> Vec<Launch> {
@@ -236,12 +239,12 @@ impl System for FakeSystem {
     /// Note la description dans `restore_points.txt`, sauf si `restore_points_refused` existe.
     fn create_restore_point(&self, description: &str) -> Result<String, String> {
         if self.base.join("restore_points_refused").exists() {
-            return Err("la protection du système est désactivée (simulation)".into());
+            return Err(tr("la protection du système est désactivée (simulation)", "system protection is turned off (simulation)").into());
         }
         let mut text = fs::read_to_string(self.base.join("restore_points.txt")).unwrap_or_default();
         text.push_str(description);
         text.push('\n');
         fs::write(self.base.join("restore_points.txt"), text).map_err(|e| e.to_string())?;
-        Ok(format!("Point de restauration « {description} » créé."))
+        Ok(tf!("Point de restauration « {description} » créé.", "Restore point “{description}” created."))
     }
 }
