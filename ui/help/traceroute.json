@@ -10,12 +10,12 @@
   "values": {
    "host": "www.wikipedia.org"
   },
-  "caption": "Exemple illustratif : la carte montre toujours la Terre entière et relie les routeurs localisés, numérotés comme les sauts du tableau.",
+  "caption": "Exemple illustratif : la carte montre toujours la Terre entière, avec les grandes villes et les pays, et relie les routeurs localisés, numérotés comme les sauts du tableau.",
   "alt": "Capture de l'outil après l'exemple : tracer la route vers www.wikipedia.org, avec la carte du trajet."
  },
  "tips": [
   "Les colonnes Nom, Zone, Pays, Opérateur et Écart montrent qui possède chaque routeur, dans quel pays il se trouve et où le temps augmente (les adresses publiques sont envoyées au service ipwho.is pour être localisées) : le plus gros saut est signalé dans le résumé.",
-  "Sur la carte, les points numérotés sont les sauts localisés. Elle s'ouvre sur la Terre entière et ne montre jamais rien au-delà de ses bords ; « + » et la molette zooment, on se déplace en glissant, « Zoom sur le trajet » cadre les étapes et « Monde entier » revient à la vue d'ensemble. La position vient de l'adresse du routeur : elle reste approximative.",
+  "Sur la carte, les points numérotés sont les sauts localisés. Elle s'ouvre sur la Terre entière et ne montre jamais rien au-delà de ses bords ; « + » et la molette zooment (jusqu'aux villes, avec leurs noms, les régions et les frontières), on se déplace en glissant, « Zoom sur le trajet » cadre les étapes et « Monde entier » revient à la vue d'ensemble. La position vient de l'adresse du routeur : elle reste approximative.",
   "Des étoiles au milieu du chemin sont souvent normales (routeur qui ignore ces demandes) : ce qui compte, c'est si la destination répond.",
   "Comparez avec « Ping continu et route (MTR) » pour suivre le chemin dans la durée."
  ]

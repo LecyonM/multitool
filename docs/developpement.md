@@ -89,6 +89,10 @@ multitool/
 │   ├── js/dashboard.js         Tableau de bord d'accueil (tuiles, alertes, personnalisation : ordre et tuiles masquées dans `localStorage`) ; les relevés viennent de la commande `machine_status`
 │   ├── js/profiles.js          Favoris et profils de réglages par outil (stockage local ; jamais de champ secret)
 │   ├── js/treemap.js           Carte en rectangles (`MultitoolTreemap.build`) : disposition « squarified » et dessin, utilisée pour `output.treemap`
+│   ├── js/geomap.js            Carte du monde (`MultitoolGeoMap.build`) : zoom, glisser, épingle, trajet, villes et noms de pays (placement sans recouvrement, taille constante à l'écran), relief fin par tuiles
+│   ├── js/geomap-data.js       Fond mondial 1:50 m (terres, frontières), toujours chargé
+│   ├── js/geomap-places.js     7 342 villes et 242 noms de pays, en français (généré)
+│   ├── js/geomap-detail.js     Relief 1:10 m par tuiles de 10° (terres, côtes, frontières, régions), 4,5 Mo, chargé au premier zoom rapproché (généré)
 │   ├── js/palette.js           Palette de commandes (Ctrl+Maj+P) : outils et actions ; configurée par `app.js` (`MultitoolPalette.configure`)
 │   ├── index.html
 │   ├── css/style.css           Structure et thèmes de base (clair / sombre / contraste élevé)
@@ -98,7 +102,7 @@ multitool/
 │   └── js/                     app.js (interface), live.js (vue en direct), theme.js (thèmes)
 ├── docs/                       Documentation détaillée (installation, utilisation, outils, développement)
 ├── logos/                      12 propositions de logo (SVG et PNG) ; le n° 9 est utilisé
-├── scripts/                    set-logo.mjs (changer de logo), installer-images.py (bandeaux)
+├── scripts/                    set-logo.mjs (changer de logo), installer-images.py (bandeaux), build-geomap-data.py (données de la carte)
 ├── .github/workflows/build.yml Compilation Windows, Linux et macOS
 ├── .github/workflows/apt.yml  Dépôt APT (`sudo apt install multitool`), indépendant des compilations
 ├── scripts/build-apt-repo.sh   Construit et signe le dépôt APT
@@ -450,6 +454,15 @@ python scripts/installer-images.py       # bandeaux de l'installateur (Python 3 
 
 Puis recompiler. `npm run logo` recrée tous les formats d'icônes (`.ico` Windows de 16 à 256 px, `.icns` macOS, PNG).
 Le second script s'appuie sur l'icône que le premier vient de produire : toujours les lancer dans cet ordre.
+
+**Régénérer les données de la carte** (villes, noms de pays, relief fin ; inutile tant qu'on ne les change pas) :
+
+```bash
+pip install shapely
+python scripts/build-geomap-data.py            # places + detail ; ou « places » / « detail » seul
+```
+
+Le script télécharge les fichiers GeoJSON de Natural Earth v5.1.2 (domaine public, dépôt `nvkelso/natural-earth-vector`) dans `scripts/.geomap-cache/` (ignoré par git ; `--cache DIR` pour un autre dossier) puis écrit `ui/js/geomap-places.js` et `ui/js/geomap-detail.js`. Les chemins sont simplifiés (0,006° pour les terres et frontières, 0,015° pour les régions) et rangés en tuiles de 10° ; les terres se recouvrent de 0,02° pour qu'aucun trait ne marque la jonction entre deux tuiles.
 
 ## Tests
 

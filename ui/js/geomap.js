@@ -1,6 +1,12 @@
 /* Carte du monde à plat, zoomable, avec une épingle rouge « façon Google Maps ».
    Affichée sous le résultat d'un outil dont le tableau contient une ligne « Coordonnées » (« latitude, longitude »).
-   Zoom : boutons + et −, molette, pincement/double-clic, glisser pour se déplacer, flèches et + − 0 au clavier. */
+   Zoom : boutons + et −, molette, pincement/double-clic, glisser pour se déplacer, flèches et + − 0 au clavier.
+
+   Trois niveaux de détail, tous embarqués (la carte marche hors ligne) :
+   - le fond mondial 1:50 m (`geomap-data.js`), toujours chargé ;
+   - les villes et les noms de pays (`geomap-places.js`), affichés selon leur importance et le zoom, sans se chevaucher ;
+   - le relief 1:10 m (`geomap-detail.js`, plusieurs Mo) : côtes, lacs, frontières et régions en tuiles de 10°. Il n'est chargé qu'au premier
+     zoom un peu poussé, et remplace alors le fond mondial. Si son chargement échoue, le fond mondial reste. */
 (() => {
   'use strict';
 
@@ -8,7 +14,14 @@
   // Latitudes 85° N à 58° S : on coupe l'Antarctique, sans intérêt ici.
   const FULL = { x: 0, y: 5, w: 360, h: 143 };
   const RATIO = FULL.h / FULL.w;
-  const MIN_WIDTH = 1.5; // degrés de longitude visibles au maximum de zoom (de l'ordre du quartier)
+  const MIN_WIDTH = 0.6; // degrés de longitude visibles au maximum de zoom (de l'ordre de la ville)
+  const PRELOAD_WIDTH = 140; // le relief détaillé se charge dès qu'on s'approche un peu…
+  const DETAIL_WIDTH = 60; // …et remplace le fond mondial quand la vue fait moins de 60° de large
+  const REGION_WIDTH = 32; // limites des régions (états, provinces) : en dessous de 32°
+  const CITY_BIAS = 0.8; // villes : plus la valeur est grande, plus il y en a à un zoom donné
+  const COUNTRY_BIAS = 0.5;
+  const MAX_PLACES = 170; // villes affichées au plus (points et noms)
+  const LABEL_PX = 11; // taille des noms, en pixels d'écran
 
   function svg(tag, attrs) {
     const node = document.createElementNS(NS, tag);
@@ -32,6 +45,51 @@
     const x = Math.min(FULL.x + FULL.w - w, Math.max(FULL.x, view.x));
     const y = Math.min(FULL.y + FULL.h - h, Math.max(FULL.y, view.y));
     return { x, y, w, h };
+  }
+
+  // ── Relief détaillé, chargé une seule fois pour toutes les cartes ──
+  let detailState = 'idle'; // idle | loading | ready | failed
+  const waiting = new Set();
+
+  /** Charge `geomap-detail.js` s'il ne l'est pas déjà ; `then` est appelé quand il est prêt (jamais s'il échoue). */
+  function loadDetail(then) {
+    if (window.MultitoolGeoDetail) return;
+    waiting.add(then);
+    if (detailState !== 'idle') return;
+    detailState = 'loading';
+    const script = document.createElement('script');
+    script.src = 'js/geomap-detail.js';
+    script.onload = () => {
+      detailState = window.MultitoolGeoDetail ? 'ready' : 'failed';
+      for (const callback of waiting) callback();
+      waiting.clear();
+    };
+    script.onerror = () => {
+      detailState = 'failed';
+      waiting.clear();
+    };
+    document.head.append(script);
+  }
+
+  // ── Largeur des noms (pour qu'ils ne se chevauchent pas) ──
+  const widths = new Map();
+  let canvas = null;
+
+  /** Largeur en pixels de `text` dans la police `family` à `px` pixels (estimée si le canevas est indisponible). */
+  function textWidth(text, family, px) {
+    const key = `${px}|${family}|${text}`;
+    let width = widths.get(key);
+    if (width !== undefined) return width;
+    if (canvas === null) canvas = document.createElement('canvas').getContext('2d') || false;
+    if (canvas) {
+      canvas.font = `${px}px ${family}`;
+      width = canvas.measureText(text).width;
+    } else {
+      width = text.length * px * 0.6;
+    }
+    if (widths.size > 20000) widths.clear();
+    widths.set(key, width);
+    return width;
   }
 
   function button(label, title, onClick) {
@@ -63,8 +121,17 @@
     root.append(svg('rect', { class: 'geomap-sea', x: -360, y: -90, width: 1080, height: 360 }));
     const grid = svg('path', { class: 'geomap-grid' });
     root.append(grid);
-    root.append(svg('path', { class: 'geomap-land', d: data.land }));
-    root.append(svg('path', { class: 'geomap-border', d: data.borders }));
+    const baseMap = svg('g', { class: 'geomap-world' }); // fond mondial 1:50 m
+    baseMap.append(svg('path', { class: 'geomap-land', d: data.land }), svg('path', { class: 'geomap-border', d: data.borders }));
+    root.append(baseMap);
+    // Relief détaillé : un groupe par sorte de tracé (terre, régions, frontières, côtes), un chemin par tuile visible.
+    const detailLayers = { l: svg('g'), r: svg('g'), b: svg('g'), c: svg('g') };
+    const detailGroup = svg('g', { class: 'geomap-detail', display: 'none' });
+    detailGroup.append(detailLayers.l, detailLayers.r, detailLayers.b, detailLayers.c);
+    root.append(detailGroup);
+    const tileNodes = new Map(); // « colonne_ligne » -> { l, r, b, c } (chemins déjà créés)
+    const places = svg('g', { class: 'geomap-places', 'aria-hidden': 'true' });
+    root.append(places);
     const halo = svg('circle', { class: 'geomap-halo', cx: px, cy: py });
     const shadow = svg('ellipse', { class: 'geomap-shadow' });
     const steps = (route || []).map((step, index) => ({ ...step, x: step.lon + 180, y: 90 - step.lat, n: index + 1 }));
@@ -89,8 +156,144 @@
     status.className = 'geomap-zoom';
     status.setAttribute('aria-live', 'polite');
 
+    const TILE_CLASS = { l: 'geomap-dland', r: 'geomap-dregion', b: 'geomap-dborder', c: 'geomap-dcoast' };
+
+    /** Montre les tuiles du relief qui croisent la vue (les autres sont masquées, leurs chemins gardés pour y revenir vite). */
+    function updateTiles(detail) {
+      detailGroup.setAttribute('transform', `scale(${detail.unit})`);
+      const size = detail.tile;
+      const wanted = new Set();
+      for (let cx = Math.floor(view.x / size); cx <= Math.floor((view.x + view.w) / size); cx++) {
+        for (let cy = Math.floor(view.y / size); cy <= Math.floor((view.y + view.h) / size); cy++) {
+          const key = `${cx}_${cy}`;
+          const tile = detail.tiles[key];
+          if (!tile) continue;
+          wanted.add(key);
+          if (tileNodes.has(key)) continue;
+          const nodes = {};
+          for (const kind of Object.keys(tile)) {
+            nodes[kind] = svg('path', { class: TILE_CLASS[kind], d: tile[kind] });
+            detailLayers[kind].append(nodes[kind]);
+          }
+          tileNodes.set(key, nodes);
+        }
+      }
+      for (const [key, nodes] of tileNodes) {
+        for (const [kind, node] of Object.entries(nodes)) {
+          const on = wanted.has(key) && (kind !== 'r' || view.w <= REGION_WIDTH);
+          if (node.dataset.on !== String(on)) {
+            node.dataset.on = String(on);
+            node.setAttribute('display', on ? 'inline' : 'none');
+          }
+        }
+      }
+    }
+
+    /** Noms de pays puis villes, du plus important au moins important, en sautant ceux qui en recouvriraient un autre. */
+    function refreshPlaces() {
+      const data = window.MultitoolGeoPlaces;
+      const box = root.getBoundingClientRect();
+      if (!data || box.width < 80) {
+        places.replaceChildren();
+        return;
+      }
+      const scale = box.width / view.w; // pixels par degré
+      const unit = 1 / scale; // unités de carte par pixel
+      const zoom = Math.log2((scale * 360) / 256); // niveau de zoom équivalent d'une carte web de tuiles 256 px
+      const family = getComputedStyle(root).fontFamily;
+      const fragment = document.createDocumentFragment();
+      const hit = (taken, r) => taken.some((t) => r.l < t.r && r.r > t.l && r.t < t.b && r.b > t.t);
+      const toScreen = (x, y) => [(x - view.x) * scale, (y - view.y) * scale];
+      const inside = (sx, sy, margin) => sx > -margin && sx < box.width + margin && sy > -margin && sy < box.height + margin;
+
+      // Zones couvertes par l'épingle (ou les points numérotés du trajet) : aucun nom n'y est écrit.
+      const s = box.width / FULL.w; // pixels par unité d'écran des repères
+      const blockers = [];
+      if (steps.length) {
+        for (const step of steps) {
+          const [bx, by] = toScreen(step.x, step.y);
+          const r = 3.2 * 0.9 * s + 2;
+          blockers.push({ l: bx - r, r: bx + r, t: by - r, b: by + r });
+        }
+      } else {
+        const [bx, by] = toScreen(px, py);
+        const half = 9.5 * 1.05 * s;
+        blockers.push({ l: bx - half, r: bx + half, t: by - 25 * 1.05 * s, b: by + 2 });
+      }
+
+      const countryBoxes = [];
+      for (const [name, x, y, minZoom, maxZoom] of data.countries) {
+        if (zoom + COUNTRY_BIAS < minZoom || zoom + COUNTRY_BIAS > maxZoom + 4) continue;
+        const [sx, sy] = toScreen(x, y);
+        if (!inside(sx, sy, 0)) continue;
+        const half = textWidth(name, family, LABEL_PX) / 2 + 4;
+        const rect = { l: sx - half, r: sx + half, t: sy - 8, b: sy + 8 };
+        if (hit(countryBoxes, rect) || hit(blockers, rect)) continue;
+        countryBoxes.push(rect);
+        const text = svg('text', { class: 'geomap-country', x, y: y + 0.3 * LABEL_PX * unit, 'text-anchor': 'middle' });
+        text.textContent = name;
+        fragment.append(text);
+      }
+
+      const taken = [];
+      let shown = 0;
+      for (const [name, x, y, minZoom, capital] of data.cities) {
+        if (zoom + CITY_BIAS < minZoom) continue;
+        const [sx, sy] = toScreen(x, y);
+        if (!inside(sx, sy, 6)) continue;
+        const width = textWidth(name, family, LABEL_PX);
+        const dot = { l: sx - 4, r: sx + 4, t: sy - 4, b: sy + 4 };
+        if (hit(taken, dot)) continue;
+        // Le nom va à droite du point ; à défaut, à gauche ; à défaut, le point reste seul.
+        const right = { l: sx + 5, r: sx + 8 + width, t: sy - 8, b: sy + 8 };
+        const leftSide = { l: sx - 8 - width, r: sx - 5, t: sy - 8, b: sy + 8 };
+        const free = (r) => !hit(taken, r) && !hit(blockers, r);
+        const side = free(right) ? 'right' : free(leftSide) ? 'left' : '';
+        if (!side && zoom < 5) continue; // en vue large, pas de points sans nom
+        taken.push(dot);
+        fragment.append(svg('circle', { class: capital ? 'geomap-city is-capital' : 'geomap-city', cx: x, cy: y, r: (capital ? 2.9 : 2.3) * unit }));
+        if (side) {
+          taken.push(side === 'right' ? right : leftSide);
+          const text = svg('text', {
+            class: capital ? 'geomap-city-name is-capital' : 'geomap-city-name',
+            x: x + (side === 'right' ? 6 : -6) * unit,
+            y: y + 0.35 * LABEL_PX * unit,
+            'text-anchor': side === 'right' ? 'start' : 'end',
+          });
+          text.textContent = name;
+          fragment.append(text);
+        }
+        if (++shown >= MAX_PLACES) break;
+      }
+      places.setAttribute('font-size', (LABEL_PX * unit).toFixed(5));
+      places.setAttribute('stroke-width', (3 * unit).toFixed(5));
+      places.replaceChildren(fragment);
+    }
+
+    /** Remet à jour tout ce qui dépend de la vue et coûte cher : relief, villes. Regroupé sur l'image suivante pendant un glissement. */
+    function refreshLayers() {
+      const detail = window.MultitoolGeoData && window.MultitoolGeoDetail;
+      const useDetail = Boolean(detail) && view.w <= DETAIL_WIDTH;
+      baseMap.setAttribute('display', useDetail ? 'none' : 'inline');
+      detailGroup.setAttribute('display', useDetail ? 'inline' : 'none');
+      if (useDetail) updateTiles(detail);
+      refreshPlaces();
+    }
+
+    let pendingFrame = 0;
+    function scheduleLayers() {
+      if (pendingFrame) return;
+      pendingFrame = requestAnimationFrame(() => {
+        pendingFrame = 0;
+        refreshLayers();
+      });
+    }
+    if (typeof ResizeObserver === 'function') new ResizeObserver(scheduleLayers).observe(root);
+
     function draw() {
       root.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
+      if (view.w <= PRELOAD_WIDTH) loadDetail(scheduleLayers);
+      scheduleLayers();
       const k = view.w / FULL.w; // unités de carte par « unité d'écran » : l'épingle garde sa taille à l'écran
       marks.forEach((mark, i) => mark.setAttribute('transform', `translate(${steps[i].x} ${steps[i].y}) scale(${(0.9 * k).toFixed(5)})`));
       pin.setAttribute('transform', `translate(${px} ${py}) scale(${(1.05 * k).toFixed(5)})`);
@@ -140,7 +343,7 @@
     }
     const toPin = steps.length
       ? button('Zoom sur le trajet', 'Cadrer la carte sur le trajet', fitRoute)
-      : button('Zoom sur l’épingle', 'Zoomer sur l’endroit localisé', () => showWindow(24));
+      : button('Zoom sur l’épingle', 'Zoomer sur l’endroit localisé', () => showWindow(10));
     const world = button('Monde entier', 'Revoir le monde entier', () => {
       view = { ...FULL };
       draw();

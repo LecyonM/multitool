@@ -2632,6 +2632,84 @@ textarea {
   vector-effect: non-scaling-stroke;
 }
 
+/* Relief détaillé (1:10 m, chargé au zoom) : terre sans contour (les tuiles se recouvrent), puis régions, frontières et côtes. */
+.geomap-dland {
+  fill: var(--surface);
+  fill-rule: evenodd;
+  stroke: none;
+}
+
+.geomap-dcoast {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.geomap-dborder {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.6;
+  stroke-width: 0.9;
+  vector-effect: non-scaling-stroke;
+}
+
+.geomap-dregion {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.4;
+  stroke-width: 0.6;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+/* En contraste élevé, frontières et régions gardent leur pleine opacité. */
+:root[data-contrast="more"] .geomap-dborder {
+  stroke-opacity: 1;
+}
+
+:root[data-contrast="more"] .geomap-dregion {
+  stroke-opacity: 0.85;
+}
+
+/* Villes et noms de pays : taille constante à l'écran (la taille est donnée par le script, en unités de carte). */
+.geomap-places {
+  pointer-events: none;
+  font-family: inherit;
+  user-select: none;
+}
+
+.geomap-country {
+  fill: var(--ink-soft);
+  font-style: italic;
+  letter-spacing: 0.06em;
+  stroke: var(--surface);
+  stroke-linejoin: round;
+  paint-order: stroke;
+  opacity: 0.9;
+}
+
+.geomap-city {
+  fill: var(--ink);
+  stroke: var(--surface);
+}
+
+.geomap-city.is-capital {
+  fill: var(--accent);
+}
+
+.geomap-city-name {
+  fill: var(--ink);
+  stroke: var(--surface);
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.geomap-city-name.is-capital {
+  font-weight: 700;
+}
+
 .geomap-halo {
   fill: #e53935;
   fill-opacity: 0.22;

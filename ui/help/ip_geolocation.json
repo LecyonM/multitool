@@ -3,18 +3,19 @@
  "steps": [
   "Saisissez une adresse IP publique ou un nom de site, ou laissez le champ vide pour votre propre adresse.",
   "Cliquez sur « Exécuter » : une carte du monde avec une épingle indique l'endroit, suivie du détail et d'un lien vers OpenStreetMap.",
-  "Pour affiner, zoomez sur la carte : boutons + et −, molette ou double-clic, glisser pour se déplacer, ou « Zoom sur l'épingle »."
+  "Pour affiner, zoomez sur la carte : boutons + et −, molette ou double-clic, glisser pour se déplacer, ou « Zoom sur l'épingle ». Plus on s'approche, plus la carte se précise : pays, villes (avec leur nom), régions, côtes et frontières."
  ],
  "example": {
   "title": "Exemple : localiser le DNS public de Google.",
   "values": {
    "ip": "8.8.8.8"
   },
-  "caption": "Une carte du monde zoomable avec une épingle rouge sur la position, puis le détail : pays, ville, coordonnées, fuseau horaire et fournisseur. (Capture réalisée avec un service de démonstration local.)",
+  "caption": "Après un clic sur « Zoom sur l'épingle » : la carte montre les villes autour de la position (ici, la Californie), avec leurs noms, puis le détail : pays, ville, coordonnées, fuseau horaire et fournisseur. Au départ, elle montre le monde entier avec les noms des pays. (Capture réalisée avec un service de démonstration local.)",
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : localiser le DNS public de Google."
  },
  "tips": [
   "La position est celle du fournisseur d'accès, pas celle d'une personne : précision de l'ordre de la ville.",
+  "La carte est intégrée à l'application et fonctionne hors ligne : le relief détaillé (côtes, frontières, régions) ne se charge qu'au premier zoom rapproché, jusqu'à environ 60 km de large. Les noms de villes sont en français quand ils le sont dans l'usage.",
   "Avec un VPN ou un réseau mobile, le résultat peut être très éloigné de la réalité.",
   "Les adresses privées (192.168.x.x, 10.x.x.x…) n'ont pas de position et sont refusées.",
   "Mode par lot : collez plusieurs adresses ou des lignes d'un journal (pare-feu, serveur, SSH) dans « Plusieurs adresses… » : l'outil en extrait les adresses IP, ignore les adresses privées, localise les 40 plus fréquentes et affiche un tableau (pays, région, ville, fournisseur, AS) exportable en CSV. Les adresses sont envoyées à ipwho.is : évitez les journaux confidentiels."

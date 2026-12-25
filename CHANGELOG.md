@@ -2,6 +2,20 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.65.0)
+
+- **Carte beaucoup plus détaillée** (géolocalisation d'une adresse IP et traceroute) : en zoomant, on voit maintenant les villes.
+  - **Villes** : 7 342 villes du monde (Natural Earth), avec leur **nom en français** (Londres, Moscou, Le Caire, Pékin…), les capitales en gras. Plus on s'approche, plus il y en a ; les noms ne se recouvrent jamais, gardent la même taille à l'écran et se placent à gauche du point s'il n'y a pas de place à droite. L'épingle et les points numérotés du trajet ne sont jamais cachés par un nom.
+  - **Noms de pays** en italique sur la vue d'ensemble et jusqu'à un zoom moyen.
+  - **Relief au 1:10 m** (au lieu du 1:50 m) sous 60° de large : côtes, lacs, frontières ; **limites des régions** (départements/régions, États, provinces) en pointillés sous 32°. Ces données (4,5 Mo) sont découpées en tuiles de 10° et **chargées seulement au premier zoom rapproché** : l'ouverture de la carte n'est pas ralentie, et seules les tuiles visibles sont dessinées.
+  - **Zoom maximal ×600** (0,6° de large, environ 60 km) au lieu de ×240 ; « Zoom sur l'épingle » cadre 10° (une région) au lieu de 24°.
+  - Fonctionne hors ligne (données embarquées), suit le thème clair, sombre et le contraste élevé (frontières et régions en pleine opacité).
+  - Fluidité : le fond se redessine à l'image suivante pendant un glissement ; environ 60 images par seconde mesurées dans un navigateur de test.
+  - Nouveau script `scripts/build-geomap-data.py` pour régénérer les données (voir `docs/developpement.md`).
+- Aides « ? » de la géolocalisation et du traceroute : textes et captures refaits.
+- Vérifications : essais dans un navigateur (proportions de la carte conservées à trois largeurs de fenêtre, relief détaillé absent tant qu'on ne zoome pas, zoom maximal à la molette, aucune erreur de console, thèmes clair, sombre et contraste élevé) puis dans la vraie fenêtre de l'application (chargement du relief malgré la politique de sécurité, bascule monde ↔ détail, retour à la vue d'ensemble).
+- Non vérifié : l'aspect sur Windows et macOS (autres moteurs web) ; le poids de l'application augmente d'environ 4,7 Mo.
+
 ## 2026-12-25 (v0.64.0)
 
 - **Nouvel outil : Client SNMP** (`snmp_client`, famille Réseau, première moitié de l'idée C7 validée). Interroge un équipement du réseau **en lecture seule** (SNMP v1 et v2c ; la v3 n'est pas prise en charge).
