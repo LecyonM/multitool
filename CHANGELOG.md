@@ -2,6 +2,13 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.62.1)
+
+- **Carte du traceroute verrouillée sur la Terre entière** (`ui/js/geomap.js`, `ui/css/style.css`, partagée avec la géolocalisation d'IP).
+  - La carte s'ouvrait déjà **zoomée sur le trajet** (« Zoom ×3,1 ») : on ne voyait qu'un bout du monde. Elle s'ouvre maintenant sur la **Terre entière** (« Monde entier », bouton « − » inactif) ; « Zoom sur le trajet » reste disponible pour cadrer les étapes à la demande.
+  - **Plus rien au-delà des bords du monde** : le cadre avait une hauteur plafonnée à 420 px mais une largeur libre, donc sur une fenêtre large sa forme ne correspondait plus à celle de la carte (3,2 pour 1 au lieu de 2,5 pour 1) et on voyait de la mer vide de chaque côté, au-delà de 180° de longitude, même en glissant ou en zoomant. Le cadre garde maintenant exactement les proportions de la Terre représentée (360° × 143°) ; c'est la largeur qui est plafonnée (1 100 px), pas la hauteur.
+  - Essais : navigateur de test (1 400, 700 et 420 px de large) puis **vraie fenêtre de l'application** (thèmes clair et sombre, fenêtre large puis étroite) : forme du cadre = forme de la vue à 0,01 près, vue toujours à l'intérieur de la Terre après trois zooms, des glissés répétés dans les quatre directions, « Monde entier » et « Zoom sur le trajet » ; un vrai traceroute (faux `traceroute` et faux service de localisation) ouvre bien sur « Monde entier ». Capture d'aide du Traceroute refaite (elle montre aussi le sélecteur de profil, absent de l'ancienne).
+
 ## 2026-12-25 (v0.62.0)
 
 - **D3 : sept grandes fonctions découpées** (aucune nouvelle fonction pour l'utilisateur, sauf une correction signalée plus bas). Le but : des fonctions qui tiennent sur un écran, une étape par fonction, pour relire et corriger sans tout reprendre. Les plus longues passent de 115 à 229 lignes à des morceaux de 10 à 60 lignes.

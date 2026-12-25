@@ -2577,12 +2577,17 @@ textarea {
   font-size: 0.85em;
 }
 
+.geomap-body {
+  /* La carte garde exactement les proportions de la Terre représentée (360° × 143°) : pas de marge de mer vide de chaque côté,
+     et jamais rien au-delà des bords du monde. C'est la largeur, et non la hauteur, qui est plafonnée. */
+  max-width: 1100px;
+}
+
 .geomap-svg {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 360 / 143;
-  max-height: 420px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--accent-wash);

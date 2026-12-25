@@ -218,8 +218,7 @@
     const wrapper = document.createElement('div');
     wrapper.className = 'geomap-body';
     wrapper.append(bar, root);
-    draw();
-    if (steps.length > 1) fitRoute();
+    draw(); // la carte s'ouvre toujours sur la Terre entière ; « Zoom sur le trajet » cadre les étapes à la demande
     return wrapper;
   }
 
