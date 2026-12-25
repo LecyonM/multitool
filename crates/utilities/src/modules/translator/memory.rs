@@ -36,10 +36,18 @@ fn key(from: &str, to: &str, source: &str) -> String {
 }
 
 /// Dossier des données : `%LOCALAPPDATA%\Multitool`, `~/Library/Application Support/Multitool` ou
-/// `$XDG_DATA_HOME/multitool` (`~/.local/share/multitool`). La variable `MULTITOOL_TM_DIR` le remplace (essais).
+/// `$XDG_DATA_HOME/multitool` (`~/.local/share/multitool`). La variable `MULTITOOL_TM_DIR` le remplace (essais) ;
+/// `MULTITOOL_DATA_DIR` (donnée par l'application en mode portable, dossier à côté du programme) aussi, en second.
 pub fn default_dir() -> PathBuf {
-    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    default_dir_from(&|name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from))
+}
+
+/// Même choix, avec une fonction qui lit les variables d'environnement (pour l'essayer sans toucher à l'environnement).
+fn default_dir_from(var: &dyn Fn(&str) -> Option<PathBuf>) -> PathBuf {
     if let Some(dir) = var("MULTITOOL_TM_DIR") {
+        return dir;
+    }
+    if let Some(dir) = var("MULTITOOL_DATA_DIR") {
         return dir;
     }
     let found = if cfg!(windows) {
@@ -257,6 +265,22 @@ mod tests {
         memory.save().unwrap(); // rien à écrire, mais le fichier est créé une première fois
         assert!(dir.join(FILE_NAME).exists());
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_portable_folder_wins_over_the_profile_but_not_over_the_test_override() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| PathBuf::from(v))
+        };
+        let profile: &[(&str, &str)] = &[("LOCALAPPDATA", "/profil"), ("HOME", "/home/eliot"), ("XDG_DATA_HOME", "/profil")];
+        let portable: &[(&str, &str)] =
+            &[("LOCALAPPDATA", "/profil"), ("HOME", "/home/eliot"), ("XDG_DATA_HOME", "/profil"), ("MULTITOOL_DATA_DIR", "/cle/Multitool-data")];
+        let both: &[(&str, &str)] = &[("MULTITOOL_DATA_DIR", "/cle/Multitool-data"), ("MULTITOOL_TM_DIR", "/essai")];
+        assert!(default_dir_from(&env(profile)).starts_with("/profil") || default_dir_from(&env(profile)).starts_with("/home/eliot"));
+        assert_eq!(default_dir_from(&env(portable)), PathBuf::from("/cle/Multitool-data"));
+        assert_eq!(default_dir_from(&env(both)), PathBuf::from("/essai"));
+        // Sans aucune variable : dossier temporaire plutôt qu'un échec.
+        assert_eq!(default_dir_from(&|_| None), std::env::temp_dir().join("Multitool"));
     }
 
     #[test]

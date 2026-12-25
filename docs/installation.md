@@ -123,6 +123,23 @@ Il fonctionne sur les Mac à processeur Intel **et** sur les Mac Apple (M1 et su
 **Non vérifié ici** : aucun Mac n'était disponible. Le `.dmg` est compilé par la CI sur un Mac de GitHub, mais il n'a jamais été
 ouvert ni lancé, et les étapes d'autorisation ci-dessus suivent le comportement documenté de macOS. Dites-moi ce qui diffère.
 
+## Mode portable (clé USB, sans installation)
+
+Le mode portable garde **toutes les données de Multitool à côté du programme** : réglages et apparence, historique des résultats, favoris, profils, tableau de bord, mémoire de traduction. Rien n'est écrit dans le profil de l'utilisateur de la machine, et le dossier se copie d'une clé USB à une autre. C'est pratique pour intervenir chez un tiers.
+
+- **Windows** : télécharger `Multitool_<version>_x64-portable.zip` (artefact `multitool-windows` ou page *Releases*), le décompresser où l'on veut (clé USB, dossier de travail) et lancer `Multitool.exe`. Le fichier `portable.txt` du dossier active le mode. Windows 10 et 11 fournissent déjà le composant d'affichage (WebView2) ; sur une machine qui ne l'a pas, il faut l'installer une fois.
+- **Linux** : placer un fichier vide nommé `portable.txt` **à côté du fichier `.AppImage`** (et non dans le dossier monté de l'AppImage), puis lancer l'AppImage normalement.
+- **Soi-même** : le mode s'active dès qu'un fichier `portable.txt` se trouve à côté du programme, quelle que soit sa provenance (l'installation habituelle peut donc aussi être rendue portable en copiant l'exécutable dans un dossier avec ce fichier).
+
+Les données sont dans le dossier **`Multitool-data`** créé à côté du programme (`webview/` pour l'interface, `translation_memory.json` pour la mémoire de traduction). Un badge « portable » s'affiche à côté du numéro de version ; survolé, il donne le chemin exact. Pour revenir au mode habituel, supprimer `portable.txt` : les données du mode portable restent dans leur dossier, sans fuite vers le profil, et elles se retrouvent dès que le fichier revient.
+
+À savoir :
+
+- **Mises à jour** : sous Windows, « Mettre à jour maintenant » est remplacé par « Télécharger la mise à jour » (l'installateur placerait une seconde copie ailleurs). Il suffit de remplacer `Multitool.exe` par celui de la nouvelle archive : `portable.txt` et `Multitool-data` restent. Sous Linux, la mise à jour de l'AppImage remplace le fichier en place et conserve `portable.txt` et les données.
+- **Dossier non inscriptible** (clé protégée en écriture, dossier système) : Multitool le signale sur la sortie d'erreur et démarre en mode habituel plutôt que de ne pas démarrer ; le badge n'apparaît pas.
+- **Sauvegardes du registre du désinstalleur** (Windows) : elles restent dans le profil de la machine, volontairement : elles concernent le registre de cette machine, pas celui de la clé.
+- Les fichiers que l'on choisit soi-même (exports PDF, CSV, rapports, téléchargements) vont là où on les enregistre, pas dans `Multitool-data`.
+
 ## Capture de paquets : Npcap, libpcap et droits
 
 Seul l'outil [Capture de paquets en direct](outils.md#capture-de-paquets-en-direct) a besoin de ce qui suit ; tous les autres fonctionnent sans.
@@ -156,4 +173,4 @@ question). Si quelque chose échoue, un message l'explique, l'ancienne version r
 **Première mise à jour automatique** : la fonction n'existe qu'à partir de la version 0.8.1. Une copie plus ancienne (0.8.0 et avant) se contente d'ouvrir la
 page de téléchargement ; il faut installer la 0.8.1 à la main une fois, les suivantes se feront d'un clic. Sans internet, ou si GitHub ne répond pas, rien ne s'affiche : la
 vérification ne gêne jamais le démarrage. Seules les versions **publiées** (onglet *Releases* du dépôt, étiquette `v…`) sont proposées, pas les versions de
-travail ni les préversions. Le numéro de version actuelle est affiché dans la barre du haut.
+travail ni les préversions. Le numéro de version actuelle est affiché dans la barre du haut. En [mode portable](#mode-portable-clé-usb-sans-installation), la mise à jour reste manuelle sous Windows.

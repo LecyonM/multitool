@@ -111,11 +111,12 @@ fn running_appimage() -> Option<PathBuf> {
         .filter(|p| p.is_file())
 }
 
-/// L'application sait-elle installer ce fichier toute seule ? Windows : l'installateur `-setup.exe` ;
+/// L'application sait-elle installer ce fichier toute seule ? Windows : l'installateur `-setup.exe` (jamais en mode portable :
+/// il installerait une seconde copie ailleurs, il faut remplacer le programme à la main) ;
 /// Linux : seulement quand on tourne en AppImage (un .deb ou .rpm demande les droits administrateur).
 fn can_install_by_itself(download: &str) -> bool {
     if cfg!(windows) {
-        download.ends_with("-setup.exe")
+        download.ends_with("-setup.exe") && !crate::portable::is_active()
     } else if cfg!(target_os = "linux") {
         download.ends_with(".AppImage") && running_appimage().is_some()
     } else {

@@ -80,6 +80,7 @@ multitool/
 │           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
 ├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
 │   ├── src/update.rs           Vérification de la dernière version publiée sur GitHub
+│   ├── src/portable.rs         Mode portable : détection de `portable.txt`, dossier `Multitool-data`, variable `MULTITOOL_DATA_DIR`
 │   ├── src/elevate.rs         Relance en administrateur (demande UAC sous Windows)
 │   ├── tauri.conf.json         Nom, fenêtre, sécurité, formats d'installeurs
 │   ├── capabilities/           Permissions de la fenêtre
@@ -295,6 +296,19 @@ sur un réseau calme) ; `dissect.rs` et `apps.rs` décodent couche par couche et
 d'affichage ; `store.rs` garde 30 000 paquets bruts + un résumé léger (le détail est recalculé à la demande) ; `session.rs` est le fil de lecture.
 Le décodage ne doit jamais faire planter (paquets tronqués, longueurs fausses) : voir le test `broken_packets_never_panic`.
 
+### Mode portable
+
+`src-tauri/src/portable.rs`, appelé en tout premier dans `main()` (`portable::activate()`, avant tout fil d'exécution car elle écrit une variable d'environnement).
+
+- **Détection** : un fichier `portable.txt` dans le dossier du programme (`current_exe()` ; sous Linux en AppImage, le dossier du fichier `.AppImage` désigné par la variable `APPIMAGE`, car l'exécutable lui-même est monté dans un dossier temporaire). Un *dossier* nommé `portable.txt` ne compte pas.
+- **Données** : `<dossier du programme>/Multitool-data/`. Si ce dossier ne peut pas être créé, l'application reste en mode habituel (message sur la sortie d'erreur).
+- **Fenêtre** : le stockage local de l'interface (réglages, historique, favoris…) vit dans le profil du WebView. Pour qu'il aille dans `Multitool-data/webview`, la fenêtre n'est plus créée par la configuration (`"create": false` dans `tauri.conf.json`) mais dans `setup` : `WebviewWindowBuilder::from_config(…)` reprend exactement la configuration de la fenêtre `main`, puis `.data_directory(…)` en mode portable. **Toute modification de la fenêtre se fait donc toujours dans `tauri.conf.json`**.
+- **Outils** : `MULTITOOL_DATA_DIR` reçoit le dossier de données. Aujourd'hui, seule la mémoire de traduction écrit des fichiers de données (`translator/memory.rs::default_dir`, ordre : `MULTITOOL_TM_DIR` des essais, puis `MULTITOOL_DATA_DIR`, puis le dossier habituel). Un futur outil qui garde des données doit lire ce dossier de la même façon.
+- **Interface** : la commande `portable_data_dir` renvoie le dossier (ou rien) ; `app.js` affiche le badge `#portable-badge`.
+- **Mise à jour** : `update::can_install_by_itself` refuse l'installateur Windows en mode portable (une seconde copie serait installée ailleurs).
+- **Archive** : le workflow `build.yml` produit `Multitool_<version>_x64-portable.zip` (Windows) = `Multitool.exe` + `portable.txt`.
+- **Essais** : tests unitaires de la détection et de l'ordre des dossiers ; essai de bout en bout avec `tauri-driver` : copie de l'exécutable (lien dur) dans un dossier vide avec `portable.txt`, vérification que le stockage local et la mémoire de traduction atterrissent dans `Multitool-data` et que le profil habituel n'est pas touché, que les données survivent à un second lancement, qu'elles ne fuient pas vers le mode habituel, et que le retour au mode habituel fonctionne quand le dossier de données est impossible.
+
 ### Vérification de version au lancement
 
 `src-tauri/src/update.rs` : interroge `https://api.github.com/repos/LecyonM/multitool/releases/latest` (gratuit, 60 requêtes par heure et par adresse IP sans
@@ -381,7 +395,7 @@ sur son propre système. Le workflow `.github/workflows/build.yml` le fait autom
 
 | Système | Fichiers produits |
 |---|---|
-| Windows | Installateur `Multitool_<version>_x64-setup.exe` (voir [Installer sur Windows](installation.md#installer-sur-windows)) |
+| Windows | Installateur `Multitool_<version>_x64-setup.exe` (voir [Installer sur Windows](installation.md#installer-sur-windows)) et archive `Multitool_<version>_x64-portable.zip` (`Multitool.exe` + `portable.txt`, voir [Mode portable](installation.md#mode-portable-clé-usb-sans-installation)) |
 | Linux | `.AppImage`, `.deb`, `.rpm` |
 | macOS | `.dmg` (processeurs Intel et Apple, version universelle) |
 

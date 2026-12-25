@@ -2,6 +2,17 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.67.0)
+
+- **Mode portable** (idée B8) : un fichier `portable.txt` à côté du programme, et Multitool garde **toutes ses données dans le dossier `Multitool-data`** voisin au lieu du profil de l'utilisateur : réglages et apparence, historique des résultats, favoris, profils, tableau de bord (le stockage local de la fenêtre), mémoire de traduction. Le dossier se copie d'une clé USB à une autre ; rien n'est laissé sur la machine d'un tiers.
+  - **Activation** : `portable.txt` à côté de l'exécutable ; sous Linux en AppImage, à côté du fichier `.AppImage` (l'exécutable est alors monté ailleurs). Si `Multitool-data` ne peut pas être créé (clé protégée en écriture), l'application démarre en mode habituel au lieu d'échouer.
+  - **Badge « portable »** à côté du numéro de version, avec le chemin des données en infobulle.
+  - **Mises à jour** : sous Windows, en mode portable, le bouton devient « Télécharger la mise à jour » (l'installateur aurait mis une seconde copie ailleurs) ; sous Linux l'AppImage est remplacée en place et garde son `portable.txt`.
+  - **Archive Windows** : le workflow de compilation joint `Multitool_<version>_x64-portable.zip` (`Multitool.exe` + `portable.txt`) aux fichiers produits et aux versions GitHub.
+  - Code : `src-tauri/src/portable.rs` (détection, dossier, variable `MULTITOOL_DATA_DIR`) ; la fenêtre principale est désormais créée dans `setup` (`"create": false` dans `tauri.conf.json`, mêmes réglages repris de la configuration) pour recevoir son propre dossier de données ; `translator/memory.rs` lit `MULTITOOL_DATA_DIR` (après `MULTITOOL_TM_DIR`, réservée aux essais) ; commande `portable_data_dir` ; `update.rs` refuse l'installateur Windows en mode portable.
+  - Volontairement hors du dossier portable : les sauvegardes du registre du désinstalleur (elles concernent la machine) et les fichiers que l'on enregistre soi-même (exports, rapports, téléchargements).
+- Vérifications : 4 nouveaux tests (détection du fichier, dossier du même nom refusé, dossier du programme absent, ordre des dossiers de données sans toucher à l'environnement) ; essai de bout en bout dans la vraie fenêtre : le badge s'affiche, le stockage local et la mémoire de traduction atterrissent dans `Multitool-data` alors que le profil habituel reste intact, les données survivent à un second lancement, ne fuient pas vers le mode habituel (sans `portable.txt`), et un dossier de données impossible ramène proprement au mode habituel. **Non vérifié** : Windows et macOS (le comportement du dossier de données du WebView2 n'a pas pu être essayé), l'étape du workflow qui fabrique le `.zip` (à surveiller à la prochaine compilation Windows).
+
 ## 2026-12-25 (v0.66.0)
 
 - **Nouvel outil : Découverte d'appareils (mDNS / UPnP)** (`service_discovery`, famille Réseau, seconde moitié de l'idée C7 validée). Liste ce qui s'annonce sur le réseau local : imprimantes, TV, enceintes, box, NAS, ordinateurs, objets connectés.

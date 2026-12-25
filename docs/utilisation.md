@@ -64,6 +64,10 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
   (scanner de ports, ping, traceroute, Whois, certificat TLS, en-têtes HTTP, requêtes DNS, client SNMP, et testeur de messagerie pour un nom de domaine ; fabricant MAC et Wake-on-LAN pour une MAC). L'outil s'ouvre avec le champ rempli ;
   **rien n'est lancé tout seul**.
 
+## Mode portable
+
+Avec un fichier `portable.txt` à côté du programme, Multitool garde tout (réglages, historique, favoris, profils, tableau de bord, mémoire de traduction) dans le dossier `Multitool-data` voisin, au lieu du profil de l'utilisateur. Un badge « portable » à côté du numéro de version le confirme ; en le survolant, on voit le chemin. Mise en place et limites : [Installation](installation.md#mode-portable-clé-usb-sans-installation).
+
 ## Favoris et profils de réglages
 
 - **Favoris** : l'étoile à côté du titre d'un outil l'ajoute aux favoris ; ils sont regroupés dans « Favorites » en tête de la liste (hors recherche), l'outil restant aussi dans sa famille. Cliquer de nouveau sur l'étoile le retire. La palette de commandes (`Ctrl+Maj+P`) propose « Ajouter aux favoris » / « Retirer des favoris ».

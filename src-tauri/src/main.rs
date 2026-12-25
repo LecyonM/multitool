@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod elevate;
+mod portable;
 mod update;
 
 use std::collections::HashMap;
@@ -201,6 +202,12 @@ fn app_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// Où l'application garde ses données : le dossier à côté du programme en mode portable, `None` sinon.
+#[tauri::command]
+fn portable_data_dir() -> Option<String> {
+    portable::data_dir().map(|dir| dir.display().to_string())
+}
+
 /// Liste des utilitaires (infos + champs) : l'interface s'en sert pour se construire.
 #[tauri::command]
 fn list_utilities(state: State<'_, AppState>) -> Vec<UtilityDescriptor> {
@@ -392,6 +399,7 @@ async fn machine_status(
 
 /// Point d'entrée : enregistre les modules, l'état partagé et les commandes, puis lance la fenêtre.
 fn main() {
+    portable::activate();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -408,6 +416,7 @@ fn main() {
             install_update,
             open_update_page,
             app_version,
+            portable_data_dir,
             run_utility,
             field_action,
             result_action,
@@ -425,6 +434,23 @@ fn main() {
             live_stop,
             live_close
         ])
+        .setup(|app| {
+            // La fenêtre est créée ici (et non par la configuration) pour pouvoir lui donner, en mode portable,
+            // un dossier de données à côté du programme.
+            let config = app
+                .config()
+                .app
+                .windows
+                .first()
+                .cloned()
+                .ok_or("la fenêtre principale manque dans tauri.conf.json")?;
+            let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+            if let Some(dir) = portable::webview_dir() {
+                window = window.data_directory(dir);
+            }
+            window.build()?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Multitool");
 }

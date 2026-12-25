@@ -1856,6 +1856,15 @@
     invoke('app_version').then((v) => {
       $('#app-version').textContent = `v${v}`;
     });
+    // Mode portable : un badge rappelle que les données sont à côté du programme.
+    invoke('portable_data_dir')
+      .then((dir) => {
+        if (!dir) return;
+        const badge = $('#portable-badge');
+        badge.hidden = false;
+        badge.title = `Mode portable : vos données sont dans ${dir}`;
+      })
+      .catch(() => {});
     checkForUpdate();
 
     try {

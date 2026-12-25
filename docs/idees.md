@@ -30,7 +30,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | B5 | Palette de commandes (Ctrl+K) | fait (v0.32.0) : Ctrl+Maj+P, outils et actions ; Ctrl+K cherche toujours les outils |
 | B6 | Ligne de commande (`multitool run … --json`) | fait (v0.31.0) : exécutable `multitool-cli` |
 | B7 | Historique durable chiffré (optionnel) | à faire |
-| B8 | Mode portable | à faire |
+| B8 | Mode portable | fait (v0.67.0) : fichier `portable.txt` à côté du programme, données dans `Multitool-data`, badge « portable », archive `.zip` Windows ; mise à jour automatique désactivée sous Windows en mode portable |
 | B9 | Interface en anglais | à faire |
 | B10 | Accessibilité (lecteur d'écran, clavier dans les tableaux) | fait (v0.38.0) : légendes de tableaux, flèches entre cases, libellés ; non essayé avec un vrai lecteur d'écran |
 | C1 | Test de fuite DNS/IP (VPN) | fait (v0.20.0) |

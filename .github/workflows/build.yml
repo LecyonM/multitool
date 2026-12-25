@@ -96,6 +96,20 @@ jobs:
           if [ -f target/release/multitool-cli ]; then cp target/release/multitool-cli "dist/multitool-cli-${{ matrix.name }}"; fi
           ls -l dist
 
+      # Version portable (Windows) : le programme seul et le fichier portable.txt, qui active le mode portable
+      # (toutes les données restent dans le dossier Multitool-data à côté du programme).
+      - name: Préparer la version portable (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $folder = "Multitool_${version}_x64-portable"
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          Copy-Item target/release/multitool.exe "$folder/Multitool.exe"
+          Set-Content -Path "$folder/portable.txt" -Value "Ce fichier active le mode portable de Multitool : les donnees restent dans le dossier Multitool-data, a cote du programme. Supprimez-le pour revenir au mode habituel."
+          Compress-Archive -Path $folder -DestinationPath "dist/$folder.zip"
+          Get-ChildItem dist
+
       - name: Archivage des fichiers produits
         uses: actions/upload-artifact@v4
         with:

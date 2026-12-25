@@ -1374,6 +1374,19 @@ textarea {
   font-size: 0.8125rem;
 }
 
+.portable-badge {
+  margin-left: 8px;
+  padding: 1px 8px;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  border: var(--bw) solid var(--field-line);
+  border-radius: 999px;
+}
+
+.portable-badge[hidden] {
+  display: none;
+}
+
 .update-toast {
   position: fixed;
   right: 16px;

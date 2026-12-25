@@ -61,6 +61,7 @@ La capture de paquets demande Npcap (Windows) ou libpcap et des droits sur la ca
 | **macOS** | `Multitool_<version>_universal.dmg` | Intel et Apple Silicon. Première ouverture à autoriser à la main (application non signée). |
 
 Les installeurs se téléchargent sur GitHub : onglet **Actions**, dernière exécution réussie, rubrique **Artifacts** (ou onglet **Releases** pour une version étiquetée).
+**Sans installation** : `Multitool_<version>_x64-portable.zip` (Windows) se décompresse n'importe où, par exemple sur une clé USB ; toutes les données restent à côté du programme ([mode portable](docs/installation.md#mode-portable-clé-usb-sans-installation)).
 La procédure complète pour chaque système est dans le [guide d'installation](docs/installation.md).
 
 ## Compiler depuis les sources
