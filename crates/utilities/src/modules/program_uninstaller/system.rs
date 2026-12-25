@@ -30,6 +30,11 @@ pub trait System: Send + Sync {
     fn backup_dir(&self) -> PathBuf;
     /// Lance le désinstalleur du programme et attend sa fin. Renvoie une phrase de compte rendu.
     fn run_uninstaller(&self, uninstall_command: &str) -> Result<String, String>;
+    /// Lancements relevés par le système (Windows : UserAssist) ; vide quand il n'en garde pas.
+    fn last_launches(&self) -> Vec<super::usage::Launch>;
+    /// Crée un point de restauration du système avant une désinstallation. `Err` avec une raison lisible si c'est
+    /// impossible (droits, protection du système désactivée) : l'appelant ne désinstalle alors pas.
+    fn create_restore_point(&self, description: &str) -> Result<String, String>;
 }
 
 /// Racines du registre où Windows range la liste des programmes installés.

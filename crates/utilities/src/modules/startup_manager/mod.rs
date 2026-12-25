@@ -3,9 +3,11 @@
 //! interrupteur (comme le Gestionnaire des tâches de Windows), donc tout est réversible.
 //!
 //! - `autostart.rs` : Linux, fichiers `.desktop` de `~/.config/autostart` ;
-//! - `windows.rs` : Windows, clés `Run` et dossiers Démarrage + valeurs `StartupApproved`.
+//! - `windows.rs` : Windows, clés `Run` et dossiers Démarrage + valeurs `StartupApproved` ;
+//! - `boot.rs` : impact au démarrage (journal de diagnostic de Windows, `systemd-analyze`), sans accès au système.
 
 mod autostart;
+mod boot;
 #[cfg(windows)]
 mod windows;
 
@@ -37,6 +39,10 @@ pub trait Backend: Send + Sync {
     fn entries(&self) -> Vec<Entry>;
     /// Active ou désactive un programme du démarrage sans le supprimer.
     fn set_enabled(&self, id: &str, enabled: bool) -> Result<(), String>;
+    /// Ce que le système a mesuré de son dernier démarrage ; par défaut rien (la colonne « Impact » n'apparaît pas).
+    fn boot_info(&self) -> boot::BootInfo {
+        boot::BootInfo::default()
+    }
 }
 
 /// Gestionnaire de démarrage du système en cours (registre Windows, dossier `autostart` de Linux) ; `None` s'il n'existe pas ici.
@@ -165,10 +171,13 @@ impl StartupManager {
         let mut entries = self.backend.entries();
         entries.sort_by_key(|e| e.name.to_lowercase());
         let enabled = entries.iter().filter(|e| e.enabled).count();
-        let mut selection = Selection::new(
-            &format!("Démarrage ({enabled} actif(s) sur {})", entries.len()),
-            &["Nom", "État", "Commande", "Origine", "Conseil"],
-        );
+        let boot = self.backend.boot_info();
+        let mut columns = vec!["Nom", "État", "Commande", "Origine"];
+        if boot.measured {
+            columns.push("Impact au démarrage");
+        }
+        columns.push("Conseil");
+        let mut selection = Selection::new(&format!("Démarrage ({enabled} actif(s) sur {})", entries.len()), &columns);
         selection.empty_message = "Aucun programme ne se lance au démarrage.".into();
         let (mut optional, mut orphan) = (0, 0);
         for e in &entries {
@@ -180,11 +189,12 @@ impl StartupManager {
                 orphan += 1;
             }
             let state = if e.enabled { "Actif" } else { "Désactivé" };
-            selection.push(
-                e.id.clone(),
-                vec![e.name.clone(), state.into(), e.command.clone(), e.origin.clone(), tip.into()],
-                false,
-            );
+            let mut cells = vec![e.name.clone(), state.into(), e.command.clone(), e.origin.clone()];
+            if boot.measured {
+                cells.push(boot::impact_text(e, &boot));
+            }
+            cells.push(tip.into());
+            selection.push(e.id.clone(), cells, false);
         }
         selection.actions = vec![
             ResultAction::new("disable", "Désactiver au démarrage").selecting(1, None),
@@ -199,7 +209,21 @@ impl StartupManager {
                 "\n{optional} programme(s) actif(s) sont souvent inutiles au démarrage et {orphan} pointent vers un fichier introuvable : voir la colonne « Conseil » (désactiver ralentit moins le démarrage, rien n'est supprimé)."
             ));
         }
-        Output::default().with_selection(selection).with_text(text)
+        let mut table = Vec::new();
+        if let Some(ms) = boot.last_boot_ms {
+            table.push(("Dernier démarrage mesuré".to_string(), boot::seconds_text(ms)));
+        }
+        if let Some(summary) = &boot.summary {
+            table.push(("Dernier démarrage du système".to_string(), summary.clone()));
+        }
+        if boot.measured {
+            let flagged = entries.iter().filter(|e| e.enabled && boot::slow_app_for(e, &boot).is_some()).count();
+            table.push(("Programmes de démarrage signalés comme lents".to_string(), flagged.to_string()));
+            text.push_str("\nColonne « Impact au démarrage » : relevé du journal de diagnostic de Windows (Diagnostics-Performance) ; « aucun ralentissement signalé » veut dire que Windows n'a pas jugé ce programme fautif, pas qu'il ne coûte rien.");
+        } else if !boot.note.is_empty() {
+            text.push_str(&format!("\nImpact au démarrage non mesuré : {}", boot.note));
+        }
+        Output::table(table).with_selection(selection).with_text(text)
     }
 }
 
@@ -292,6 +316,68 @@ mod tests {
         assert!(out.text.contains("1 programme(s) désactivé(s)"));
         assert!(out.text.contains("Système : droits administrateur requis"));
         assert!(out.text.contains("n'existe plus"));
+    }
+
+    /// Gestionnaire dont le système a mesuré le démarrage.
+    struct Measured(Memory, boot::BootInfo);
+
+    impl Backend for Measured {
+        fn entries(&self) -> Vec<Entry> {
+            self.0.entries()
+        }
+        fn set_enabled(&self, id: &str, enabled: bool) -> Result<(), String> {
+            self.0.set_enabled(id, enabled)
+        }
+        fn boot_info(&self) -> boot::BootInfo {
+            self.1.clone()
+        }
+    }
+
+    fn measured(info: boot::BootInfo) -> StartupManager {
+        let mut slow = entry("a", "Spotify", true);
+        slow.command = r#""C:\Users\x\Spotify\Spotify.exe" --autostart"#.into();
+        StartupManager {
+            backend: Box::new(Measured(
+                Memory(Mutex::new(vec![slow, entry("b", "Calme", true), entry("c", "Éteint", false)])),
+                info,
+            )),
+        }
+    }
+
+    #[test]
+    fn the_impact_column_appears_only_when_the_system_measured_the_boot() {
+        // Sans mesure : les cinq colonnes habituelles, avec la raison si on la connaît.
+        let plain = manager().run(&Input::default()).unwrap();
+        assert_eq!(plain.selection.as_ref().unwrap().columns.len(), 5);
+        assert!(plain.table.is_empty() && !plain.text.contains("non mesuré"));
+        let denied = measured(boot::BootInfo { note: "accès refusé.".into(), ..boot::BootInfo::default() }).run(&Input::default()).unwrap();
+        assert_eq!(denied.selection.as_ref().unwrap().columns.len(), 5);
+        assert!(denied.text.contains("Impact au démarrage non mesuré : accès refusé."), "{}", denied.text);
+        // Avec mesure : une colonne « Impact au démarrage » juste avant « Conseil », un résumé et le nombre de programmes lents.
+        let info = boot::parse_boot_events(
+            r#"[{"Id":100,"Time":"2026-12-20T08:00:00Z","Data":{"BootTime":"45300"}},
+                {"Id":101,"Time":"2026-12-20T08:01:00Z","Data":{"Name":"Spotify.exe","FriendlyName":"Spotify","DegradationTime":"6100"}}]"#,
+        )
+        .unwrap();
+        let out = measured(info).run(&Input::default()).unwrap();
+        let selection = out.selection.unwrap();
+        assert_eq!(selection.columns, ["Nom", "État", "Commande", "Origine", "Impact au démarrage", "Conseil"]);
+        let impact = |name: &str| selection.rows.iter().find(|r| r.cells[0] == name).unwrap().cells[4].clone();
+        assert_eq!(impact("Spotify"), "Ralentit le démarrage de 6,1 s");
+        assert_eq!(impact("Calme"), "Aucun ralentissement signalé");
+        assert_eq!(impact("Éteint"), "Désactivé");
+        let value = |label: &str| out.table.iter().find(|e| e.label == label).map(|e| e.value.clone());
+        assert_eq!(value("Dernier démarrage mesuré").as_deref(), Some("45,3 s"));
+        assert_eq!(value("Programmes de démarrage signalés comme lents").as_deref(), Some("1"));
+        assert!(out.text.contains("Diagnostics-Performance"));
+    }
+
+    #[test]
+    fn the_linux_summary_is_a_line_of_the_table_without_a_column() {
+        let info = boot::BootInfo { summary: Some("15,6 s".into()), ..boot::BootInfo::default() };
+        let out = measured(info).run(&Input::default()).unwrap();
+        assert_eq!(out.selection.unwrap().columns.len(), 5);
+        assert!(out.table.iter().any(|e| e.label == "Dernier démarrage du système" && e.value == "15,6 s"));
     }
 
     #[test]

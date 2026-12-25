@@ -13,6 +13,7 @@ use winreg::enums::{
 use winreg::RegKey;
 
 use super::{RegistryApi, System};
+use crate::modules::program_uninstaller::usage::{self, Launch};
 
 /// Drapeau Windows `CREATE_NO_WINDOW` : évite qu'une console noire clignote quand on lance `reg.exe` ou `cmd`.
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -107,6 +108,23 @@ impl RegistryApi for WindowsRegistry {
     }
 }
 
+/// Racine d'UserAssist : une sous-clé par catégorie (exécutables, raccourcis…), chacune avec une sous-clé `Count`.
+const USERASSIST: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist";
+
+/// Dossier d'une entrée de `usage::KNOWN_FOLDERS` : variable d'environnement, éventuellement suivie d'un sous-dossier
+/// (`SystemRoot\System32`).
+fn known_folder(entry: &str) -> Option<String> {
+    let (variable, tail) = match entry.split_once('\\') {
+        Some((variable, tail)) => (variable, Some(tail)),
+        None => (entry, None),
+    };
+    let base = env::var(variable).ok().filter(|v| !v.is_empty())?;
+    Some(match tail {
+        Some(tail) => format!("{}\\{tail}", base.trim_end_matches('\\')),
+        None => base,
+    })
+}
+
 /// Message français pour une erreur d'entrée/sortie du registre ; l'accès refusé suggère l'élévation en administrateur.
 fn describe(error: std::io::Error) -> String {
     if error.kind() == ErrorKind::PermissionDenied {
@@ -184,6 +202,53 @@ impl System for WindowsSystem {
                 "Le désinstalleur du programme s'est terminé avec le code {code} (annulé ou échec : les restes ci-dessous sont peut-être encore utilisés)."
             )),
             None => Ok("Le désinstalleur du programme s'est terminé.".into()),
+        }
+    }
+
+    /// Lit UserAssist (ruche de l'utilisateur, aucun droit particulier). Les valeurs illisibles sont ignorées.
+    fn last_launches(&self) -> Vec<Launch> {
+        let mut launches = Vec::new();
+        let Ok(root) = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(USERASSIST, KEY_READ | KEY_WOW64_64KEY) else {
+            return launches;
+        };
+        for category in root.enum_keys().filter_map(Result::ok) {
+            let Ok(count) = root.open_subkey_with_flags(format!("{category}\\Count"), KEY_READ | KEY_WOW64_64KEY) else {
+                continue;
+            };
+            for (name, value) in count.enum_values().filter_map(Result::ok) {
+                if let Some(launch) = usage::launch_from_userassist(&name, &value.bytes, &known_folder) {
+                    launches.push(launch);
+                }
+            }
+        }
+        launches
+    }
+
+    /// `Checkpoint-Computer` (PowerShell) : demande les droits administrateur et la protection du système activée.
+    /// La description passe par une variable d'environnement, jamais dans la commande (pas d'injection par un nom de
+    /// programme). Windows limite par défaut à un point par 24 h : il le dit sur son flux d'avertissements, repris tel quel.
+    fn create_restore_point(&self, description: &str) -> Result<String, String> {
+        if !multitool_core::is_elevated() {
+            return Err("il faut les droits administrateur (relancez Multitool en administrateur)".into());
+        }
+        let output = Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command"])
+            .arg("$ErrorActionPreference='Stop'; Checkpoint-Computer -Description $env:MULTITOOL_RESTORE_DESCRIPTION -RestorePointType APPLICATION_UNINSTALL *>&1 | Out-String")
+            .env("MULTITOOL_RESTORE_DESCRIPTION", description)
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| format!("PowerShell introuvable : {e}"))?;
+        let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if output.status.success() {
+            Ok(if text.is_empty() {
+                format!("Point de restauration « {description} » créé.")
+            } else {
+                format!("Point de restauration demandé à Windows. Réponse : {text}")
+            })
+        } else {
+            let error = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            let reason = if error.is_empty() { text } else { error };
+            Err(reason.lines().next().unwrap_or("Windows a refusé").trim().to_string())
         }
     }
 }

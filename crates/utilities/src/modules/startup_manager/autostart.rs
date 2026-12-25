@@ -6,16 +6,19 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::boot::{self, BootInfo};
 use super::{Backend, Entry};
 
 pub struct Autostart {
     user_dir: PathBuf,
     system_dirs: Vec<PathBuf>,
+    /// Vrai sur la vraie machine : on peut interroger `systemd-analyze` (pas dans les essais, qui doivent rester isolés).
+    probe_system: bool,
 }
 
 impl Autostart {
     pub fn new(user_dir: PathBuf, system_dirs: Vec<PathBuf>) -> Self {
-        Self { user_dir, system_dirs }
+        Self { user_dir, system_dirs, probe_system: false }
     }
 
     /// Gestionnaire du dossier `autostart` de l'utilisateur (`$XDG_CONFIG_HOME` ou `~/.config`).
@@ -33,7 +36,7 @@ impl Autostart {
             .filter(|d| !d.is_empty())
             .map(|d| Path::new(d).join("autostart"))
             .collect();
-        Some(Self::new(config.join("autostart"), system_dirs))
+        Some(Self { probe_system: true, ..Self::new(config.join("autostart"), system_dirs) })
     }
 
     /// Fichier effectif pour un nom : celui de l'utilisateur, sinon le premier du système.
@@ -140,6 +143,26 @@ impl Backend for Autostart {
                 })
             })
             .collect()
+    }
+
+    /// Temps du dernier démarrage d'après `systemd-analyze` (sans détail par programme : la colonne « Impact » n'apparaît
+    /// pas). Dans les essais (`uninstaller-fixture`), `boot_events.json` du dossier d'essai tient lieu de journal Windows.
+    fn boot_info(&self) -> BootInfo {
+        #[cfg(feature = "uninstaller-fixture")]
+        if let Ok(text) = fs::read_to_string(self.user_dir.join("boot_events.json")) {
+            return boot::parse_boot_events(&text).unwrap_or_else(|note| BootInfo { note, ..BootInfo::default() });
+        }
+        if !self.probe_system {
+            return BootInfo::default();
+        }
+        let summary = std::process::Command::new("systemd-analyze")
+            .arg("time")
+            .env("LC_ALL", "C")
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .and_then(|o| boot::parse_systemd_analyze(&String::from_utf8_lossy(&o.stdout)));
+        BootInfo { summary, ..BootInfo::default() }
     }
 
     fn set_enabled(&self, id: &str, enabled: bool) -> Result<(), String> {

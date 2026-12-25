@@ -2,9 +2,11 @@
  "intro": "Désinstalle un programme, puis cherche et supprime ce qu'il a laissé sur la machine (fichiers, dossiers, entrées de registre), comme Revo Uninstaller.",
  "steps": [
   "Choisissez « Choisir un programme installé », puis filtrez la liste avec le nom si besoin.",
+  "Pour une sécurité de plus, cochez « Créer un point de restauration Windows avant de désinstaller » (droits administrateur) : si le point ne peut pas être créé, rien n'est désinstallé.",
   "Sélectionnez le programme et lancez la désinstallation avec son propre désinstalleur.",
   "L'outil cherche les restes ; relisez la liste et cochez ce que vous voulez supprimer.",
-  "Pour un programme déjà désinstallé, choisissez « Chercher les restes d'un programme déjà désinstallé » et saisissez son nom."
+  "Pour un programme déjà désinstallé, choisissez « Chercher les restes d'un programme déjà désinstallé » et saisissez son nom.",
+  "Pour faire le ménage, choisissez « Repérer les programmes rarement utilisés » : les programmes sont classés du moins récemment lancé au plus récent, avec la date du dernier lancement et un verdict."
  ],
  "example": {
   "title": "Exemple : liste des programmes installés (programmes d'exemple).",
@@ -17,6 +19,8 @@
  },
  "tips": [
   "Rien n'est supprimé sans votre confirmation, et seuls les restes qui portent le nom du programme sont proposés.",
+  "« Rarement utilisés » est une estimation tirée du relevé que l'Explorateur de Windows tient des programmes qu'il lance (double-clic, menu Démarrer, barre des tâches) : un programme lancé par un autre programme, une tâche planifiée ou la ligne de commande n'y figure pas. « Aucun lancement relevé » ne veut pas dire « jamais utilisé ».",
+  "Windows ne crée par défaut qu'un point de restauration par 24 heures et seulement si la protection du système est activée sur le disque ; Windows dit lui-même ce qu'il a fait, sa réponse est affichée.",
   "Cet outil n'existe que sous Windows."
  ]
 }

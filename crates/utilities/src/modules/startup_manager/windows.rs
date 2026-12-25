@@ -6,13 +6,16 @@
 
 use std::env;
 use std::fs;
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
+use std::process::Command;
 
 use winreg::enums::{
     HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, REG_BINARY,
 };
 use winreg::{RegKey, RegValue};
 
+use super::boot::{self, BootInfo};
 use super::{Backend, Entry};
 
 /// Implémentation Windows de `Backend` : lit et écrit l'état de démarrage via le registre et les dossiers Démarrage.
@@ -103,7 +106,43 @@ fn describe(error: std::io::Error) -> String {
     }
 }
 
+/// Drapeau Windows `CREATE_NO_WINDOW` : pas de console noire qui clignote quand on lance PowerShell.
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Événements 100 (durée du démarrage) et 101 (programme qui a ralenti le démarrage) du journal de diagnostic de Windows,
+/// les 300 derniers, convertis en JSON compact (`boot::parse_boot_events` le relit). Les champs d'un événement viennent de
+/// son XML, donc de leurs noms (`Name`, `DegradationTime`, `BootTime`…), pas de leur position.
+const BOOT_EVENTS_SCRIPT: &str = "$ErrorActionPreference='Stop'; \
+    $events = Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Diagnostics-Performance/Operational'; Id=100,101} -MaxEvents 300; \
+    $rows = foreach ($e in $events) { $x = [xml]$e.ToXml(); $d = @{}; foreach ($n in $x.Event.EventData.Data) { $d[$n.Name] = $n.'#text' }; \
+      [pscustomobject]@{ Id = $e.Id; Time = $e.TimeCreated.ToUniversalTime().ToString('o'); Data = $d } }; \
+    @($rows) | ConvertTo-Json -Depth 4 -Compress";
+
+/// Interroge le journal ; toute erreur (droits, journal absent ou vide, PowerShell introuvable) devient une explication.
+fn read_boot_info() -> BootInfo {
+    let failure = |note: String| BootInfo { note, ..BootInfo::default() };
+    let output = match Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", BOOT_EVENTS_SCRIPT])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => return failure(format!("PowerShell introuvable ({error}).")),
+    };
+    if !output.status.success() {
+        let error = String::from_utf8_lossy(&output.stderr);
+        let first = error.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("Windows n'a pas répondu");
+        return failure(format!("le journal de diagnostic de Windows est illisible ou vide ({first}). Il demande parfois les droits administrateur."));
+    }
+    boot::parse_boot_events(&String::from_utf8_lossy(&output.stdout)).unwrap_or_else(failure)
+}
+
 impl Backend for WindowsStartup {
+    /// Relevé du dernier démarrage : voir [`read_boot_info`].
+    fn boot_info(&self) -> BootInfo {
+        read_boot_info()
+    }
+
     /// Énumère les entrées des cinq sources ; une clé ou un dossier illisible est ignoré, `desktop.ini` aussi.
     /// L'identifiant produit (`ruche|type|nom`) est relu par `set_enabled`.
     fn entries(&self) -> Vec<Entry> {

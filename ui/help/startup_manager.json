@@ -13,6 +13,8 @@
  },
  "tips": [
   "La colonne « Conseil » repère les programmes souvent inutiles au démarrage et les entrées dont le fichier a disparu.",
+  "Sous Windows, la colonne « Impact au démarrage » reprend ce que Windows a mesuré lui-même au dernier démarrage (journal Diagnostics-Performance) : combien de secondes chaque programme a ralenties. « Aucun ralentissement signalé » veut dire que Windows ne l'a pas jugé fautif ; le journal demande parfois les droits administrateur, et l'outil dit alors pourquoi il n'a rien mesuré.",
+  "Sous Linux, seule la durée totale du dernier démarrage (systemd) est affichée, sans détail par programme.",
   "Désactiver un programme de démarrage ne le désinstalle pas.",
   "Un programme inconnu au démarrage peut être contrôlé avec « Vérificateur de fichiers »."
  ]

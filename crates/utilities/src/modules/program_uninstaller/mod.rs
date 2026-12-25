@@ -4,14 +4,16 @@
 //!
 //! - `program.rs` : liste des programmes installés et rapprochement de noms ;
 //! - `leftovers.rs` : recherche des restes et suppression avec garde-fous ;
-//! - `system.rs` : registre, dossiers et désinstalleur, derrière une interface (vrai système sous
-//!   Windows, faux système pour les tests).
+//! - `usage.rs` : « programmes rarement utilisés » (dernier lancement estimé d'après UserAssist, sans accès au système) ;
+//! - `system.rs` : registre, dossiers, désinstalleur, lancements relevés et point de restauration, derrière une
+//!   interface (vrai système sous Windows, faux système pour les tests).
 //!
 //! Sur Linux et macOS l'utilitaire n'est pas proposé (il n'y a pas de registre).
 
 mod leftovers;
 mod program;
 mod system;
+mod usage;
 
 use multitool_core::{
     format_size, Field, Input, Output, ProgressUpdate, Registry, ResultAction, Selection, Utility,
@@ -38,6 +40,10 @@ pub struct ProgramUninstaller {
 const MODE_INSTALLED: &str = "installed";
 /// Valeur du champ « mode » : chercher les restes d'un programme déjà désinstallé, à partir de son seul nom.
 const MODE_GHOST: &str = "ghost";
+/// Valeur du champ « mode » : classer les programmes installés du moins récemment utilisé au plus récent.
+const MODE_UNUSED: &str = "unused";
+/// Seuil par défaut de « rarement utilisé », en jours.
+const DEFAULT_UNUSED_DAYS: i64 = 180;
 
 impl Utility for ProgramUninstaller {
     fn info(&self) -> UtilityInfo {
@@ -56,6 +62,7 @@ impl Utility for ProgramUninstaller {
                 "Que voulez-vous faire ?",
                 &[
                     (MODE_INSTALLED, "Choisir un programme installé"),
+                    (MODE_UNUSED, "Repérer les programmes rarement utilisés"),
                     (MODE_GHOST, "Chercher les restes d'un programme déjà désinstallé"),
                 ],
             )
@@ -63,6 +70,13 @@ impl Utility for ProgramUninstaller {
             Field::text("name", "Nom du programme")
                 .placeholder("Filtre de la liste, ou nom du programme déjà désinstallé")
                 .optional(),
+            Field::select(
+                "unused_days",
+                "Rarement utilisé = pas lancé depuis (mode « rarement utilisés »)",
+                &[("90", "3 mois"), ("180", "6 mois"), ("365", "1 an"), ("730", "2 ans")],
+            )
+            .default_value(serde_json::json!("180")),
+            Field::checkbox("restore_point", "Créer un point de restauration Windows avant de désinstaller (droits administrateur)"),
         ]
     }
 
@@ -80,6 +94,10 @@ impl Utility for ProgramUninstaller {
             };
             return Ok(self.leftovers_output(&ghost, None));
         }
+        if input.string("mode") == MODE_UNUSED {
+            let days = input.string("unused_days").parse().unwrap_or(DEFAULT_UNUSED_DAYS).clamp(1, 3650);
+            return Ok(self.unused_output(&name, days, now_seconds()));
+        }
         Ok(self.programs_output(&name))
     }
 
@@ -88,12 +106,25 @@ impl Utility for ProgramUninstaller {
         action: &str,
         keys: &[String],
         context: &str,
-        _input: &Input,
+        input: &Input,
         progress: &dyn Fn(ProgressUpdate),
     ) -> Result<Output, UtilityError> {
         match action {
             "uninstall" => {
                 let program = self.program_by_key(keys)?;
+                // Point de restauration d'abord, et on ne désinstalle pas s'il a été demandé et n'a pas pu être créé :
+                // l'utilisateur choisit alors, en connaissance de cause, de décocher la case.
+                let restore = if input.bool("restore_point") {
+                    progress(ProgressUpdate::indeterminate("Création du point de restauration (peut prendre une minute)…"));
+                    let description = format!("Multitool : avant désinstallation de {}", restore_label(&program.name));
+                    Some(self.system.create_restore_point(&description).map_err(|reason| {
+                        UtilityError::Failed(format!(
+                            "Point de restauration impossible : {reason}. Rien n'a été désinstallé ; décochez la case pour désinstaller sans point de restauration."
+                        ))
+                    })?)
+                } else {
+                    None
+                };
                 progress(ProgressUpdate::indeterminate(format!(
                     "Désinstallation de {} en cours : suivez la fenêtre de son désinstalleur…",
                     program.name
@@ -103,7 +134,11 @@ impl Utility for ProgramUninstaller {
                     .run_uninstaller(&program.uninstall_command)
                     .map_err(UtilityError::Failed)?;
                 progress(ProgressUpdate::indeterminate("Recherche des restes…"));
-                Ok(self.leftovers_output(&program, Some(report)))
+                let mut output = self.leftovers_output(&program, Some(report));
+                if let Some(note) = restore {
+                    output.table.insert(1, multitool_core::Entry { label: "Point de restauration".into(), value: note });
+                }
+                Ok(output)
             }
             "leftovers" => {
                 let program = self.program_by_key(keys)?;
@@ -128,6 +163,28 @@ impl Utility for ProgramUninstaller {
     }
 }
 
+/// Un programme du mode « rarement utilisés » : lui-même, son dernier lancement relevé (date, nombre) et son verdict.
+type RankedProgram = (Program, Option<(i64, u32)>, usage::Verdict);
+
+/// Secondes depuis 1970.
+fn now_seconds() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// Nom de programme utilisable dans la description d'un point de restauration : lettres, chiffres et quelques signes,
+/// 80 caractères au plus (le reste est écarté plutôt que transmis tel quel à Windows).
+fn restore_label(name: &str) -> String {
+    name.chars()
+        .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.' | '(' | ')' | '+' | '\''))
+        .take(80)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
 /// Relit le programme sérialisé en JSON dans le contexte d'une sélection (voir `leftovers_output`).
 /// Échoue si le contexte est vide ou corrompu, par exemple après un rechargement de l'interface.
 fn parse_context(context: &str) -> Result<Program, UtilityError> {
@@ -149,6 +206,82 @@ impl ProgramUninstaller {
             .ok_or_else(|| {
                 UtilityError::Failed("Ce programme n'est plus dans la liste : relancez la recherche.".into())
             })
+    }
+
+    /// Programmes installés classés du moins récemment utilisé au plus récent, avec le verdict de chacun. `now` et `days`
+    /// sont des paramètres pour que les tests ne dépendent pas de l'horloge. Rien n'est coché : comme partout ici, une
+    /// désinstallation reste un geste volontaire.
+    fn unused_output(&self, filter: &str, days: i64, now: i64) -> Output {
+        let filter = program::normalize(filter);
+        let launches = self.system.last_launches();
+        // Sans aucun lancement relevé (relevé désactivé, ou machine neuve), « aucun lancement » ne prouve rien.
+        let reliable = !launches.is_empty();
+        let mut rows: Vec<RankedProgram> = program::installed(self.system.registry())
+            .into_iter()
+            .filter(|p| filter.is_empty() || program::normalize(&p.name).contains(&filter))
+            .map(|p| {
+                let last = usage::last_used(&p, &launches);
+                let installed = usage::parse_install_date(&p.install_date);
+                let verdict = match usage::verdict(last.map(|(at, _)| at), installed, now, days) {
+                    usage::Verdict::NeverSeen if !reliable => usage::Verdict::Unknown,
+                    other => other,
+                };
+                (p, last, verdict)
+            })
+            .collect();
+        // D'abord les rarement utilisés (les plus anciens en tête), puis les inconnus, puis les récents.
+        let rank = |verdict: usage::Verdict| match verdict {
+            usage::Verdict::Rare => 0,
+            usage::Verdict::NeverSeen => 1,
+            usage::Verdict::Unknown => 2,
+            usage::Verdict::Recent => 3,
+        };
+        rows.sort_by_key(|(p, last, verdict)| {
+            (rank(*verdict), last.map_or(i64::MIN, |(at, _)| at), usage::parse_install_date(&p.install_date).unwrap_or(i64::MAX), p.name.to_lowercase())
+        });
+        let rare = rows.iter().filter(|(_, _, v)| v.is_rarely_used()).count();
+        let rare_kb: u64 = rows.iter().filter(|(_, _, v)| v.is_rarely_used()).map(|(p, _, _)| p.size_kb).sum();
+        let mut selection = Selection::new(
+            &format!("Programmes classés du moins au plus utilisé ({} rarement utilisés sur {})", rare, rows.len()),
+            &["Nom", "Éditeur", "Taille", "Dernier lancement", "Lancements", "Installé le", "Verdict"],
+        );
+        selection.empty_message = "Aucun programme ne correspond.".into();
+        for (p, last, verdict) in &rows {
+            selection.push(
+                p.key.clone(),
+                vec![
+                    p.name.clone(),
+                    p.publisher.clone(),
+                    if p.size_kb > 0 { format_size(p.size_kb * 1024) } else { String::new() },
+                    last.map_or_else(|| "aucun relevé".to_string(), |(at, _)| usage::date_text(at)),
+                    last.map_or_else(String::new, |(_, count)| count.to_string()),
+                    usage::parse_install_date(&p.install_date).map_or_else(String::new, usage::date_text),
+                    verdict.label().to_string(),
+                ],
+                false,
+            );
+        }
+        selection.actions = vec![
+            ResultAction::new("uninstall", "Désinstaller puis chercher les restes")
+                .selecting(1, Some(1))
+                .confirm("Lancer le désinstalleur de ce programme ? Il s'ouvrira dans sa propre fenêtre ; les restes seront cherchés ensuite."),
+            ResultAction::new("leftovers", "Chercher les restes seulement").selecting(1, Some(1)),
+        ];
+        let mut text = String::from(
+            "Estimation d'après le relevé que l'Explorateur de Windows tient des programmes qu'il lance (double-clic, menu Démarrer, barre des tâches). Un programme lancé par un autre programme, par une tâche planifiée ou en ligne de commande n'y figure pas : « aucun lancement relevé » ne veut pas dire « jamais utilisé ». Vérifiez avant de désinstaller ; rien n'est coché.",
+        );
+        if !reliable {
+            text.push_str("
+Aucun lancement n'a pu être relevé sur cette machine (relevé désactivé ou vide) : aucun verdict n'est donné.");
+        }
+        Output::table(vec![
+            ("Programmes examinés", rows.len().to_string()),
+            ("Seuil « rarement utilisé »", format!("{days} jours sans lancement")),
+            ("Rarement utilisés", rare.to_string()),
+            ("Espace qu'ils occupent (estimé)", if rare_kb > 0 { format_size(rare_kb * 1024) } else { "inconnu".to_string() }),
+        ])
+        .with_selection(selection)
+        .with_text(text)
     }
 
     /// Tableau des programmes installés, filtré par `filter` (comparaison sur noms normalisés, vide = tout).
@@ -318,6 +451,100 @@ mod tests {
         let clean = tool.result_action("rescan", &[], &leftovers.context, &Input::new(), &silent).unwrap();
         assert!(clean.selection.unwrap().rows.is_empty());
         let _ = fs::remove_dir_all(base);
+    }
+
+    /// Quatre programmes déclarés avec des chemins Windows (le mode « rarement utilisés » ne touche pas aux disques).
+    fn usage_tool(name: &str, launches: bool) -> (ProgramUninstaller, std::path::PathBuf) {
+        let base = std::env::temp_dir().join(format!("mt-unins-usage-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let system = FakeSystem::new(base.clone());
+        let add = |key: &str, display: &str, dir: &str, installed: &str, size: &str| {
+            system.fake_registry().add(
+                &format!("{}\\{key}", UNINSTALL_ROOTS[0]),
+                &[("DisplayName", display), ("InstallLocation", dir), ("InstallDate", installed), ("EstimatedSize", size), ("UninstallString", "x")],
+            );
+        };
+        add("Old", "Vieux Logiciel 1.0", r"C:\Program Files\Vieux Logiciel", "20200101", "2048");
+        add("Fresh", "Logiciel Frais", r"C:\Program Files\Logiciel Frais", "20200101", "1024");
+        add("Never", "Jamais Lancé", r"C:\Program Files\Jamais Lance", "20200101", "4096");
+        add("New", "Tout Neuf", r"C:\Program Files\Tout Neuf", "20300301", "512");
+        if launches {
+            let day = 86_400;
+            system.add_launch(r"C:\Program Files\Vieux Logiciel\vieux.exe", NOW - 400 * day, 7);
+            system.add_launch(r"C:\Program Files\Logiciel Frais\frais.exe", NOW - 10 * day, 30);
+        }
+        (ProgramUninstaller { system: Box::new(system) }, base)
+    }
+
+    const NOW: i64 = 1_900_000_000;
+
+    #[test]
+    fn rarely_used_programs_are_ranked_judged_and_never_checked() {
+        let (tool, base) = usage_tool("rank", true);
+        let out = tool.unused_output("", 180, NOW);
+        let selection = out.selection.expect("liste");
+        let names: Vec<&str> = selection.rows.iter().map(|r| r.cells[0].as_str()).collect();
+        assert_eq!(names, ["Vieux Logiciel 1.0", "Jamais Lancé", "Tout Neuf", "Logiciel Frais"], "rare, puis jamais vu, puis inconnu, puis récent");
+        let verdicts: Vec<&str> = selection.rows.iter().map(|r| r.cells[6].as_str()).collect();
+        assert_eq!(verdicts, ["Rarement utilisé", "Aucun lancement relevé", "Inconnu", "Utilisé récemment"]);
+        assert!(selection.rows.iter().all(|r| !r.checked), "rien n'est coché d'avance");
+        let old = &selection.rows[0].cells;
+        assert_eq!((old[3].as_str(), old[4].as_str(), old[5].as_str()), (usage::date_text(NOW - 400 * 86_400).as_str(), "7", "01/01/2020"));
+        assert_eq!(selection.rows[1].cells[3], "aucun relevé");
+        assert!(selection.title.contains("2 rarement utilisés sur 4"), "{}", selection.title);
+        let value = |label: &str| out.table.iter().find(|e| e.label == label).map(|e| e.value.clone()).unwrap_or_default();
+        assert_eq!(value("Rarement utilisés"), "2");
+        assert_eq!(value("Espace qu'ils occupent (estimé)"), "6 Mo");
+        assert!(selection.actions.iter().any(|a| a.id == "uninstall") && !out.text.contains("aucun verdict"));
+        // Un seuil plus large épargne le vieux logiciel (400 jours < 2 ans) ; le filtre par nom marche.
+        let wide = tool.unused_output("", 730, NOW);
+        assert_eq!(wide.selection.unwrap().rows.iter().filter(|r| r.cells[6] == "Rarement utilisé").count(), 0);
+        let filtered = tool.unused_output("frais", 180, NOW).selection.unwrap();
+        assert_eq!(filtered.rows.len(), 1);
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn without_any_recorded_launch_nothing_is_concluded() {
+        let (tool, base) = usage_tool("blind", false);
+        let out = tool.unused_output("", 180, NOW);
+        let selection = out.selection.unwrap();
+        assert!(selection.rows.iter().all(|r| r.cells[6] == "Inconnu"), "{:?}", selection.rows);
+        assert!(out.text.contains("aucun verdict"), "{}", out.text);
+        // Le mode passe aussi par `run` avec le seuil choisi dans le formulaire.
+        let ran = tool.run(&Input::new().with("mode", MODE_UNUSED).with("unused_days", "365")).unwrap();
+        assert!(ran.table.iter().any(|e| e.label == "Seuil « rarement utilisé »" && e.value == "365 jours sans lancement"));
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn the_restore_point_comes_first_and_a_refusal_stops_the_uninstall() {
+        let (tool, base) = utility("restore");
+        let key = tool.run(&Input::new().with("mode", MODE_INSTALLED)).unwrap().selection.unwrap().rows[0].key.clone();
+        // Refusé (protection désactivée…) : rien n'est désinstallé, le message dit quoi faire.
+        let (tool2, base2) = utility("restore2");
+        let key2 = tool2.run(&Input::new().with("mode", MODE_INSTALLED)).unwrap().selection.unwrap().rows[0].key.clone();
+        std::fs::write(base2.join("restore_points_refused"), "1").unwrap();
+        let err = tool2
+            .result_action("uninstall", &[key2], "", &Input::new().with("restore_point", true), &silent)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("Point de restauration impossible") && err.contains("Rien n'a été désinstallé"), "{err}");
+        assert!(base2.join("ProgramFiles/Bar Studio").exists(), "le programme est toujours là");
+        // Accepté : le point est créé avant le désinstalleur, avec le nom nettoyé, et le compte rendu le dit.
+        let done = tool.result_action("uninstall", &[key], "", &Input::new().with("restore_point", true), &silent).unwrap();
+        let note = done.table.iter().find(|e| e.label == "Point de restauration").expect("ligne du point de restauration");
+        assert!(note.value.contains("Multitool : avant désinstallation de Bar Studio 4.0"), "{}", note.value);
+        assert!(!base.join("ProgramFiles/Bar Studio").exists(), "puis le programme est désinstallé");
+        let _ = fs::remove_dir_all(base);
+        let _ = fs::remove_dir_all(base2);
+    }
+
+    #[test]
+    fn restore_labels_keep_only_harmless_characters() {
+        assert_eq!(restore_label("Foo 2.0 (x64)"), "Foo 2.0 (x64)");
+        assert_eq!(restore_label("Évil\"; rm -rf $x `y`"), "Évil rm -rf x y");
+        assert_eq!(restore_label(&"a".repeat(200)).chars().count(), 80);
     }
 
     #[test]

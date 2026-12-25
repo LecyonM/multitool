@@ -22,6 +22,12 @@ pub struct Program {
     pub uninstall_command: String,
     /// Taille estimée en Ko (`EstimatedSize`) ; 0 si absente ou illisible.
     pub size_kb: u64,
+    /// Icône affichée (`DisplayIcon`), souvent le programme principal : sert à retrouver son dossier.
+    #[serde(default)]
+    pub display_icon: String,
+    /// Date d'installation brute (`InstallDate`, `AAAAMMJJ`), éventuellement vide.
+    #[serde(default)]
+    pub install_date: String,
 }
 
 /// Programmes que l'utilisateur peut désinstaller (composants système et mises à jour exclus),
@@ -69,6 +75,8 @@ pub fn installed(registry: &dyn RegistryApi) -> Vec<Program> {
                 install_location: get("InstallLocation").trim_matches('"').to_string(),
                 uninstall_command: command,
                 size_kb: get("EstimatedSize").parse().unwrap_or(0),
+                display_icon: get("DisplayIcon"),
+                install_date: get("InstallDate"),
             });
         }
     }

@@ -65,7 +65,7 @@ multitool/
 │       └── src/modules/        ← un fichier (ou un dossier) par utilitaire
 │           ├── video_downloader/   Exemple d'utilitaire en plusieurs fichiers
 │           ├── disk_tools/         Empreintes, espace disque, fichiers temporaires, doublons (parcours sûr commun)
-│           ├── startup_manager/    Programmes lancés au démarrage (Linux : .desktop ; Windows : registre)
+│           ├── startup_manager/    Programmes lancés au démarrage (Linux : .desktop ; Windows : registre) ; boot.rs : impact au démarrage
 │           ├── bandwidth_by_app/   Bande passante par application : mod.rs (capture bornée, relevés de la table, rapport, carte), attribution.rs (paquet → programme, comptage, rattachement tardif)
 │           ├── packet_capture/     Capture de paquets en direct : libpcap/Npcap (chargé à l'exécution), décodage, traduction, filtre, mémoire, session, flux TCP (`flow.rs`), anomalies (`anomalies.rs`)
 │           ├── security_audit/     Audit de sécurité (lecture seule) : windows / linux (bases), windows_deep / linux_deep (avancés), secrets, network, ports, faux système de test
@@ -79,7 +79,7 @@ multitool/
 │           ├── service_discovery/  Découverte d'appareils (mDNS / UPnP) : mod.rs (assemblage, tableau), dns.rs (messages mDNS), mdns.rs (types, instances, compléments), ssdp.rs (`M-SEARCH`, fiches XML), net.rs (prises UDP par carte), names.rs (libellés français)
 │           ├── mail_tester/        Testeur de messagerie : mod.rs (DNS du domaine, MTA-STS, assemblage et rapport), smtp.rs (dialogue SMTP, STARTTLS, TLS direct, faux serveur d'essai), judge.rs (règles de jugement, sans réseau)
 │           ├── http_headers/       En-têtes HTTP et sécurité : mod.rs (redirections, audit, note), preload.rs (conditions du préchargement HSTS, état sur hstspreload.org)
-│           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, faux système de test
+│           └── program_uninstaller/ Désinstalleur (Windows) : liste, restes, suppression, rarement utilisés (usage.rs), point de restauration, faux système de test
 ├── src-tauri/                  Application de bureau (fenêtre, commandes, dialogue de choix de dossier, icônes)
 │   ├── src/update.rs           Vérification de la dernière version publiée sur GitHub
 │   ├── src/portable.rs         Mode portable : détection de `portable.txt`, dossier `Multitool-data`, variable `MULTITOOL_DATA_DIR`

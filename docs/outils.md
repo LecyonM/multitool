@@ -566,9 +566,14 @@ EICAR sur le disque pour ne pas déclencher l'antivirus des machines de test). D
     + date), comme le Gestionnaire des tâches ; la commande elle-même n'est pas touchée. Les entrées de HKLM demandent les droits
     administrateur : l'erreur est affichée sans bloquer les autres lignes.
   Colonne **Conseil** : « Souvent inutile au démarrage » (Spotify, Teams, OneDrive, mises à jour…), « À conserver » (sécurité, pilotes) ou « Fichier introuvable » (entrée orpheline), d'après le nom et la commande.
+  **Impact au démarrage** (idée A15, `boot.rs`) :
+  - *Windows* : colonne « Impact au démarrage » tirée du journal que Windows tient lui-même (`Microsoft-Windows-Diagnostics-Performance/Operational`, lu par PowerShell `Get-WinEvent`) : événement 100 (durée du dernier démarrage, ligne « Dernier démarrage mesuré ») et événements 101 (programmes qui ont ralenti le démarrage : `Name`, `FriendlyName`, `DegradationTime`). Chaque entrée est rapprochée d'un relevé par le nom de son fichier, sinon par son nom affiché (4 caractères au moins de part et d'autre) ; le relevé le plus récent de chaque programme est retenu. Texte : « Ralentit le démarrage de 6,1 s », « Aucun ralentissement signalé » (Windows ne l'a pas jugé fautif : pas qu'il ne coûte rien) ou « Désactivé ». Une ligne « Programmes de démarrage signalés comme lents » compte les entrées actives concernées. Si le journal est illisible ou vide (droits administrateur parfois nécessaires), la colonne n'apparaît pas et le texte dit pourquoi.
+  - *Linux* : pas de colonne (systemd ne mesure pas les programmes de la session), seulement la ligne « Dernier démarrage du système » d'après `systemd-analyze time` (« 15,6 s (dont 8,4 s une fois le noyau démarré) »), absente si la commande n'existe pas.
 
 Tests : 2 tests de la fiche (dont un sur la vraie machine), 10 du gestionnaire (fichiers `.desktop`, entrée système surchargée sans être
-modifiée, indicateur GNOME, insertion avant une autre section, noms dangereux, échecs partiels). Dans l'application réelle
+modifiée, indicateur GNOME, insertion avant une autre section, noms dangereux, échecs partiels), 7 de l'impact au démarrage (événements 100/101 factices :
+dernier démarrage, relevé le plus récent par programme, objet seul au lieu d'un tableau, JSON illisible, rapprochement par fichier puis par nom, durées de
+`systemd-analyze` ; colonne présente seulement quand une mesure existe). Dans l'application réelle
 (`e2e_startup.py`, vrai dossier `autostart`) : désactivation, réactivation, fichier système intact. **Non vérifié ici** : tout le côté
 Windows (registre `StartupApproved`), qui n'est compilé que par la CI.
 
@@ -589,7 +594,22 @@ pas dans la liste sous Linux et macOS (pas de registre).
    (nom voisin, ex. `FooEditorPro` pour `Foo Editor`) est **décochée** : regardez avant de cocher.
 4. « Supprimer définitivement la sélection » : confirmation chiffrée (le choix par défaut est « Annuler »), puis suppression
    **sans passer par la corbeille**. Un bilan indique ce qui est supprimé ou refusé et l'espace libéré.
-5. Pour un programme **déjà désinstallé** depuis longtemps : choisissez « Chercher les restes d'un programme déjà désinstallé »
+5. **Point de restauration** (case « Créer un point de restauration Windows avant de désinstaller ») : avant de lancer le désinstalleur,
+   Multitool demande à Windows un point de restauration (`Checkpoint-Computer`, type « désinstallation d'application »). Il demande les droits
+   administrateur et la protection du système activée sur le disque ; Windows ne crée par défaut qu'un point par 24 h et le dit dans sa
+   réponse, affichée telle quelle dans le compte rendu (ligne « Point de restauration »). **Si le point ne peut pas être créé, rien n'est désinstallé**
+   et le message explique comment continuer (décocher la case). La description du point (« Multitool : avant désinstallation de … ») passe par une
+   variable d'environnement et le nom du programme est filtré (lettres, chiffres et quelques signes, 80 caractères) : aucune injection de commande.
+6. **Programmes rarement utilisés** (mode « Repérer les programmes rarement utilisés », seuil de 3 mois à 2 ans, 6 mois par défaut) : classe les
+   programmes du moins récemment lancé au plus récent (colonnes : dernier lancement, nombre de lancements, date d'installation, verdict *Rarement
+   utilisé* / *Aucun lancement relevé* / *Inconnu* / *Utilisé récemment*) et additionne l'espace des rarement utilisés (taille estimée par le programme).
+   Rien n'est coché ; les boutons de désinstallation sont les mêmes. **Source** : le relevé UserAssist de l'Explorateur
+   (`HKCU\…\Explorer\UserAssist`, noms codés en ROT13, dernier lancement et compteur lus aux octets 60 et 4), rapproché de chaque programme par son
+   dossier (`InstallLocation`, sinon dossier de `DisplayIcon` ou du désinstalleur ; un dossier trop général comme `Program Files` n'est jamais
+   retenu) ou par le nom d'un raccourci. **Limites** : un programme lancé par un autre programme, une tâche planifiée ou la ligne de commande n'y
+   figure pas, d'où le verdict prudent « Aucun lancement relevé » (et « Inconnu » pour un programme installé depuis moins que le seuil, ou quand
+   aucun lancement n'a pu être relevé sur la machine).
+7. Pour un programme **déjà désinstallé** depuis longtemps : choisissez « Chercher les restes d'un programme déjà désinstallé »
    et saisissez son nom (3 lettres au moins). « Chercher de nouveau » relance la recherche (utile si le désinstalleur du programme
    s'est relancé à part et n'avait pas fini).
 
@@ -615,9 +635,10 @@ services, tâches planifiées, pilotes, associations de fichiers, Documents.
 
 **Tests** : la logique passe par deux interfaces (`RegistryApi` et `System`) ; les tests utilisent un faux système en dossier
 temporaire (flux complet liste → désinstallation → restes → suppression, voisins intacts, requêtes hors recherche refusées,
-clés protégées). La compilation avec `--features uninstaller-fixture` (jamais activée dans les installateurs) permet de lancer
+clés protégées ; point de restauration créé avant la désinstallation ou refusé sans rien désinstaller ; 7 tests de `usage.rs` sur des données UserAssist
+factices : ROT13, identifiants de dossiers connus, `FILETIME`, dossier du programme, dernier lancement, verdicts ; classement et verdicts du mode « rarement utilisés »). La compilation avec `--features uninstaller-fixture` (jamais activée dans les installateurs) permet de lancer
 l'application réelle sous Linux sur ce faux système, pour tester l'interface de bout en bout. Le code qui lit le vrai registre
-(`system/windows.rs`, crate `winreg`) ne peut être vérifié que par la compilation GitHub : il n'a pas été essayé sur un vrai Windows.
+(`system/windows.rs`, crate `winreg` : registre, UserAssist, `Checkpoint-Computer`) ne peut être vérifié que par la compilation GitHub : il n'a pas été essayé sur un vrai Windows. En essai de bout en bout, `launches.json` (lancements factices), `restore_points.txt` et `restore_points_refused` du dossier d'essai remplacent UserAssist et Windows.
 
 ## Traducteur
 

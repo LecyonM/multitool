@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use super::{RegistryApi, System};
+use crate::modules::program_uninstaller::usage::Launch;
 
 /// Compare deux chemins de registre sans tenir compte de la casse (comme le fait Windows).
 fn same(a: &str, b: &str) -> bool {
@@ -137,6 +138,8 @@ pub struct FakeSystem {
     /// Répertoire racine qui contient tous les faux dossiers système.
     pub base: PathBuf,
     registry: FakeRegistry,
+    /// Lancements « relevés » (tests) ; `launches.json` dans `base` s'y ajoute (essais avec le vrai processus).
+    launches: Mutex<Vec<Launch>>,
 }
 
 impl FakeSystem {
@@ -149,6 +152,7 @@ impl FakeSystem {
         Self {
             base,
             registry: FakeRegistry::in_memory(),
+            launches: Mutex::default(),
         }
     }
 
@@ -159,7 +163,27 @@ impl FakeSystem {
             let _ = fs::create_dir_all(base.join(dir));
         }
         let registry = FakeRegistry::persisted(base.join("registry.json"));
-        Self { base, registry }
+        Self { base, registry, launches: Mutex::default() }
+    }
+
+    /// Ajoute un lancement relevé (chemin en minuscules, secondes depuis 1970, nombre de lancements).
+    #[allow(dead_code)]
+    pub fn add_launch(&self, path: &str, at: i64, count: u32) {
+        self.launches.lock().unwrap().push(Launch { path: path.to_lowercase(), at, count });
+    }
+
+    /// Fait refuser les points de restauration (comme Windows quand la protection du système est désactivée).
+    #[allow(dead_code)]
+    pub fn refuse_restore_points(&self) {
+        let _ = fs::write(self.base.join("restore_points_refused"), "1");
+    }
+
+    /// Descriptions des points de restauration « créés » dans l'ordre.
+    #[allow(dead_code)]
+    pub fn restore_points(&self) -> Vec<String> {
+        fs::read_to_string(self.base.join("restore_points.txt"))
+            .map(|text| text.lines().map(str::to_string).collect())
+            .unwrap_or_default()
     }
 
     /// Accès direct au registre factice pour le préparer ou le vérifier dans les tests.
@@ -197,5 +221,27 @@ impl System for FakeSystem {
         }
         let _ = self.registry.delete_tree(key);
         Ok("Le désinstalleur du programme s'est terminé (code 0).".into())
+    }
+
+    fn last_launches(&self) -> Vec<Launch> {
+        let mut all = self.launches.lock().unwrap().clone();
+        if let Ok(text) = fs::read_to_string(self.base.join("launches.json")) {
+            if let Ok(more) = serde_json::from_str::<Vec<Launch>>(&text) {
+                all.extend(more);
+            }
+        }
+        all
+    }
+
+    /// Note la description dans `restore_points.txt`, sauf si `restore_points_refused` existe.
+    fn create_restore_point(&self, description: &str) -> Result<String, String> {
+        if self.base.join("restore_points_refused").exists() {
+            return Err("la protection du système est désactivée (simulation)".into());
+        }
+        let mut text = fs::read_to_string(self.base.join("restore_points.txt")).unwrap_or_default();
+        text.push_str(description);
+        text.push('\n');
+        fs::write(self.base.join("restore_points.txt"), text).map_err(|e| e.to_string())?;
+        Ok(format!("Point de restauration « {description} » créé."))
     }
 }
