@@ -2,6 +2,8 @@
 //! L'estimation tient compte des motifs faciles à deviner (répétitions, suites, claviers, mots courants, années) : elle est
 //! volontairement prudente et ne remplace pas la vérification des fuites (outil « Mot de passe compromis »). Rien ne sort de la machine.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::Output;
 
 const LOWER: &str = "abcdefghijklmnopqrstuvwxyz";
@@ -34,14 +36,14 @@ pub fn parse_request(text: &str) -> Result<Request, String> {
     for word in text.split_whitespace() {
         match word.to_lowercase().as_str() {
             "simple" => request.symbols = false,
-            "lisible" => request.readable = true,
+            "lisible" | "readable" => request.readable = true,
             w => numbers.push(w.parse::<usize>().map_err(|_| {
-                format!("« {word} » n'est pas compris. Écrivez par exemple « 20 5 » (longueur, nombre), avec « simple » (sans symboles) ou « lisible » (sans 0 O 1 l I).")
+                tf!("« {word} » n'est pas compris. Écrivez par exemple « 20 5 » (longueur, nombre), avec « simple » (sans symboles) ou « lisible » (sans 0 O 1 l I).", "“{word}” is not understood. Write for example “20 5” (length, count), with “simple” (no symbols) or “readable” (without 0 O 1 l I).")
             })?),
         }
     }
     if numbers.len() > 2 {
-        return Err("Indiquez au plus deux nombres : la longueur puis le nombre de mots de passe.".into());
+        return Err(tr("Indiquez au plus deux nombres : la longueur puis le nombre de mots de passe.", "Give at most two numbers: the length then the number of passwords.").into());
     }
     if let Some(&n) = numbers.first() {
         request.length = n;
@@ -50,10 +52,10 @@ pub fn parse_request(text: &str) -> Result<Request, String> {
         request.count = n;
     }
     if !(8..=128).contains(&request.length) {
-        return Err("La longueur doit être comprise entre 8 et 128 caractères.".into());
+        return Err(tr("La longueur doit être comprise entre 8 et 128 caractères.", "The length must be between 8 and 128 characters.").into());
     }
     if !(1..=20).contains(&request.count) {
-        return Err("Le nombre de mots de passe doit être compris entre 1 et 20.".into());
+        return Err(tr("Le nombre de mots de passe doit être compris entre 1 et 20.", "The number of passwords must be between 1 and 20.").into());
     }
     Ok(request)
 }
@@ -74,7 +76,7 @@ fn random_below(n: usize) -> Result<usize, String> {
     let limit = u32::MAX - u32::MAX % n;
     loop {
         let mut bytes = [0u8; 4];
-        getrandom::fill(&mut bytes).map_err(|e| format!("Pas de source aléatoire : {e}"))?;
+        getrandom::fill(&mut bytes).map_err(|e| tf!("Pas de source aléatoire : {e}", "No random source: {e}"))?;
         let value = u32::from_le_bytes(bytes);
         if value < limit {
             return Ok((value % n) as usize);
@@ -165,13 +167,13 @@ fn patterns_at(chars: &[char], start: usize, pool_bits: f64) -> Vec<(usize, f64,
     // Répétition d'un même caractère (aaaa, 0000).
     let repeat = rest.iter().take_while(|&&c| c == rest[0]).count();
     if repeat >= 3 {
-        found.push((repeat, pool_bits + (repeat as f64).log2() + 1.0, "répétition d'un même caractère"));
+        found.push((repeat, pool_bits + (repeat as f64).log2() + 1.0, tr("répétition d'un même caractère", "repetition of the same character")));
     }
     // Suite de caractères consécutifs (abcd, 4321).
     for step in [1i64, -1] {
         let run = 1 + rest.windows(2).take_while(|w| w[1] as i64 - w[0] as i64 == step && w[0].is_alphanumeric()).count();
         if run >= 3 {
-            found.push((run, pool_bits + 2.0 + (run as f64).log2(), "suite de caractères consécutifs"));
+            found.push((run, pool_bits + 2.0 + (run as f64).log2(), tr("suite de caractères consécutifs", "sequence of consecutive characters")));
         }
     }
     // Touches voisines du clavier (azerty, qsdf), dans les deux sens.
@@ -182,25 +184,25 @@ fn patterns_at(chars: &[char], start: usize, pool_bits: f64) -> Vec<(usize, f64,
             if let Some(at) = line.find(lowered[0]) {
                 let common = lowered.iter().zip(line[at..].chars()).take_while(|(a, b)| *a == b).count();
                 if common >= 4 {
-                    found.push((common, pool_bits + 3.0 + (common as f64).log2(), "touches voisines du clavier"));
+                    found.push((common, pool_bits + 3.0 + (common as f64).log2(), tr("touches voisines du clavier", "neighbouring keyboard keys")));
                 }
             }
         }
     }
     // Séparateur courant entre deux mots (espace, tiret, point…).
     if " -_.,".contains(rest[0]) {
-        found.push((1, 3.0, "séparateur"));
+        found.push((1, 3.0, tr("séparateur", "separator")));
     }
     // Suite de lettres qui ressemble à un mot (voyelles et consonnes alternées) : bien moins coûteuse à deviner que du hasard.
     let letters: Vec<char> = rest.iter().take_while(|c| c.is_alphabetic() || "@4031$57".contains(**c)).take(24).map(|&c| unleet(c.to_lowercase().next().unwrap_or(c))).collect();
     for len in 4..=letters.len() {
         if looks_like_word(&letters[..len]) {
-            found.push((len, 2.4 * len as f64 + 2.0, "suite de lettres qui ressemble à un mot"));
+            found.push((len, 2.4 * len as f64 + 2.0, tr("suite de lettres qui ressemble à un mot", "run of letters that looks like a word")));
         }
     }
     // Année plausible (1900 à 2099).
     if rest.len() >= 4 && matches!(rest[..2], ['1', '9'] | ['2', '0']) && rest[2..4].iter().all(char::is_ascii_digit) {
-        found.push((4, 7.5, "année"));
+        found.push((4, 7.5, tr("année", "year")));
     }
     // Mot courant, avec ou sans majuscules et substitutions de type « p@ssw0rd ».
     for len in (3..=rest.len().min(16)).rev() {
@@ -214,7 +216,7 @@ fn patterns_at(chars: &[char], start: usize, pool_bits: f64) -> Vec<(usize, f64,
             if word != plain {
                 bits += 1.5;
             }
-            found.push((len, bits, "mot ou mot de passe courant"));
+            found.push((len, bits, tr("mot ou mot de passe courant", "common word or password")));
             break;
         }
     }
@@ -273,9 +275,9 @@ pub fn estimate(password: &str) -> Estimate {
             Some((from, label)) => {
                 let text: String = chars[from..at].iter().collect();
                 // On ne recopie pas le mot de passe en clair : seulement la nature et la taille du motif.
-                if label != "séparateur" {
+                if label != tr("séparateur", "separator") {
                     let size = text.chars().count();
-                    notes.push(format!("{label} ({size} caractère{})", if size > 1 { "s" } else { "" }));
+                    notes.push(tf!("{label} ({size} caractère{})", "{label} ({size} character{})", if size > 1 { "s" } else { "" }));
                 }
                 at = from;
             }
@@ -285,7 +287,7 @@ pub fn estimate(password: &str) -> Estimate {
     notes.reverse();
     notes.dedup();
     if n < 12 {
-        notes.push("moins de 12 caractères : trop court pour un mot de passe important".into());
+        notes.push(tr("moins de 12 caractères : trop court pour un mot de passe important", "fewer than 12 characters: too short for an important password").into());
     }
     Estimate { length: n, pool, naive_bits, bits: best[n], notes }
 }
@@ -293,11 +295,11 @@ pub fn estimate(password: &str) -> Estimate {
 /// Appréciation en mots selon l'entropie estimée.
 pub fn verdict(bits: f64) -> &'static str {
     match bits {
-        b if b < 28.0 => "très faible",
-        b if b < 40.0 => "faible",
-        b if b < 60.0 => "moyen",
-        b if b < 80.0 => "fort",
-        _ => "très fort",
+        b if b < 28.0 => tr("très faible", "very weak"),
+        b if b < 40.0 => tr("faible", "weak"),
+        b if b < 60.0 => tr("moyen", "medium"),
+        b if b < 80.0 => tr("fort", "strong"),
+        _ => tr("très fort", "very strong"),
     }
 }
 
@@ -309,14 +311,14 @@ pub fn crack_time(bits: f64, rate: f64) -> String {
     let day = 86_400.0;
     let year = 31_557_600.0;
     match seconds {
-        s if s < 1.0 => "instantané".into(),
-        s if s < minute => format!("{s:.0} secondes"),
-        s if s < hour => format!("{:.0} minutes", s / minute),
-        s if s < day => format!("{:.0} heures", s / hour),
-        s if s < year => format!("{:.0} jours", s / day),
-        s if s < 1000.0 * year => format!("{:.0} ans", s / year),
-        s if s < 1.4e10 * year => format!("{:.2e} ans", s / year),
-        _ => "bien plus que l'âge de l'univers".into(),
+        s if s < 1.0 => tr("instantané", "instant").into(),
+        s if s < minute => tf!("{s:.0} secondes", "{s:.0} seconds"),
+        s if s < hour => tf!("{:.0} minutes", "{:.0} minutes", s / minute),
+        s if s < day => tf!("{:.0} heures", "{:.0} hours", s / hour),
+        s if s < year => tf!("{:.0} jours", "{:.0} days", s / day),
+        s if s < 1000.0 * year => tf!("{:.0} ans", "{:.0} years", s / year),
+        s if s < 1.4e10 * year => tf!("{:.2e} ans", "{:.2e} years", s / year),
+        _ => tr("bien plus que l'âge de l'univers", "far more than the age of the universe").into(),
     }
 }
 
@@ -324,10 +326,10 @@ pub fn crack_time(bits: f64, rate: f64) -> String {
 pub fn generation_output(request: &Request) -> Result<Output, String> {
     let passwords = generate(request)?;
     let (bits, size) = generated_bits(request);
-    let mut rows: Vec<(String, String)> = passwords.iter().enumerate().map(|(i, p)| (format!("Mot de passe {}", i + 1), p.clone())).collect();
-    rows.push(("Alphabet".into(), format!("{size} caractères possibles par position{}", if request.readable { " (sans 0 O 1 l I)" } else { "" })));
-    rows.push(("Entropie".into(), format!("{bits:.0} bits ({})", verdict(bits))));
-    rows.push(("Temps moyen pour le casser (hors ligne rapide)".into(), crack_time(bits, OFFLINE_FAST)));
+    let mut rows: Vec<(String, String)> = passwords.iter().enumerate().map(|(i, p)| (tf!("Mot de passe {}", "Password {}", i + 1), p.clone())).collect();
+    rows.push((tr("Alphabet", "Alphabet").into(), tf!("{size} caractères possibles par position{}", "{size} possible characters per position{}", if request.readable { tr(" (sans 0 O 1 l I)", " (without 0 O 1 l I)") } else { "" })));
+    rows.push((tr("Entropie", "Entropy").into(), tf!("{bits:.0} bits ({})", "{bits:.0} bits ({})", verdict(bits))));
+    rows.push((tr("Temps moyen pour le casser (hors ligne rapide)", "Average time to crack it (fast offline)").into(), crack_time(bits, OFFLINE_FAST)));
     Ok(Output::table(rows).with_text(passwords.join("\n")))
 }
 
@@ -335,20 +337,20 @@ pub fn generation_output(request: &Request) -> Result<Output, String> {
 pub fn estimate_output(password: &str) -> Output {
     let e = estimate(password);
     let mut rows = vec![
-        ("Longueur".to_string(), format!("{} caractères", e.length)),
-        ("Alphabet estimé".to_string(), format!("{} caractères possibles par position", e.pool)),
-        ("Entropie si tout était aléatoire".to_string(), format!("{:.0} bits", e.naive_bits)),
-        ("Entropie estimée".to_string(), format!("{:.0} bits", e.bits)),
-        ("Appréciation".to_string(), verdict(e.bits).to_string()),
-        ("Temps moyen, attaque hors ligne rapide".to_string(), crack_time(e.bits, OFFLINE_FAST)),
-        ("Temps moyen, attaque en ligne limitée".to_string(), crack_time(e.bits, ONLINE_THROTTLED)),
+        (tr("Longueur", "Length").to_string(), tf!("{} caractères", "{} characters", e.length)),
+        (tr("Alphabet estimé", "Estimated alphabet").to_string(), tf!("{} caractères possibles par position", "{} possible characters per position", e.pool)),
+        (tr("Entropie si tout était aléatoire", "Entropy if everything were random").to_string(), format!("{:.0} bits", e.naive_bits)),
+        (tr("Entropie estimée", "Estimated entropy").to_string(), format!("{:.0} bits", e.bits)),
+        (tr("Appréciation", "Assessment").to_string(), verdict(e.bits).to_string()),
+        (tr("Temps moyen, attaque hors ligne rapide", "Average time, fast offline attack").to_string(), crack_time(e.bits, OFFLINE_FAST)),
+        (tr("Temps moyen, attaque en ligne limitée", "Average time, throttled online attack").to_string(), crack_time(e.bits, ONLINE_THROTTLED)),
     ];
-    let remarks = if e.notes.is_empty() { "aucun motif facile à deviner repéré".to_string() } else { e.notes.join(" ; ") };
-    rows.push(("Remarques".to_string(), remarks));
-    let text = format!(
+    let remarks = if e.notes.is_empty() { tr("aucun motif facile à deviner repéré", "no easy-to-guess pattern spotted").to_string() } else { e.notes.join(tr(" ; ", "; ")) };
+    rows.push((tr("Remarques", "Remarks").to_string(), remarks));
+    let text = tf!(
         "Estimation locale : le mot de passe n'a pas quitté cette machine et n'est pas conservé.\n\
          Hypothèses : {OFFLINE_FAST:.0e} essais par seconde hors ligne sur une empreinte rapide, {ONLINE_THROTTLED:.0} essais par seconde en ligne.\n\
-         Un bon résultat ne prouve pas que le mot de passe n'a pas fuité : vérifiez-le aussi avec l'outil « Mot de passe compromis »."
+         Un bon résultat ne prouve pas que le mot de passe n'a pas fuité : vérifiez-le aussi avec l'outil « Mot de passe compromis ».", "Local estimate: the password never left this machine and is not kept.\nAssumptions: {OFFLINE_FAST:.0e} guesses per second offline on a fast hash, {ONLINE_THROTTLED:.0} guesses per second online.\nA good result does not prove the password has not leaked: also check it with the “Compromised password” tool."
     );
     Output::table(rows).with_text(text)
 }
@@ -421,7 +423,7 @@ mod tests {
     #[test]
     fn notes_describe_patterns_without_repeating_the_password() {
         let e = estimate("azertyuiop2024");
-        let notes = e.notes.join(" ; ");
+        let notes = e.notes.join(tr(" ; ", "; "));
         assert!(notes.contains("clavier") && notes.contains("année"), "{notes}");
         assert!(!notes.contains("azerty") && !notes.contains("2024"));
         assert!(estimate("abcd").notes.iter().any(|n| n.contains("trop court")));

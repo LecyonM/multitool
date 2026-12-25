@@ -10,6 +10,8 @@ use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use winreg::enums::{
     HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, REG_BINARY,
 };
@@ -39,6 +41,20 @@ struct Source {
     /// Sous-clé de `StartupApproved`.
     approved: &'static str,
     label: &'static str,
+}
+
+impl Source {
+    /// Libellé de l'emplacement dans la langue choisie (`label` reste la clé française, qu'une constante ne peut pas traduire).
+    fn localized_label(&self) -> &'static str {
+        match self.label {
+            "Registre (utilisateur)" => tr("Registre (utilisateur)", "Registry (user)"),
+            "Registre (tous les utilisateurs)" => tr("Registre (tous les utilisateurs)", "Registry (all users)"),
+            "Registre (32 bits)" => tr("Registre (32 bits)", "Registry (32-bit)"),
+            "Dossier Démarrage (utilisateur)" => tr("Dossier Démarrage (utilisateur)", "Startup folder (user)"),
+            "Dossier Démarrage (tous)" => tr("Dossier Démarrage (tous)", "Startup folder (all)"),
+            other => other,
+        }
+    }
 }
 
 /// Les cinq emplacements d'où Windows lance des programmes au démarrage.
@@ -100,7 +116,7 @@ fn write_state(source: Source, name: &str, enabled: bool) -> Result<(), String> 
 /// Convertit une erreur d'E/S en message français ; `PermissionDenied` devient une invitation à relancer en administrateur.
 fn describe(error: std::io::Error) -> String {
     if error.kind() == std::io::ErrorKind::PermissionDenied {
-        "droits administrateur requis (relancez Multitool en tant qu'administrateur)".into()
+        tr("droits administrateur requis (relancez Multitool en tant qu'administrateur)", "administrator rights required (restart Multitool as administrator)").into()
     } else {
         error.to_string()
     }
@@ -127,12 +143,12 @@ fn read_boot_info() -> BootInfo {
         .output()
     {
         Ok(output) => output,
-        Err(error) => return failure(format!("PowerShell introuvable ({error}).")),
+        Err(error) => return failure(tf!("PowerShell introuvable ({error}).", "PowerShell not found ({error}).")),
     };
     if !output.status.success() {
         let error = String::from_utf8_lossy(&output.stderr);
-        let first = error.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("Windows n'a pas répondu");
-        return failure(format!("le journal de diagnostic de Windows est illisible ou vide ({first}). Il demande parfois les droits administrateur."));
+        let first = error.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or(tr("Windows n'a pas répondu", "Windows did not answer"));
+        return failure(tf!("le journal de diagnostic de Windows est illisible ou vide ({first}). Il demande parfois les droits administrateur.", "the Windows diagnostics log is unreadable or empty ({first}). It sometimes requires administrator rights."));
     }
     boot::parse_boot_events(&String::from_utf8_lossy(&output.stdout)).unwrap_or_else(failure)
 }
@@ -159,7 +175,7 @@ impl Backend for WindowsStartup {
                         enabled: is_enabled(*source, &name),
                         name,
                         command,
-                        origin: source.label.into(),
+                        origin: source.localized_label().into(),
                     });
                 }
             } else if let Some(dir) = folder(source.local_machine) {
@@ -174,7 +190,7 @@ impl Backend for WindowsStartup {
                         enabled: is_enabled(*source, &file),
                         name: file.rsplit_once('.').map_or(file.clone(), |(stem, _)| stem.to_string()),
                         command: item.path().display().to_string(),
-                        origin: source.label.into(),
+                        origin: source.localized_label().into(),
                     });
                 }
             }
@@ -187,11 +203,11 @@ impl Backend for WindowsStartup {
     fn set_enabled(&self, id: &str, enabled: bool) -> Result<(), String> {
         let mut parts = id.splitn(3, '|');
         let tag = format!("{}|{}", parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-        let name = parts.next().filter(|n| !n.is_empty()).ok_or("identifiant invalide")?;
+        let name = parts.next().filter(|n| !n.is_empty()).ok_or(tr("identifiant invalide", "invalid identifier"))?;
         let source = SOURCES
             .iter()
             .find(|s| s.tag == tag)
-            .ok_or("origine inconnue")?;
+            .ok_or(tr("origine inconnue", "unknown origin"))?;
         write_state(*source, name, enabled)
     }
 }

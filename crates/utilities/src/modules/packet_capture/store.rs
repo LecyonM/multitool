@@ -6,6 +6,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{format_size, Grid, LiveDetail, LivePoll, LiveSection, Output};
 
 use super::anomalies;
@@ -125,21 +127,21 @@ impl Store {
         };
         let d = dissect(self.link, &data);
         let mut sections = vec![LiveSection {
-            title: format!("Trame {no}"),
+            title: tf!("Trame {no}", "Frame {no}"),
             rows: vec![
-                ("Instant".into(), format!("{rel:.6} s après le début de la capture")),
-                ("Taille sur le câble".into(), format!("{wire_len} octets")),
-                ("Taille capturée".into(), format!("{} octets{}", data.len(), if (data.len() as u32) < wire_len { " (tronquée)" } else { "" })),
-                ("Interface (liaison)".into(), link_name(self.link)),
+                (tr("Instant", "Time").into(), tf!("{rel:.6} s après le début de la capture", "{rel:.6} s after the start of the capture")),
+                (tr("Taille sur le câble", "Size on the wire").into(), tf!("{wire_len} octets", "{wire_len} bytes")),
+                (tr("Taille capturée", "Captured size").into(), tf!("{} octets{}", "{} bytes{}", data.len(), if (data.len() as u32) < wire_len { tr(" (tronquée)", " (truncated)") } else { "" })),
+                (tr("Interface (liaison)", "Interface (link)").into(), link_name(self.link)),
             ],
         }];
         sections.extend(d.layers.iter().map(|l| LiveSection { title: l.name.clone(), rows: l.fields.clone() }));
         if let Some(text) = &d.text {
-            sections.push(LiveSection { title: "Contenu lisible (texte)".into(), rows: vec![("Texte".into(), text.clone())] });
+            sections.push(LiveSection { title: tr("Contenu lisible (texte)", "Readable content (text)").into(), rows: vec![(tr("Texte", "Text").into(), text.clone())] });
         }
         sections.extend(self.follow_section(&data));
         Some(LiveDetail {
-            title: format!("Paquet {no} : {}", d.info),
+            title: tf!("Paquet {no} : {}", "Packet {no}: {}", d.info),
             explain: d.explain,
             sections,
             hex: hex_dump(&data),
@@ -160,15 +162,15 @@ impl Store {
         }
         let end = |(ip, port): (std::net::IpAddr, u16)| if ip.is_ipv6() { format!("[{ip}]:{port}") } else { format!("{ip}:{port}") };
         let mut rows = vec![
-            ("Conversation".to_string(), format!("{} ⇄ {} ({} paquet(s) dans la capture)", end(followed.client), end(followed.server), followed.packets)),
-            ("Volume".to_string(), format!("{} octet(s) envoyés par le client, {} par le serveur", followed.to_server_total, followed.to_client_total)),
+            (tr("Conversation", "Conversation").to_string(), tf!("{} ⇄ {} ({} paquet(s) dans la capture)", "{} ⇄ {} ({} packet(s) in the capture)", end(followed.client), end(followed.server), followed.packets)),
+            (tr("Volume", "Volume").to_string(), tf!("{} octet(s) envoyés par le client, {} par le serveur", "{} byte(s) sent by the client, {} by the server", followed.to_server_total, followed.to_client_total)),
         ];
         if followed.missing > 0 {
-            rows.push(("Attention".to_string(), format!("{} octet(s) manquent dans la capture (paquets perdus, trop anciens ou ignorés par le filtre de capture) : repères « absent(s) » dans le texte.", followed.missing)));
+            rows.push((tr("Attention", "Warning").to_string(), tf!("{} octet(s) manquent dans la capture (paquets perdus, trop anciens ou ignorés par le filtre de capture) : repères « absent(s) » dans le texte.", "{} byte(s) are missing from the capture (lost packets, too old or ignored by the capture filter): see the “missing” marks in the text.", followed.missing)));
         }
-        rows.push((format!("Client → serveur ({})", end(followed.server)), readable(&followed.to_server, followed.to_server_total, 6_000)));
-        rows.push((format!("Serveur → client ({})", end(followed.client)), readable(&followed.to_client, followed.to_client_total, 6_000)));
-        Some(LiveSection { title: "Suivre le flux TCP".into(), rows })
+        rows.push((tf!("Client → serveur ({})", "Client → server ({})", end(followed.server)), readable(&followed.to_server, followed.to_server_total, 6_000)));
+        rows.push((tf!("Serveur → client ({})", "Server → client ({})", end(followed.client)), readable(&followed.to_client, followed.to_client_total, 6_000)));
+        Some(LiveSection { title: tr("Suivre le flux TCP", "Follow the TCP stream").into(), rows })
     }
 
     /// Synthèse des paquets retenus par le filtre : volume, durée, débit moyen, répartition par protocole et conversations les plus lourdes.
@@ -213,19 +215,19 @@ impl Store {
         let proto_line = by_proto
             .iter()
             .take(8)
-            .map(|(name, (n, b))| format!("{name} : {n} paquet(s), {} ({} %)", format_size(*b), (b * 100).checked_div(bytes).unwrap_or(0)))
+            .map(|(name, (n, b))| tf!("{name} : {n} paquet(s), {} ({} %)", "{name}: {n} packet(s), {} ({} %)", format_size(*b), (b * 100).checked_div(bytes).unwrap_or(0)))
             .collect::<Vec<_>>()
             .join("\n");
         let table = vec![
-            ("État", status.to_string()),
-            ("Paquets (filtre appliqué)", packets.to_string()),
-            ("Volume", format_size(bytes)),
-            ("Durée couverte", format!("{duration:.1} s")),
-            ("Débit moyen", rate),
-            ("Répartition par protocole", if proto_line.is_empty() { "—".into() } else { proto_line }),
-            ("Anomalies détectées", if found.is_empty() { "aucune".to_string() } else { format!("{} (voir le texte ci-dessous)", found.len()) }),
+            (tr("État", "State"), status.to_string()),
+            (tr("Paquets (filtre appliqué)", "Packets (filter applied)"), packets.to_string()),
+            (tr("Volume", "Volume"), format_size(bytes)),
+            (tr("Durée couverte", "Time covered"), format!("{duration:.1} s")),
+            (tr("Débit moyen", "Average rate"), rate),
+            (tr("Répartition par protocole", "Breakdown by protocol"), if proto_line.is_empty() { "—".into() } else { proto_line }),
+            (tr("Anomalies détectées", "Anomalies detected"), if found.is_empty() { tr("aucune", "none").to_string() } else { tf!("{} (voir le texte ci-dessous)", "{} (see the text below)", found.len()) }),
         ];
-        let mut grid = Grid::new(&["Machine A", "Machine B", "Paquets", "Volume", "Protocoles"]);
+        let mut grid = Grid::new(&[tr("Machine A", "Machine A"), tr("Machine B", "Machine B"), tr("Paquets", "Packets"), tr("Volume", "Volume"), tr("Protocoles", "Protocols")]);
         let mut ranked: Vec<_> = convs.into_iter().collect();
         ranked.sort_by_key(|entry| std::cmp::Reverse(entry.1.bytes));
         for ((a, b), conv) in ranked.into_iter().take(20) {
@@ -242,18 +244,18 @@ impl Store {
         let mut seen: Vec<_> = names.into_iter().collect();
         seen.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         let names_text = if seen.is_empty() {
-            "Aucun nom de site vu pour l'instant (requêtes DNS, noms HTTP ou SNI TLS).".to_string()
+            tr("Aucun nom de site vu pour l'instant (requêtes DNS, noms HTTP ou SNI TLS).", "No site name seen yet (DNS queries, HTTP names or TLS SNI).").to_string()
         } else {
-            format!(
-                "Noms vus dans le trafic (requêtes DNS, sites HTTP, noms TLS) :\n{}",
+            tf!(
+                "Noms vus dans le trafic (requêtes DNS, sites HTTP, noms TLS) :\n{}", "Names seen in the traffic (DNS queries, HTTP sites, TLS names):\n{}",
                 seen.iter().take(40).map(|(n, c)| format!("  {n}  ×{c}")).collect::<Vec<_>>().join("\n")
             )
         };
         let text = if found.is_empty() {
             names_text
         } else {
-            let list = found.iter().map(|a| format!("- [{}] {} : {}", a.level, a.title, a.detail)).collect::<Vec<_>>().join("\n");
-            format!("Anomalies détectées (indices à vérifier, pas des preuves) :\n{list}\n\n{names_text}")
+            let list = found.iter().map(|a| format!("- [{}] {} : {}", crate::modules::network_tools::services::level_label(a.level), a.title, a.detail)).collect::<Vec<_>>().join("\n");
+            tf!("Anomalies détectées (indices à vérifier, pas des preuves) :\n{list}\n\n{names_text}", "Anomalies detected (clues to check, not proof):\n{list}\n\n{names_text}")
         };
         Output::table(table).with_grid(grid).with_text(text)
     }
@@ -262,7 +264,7 @@ impl Store {
         let wanted = match format {
             "pcap" => "pcap",
             "csv" => "csv",
-            other => return Err(format!("Format d'export inconnu : {other}")),
+            other => return Err(tf!("Format d'export inconnu : {other}", "Unknown export format: {other}")),
         };
         let mut target = PathBuf::from(path);
         if !target.extension().is_some_and(|e| e.eq_ignore_ascii_case(wanted)) {
@@ -272,13 +274,13 @@ impl Store {
         let inner = lock(&self.inner);
         let selected: Vec<&Stored> = inner.packets.iter().filter(|p| filter.matches(&p.summary)).collect();
         if selected.is_empty() {
-            return Err("Aucun paquet à enregistrer (la capture est vide ou le filtre ne laisse rien passer).".into());
+            return Err(tr("Aucun paquet à enregistrer (la capture est vide ou le filtre ne laisse rien passer).", "No packet to save (the capture is empty or the filter lets nothing through).").into());
         }
-        let written = |e: std::io::Error| format!("Impossible d'écrire « {} » : {e}", target.display());
+        let written = |e: std::io::Error| tf!("Impossible d'écrire « {} » : {e}", "Cannot write “{}”: {e}", target.display());
         if wanted == "pcap" {
             write_pcap(&target, link, selected.iter().map(|p| (p.ts_sec, p.ts_usec, p.wire_len, p.data.as_slice()))).map_err(written)?;
         } else {
-            let mut out = String::from("\u{feff}No;Heure (s);Source;Destination;Protocole;Longueur;Info;Explication\n");
+            let mut out = String::from(tr("\u{feff}No;Heure (s);Source;Destination;Protocole;Longueur;Info;Explication\n", "\u{feff}No;Time (s);Source;Destination;Protocol;Length;Info;Explanation\n"));
             let quote = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
             for p in &selected {
                 let d = dissect(link, &p.data);

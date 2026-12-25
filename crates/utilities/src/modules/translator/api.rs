@@ -3,6 +3,8 @@
 
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::UtilityError;
 use serde_json::Value;
 
@@ -44,37 +46,40 @@ impl Client {
         let body = response.body_mut().read_to_string().map_err(network_error)?;
         match status {
             429 => Err(quota_error()),
-            500..=599 => Err(UtilityError::Failed(format!(
-                "Le service de traduction est indisponible pour le moment (erreur {status}). Réessayez dans quelques minutes."
+            500..=599 => Err(UtilityError::Failed(tf!(
+                "Le service de traduction est indisponible pour le moment (erreur {status}). Réessayez dans quelques minutes.", "The translation service is unavailable at the moment (error {status}). Try again in a few minutes."
             ))),
             _ => parse_response(&body),
         }
     }
 }
 
-/// Début du message de la limite quotidienne : sert à reconnaître cette erreur-là parmi les autres.
-const QUOTA_MARK: &str = "La limite gratuite de traduction est atteinte";
+/// Début du message de la limite quotidienne dans chaque langue : sert à reconnaître cette erreur-là parmi les autres.
+const QUOTA_MARKS: [&str; 2] = ["La limite gratuite de traduction est atteinte", "The free translation limit has been reached"];
 
 /// Erreur « limite gratuite atteinte » : explique comment obtenir une limite plus haute avec une adresse e-mail.
 fn quota_error() -> UtilityError {
-    UtilityError::Failed(format!(
-        "{QUOTA_MARK} pour aujourd'hui. Indiquez une adresse e-mail dans le champ prévu pour obtenir une limite plus élevée, ou réessayez demain."
+    let mark = tr(QUOTA_MARKS[0], QUOTA_MARKS[1]);
+    UtilityError::Failed(tf!(
+        "{mark} pour aujourd'hui. Indiquez une adresse e-mail dans le champ prévu pour obtenir une limite plus élevée, ou réessayez demain.",
+        "{mark} for today. Enter an email address in the dedicated field to get a higher limit, or try again tomorrow."
     ))
 }
 
 /// Vrai si l'erreur est la limite quotidienne du service (une traduction par lot s'arrête alors proprement).
 pub fn is_quota_error(error: &UtilityError) -> bool {
-    error.to_string().contains(QUOTA_MARK)
+    let text = error.to_string();
+    QUOTA_MARKS.iter().any(|mark| text.contains(mark))
 }
 
 /// Erreur réseau expliquée en français (service injoignable, délai dépassé…).
 fn network_error(error: ureq::Error) -> UtilityError {
     let message = match error {
         ureq::Error::HostNotFound | ureq::Error::ConnectionFailed | ureq::Error::Io(_) => {
-            "Impossible de joindre le service de traduction. Vérifiez votre connexion internet."
+            tr("Impossible de joindre le service de traduction. Vérifiez votre connexion internet.", "Cannot reach the translation service. Check your internet connection.")
         }
-        ureq::Error::Timeout(_) => "Le service de traduction ne répond pas (délai dépassé).",
-        _ => "La communication avec le service de traduction a échoué.",
+        ureq::Error::Timeout(_) => tr("Le service de traduction ne répond pas (délai dépassé).", "The translation service does not answer (timed out)."),
+        _ => tr("La communication avec le service de traduction a échoué.", "Communication with the translation service failed."),
     };
     UtilityError::Failed(message.into())
 }
@@ -82,7 +87,7 @@ fn network_error(error: ureq::Error) -> UtilityError {
 /// Lit la réponse JSON du service et en extrait le texte traduit.
 pub fn parse_response(body: &str) -> Result<String, UtilityError> {
     let json: Value = serde_json::from_str(body).map_err(|_| {
-        UtilityError::Failed("Réponse inattendue du service de traduction.".into())
+        UtilityError::Failed(tr("Réponse inattendue du service de traduction.", "Unexpected answer from the translation service.").into())
     })?;
     let translated = json["responseData"]["translatedText"].as_str().unwrap_or("");
     if json["quotaFinished"].as_bool() == Some(true) || translated.starts_with("MYMEMORY WARNING") {
@@ -98,17 +103,17 @@ pub fn parse_response(body: &str) -> Result<String, UtilityError> {
     if status != 200 {
         let details = json["responseDetails"].as_str().unwrap_or("").to_uppercase();
         let message = if details.contains("INVALID") && details.contains("LANGUAGE") {
-            "Le service ne gère pas cette combinaison de langues.".to_string()
+            tr("Le service ne gère pas cette combinaison de langues.", "The service does not handle this combination of languages.").to_string()
         } else if status == 429 {
             return Err(quota_error());
         } else {
-            format!("Le service de traduction a refusé la demande (code {status}).")
+            tf!("Le service de traduction a refusé la demande (code {status}).", "The translation service refused the request (code {status}).")
         };
         return Err(UtilityError::Failed(message));
     }
     if translated.is_empty() {
         return Err(UtilityError::Failed(
-            "Le service n'a renvoyé aucune traduction pour ce texte.".into(),
+            tr("Le service n'a renvoyé aucune traduction pour ce texte.", "The service returned no translation for this text.").into(),
         ));
     }
     Ok(decode_entities(translated))

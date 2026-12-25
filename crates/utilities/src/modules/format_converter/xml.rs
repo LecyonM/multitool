@@ -8,6 +8,8 @@
 
 use std::collections::BTreeSet;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 use serde_norway::{Mapping, Value};
@@ -17,7 +19,9 @@ use super::{infer, key, scalar_text};
 /// Profondeur maximale acceptée, en lecture comme en écriture.
 const MAX_DEPTH: usize = 200;
 /// Nom de l'élément racine quand le contenu n'en fournit pas (liste, valeur simple, objet à plusieurs clés).
-const DEFAULT_ROOT: &str = "racine";
+fn default_root() -> &'static str {
+    tr("racine", "root")
+}
 /// Nom des éléments d'une liste placée directement sous la racine ou dans une autre liste.
 const ITEM: &str = "element";
 
@@ -34,9 +38,9 @@ impl Node {
         let name = start.name().as_ref().to_string();
         let mut attributes = Mapping::new();
         for attribute in start.attributes() {
-            let attribute = attribute.map_err(|e| format!("attribut mal formé dans <{name}> : {e}"))?;
+            let attribute = attribute.map_err(|e| tf!("attribut mal formé dans <{name}> : {e}", "malformed attribute in <{name}>: {e}"))?;
             let attribute_name = attribute.key.as_ref().to_string();
-            let raw = attribute.normalized_value(XmlVersion::Implicit1_0).map_err(|e| format!("attribut « {attribute_name} » : {e}"))?;
+            let raw = attribute.normalized_value(XmlVersion::Implicit1_0).map_err(|e| tf!("attribut « {attribute_name} » : {e}", "attribute “{attribute_name}”: {e}"))?;
             let value = if types { infer(&raw) } else { Value::String(raw.into_owned()) };
             attributes.insert(key(&format!("@{attribute_name}")), value);
             stats.attributes += 1;
@@ -120,22 +124,22 @@ pub fn to_value(text: &str, types: bool) -> Result<XmlRead, String> {
     let mut stack: Vec<Node> = Vec::new();
     let mut root: Option<(String, Value)> = None;
     loop {
-        let event = reader.read_event().map_err(|e| format!("{e} (ligne {})", line_at(text, reader.error_position())))?;
+        let event = reader.read_event().map_err(|e| tf!("{e} (ligne {})", "{e} (line {})", line_at(text, reader.error_position())))?;
         let line = || line_at(text, reader.buffer_position());
         match event {
             Event::Eof => break,
             Event::Start(start) => {
                 if stack.len() >= MAX_DEPTH {
-                    return Err(format!("le document est imbriqué sur plus de {MAX_DEPTH} niveaux (ligne {})", line()));
+                    return Err(tf!("le document est imbriqué sur plus de {MAX_DEPTH} niveaux (ligne {})", "the document is nested more than {MAX_DEPTH} levels deep (line {})", line()));
                 }
                 if stack.is_empty() && root.is_some() {
-                    return Err(format!("un document XML n'a qu'un seul élément racine : un second commence à la ligne {}", line()));
+                    return Err(tf!("un document XML n'a qu'un seul élément racine : un second commence à la ligne {}", "an XML document has only one root element: a second one starts at line {}", line()));
                 }
                 stack.push(Node::new(&start, types, &mut stats)?);
             }
             Event::Empty(start) => {
                 if stack.is_empty() && root.is_some() {
-                    return Err(format!("un document XML n'a qu'un seul élément racine : un second commence à la ligne {}", line()));
+                    return Err(tf!("un document XML n'a qu'un seul élément racine : un second commence à la ligne {}", "an XML document has only one root element: a second one starts at line {}", line()));
                 }
                 let (name, value) = Node::new(&start, types, &mut stats)?.finish(types, &mut stats);
                 match stack.last_mut() {
@@ -144,7 +148,7 @@ pub fn to_value(text: &str, types: bool) -> Result<XmlRead, String> {
                 }
             }
             Event::End(_) => {
-                let node = stack.pop().ok_or_else(|| format!("balise fermante sans balise ouvrante (ligne {})", line()))?;
+                let node = stack.pop().ok_or_else(|| tf!("balise fermante sans balise ouvrante (ligne {})", "closing tag without an opening tag (line {})", line()))?;
                 let (name, value) = node.finish(types, &mut stats);
                 match stack.last_mut() {
                     Some(parent) => parent.adopt(name, value),
@@ -155,7 +159,7 @@ pub fn to_value(text: &str, types: bool) -> Result<XmlRead, String> {
                 let content = content.xml10_content();
                 match stack.last_mut() {
                     Some(node) => node.text.push_str(&content),
-                    None if !content.trim().is_empty() => return Err(format!("du texte se trouve en dehors de l'élément racine (ligne {})", line())),
+                    None if !content.trim().is_empty() => return Err(tf!("du texte se trouve en dehors de l'élément racine (ligne {})", "text is found outside the root element (line {})", line())),
                     None => {}
                 }
             }
@@ -165,11 +169,11 @@ pub fn to_value(text: &str, types: bool) -> Result<XmlRead, String> {
                 }
             }
             Event::GeneralRef(reference) => {
-                let resolved = match reference.resolve_char_ref().map_err(|e| format!("{e} (ligne {})", line()))? {
+                let resolved = match reference.resolve_char_ref().map_err(|e| tf!("{e} (ligne {})", "{e} (line {})", line()))? {
                     Some(c) => c,
                     None => {
                         let name = reference.xml10_content();
-                        predefined_entity(&name).ok_or_else(|| format!("entité inconnue « &{name}; » (ligne {}) : seules &lt; &gt; &amp; &apos; &quot; et &#…; sont comprises", line()))?
+                        predefined_entity(&name).ok_or_else(|| tf!("entité inconnue « &{name}; » (ligne {}) : seules &lt; &gt; &amp; &apos; &quot; et &#…; sont comprises", "unknown entity “&{name};” (line {}): only &lt; &gt; &amp; &apos; &quot; and &#…; are understood", line()))?
                     }
                 };
                 if let Some(node) = stack.last_mut() {
@@ -180,9 +184,9 @@ pub fn to_value(text: &str, types: bool) -> Result<XmlRead, String> {
         }
     }
     if let Some(open) = stack.last() {
-        return Err(format!("la balise <{}> n'est jamais refermée", open.name));
+        return Err(tf!("la balise <{}> n'est jamais refermée", "the <{}> tag is never closed", open.name));
     }
-    let (name, value) = root.ok_or_else(|| "aucun élément XML trouvé".to_string())?;
+    let (name, value) = root.ok_or_else(|| tr("aucun élément XML trouvé", "no XML element found").to_string())?;
     let mut top = Mapping::new();
     top.insert(key(&name), value);
     stats.value = Value::Mapping(top);
@@ -267,7 +271,7 @@ impl Writer {
     /// Écrit une valeur sous le nom d'élément donné ; une liste répète l'élément.
     fn write(&mut self, raw_name: &str, value: &Value, depth: usize) -> Result<(), String> {
         if depth > MAX_DEPTH {
-            return Err(format!("le contenu est imbriqué sur plus de {MAX_DEPTH} niveaux"));
+            return Err(tf!("le contenu est imbriqué sur plus de {MAX_DEPTH} niveaux", "the content is nested more than {MAX_DEPTH} levels deep"));
         }
         let name = self.name(raw_name);
         match value {
@@ -328,7 +332,7 @@ impl Writer {
                 text = Some(self.escape(&scalar_text(v), false));
             } else if let Some(attribute) = k.strip_prefix('@').filter(|a| !a.is_empty()) {
                 if matches!(v, Value::Sequence(_) | Value::Mapping(_)) {
-                    return Err(format!("l'attribut « {k} » doit contenir une valeur simple, pas une liste ni un objet"));
+                    return Err(tf!("l'attribut « {k} » doit contenir une valeur simple, pas une liste ni un objet", "the attribute “{k}” must contain a simple value, not a list or an object"));
                 }
                 let attribute = self.name(attribute);
                 let value = self.escape(&scalar_text(v), true);
@@ -372,14 +376,14 @@ pub fn from_value(value: &Value, compact: bool) -> Result<XmlWritten, String> {
     match (own_root, value) {
         (Some((name, inner)), _) => writer.write(&name, inner, 0)?,
         (None, Value::Sequence(items)) => {
-            writer.out.push_str(&format!("<{DEFAULT_ROOT}>"));
+            writer.out.push_str(&format!("<{}>", default_root()));
             writer.items(items, 1)?;
             if !items.is_empty() {
                 writer.newline(0);
             }
-            writer.out.push_str(&format!("</{DEFAULT_ROOT}>"));
+            writer.out.push_str(&format!("</{}>", default_root()));
         }
-        (None, other) => writer.write(DEFAULT_ROOT, other, 0)?,
+        (None, other) => writer.write(default_root(), other, 0)?,
     }
     writer.out.push('\n');
     Ok(XmlWritten { text: writer.out, renamed: writer.renamed.len(), removed: writer.removed })

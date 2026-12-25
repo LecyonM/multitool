@@ -5,6 +5,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{ProgressUpdate, UtilityError};
 
 use super::api::is_quota_error;
@@ -25,9 +27,9 @@ pub enum Kind {
 impl Kind {
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Plain => "Texte",
+            Kind::Plain => tr("Texte", "Text"),
             Kind::Markdown => "Markdown",
-            Kind::Subtitle => "Sous-titres",
+            Kind::Subtitle => tr("Sous-titres", "Subtitles"),
         }
     }
 }
@@ -262,16 +264,16 @@ pub fn decode_windows_1252(bytes: &[u8]) -> String {
 }
 
 pub fn read_source(path: &Path) -> Result<Source, UtilityError> {
-    let size = fs::metadata(path).map_err(|e| UtilityError::Failed(format!("Lecture impossible : {e}")))?.len();
+    let size = fs::metadata(path).map_err(|e| UtilityError::Failed(tf!("Lecture impossible : {e}", "Unable to read: {e}")))?.len();
     if size > MAX_FILE_BYTES {
-        return Err(UtilityError::InvalidInput(format!("fichier trop gros ({} Mo) : {} Mo au plus", size / 1024 / 1024, MAX_FILE_BYTES / 1024 / 1024)));
+        return Err(UtilityError::InvalidInput(tf!("fichier trop gros ({} Mo) : {} Mo au plus", "file too large ({} MB): {} MB at most", size / 1024 / 1024, MAX_FILE_BYTES / 1024 / 1024)));
     }
-    let bytes = fs::read(path).map_err(|e| UtilityError::Failed(format!("Lecture impossible : {e}")))?;
+    let bytes = fs::read(path).map_err(|e| UtilityError::Failed(tf!("Lecture impossible : {e}", "Unable to read: {e}")))?;
     if bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]) {
-        return Err(UtilityError::InvalidInput("encodage UTF-16 non géré : enregistrez le fichier en UTF-8".into()));
+        return Err(UtilityError::InvalidInput(tr("encodage UTF-16 non géré : enregistrez le fichier en UTF-8", "UTF-16 encoding not supported: save the file as UTF-8").into()));
     }
     if bytes.contains(&0) {
-        return Err(UtilityError::InvalidInput("ce fichier n'est pas du texte".into()));
+        return Err(UtilityError::InvalidInput(tr("ce fichier n'est pas du texte", "this file is not text").into()));
     }
     let (bytes, bom) = match bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
         Some(rest) => (rest.to_vec(), true),
@@ -283,14 +285,14 @@ pub fn read_source(path: &Path) -> Result<Source, UtilityError> {
     };
     let length = text.chars().count();
     if length > MAX_FILE_CHARS {
-        return Err(UtilityError::InvalidInput(format!("fichier trop long ({length} caractères) : {MAX_FILE_CHARS} au plus")));
+        return Err(UtilityError::InvalidInput(tf!("fichier trop long ({length} caractères) : {MAX_FILE_CHARS} au plus", "file too long ({length} characters): {MAX_FILE_CHARS} at most")));
     }
     Ok(Source { text, bom, legacy })
 }
 
 /// Chemin de la traduction : `nom.<langue>.<extension>`, à côté de l'original ou dans `out_dir`.
 pub fn output_path(source: &Path, out_dir: Option<&Path>, to: &str) -> PathBuf {
-    let stem = source.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "traduction".into());
+    let stem = source.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| tr("traduction", "translation").into());
     let name = match source.extension() {
         Some(ext) => format!("{stem}.{to}.{}", ext.to_string_lossy()),
         None => format!("{stem}.{to}"),
@@ -379,38 +381,38 @@ pub fn run(
     for (index, path) in files.iter().enumerate() {
         let mut result = FileResult::new(path, Status::Done);
         if let Some(reason) = &stopped {
-            result.status = Status::Skipped(format!("non traité : {reason}"));
+            result.status = Status::Skipped(tf!("non traité : {reason}", "not processed: {reason}"));
             results.push(result);
             continue;
         }
         let Some(kind) = kind_of(path) else {
-            result.status = Status::Skipped("format non géré (.txt, .md, .srt et .vtt seulement)".into());
+            result.status = Status::Skipped(tr("format non géré (.txt, .md, .srt et .vtt seulement)", "unsupported format (.txt, .md, .srt and .vtt only)").into());
             results.push(result);
             continue;
         };
         let output = output_path(path, out_dir, to);
         result.output = Some(output.clone());
         if is_translation_of(path, to) {
-            result.status = Status::Skipped(format!("c'est déjà une traduction « {to} »"));
+            result.status = Status::Skipped(tf!("c'est déjà une traduction « {to} »", "this is already a “{to}” translation"));
         } else if output.exists() && !overwrite {
-            result.status = Status::Skipped("déjà traduit (cochez « Écraser » pour recommencer)".into());
+            result.status = Status::Skipped(tr("déjà traduit (cochez « Écraser » pour recommencer)", "already translated (tick “Overwrite” to start again)").into());
         } else {
             match translate_file(session, path, kind, &output, &mut result, |done, total| {
                 progress(ProgressUpdate::new(
                     index as f64 / files.len() as f64 + (done as f64 / total.max(1) as f64) / files.len() as f64,
-                    format!("Fichier {} sur {} : {} (ligne {} sur {total})", index + 1, files.len(), path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()), done + 1),
+                    tf!("Fichier {} sur {} : {} (ligne {} sur {total})", "File {} of {}: {} (line {} of {total})", index + 1, files.len(), path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()), done + 1),
                 ));
             }) {
                 Ok(()) => {}
                 Err(Failure::Service(error)) => {
                     let why = if is_quota_error(&error) {
-                        "limite gratuite du service atteinte : relancez plus tard, les phrases déjà traduites sont gardées dans la mémoire".to_string()
+                        tr("limite gratuite du service atteinte : relancez plus tard, les phrases déjà traduites sont gardées dans la mémoire", "free limit of the service reached: try again later, the sentences already translated are kept in the memory").to_string()
                     } else {
                         error.to_string()
                     };
                     result.status = Status::Interrupted(why.clone());
                     result.output = None;
-                    stopped = Some(format!("traduction interrompue ({why})"));
+                    stopped = Some(tf!("traduction interrompue ({why})", "translation interrupted ({why})"));
                 }
                 Err(Failure::File(message)) => {
                     result.status = Status::Failed(message);
@@ -445,16 +447,16 @@ fn translate_file(
     result.sent = session.sent - sent;
     let translated = outcome.map_err(Failure::Service)?;
     if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
-        fs::create_dir_all(parent).map_err(|e| Failure::File(format!("dossier de sortie : {e}")))?;
+        fs::create_dir_all(parent).map_err(|e| Failure::File(tf!("dossier de sortie : {e}", "output folder: {e}")))?;
     }
     let mut bytes = Vec::new();
     if source.bom {
         bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
     }
     bytes.extend_from_slice(translated.as_bytes());
-    fs::write(output, bytes).map_err(|e| Failure::File(format!("écriture impossible : {e}")))?;
+    fs::write(output, bytes).map_err(|e| Failure::File(tf!("écriture impossible : {e}", "writing impossible: {e}")))?;
     if source.legacy {
-        result.note = "lu en Windows-1252, écrit en UTF-8".into();
+        result.note = tr("lu en Windows-1252, écrit en UTF-8", "read as Windows-1252, written as UTF-8").into();
     }
     Ok(())
 }

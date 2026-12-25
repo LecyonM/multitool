@@ -6,6 +6,8 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use super::dissect::{be16, be32, link_layer};
 use super::model::Dissected;
 
+use multitool_core::tf;
+
 /// Octets conservés au plus par sens lors du remontage d'un flux.
 pub const MAX_STREAM: usize = 256 * 1024;
 
@@ -201,7 +203,7 @@ fn reassemble(segments: &[&Segment<'_>]) -> (Vec<u8>, usize, usize) {
             missing += gap;
             total += gap;
             if out.len() < MAX_STREAM {
-                out.extend(format!("\n[… {gap} octet(s) absent(s) de la capture …]\n").into_bytes());
+                out.extend(tf!("\n[… {gap} octet(s) absent(s) de la capture …]\n", "\n[… {gap} byte(s) missing from the capture …]\n").into_bytes());
             }
             next = at;
         }
@@ -222,7 +224,7 @@ pub fn readable(bytes: &[u8], total: usize, limit: usize) -> String {
         return "(rien)".into();
     }
     if bytes.len() > 2 && matches!(bytes[0], 0x16 | 0x17) && bytes[1] == 0x03 {
-        return format!("Contenu chiffré (TLS) : {total} octets illisibles sans la clé de la session.");
+        return tf!("Contenu chiffré (TLS) : {total} octets illisibles sans la clé de la session.", "Encrypted content (TLS): {total} bytes unreadable without the session key.");
     }
     let text = String::from_utf8_lossy(bytes);
     let mut out = String::new();
@@ -245,10 +247,10 @@ pub fn readable(bytes: &[u8], total: usize, limit: usize) -> String {
     }
     let mut head = String::new();
     if binary * 100 > shown * 30 {
-        head = format!("Contenu surtout binaire ({total} octets), aperçu :\n");
+        head = tf!("Contenu surtout binaire ({total} octets), aperçu :\n", "Mostly binary content ({total} bytes), preview:\n");
     }
     let cut = if text.chars().count() > limit || total > bytes.len() {
-        format!("\n… (suite non affichée : {total} octets au total)")
+        tf!("\n… (suite non affichée : {total} octets au total)", "\n… (rest not shown: {total} bytes in total)")
     } else {
         String::new()
     };

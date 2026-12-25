@@ -57,7 +57,7 @@ pub fn preset(word: &str) -> Option<Vec<u16>> {
     match word {
         "courants" | "common" => Some(SERVICES.iter().map(|(p, _)| *p).collect()),
         "web" => Some(vec![80, 443, 3000, 5000, 8000, 8080, 8443]),
-        "bases" | "bdd" => Some(vec![1433, 1521, 3306, 5432, 6379, 27017]),
+        "bases" | "bdd" | "databases" | "db" => Some(vec![1433, 1521, 3306, 5432, 6379, 27017]),
         "admin" => Some(vec![22, 23, 3389, 5900, 5985, 5986, 161]),
         _ => None,
     }

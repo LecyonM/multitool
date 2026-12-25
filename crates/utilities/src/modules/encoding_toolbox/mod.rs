@@ -9,6 +9,8 @@ mod timezones;
 mod test_vectors;
 
 use crate::util::hex;
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use md5::Md5;
 use multitool_core::{Field, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::Value;
@@ -21,40 +23,42 @@ pub fn register(registry: &mut multitool_core::Registry) {
 
 pub struct EncodingToolbox;
 
-const ACTIONS: [(&str, &str); 15] = [
-    ("hash", "Empreintes du texte (SHA-256, SHA-512, SHA-1, MD5)"),
-    ("b64_encode", "Base64 : encoder"),
-    ("b64_decode", "Base64 : décoder"),
-    ("hex_encode", "Hexadécimal : encoder"),
-    ("hex_decode", "Hexadécimal : décoder"),
-    ("url_encode", "URL : encoder (%xx)"),
-    ("url_decode", "URL : décoder"),
-    ("jwt", "Jeton JWT : lire le contenu (signature vérifiée avec un secret HS256 ou une clé publique PEM)"),
-    ("uuid", "Générer des identifiants UUID v4 (nombre dans « Texte »)"),
-    ("crc", "Sommes de contrôle CRC-32 et Adler-32 du texte"),
-    ("ssh", "Clé SSH publique : empreintes SHA-256 et MD5"),
-    ("time", "Date Unix ↔ date lisible"),
-    ("password", "Mots de passe aléatoires (« Texte » : longueur et nombre, ex. « 20 5 » ; ajoutez « simple » ou « lisible »)"),
-    ("strength", "Force d'un mot de passe (à saisir dans le champ masqué)"),
-    ("timezone", "Fuseaux horaires (« 2026-12-25 14:30 Paris → Tokyo New York » ; vide = maintenant)"),
-];
+fn actions() -> [(&'static str, &'static str); 15] {
+    [
+    ("hash", tr("Empreintes du texte (SHA-256, SHA-512, SHA-1, MD5)", "Text hashes (SHA-256, SHA-512, SHA-1, MD5)")),
+    ("b64_encode", tr("Base64 : encoder", "Base64: encode")),
+    ("b64_decode", tr("Base64 : décoder", "Base64: decode")),
+    ("hex_encode", tr("Hexadécimal : encoder", "Hexadecimal: encode")),
+    ("hex_decode", tr("Hexadécimal : décoder", "Hexadecimal: decode")),
+    ("url_encode", tr("URL : encoder (%xx)", "URL: encode (%xx)")),
+    ("url_decode", tr("URL : décoder", "URL: decode")),
+    ("jwt", tr("Jeton JWT : lire le contenu (signature vérifiée avec un secret HS256 ou une clé publique PEM)", "JWT token: read the content (signature checked with an HS256 secret or a PEM public key)")),
+    ("uuid", tr("Générer des identifiants UUID v4 (nombre dans « Texte »)", "Generate UUID v4 identifiers (count in “Text to process”)")),
+    ("crc", tr("Sommes de contrôle CRC-32 et Adler-32 du texte", "CRC-32 and Adler-32 checksums of the text")),
+    ("ssh", tr("Clé SSH publique : empreintes SHA-256 et MD5", "SSH public key: SHA-256 and MD5 fingerprints")),
+    ("time", tr("Date Unix ↔ date lisible", "Unix date ↔ readable date")),
+    ("password", tr("Mots de passe aléatoires (« Texte » : longueur et nombre, ex. « 20 5 » ; ajoutez « simple » ou « lisible »)", "Random passwords (“Text to process”: length and count, e.g. “20 5”; add “simple” or “readable”)")),
+    ("strength", tr("Force d'un mot de passe (à saisir dans le champ masqué)", "Password strength (to enter in the hidden field)")),
+    ("timezone", tr("Fuseaux horaires (« 2026-12-25 14:30 Paris → Tokyo New York » ; vide = maintenant)", "Time zones (“2026-12-25 14:30 Paris → Tokyo New York”; empty = now)")),
+    ]
+}
 
 impl Utility for EncodingToolbox {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "encoding_toolbox",
-            "Boîte à outils d'encodage",
-            "Empreintes, Base64, hexadécimal, encodage d'URL, jetons JWT (lecture et signature), empreinte d'une clé SSH, dates Unix, fuseaux horaires, mots de passe aléatoires et force d'un mot de passe. Calculé sur cette machine.",
+            tr("Boîte à outils d'encodage", "Encoding toolbox"),
+            tr("Empreintes, Base64, hexadécimal, encodage d'URL, jetons JWT (lecture et signature), empreinte d'une clé SSH, dates Unix, fuseaux horaires, mots de passe aléatoires et force d'un mot de passe. Calculé sur cette machine.", "Fingerprints, Base64, hexadecimal, URL encoding, JWT tokens (reading and signing), SSH key fingerprint, Unix dates, time zones, random passwords and password strength. Computed on this machine."),
             "Réseau",
         ).order(170)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::select("action", "Opération", &ACTIONS),
-            Field::textarea("text", "Texte à traiter"),
-            Field::textarea("secret", "Secret HMAC ou clé publique PEM (pour vérifier la signature d'un jeton JWT)").optional(),
-            Field::secret("password", "Mot de passe à évaluer (opération « Force d'un mot de passe »)").optional(),
+            Field::select("action", tr("Opération", "Operation"), &actions()),
+            Field::textarea("text", tr("Texte à traiter", "Text to process")),
+            Field::textarea("secret", tr("Secret HMAC ou clé publique PEM (pour vérifier la signature d'un jeton JWT)", "HMAC secret or PEM public key (to verify a JWT token's signature)")).optional(),
+            Field::secret("password", tr("Mot de passe à évaluer (opération « Force d'un mot de passe »)", "Password to evaluate (“Password strength” operation)")).optional(),
         ]
     }
 
@@ -63,7 +67,7 @@ impl Utility for EncodingToolbox {
         let action = input.string("action");
         let bad = UtilityError::InvalidInput;
         if text.trim().is_empty() && !matches!(action.as_str(), "time" | "uuid" | "password" | "strength" | "timezone") {
-            return Err(bad("Saisissez le texte à traiter.".into()));
+            return Err(bad(tr("Saisissez le texte à traiter.", "Enter the text to process.").into()));
         }
         match action.as_str() {
             "hash" => Ok(hashes(text.as_bytes())),
@@ -81,7 +85,7 @@ impl Utility for EncodingToolbox {
             "crc" => Ok(Output::table(vec![
                 ("CRC-32".to_string(), format!("{:08x}", crc32(text.as_bytes()))),
                 ("Adler-32".to_string(), format!("{:08x}", adler32(text.as_bytes()))),
-                ("Taille".to_string(), format!("{} octets", text.len())),
+                (tr("Taille", "Size").to_string(), tf!("{} octets", "{} bytes", text.len())),
             ])),
             "ssh" => ssh_fingerprint(&text).map_err(bad),
             "time" => time_tool(&text).map_err(bad),
@@ -90,11 +94,11 @@ impl Utility for EncodingToolbox {
             "strength" => {
                 let candidate = input.string("password");
                 if candidate.is_empty() {
-                    return Err(bad("Saisissez le mot de passe dans le champ masqué « Mot de passe à évaluer ».".into()));
+                    return Err(bad(tr("Saisissez le mot de passe dans le champ masqué « Mot de passe à évaluer ».", "Enter the password in the hidden “Password to evaluate” field.").into()));
                 }
                 Ok(password::estimate_output(&candidate))
             }
-            other => Err(bad(format!("Opération inconnue : {other}"))),
+            other => Err(bad(tf!("Opération inconnue : {other}", "Unknown operation: {other}"))),
         }
     }
 }
@@ -103,9 +107,9 @@ fn show_bytes(bytes: &[u8]) -> Output {
     match std::str::from_utf8(bytes) {
         Ok(s) => Output::text(s.to_string()),
         Err(_) => Output::table(vec![
-            ("Contenu", "données binaires (pas du texte)".to_string()),
-            ("Taille", format!("{} octets", bytes.len())),
-            ("Hexadécimal", hex(bytes)),
+            (tr("Contenu", "Content"), tr("données binaires (pas du texte)", "binary data (not text)").to_string()),
+            (tr("Taille", "Size"), tf!("{} octets", "{} bytes", bytes.len())),
+            (tr("Hexadécimal", "Hexadecimal"), hex(bytes)),
         ]),
     }
 }
@@ -114,7 +118,7 @@ pub fn unhex(text: &str) -> Result<Vec<u8>, String> {
     let digits: String = text.chars().filter(|c| !c.is_whitespace() && *c != ':').collect();
     let digits = digits.strip_prefix("0x").unwrap_or(&digits).to_string();
     if !digits.len().is_multiple_of(2) || !digits.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err("Texte hexadécimal invalide (nombre pair de chiffres 0-9 et a-f attendu).".into());
+        return Err(tr("Texte hexadécimal invalide (nombre pair de chiffres 0-9 et a-f attendu).", "Invalid hexadecimal text (an even number of digits 0-9 and a-f expected).").into());
     }
     Ok((0..digits.len()).step_by(2).map(|i| u8::from_str_radix(&digits[i..i + 2], 16).unwrap_or(0)).collect())
 }
@@ -126,7 +130,7 @@ pub fn hashes(data: &[u8]) -> Output {
         ("SHA-1", hex(&Sha1::digest(data))),
         ("MD5", hex(&Md5::digest(data))),
         ("CRC-32", format!("{:08x}", crc32(data))),
-        ("Taille", format!("{} octets", data.len())),
+        (tr("Taille", "Size"), tf!("{} octets", "{} bytes", data.len())),
     ])
 }
 
@@ -167,7 +171,7 @@ pub fn b64_decode(text: &str) -> Result<Vec<u8>, String> {
             '0'..='9' => c as u32 - '0' as u32 + 52,
             '+' | '-' => 62,
             '/' | '_' => 63,
-            _ => return Err(format!("Caractère « {c} » interdit en Base64.")),
+            _ => return Err(tf!("Caractère « {c} » interdit en Base64.", "Character “{c}” not allowed in Base64.")),
         };
         bits = (bits << 6) | v;
         count += 6;
@@ -179,7 +183,7 @@ pub fn b64_decode(text: &str) -> Result<Vec<u8>, String> {
     }
     let used = text.chars().filter(|c| !c.is_whitespace() && *c != '=').count();
     if used % 4 == 1 {
-        return Err("Base64 incomplet (longueur impossible).".into());
+        return Err(tr("Base64 incomplet (longueur impossible).", "Incomplete Base64 (impossible length).").into());
     }
     Ok(out)
 }
@@ -203,8 +207,8 @@ pub fn url_decode(text: &str) -> Result<String, String> {
     while i < bytes.len() {
         match bytes[i] {
             b'%' => {
-                let h = text.get(i + 1..i + 3).ok_or("Séquence « % » incomplète.")?;
-                out.push(u8::from_str_radix(h, 16).map_err(|_| format!("Séquence « %{h} » invalide."))?);
+                let h = text.get(i + 1..i + 3).ok_or(tr("Séquence « % » incomplète.", "Incomplete “%” sequence."))?;
+                out.push(u8::from_str_radix(h, 16).map_err(|_| tf!("Séquence « %{h} » invalide.", "Invalid “%{h}” sequence."))?);
                 i += 3;
             }
             b'+' => {
@@ -217,7 +221,7 @@ pub fn url_decode(text: &str) -> Result<String, String> {
             }
         }
     }
-    String::from_utf8(out).map_err(|_| "Le résultat n'est pas du texte UTF-8 valide.".into())
+    String::from_utf8(out).map_err(|_| tr("Le résultat n'est pas du texte UTF-8 valide.", "The result is not valid UTF-8 text.").into())
 }
 
 // ---------- dates ----------
@@ -248,18 +252,18 @@ pub fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
 pub fn utc_text(secs: i64) -> String {
     let (y, m, d) = civil_from_days(secs.div_euclid(86_400));
     let t = secs.rem_euclid(86_400);
-    format!("{d:02}/{m:02}/{y} {:02}:{:02}:{:02} UTC", t / 3600, t % 3600 / 60, t % 60)
+    tf!("{d:02}/{m:02}/{y} {:02}:{:02}:{:02} UTC", "{y}-{m:02}-{d:02} {:02}:{:02}:{:02} UTC", t / 3600, t % 3600 / 60, t % 60)
 }
 
 fn time_tool(text: &str) -> Result<Output, String> {
     let text = text.trim();
     if text.is_empty() {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_secs() as i64;
-        return Ok(Output::table(vec![("Maintenant (Unix)", now.to_string()), ("Date", utc_text(now))]));
+        return Ok(Output::table(vec![(tr("Maintenant (Unix)", "Now (Unix)"), now.to_string()), (tr("Date", "Date"), utc_text(now))]));
     }
     if let Ok(n) = text.parse::<i64>() {
-        let (secs, unit) = if n.abs() >= 100_000_000_000 { (n / 1000, "millisecondes") } else { (n, "secondes") };
-        return Ok(Output::table(vec![("Interprété comme", unit.to_string()), ("Date", utc_text(secs)), ("En secondes", secs.to_string())]));
+        let (secs, unit) = if n.abs() >= 100_000_000_000 { (n / 1000, tr("millisecondes", "milliseconds")) } else { (n, tr("secondes", "seconds")) };
+        return Ok(Output::table(vec![(tr("Interprété comme", "Interpreted as"), unit.to_string()), (tr("Date", "Date"), utc_text(secs)), (tr("En secondes", "In seconds"), secs.to_string())]));
     }
     // AAAA-MM-JJ[ T]HH:MM[:SS] ou JJ/MM/AAAA [HH:MM[:SS]], en UTC
     let norm = text.replace('T', " ");
@@ -268,10 +272,10 @@ fn time_tool(text: &str) -> Result<Output, String> {
     let nums: Vec<i64> = parts.iter().filter_map(|p| p.parse().ok()).collect();
     let t: Vec<i64> = time.trim_end_matches('Z').split(':').filter_map(|p| p.parse().ok()).collect();
     if nums.len() != 3 || t.is_empty() || t.len() > 3 || !(1..=12).contains(&nums[1]) || !(1..=31).contains(&nums[2]) {
-        return Err("Saisissez un nombre (date Unix) ou une date : 2026-12-07 05:38:00 ou 07/12/2026 05:38 (heure UTC).".into());
+        return Err(tr("Saisissez un nombre (date Unix) ou une date : 2026-12-07 05:38:00 ou 07/12/2026 05:38 (heure UTC).", "Enter a number (Unix date) or a date: 2026-12-07 05:38:00 or 07/12/2026 05:38 (day/month/year; UTC time).").into());
     }
     let secs = days_from_civil(nums[0], nums[1] as u32, nums[2] as u32) * 86_400 + t[0] * 3600 + t.get(1).unwrap_or(&0) * 60 + t.get(2).unwrap_or(&0);
-    Ok(Output::table(vec![("Date (UTC)", utc_text(secs)), ("Date Unix (secondes)", secs.to_string()), ("Date Unix (millisecondes)", (secs * 1000).to_string())]))
+    Ok(Output::table(vec![(tr("Date (UTC)", "Date (UTC)"), utc_text(secs)), (tr("Date Unix (secondes)", "Unix date (seconds)"), secs.to_string()), (tr("Date Unix (millisecondes)", "Unix date (milliseconds)"), (secs * 1000).to_string())]))
 }
 
 // ---------- JWT ----------
@@ -318,12 +322,12 @@ pub fn hmac_sha256(key: &[u8], message: &[u8]) -> Vec<u8> {
 /// Génère `count` (1 à 50) identifiants UUID version 4.
 pub fn uuids(count: usize) -> Result<Output, String> {
     if !(1..=50).contains(&count) {
-        return Err("Indiquez un nombre d'identifiants entre 1 et 50 dans le champ « Texte » (vide = 5).".into());
+        return Err(tr("Indiquez un nombre d'identifiants entre 1 et 50 dans le champ « Texte » (vide = 5).", "Enter a number of identifiers between 1 and 50 in the “Text to process” field (empty = 5).").into());
     }
     let mut lines = Vec::new();
     for _ in 0..count {
         let mut bytes = [0u8; 16];
-        getrandom::fill(&mut bytes).map_err(|e| format!("Pas de source aléatoire : {e}"))?;
+        getrandom::fill(&mut bytes).map_err(|e| tf!("Pas de source aléatoire : {e}", "No random source: {e}"))?;
         bytes[6] = (bytes[6] & 0x0f) | 0x40;
         bytes[8] = (bytes[8] & 0x3f) | 0x80;
         let h = hex(&bytes);
@@ -336,26 +340,26 @@ fn jwt(text: &str, secret: &str) -> Result<Output, String> {
     let token = text.trim().trim_start_matches("Bearer ").trim();
     let parts: Vec<&str> = token.split('.').collect();
     if parts.len() != 3 {
-        return Err("Un jeton JWT a trois parties séparées par des points (en-tête.contenu.signature).".into());
+        return Err(tr("Un jeton JWT a trois parties séparées par des points (en-tête.contenu.signature).", "A JWT token has three parts separated by dots (header.payload.signature).").into());
     }
     let json = |p: &str, what: &str| -> Result<Value, String> {
-        let bytes = b64_decode(p).map_err(|e| format!("{what} illisible : {e}"))?;
-        serde_json::from_slice(&bytes).map_err(|_| format!("{what} : ce n'est pas du JSON."))
+        let bytes = b64_decode(p).map_err(|e| tf!("{what} illisible : {e}", "{what} unreadable: {e}"))?;
+        serde_json::from_slice(&bytes).map_err(|_| tf!("{what} : ce n'est pas du JSON.", "{what}: this is not JSON."))
     };
-    let header = json(parts[0], "En-tête")?;
-    let payload = json(parts[1], "Contenu")?;
-    let mut rows = vec![("Algorithme".to_string(), header["alg"].as_str().unwrap_or("?").to_string())];
+    let header = json(parts[0], tr("En-tête", "Header"))?;
+    let payload = json(parts[1], tr("Contenu", "Payload"))?;
+    let mut rows = vec![(tr("Algorithme", "Algorithm").to_string(), header["alg"].as_str().unwrap_or("?").to_string())];
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-    for (key, label) in [("iss", "Émetteur"), ("sub", "Sujet"), ("aud", "Destinataire")] {
+    for (key, label) in [("iss", tr("Émetteur", "Issuer")), ("sub", tr("Sujet", "Subject")), ("aud", tr("Destinataire", "Audience"))] {
         if let Some(v) = payload.get(key) {
             rows.push((label.into(), v.as_str().map(String::from).unwrap_or_else(|| v.to_string())));
         }
     }
-    for (key, label) in [("iat", "Émis le"), ("nbf", "Valable à partir du"), ("exp", "Expire le")] {
+    for (key, label) in [("iat", tr("Émis le", "Issued at")), ("nbf", tr("Valable à partir du", "Valid from")), ("exp", tr("Expire le", "Expires on"))] {
         if let Some(n) = payload.get(key).and_then(Value::as_i64) {
             let mut t = utc_text(n);
             if key == "exp" {
-                t.push_str(if n < now { "  → EXPIRÉ" } else { "  → encore valable" });
+                t.push_str(if n < now { tr("  → EXPIRÉ", "  → EXPIRED") } else { tr("  → encore valable", "  → still valid") });
             }
             rows.push((label.into(), t));
         }
@@ -363,40 +367,40 @@ fn jwt(text: &str, secret: &str) -> Result<Output, String> {
     if !secret.is_empty() {
         let alg = header["alg"].as_str().unwrap_or("");
         let verdict = if alg == "HS256" && jwt_keys::looks_like_pem(secret) {
-            "non vérifiée : HS256 utilise un secret partagé, pas une clé publique (ne mélangez pas les deux : c'est la base d'une attaque classique)".to_string()
+            tr("non vérifiée : HS256 utilise un secret partagé, pas une clé publique (ne mélangez pas les deux : c'est la base d'une attaque classique)", "not verified: HS256 uses a shared secret, not a public key (do not mix the two: it is the basis of a classic attack)").to_string()
         } else if alg == "HS256" {
             let expected = b64_encode(&hmac_sha256(secret.as_bytes(), format!("{}.{}", parts[0], parts[1]).as_bytes()), true);
             if expected == parts[2] {
-                "VALIDE : la signature correspond à ce secret".to_string()
+                tr("VALIDE : la signature correspond à ce secret", "VALID: the signature matches this secret").to_string()
             } else {
-                "INVALIDE : la signature ne correspond pas à ce secret (jeton modifié ou mauvais secret)".to_string()
+                tr("INVALIDE : la signature ne correspond pas à ce secret (jeton modifié ou mauvais secret)", "INVALID: the signature does not match this secret (modified token or wrong secret)").to_string()
             }
         } else if jwt_keys::supports(alg) {
             if !jwt_keys::looks_like_pem(secret) {
-                return Err(format!("L'algorithme {alg} se vérifie avec une clé publique PEM (« -----BEGIN PUBLIC KEY----- ») dans le champ « Secret HMAC ou clé publique »."));
+                return Err(tf!("L'algorithme {alg} se vérifie avec une clé publique PEM (« -----BEGIN PUBLIC KEY----- ») dans le champ « Secret HMAC ou clé publique ».", "The {alg} algorithm is verified with a PEM public key (“-----BEGIN PUBLIC KEY-----”) in the “HMAC secret or PEM public key” field."));
             }
             jwt_keys::verify(alg, &format!("{}.{}", parts[0], parts[1]), parts[2], secret)?
         } else if alg.eq_ignore_ascii_case("none") {
-            "sans objet : le jeton n'est pas signé".to_string()
+            tr("sans objet : le jeton n'est pas signé", "not applicable: the token is not signed").to_string()
         } else {
-            format!("non vérifiable ici : algorithme {alg} non géré (gérés : HS256, RS256/384/512, PS256/384/512, ES256, ES384, EdDSA)")
+            tf!("non vérifiable ici : algorithme {alg} non géré (gérés : HS256, RS256/384/512, PS256/384/512, ES256, ES384, EdDSA)", "cannot be verified here: algorithm {alg} not supported (supported: HS256, RS256/384/512, PS256/384/512, ES256, ES384, EdDSA)")
         };
-        rows.push(("Signature".to_string(), verdict));
+        rows.push((tr("Signature", "Signature").to_string(), verdict));
     }
     let mut warnings = Vec::new();
     if header["alg"].as_str().is_some_and(|a| a.eq_ignore_ascii_case("none")) || parts[2].is_empty() {
-        warnings.push("Ce jeton n'est pas signé (alg « none » ou signature vide) : n'importe qui peut en fabriquer un.");
+        warnings.push(tr("Ce jeton n'est pas signé (alg « none » ou signature vide) : n'importe qui peut en fabriquer un.", "This token is not signed (alg “none” or empty signature): anyone can forge one."));
     }
-    let mut text = format!(
-        "En-tête :\n{}\n\nContenu :\n{}",
+    let mut text = tf!(
+        "En-tête :\n{}\n\nContenu :\n{}", "Header:\n{}\n\nPayload:\n{}",
         serde_json::to_string_pretty(&header).unwrap_or_default(),
         serde_json::to_string_pretty(&payload).unwrap_or_default()
     );
     if secret.is_empty() {
-        text.push_str("\n\nLa signature n'est pas vérifiée (aucun secret donné) : ne faites pas confiance à ce contenu sans la contrôler côté serveur.");
+        text.push_str(tr("\n\nLa signature n'est pas vérifiée (aucun secret donné) : ne faites pas confiance à ce contenu sans la contrôler côté serveur.", "\n\nThe signature is not verified (no secret given): do not trust this content without checking it server-side."));
     }
     for w in warnings {
-        text.push_str(&format!("\n\nATTENTION : {w}"));
+        text.push_str(&tf!("\n\nATTENTION : {w}", "\n\nWARNING: {w}"));
     }
     Ok(Output::table(rows).with_text(text))
 }
@@ -406,25 +410,25 @@ fn jwt(text: &str, secret: &str) -> Result<Output, String> {
 fn ssh_fingerprint(text: &str) -> Result<Output, String> {
     let line = text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')).unwrap_or("");
     let fields: Vec<&str> = line.split_whitespace().collect();
-    let blob_text = fields.iter().find(|f| f.starts_with("AAAA")).copied().ok_or("Collez une clé publique SSH : « ssh-ed25519 AAAA… commentaire » (fichier .pub ou authorized_keys).")?;
+    let blob_text = fields.iter().find(|f| f.starts_with("AAAA")).copied().ok_or(tr("Collez une clé publique SSH : « ssh-ed25519 AAAA… commentaire » (fichier .pub ou authorized_keys).", "Paste an SSH public key: “ssh-ed25519 AAAA… comment” (.pub file or authorized_keys)."))?;
     let blob = b64_decode(blob_text)?;
     if blob.len() < 4 {
-        return Err("Clé trop courte.".into());
+        return Err(tr("Clé trop courte.", "Key too short.").into());
     }
     let n = u32::from_be_bytes([blob[0], blob[1], blob[2], blob[3]]) as usize;
-    let kind = blob.get(4..4 + n).and_then(|b| std::str::from_utf8(b).ok()).ok_or("Clé SSH illisible (type de clé introuvable).")?;
+    let kind = blob.get(4..4 + n).and_then(|b| std::str::from_utf8(b).ok()).ok_or(tr("Clé SSH illisible (type de clé introuvable).", "Unreadable SSH key (key type not found)."))?;
     let sha = b64_encode(&Sha256::digest(&blob), false).trim_end_matches('=').to_string();
     let md5 = Md5::digest(&blob).iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":");
     let mut rows = vec![
-        ("Type de clé".to_string(), kind.to_string()),
-        ("Empreinte SHA-256".into(), format!("SHA256:{sha}")),
-        ("Empreinte MD5 (anciens outils)".into(), format!("MD5:{md5}")),
+        (tr("Type de clé", "Key type").to_string(), kind.to_string()),
+        (tr("Empreinte SHA-256", "SHA-256 fingerprint").into(), format!("SHA256:{sha}")),
+        (tr("Empreinte MD5 (anciens outils)", "MD5 fingerprint (old tools)").into(), format!("MD5:{md5}")),
     ];
     if let Some(comment) = fields.iter().skip_while(|f| !f.starts_with("AAAA")).nth(1) {
-        rows.push(("Commentaire".into(), (*comment).to_string()));
+        rows.push((tr("Commentaire", "Comment").into(), (*comment).to_string()));
     }
     if kind == "ssh-rsa" || kind == "ssh-dss" {
-        rows.push(("Remarque".into(), if kind == "ssh-dss" { "Les clés DSA sont abandonnées : à remplacer.".into() } else { "Vérifiez que la clé RSA fait au moins 3072 bits ; ed25519 est préférable.".into() }));
+        rows.push((tr("Remarque", "Note").into(), if kind == "ssh-dss" { tr("Les clés DSA sont abandonnées : à remplacer.", "DSA keys are deprecated: replace them.").into() } else { tr("Vérifiez que la clé RSA fait au moins 3072 bits ; ed25519 est préférable.", "Check that the RSA key is at least 3072 bits; ed25519 is preferable.").into() }));
     }
     Ok(Output::table(rows))
 }
@@ -618,5 +622,49 @@ mod tests {
         assert!(!out.text.contains("123456"));
         let missing = Input::new().with("action", "strength").with("text", "");
         assert!(EncodingToolbox.run(&missing).is_err());
+    }
+
+    #[test]
+    fn english_labels_dates_passwords_and_errors() {
+        use multitool_core::i18n::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            assert_eq!(utc_text(1_000_000_000), "2001-09-09 01:46:40 UTC");
+            let out = run("time", "2026-12-07 05:38:00").unwrap();
+            assert_eq!(value(&out, "Unix date (seconds)"), "1796621880");
+            assert!(value(&run("time", "1796621880000").unwrap(), "Interpreted as").contains("milli"));
+            assert!(run("time", "tomorrow").unwrap_err().to_string().starts_with("Enter a number (Unix date)"));
+            assert!(run("hash", "  ").unwrap_err().to_string().starts_with("Enter the text to process"));
+            assert!(run("nope", "x").unwrap_err().to_string().starts_with("Unknown operation"));
+            let err = run("b64_decode", "ab!d").unwrap_err().to_string();
+            assert!(err.contains("not allowed in Base64"), "{err}");
+            let zones = run("timezone", "2026-12-25 14:30 Paris → Tokyo Cairo").unwrap();
+            assert_eq!(zones.table[0].label, "Start time (Europe/Paris)");
+            assert_eq!(value(&zones, "Start time (Europe/Paris)"), "Fri 25 Dec 2026 14:30 (UTC+1)");
+            assert!(value(&zones, "Asia/Tokyo").starts_with("Fri 25 Dec 2026 22:30 (UTC+9)"), "{:?}", zones.table);
+            assert!(value(&zones, "Africa/Cairo").starts_with("Fri 25 Dec 2026 15:30"), "{:?}", zones.table);
+            assert_eq!(zones.table.last().unwrap().label, "Unix timestamp");
+            let unknown = run("timezone", "2026-12-25 14:30 Atlantis").unwrap_err().to_string();
+            assert!(unknown.starts_with("Unknown time zone “Atlantis”"), "{unknown}");
+            let list = run("password", "16 3 readable simple").unwrap();
+            assert_eq!(list.table[0].label, "Password 1");
+            assert!(value(&list, "Alphabet").ends_with("(without 0 O 1 l I)"), "{:?}", list.table);
+            assert!(run("password", "5").unwrap_err().to_string().starts_with("The length must be between 8 and 128"));
+            assert!(run("password", "vingt").unwrap_err().to_string().contains("is not understood"));
+            let input = Input::new().with("action", "strength").with("text", "").with("password", "123456");
+            let out = EncodingToolbox.run(&input).unwrap();
+            assert_eq!(value(&out, "Assessment"), "very weak");
+            assert!(value(&out, "Remarks").contains("sequence of consecutive characters"), "{:?}", out.table);
+            assert!(out.text.starts_with("Local estimate"), "{}", out.text);
+            let missing = Input::new().with("action", "strength").with("text", "");
+            assert!(EncodingToolbox.run(&missing).unwrap_err().to_string().contains("hidden “Password to evaluate” field"));
+            let header = b64_encode(br#"{"alg":"HS256","typ":"JWT"}"#, true);
+            let payload = b64_encode(br#"{"sub":"eliot"}"#, true);
+            let signature = b64_encode(&hmac_sha256(b"secret", format!("{header}.{payload}").as_bytes()), true);
+            let token = format!("{header}.{payload}.{signature}");
+            assert!(value(&jwt(&token, "secret").unwrap(), "Signature").starts_with("VALID:"));
+            assert!(value(&jwt(&token, "other").unwrap(), "Signature").starts_with("INVALID:"));
+            assert!(jwt(&token, "").unwrap().text.contains("The signature is not verified"));
+            assert!(jwt("a.b", "").unwrap_err().starts_with("A JWT token has three parts"));
+        });
     }
 }

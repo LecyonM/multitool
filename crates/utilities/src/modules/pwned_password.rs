@@ -6,6 +6,8 @@
 
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Input, Output, Utility, UtilityError, UtilityInfo};
 use sha1::{Digest, Sha1};
 
@@ -23,21 +25,21 @@ impl Utility for PwnedPassword {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "pwned_password",
-            "Mot de passe compromis",
-            "Vérifie si un mot de passe est apparu dans des fuites de données, sans jamais l'envoyer : seul un fragment de son empreinte est transmis.",
+            tr("Mot de passe compromis", "Compromised password"),
+            tr("Vérifie si un mot de passe est apparu dans des fuites de données, sans jamais l'envoyer : seul un fragment de son empreinte est transmis.", "Checks whether a password has appeared in data breaches, without ever sending it: only a fragment of its fingerprint is transmitted."),
             "Sécurité",
         )
         .order(60)
     }
 
     fn fields(&self) -> Vec<Field> {
-        vec![Field::secret("password", "Mot de passe à vérifier").placeholder("Saisie masquée, jamais enregistrée")]
+        vec![Field::secret("password", tr("Mot de passe à vérifier", "Password to check")).placeholder(tr("Saisie masquée, jamais enregistrée", "Hidden input, never saved"))]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let password = input.string("password");
         if password.is_empty() {
-            return Err(UtilityError::InvalidInput("Saisissez le mot de passe à vérifier.".into()));
+            return Err(UtilityError::InvalidInput(tr("Saisissez le mot de passe à vérifier.", "Enter the password to check.").into()));
         }
         let base = std::env::var("MULTITOOL_PWNED_URL").unwrap_or_else(|_| SERVICE.to_string());
         let (prefix, suffix) = split_hash(&password);
@@ -63,18 +65,18 @@ pub fn fetch_range(base: &str, prefix: &str) -> Result<String, String> {
     let url = format!("{}/range/{prefix}", base.trim_end_matches('/'));
     // « Add-Padding » : le service ajoute des lignes factices pour que la taille de la réponse ne trahisse rien.
     let mut response = agent.get(&url).header("Add-Padding", "true").call().map_err(|e| match e {
-        ureq::Error::HostNotFound => "Service de vérification introuvable (pas de connexion internet ?).".to_string(),
-        ureq::Error::Timeout(_) => "Le service de vérification ne répond pas (délai dépassé).".to_string(),
-        other => format!("Requête impossible : {other}"),
+        ureq::Error::HostNotFound => tr("Service de vérification introuvable (pas de connexion internet ?).", "Verification service not found (no internet connection?).").to_string(),
+        ureq::Error::Timeout(_) => tr("Le service de vérification ne répond pas (délai dépassé).", "The verification service does not answer (timed out).").to_string(),
+        other => tf!("Requête impossible : {other}", "Request impossible: {other}"),
     })?;
     let status = response.status().as_u16();
     if status == 429 {
-        return Err("Trop de demandes au service : réessayez dans une minute.".into());
+        return Err(tr("Trop de demandes au service : réessayez dans une minute.", "Too many requests to the service: try again in a minute.").into());
     }
     if status != 200 {
-        return Err(format!("Le service a répondu par une erreur (code {status})."));
+        return Err(tf!("Le service a répondu par une erreur (code {status}).", "The service answered with an error (code {status})."));
     }
-    response.body_mut().read_to_string().map_err(|e| format!("Lecture de la réponse impossible : {e}"))
+    response.body_mut().read_to_string().map_err(|e| tf!("Lecture de la réponse impossible : {e}", "Cannot read the answer: {e}"))
 }
 
 /// Nombre de fois où l'empreinte (`suffix`) figure dans une fuite ; 0 si absente (les lignes de bourrage ont aussi un compte de 0).
@@ -113,31 +115,31 @@ fn report(password: &str, count: u64) -> Output {
     let (bits, _) = entropy_bits(password);
     let length = password.chars().count();
     let strength = if bits < 40.0 {
-        "faible"
+        tr("faible", "weak")
     } else if bits < 60.0 {
-        "moyenne"
+        tr("moyenne", "average")
     } else if bits < 80.0 {
-        "bonne"
+        tr("bonne", "good")
     } else {
-        "très bonne"
+        tr("très bonne", "very good")
     };
     let (verdict, advice) = if count > 0 {
         (
-            format!("COMPROMIS : ce mot de passe figure {} fois dans des fuites de données", group(count)),
-            "Ne l'utilisez plus nulle part, même s'il vous semble solide : des pirates le testent en premier. Changez-le sur chaque site où vous l'avez employé et utilisez un mot de passe différent par site (un gestionnaire de mots de passe aide).",
+            tf!("COMPROMIS : ce mot de passe figure {} fois dans des fuites de données", "COMPROMISED: this password appears {} times in data breaches", group(count)),
+            tr("Ne l'utilisez plus nulle part, même s'il vous semble solide : des pirates le testent en premier. Changez-le sur chaque site où vous l'avez employé et utilisez un mot de passe différent par site (un gestionnaire de mots de passe aide).", "Do not use it anywhere any more, even if it seems strong to you: attackers try it first. Change it on every site where you used it and use a different password for each site (a password manager helps)."),
         )
     } else {
         (
-            "absent des fuites connues".to_string(),
-            "Absent ne veut pas dire sûr : cela signifie seulement qu'il n'a pas été vu dans les fuites publiques. Un mot de passe long, unique pour chaque site, reste la meilleure protection.",
+            tr("absent des fuites connues", "absent from the known breaches").to_string(),
+            tr("Absent ne veut pas dire sûr : cela signifie seulement qu'il n'a pas été vu dans les fuites publiques. Un mot de passe long, unique pour chaque site, reste la meilleure protection.", "Absent does not mean safe: it only means it has not been seen in public breaches. A long password, unique for each site, remains the best protection."),
         )
     };
     Output::table(vec![
-        ("Verdict".to_string(), verdict),
-        ("Longueur".into(), format!("{length} caractères")),
-        ("Force théorique".into(), format!("{strength} (environ {bits:.0} bits, estimation maximale)")),
+        (tr("Verdict", "Verdict").to_string(), verdict),
+        (tr("Longueur", "Length").into(), tf!("{length} caractères", "{length} characters")),
+        (tr("Force théorique", "Theoretical strength").into(), tf!("{strength} (environ {bits:.0} bits, estimation maximale)", "{strength} (about {bits:.0} bits, maximum estimate)")),
     ])
-    .with_text(format!("{advice}\nLe mot de passe n'a pas quitté cet ordinateur : seul un fragment de 5 caractères de son empreinte SHA-1 a été envoyé au service (méthode k-anonymat de Have I Been Pwned)."))
+    .with_text(tf!("{advice}\nLe mot de passe n'a pas quitté cet ordinateur : seul un fragment de 5 caractères de son empreinte SHA-1 a été envoyé au service (méthode k-anonymat de Have I Been Pwned).", "{advice}\nThe password did not leave this computer: only a 5-character fragment of its SHA-1 fingerprint was sent to the service (k-anonymity method of Have I Been Pwned)."))
 }
 
 /// « 1 234 567 » : séparateur de milliers français.
@@ -235,5 +237,17 @@ mod tests {
         handle.join().unwrap();
         assert!(fetch_range("http://127.0.0.1:1", "ABCDE").is_err());
         assert!(PwnedPassword.run(&Input::new().with("password", "")).is_err());
+    }
+
+    #[test]
+    fn the_english_report_gives_verdict_and_advice() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let clean = with_lang(Lang::En, || report("correct horse battery staple", 0));
+        let verdict = clean.table.iter().find(|row| row.label == "Verdict").expect("verdict");
+        assert_eq!(verdict.value, "absent from the known breaches");
+        assert!(clean.text.contains("did not leave this computer"), "{}", clean.text);
+        let leaked = with_lang(Lang::En, || report("password", 12));
+        let verdict = leaked.table.iter().find(|row| row.label == "Verdict").expect("verdict");
+        assert!(verdict.value.starts_with("COMPROMISED"), "{}", verdict.value);
     }
 }

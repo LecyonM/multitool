@@ -4,6 +4,9 @@ use super::brands::BRANDS;
 use super::{Finding, Severity};
 use std::net::Ipv4Addr;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Terminaisons très utilisées par les sites frauduleux (gratuites ou très bon marché) : un indice, jamais une preuve.
 const RISKY_TLDS: &[&str] = &[
     "tk", "ml", "ga", "cf", "gq", "top", "xyz", "click", "work", "support", "zip", "mov", "country", "kim", "loan", "men", "party", "review", "stream", "download", "racing",
@@ -72,18 +75,18 @@ fn split(raw: &str, findings: &mut Vec<Finding>) -> Result<Parts, String> {
         if text.to_lowercase().starts_with("hxxp") {
             text = format!("http{}", &text[4..]);
         }
-        findings.push(finding(Severity::Info, "Lien « neutralisé » (hxxp, [.]) : il a été remis en forme normale pour l'analyse. Ne le rouvrez pas sans raison."));
+        findings.push(finding(Severity::Info, tr("Lien « neutralisé » (hxxp, [.]) : il a été remis en forme normale pour l'analyse. Ne le rouvrez pas sans raison.", "“Defanged” link (hxxp, [.]): it was put back in normal form for the analysis. Do not reopen it without reason.")));
     }
     let lower = text.to_lowercase();
     for dangerous in ["javascript:", "data:", "vbscript:", "file:"] {
         if lower.starts_with(dangerous) {
-            return Err(format!("« {dangerous} » n'est pas un lien vers un site : c'est du code ou un fichier local. Ne le lancez pas s'il vient d'un message."));
+            return Err(tf!("« {dangerous} » n'est pas un lien vers un site : c'est du code ou un fichier local. Ne le lancez pas s'il vient d'un message.", "“{dangerous}” is not a link to a website: it is code or a local file. Do not run it if it came from a message."));
         }
     }
     let (scheme, rest) = match text.find("://") {
         Some(at) if text[..at].chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-')) => (text[..at].to_lowercase(), text[at + 3..].to_string()),
         _ => {
-            findings.push(finding(Severity::Info, "Le lien n'indique pas de protocole : il est lu comme un lien HTTPS."));
+            findings.push(finding(Severity::Info, tr("Le lien n'indique pas de protocole : il est lu comme un lien HTTPS.", "The link gives no protocol: it is read as an HTTPS link.")));
             ("https".to_string(), text.trim_start_matches("//").to_string())
         }
     };
@@ -94,7 +97,7 @@ fn split(raw: &str, findings: &mut Vec<Finding>) -> Result<Parts, String> {
         None => (None, authority),
     };
     let (host, port) = if let Some(stripped) = hostport.strip_prefix('[') {
-        let close = stripped.find(']').ok_or("Adresse IPv6 incomplète (il manque « ] »).")?;
+        let close = stripped.find(']').ok_or(tr("Adresse IPv6 incomplète (il manque « ] »).", "Incomplete IPv6 address (the “]” is missing)."))?;
         (format!("[{}]", &stripped[..close]), stripped[close + 1..].strip_prefix(':').and_then(|p| p.parse().ok()))
     } else {
         match hostport.rsplit_once(':') {
@@ -104,7 +107,7 @@ fn split(raw: &str, findings: &mut Vec<Finding>) -> Result<Parts, String> {
     };
     let host = host.trim_end_matches('.').to_lowercase();
     if host.is_empty() {
-        return Err("Aucun nom de site dans ce lien : écrivez par exemple « https://exemple.fr/page ».".into());
+        return Err(tr("Aucun nom de site dans ce lien : écrivez par exemple « https://exemple.fr/page ».", "No website name in this link: write for example “https://example.com/page”.").into());
     }
     let (before_fragment, _) = tail.split_once('#').unwrap_or((tail, ""));
     let (path, query) = before_fragment.split_once('?').unwrap_or((before_fragment, ""));
@@ -262,11 +265,11 @@ fn brand_imitated(unicode_host: &str, reg: &str) -> Option<(&'static str, &'stat
             continue;
         }
         let found = if norm == *brand {
-            Some(("porte le même nom qu'une marque connue, mais sous un autre domaine", true))
+            Some((tr("porte le même nom qu'une marque connue, mais sous un autre domaine", "has the same name as a known brand, but under another domain"), true))
         } else if brand.len() >= 6 && levenshtein(&norm, brand) == 1 {
-            Some(("ressemble au nom d'une marque connue à une lettre près (faute de frappe volontaire)", true))
+            Some((tr("ressemble au nom d'une marque connue à une lettre près (faute de frappe volontaire)", "looks like the name of a known brand to within one letter (deliberate typo)"), true))
         } else if mentions(label, brand) || unicode_host.split('.').any(|l| mentions(l, brand)) {
-            Some(("contient le nom d'une marque connue, mais le site appartient à quelqu'un d'autre", !COMMON_WORDS.contains(brand)))
+            Some((tr("contient le nom d'une marque connue, mais le site appartient à quelqu'un d'autre", "contains the name of a known brand, but the site belongs to someone else"), !COMMON_WORDS.contains(brand)))
         } else {
             None
         };
@@ -281,13 +284,13 @@ fn brand_imitated(unicode_host: &str, reg: &str) -> Option<(&'static str, &'stat
 fn check_domain(parts: &Parts, findings: &mut Vec<Finding>, rows: &mut Vec<(String, String)>) {
     let (unicode, result) = idna::domain_to_unicode(&parts.host);
     if result.is_err() {
-        findings.push(finding(Severity::Attention, "Le nom du site contient des caractères que les règles des noms de domaine n'autorisent pas."));
+        findings.push(finding(Severity::Attention, tr("Le nom du site contient des caractères que les règles des noms de domaine n'autorisent pas.", "The website name contains characters that domain name rules do not allow.")));
     }
     if !parts.host.is_ascii() {
-        findings.push(finding(Severity::Attention, "Le nom du site contient des lettres non ASCII (accents ou autres alphabets) : il peut se faire passer pour un autre ; un navigateur l'écrit alors en « punycode » (xn--…)."));
+        findings.push(finding(Severity::Attention, tr("Le nom du site contient des lettres non ASCII (accents ou autres alphabets) : il peut se faire passer pour un autre ; un navigateur l'écrit alors en « punycode » (xn--…).", "The website name contains non-ASCII letters (accents or other alphabets): it may impersonate another one; a browser then writes it as “punycode” (xn--…).")));
     } else if unicode != parts.host {
-        rows.push(("Nom en Unicode".into(), unicode.clone()));
-        findings.push(finding(Severity::Attention, format!("Le nom du site est écrit en « punycode » (xn--) ; il s'affiche « {unicode} » dans un navigateur : vérifiez qu'il ne se fait pas passer pour un autre.")));
+        rows.push((tr("Nom en Unicode", "Unicode name").into(), unicode.clone()));
+        findings.push(finding(Severity::Attention, tf!("Le nom du site est écrit en « punycode » (xn--) ; il s'affiche « {unicode} » dans un navigateur : vérifiez qu'il ne se fait pas passer pour un autre.", "The website name is written in “punycode” (xn--); it appears as “{unicode}” in a browser: check that it does not impersonate another.")));
     }
     for label in unicode.split('.') {
         let scripts: Vec<Script> = label.chars().filter_map(script_of).collect();
@@ -298,36 +301,36 @@ fn check_domain(parts: &Parts, findings: &mut Vec<Finding>, rows: &mut Vec<(Stri
             acc
         });
         if distinct.len() > 1 {
-            findings.push(finding(Severity::Danger, format!("La partie « {label} » mélange plusieurs alphabets (latin, cyrillique, grec…) : technique classique pour imiter un autre site (homographe).")));
+            findings.push(finding(Severity::Danger, tf!("La partie « {label} » mélange plusieurs alphabets (latin, cyrillique, grec…) : technique classique pour imiter un autre site (homographe).", "The “{label}” part mixes several alphabets (Latin, Cyrillic, Greek…): a classic technique to imitate another site (homograph).")));
         } else if distinct.first().is_some_and(|s| matches!(s, Script::Cyrillic | Script::Greek)) {
             let skeleton: String = label.chars().map(look_alike).collect();
             if skeleton.is_ascii() {
-                findings.push(finding(Severity::Danger, format!("La partie « {label} » est écrite en lettres cyrilliques ou grecques qui se lisent « {skeleton} » en lettres latines : imitation probable.")));
+                findings.push(finding(Severity::Danger, tf!("La partie « {label} » est écrite en lettres cyrilliques ou grecques qui se lisent « {skeleton} » en lettres latines : imitation probable.", "The “{label}” part is written in Cyrillic or Greek letters that read as “{skeleton}” in Latin letters: probable imitation.")));
             }
         }
     }
     let (reg, subdomains) = registrable(&unicode);
-    rows.push(("Domaine principal".into(), reg.clone()));
+    rows.push((tr("Domaine principal", "Main domain").into(), reg.clone()));
     let tld = reg.rsplit('.').next().unwrap_or("").to_string();
-    rows.push(("Extension".into(), format!(".{tld}")));
-    rows.push(("Sous-domaines".into(), subdomains.to_string()));
+    rows.push((tr("Extension", "Extension").into(), format!(".{tld}")));
+    rows.push((tr("Sous-domaines", "Subdomains").into(), subdomains.to_string()));
     if subdomains >= 4 {
-        findings.push(finding(Severity::Attention, format!("{subdomains} sous-domaines devant le domaine principal : une longue chaîne sert souvent à noyer le vrai nom ({reg}).")));
+        findings.push(finding(Severity::Attention, tf!("{subdomains} sous-domaines devant le domaine principal : une longue chaîne sert souvent à noyer le vrai nom ({reg}).", "{subdomains} subdomains in front of the main domain: a long chain is often used to drown the real name ({reg}).")));
     }
     if parts.host.matches('-').count() >= 3 {
-        findings.push(finding(Severity::Attention, "Le nom du site contient beaucoup de tirets, ce qui est typique des noms inventés pour tromper (« compte-securise-banque-login… »)."));
+        findings.push(finding(Severity::Attention, tr("Le nom du site contient beaucoup de tirets, ce qui est typique des noms inventés pour tromper (« compte-securise-banque-login… »).", "The website name contains many hyphens, which is typical of made-up names meant to deceive (“secure-account-bank-login…”).")));
     }
     if RISKY_TLDS.contains(&tld.as_str()) {
-        findings.push(finding(Severity::Attention, format!("L'extension « .{tld} » est très utilisée par les sites frauduleux (peu chère ou gratuite). Ce n'est pas une preuve, mais un motif de prudence.")));
+        findings.push(finding(Severity::Attention, tf!("L'extension « .{tld} » est très utilisée par les sites frauduleux (peu chère ou gratuite). Ce n'est pas une preuve, mais un motif de prudence.", "The “.{tld}” extension is widely used by fraudulent sites (cheap or free). It is not proof, but a reason for caution.")));
     }
     if SHORTENERS.contains(&reg.as_str()) {
-        findings.push(finding(Severity::Attention, format!("« {reg} » est un raccourcisseur de liens : la destination réelle est cachée. Faites-la afficher (outil « En-têtes HTTP » : il suit les redirections) avant de cliquer.")));
+        findings.push(finding(Severity::Attention, tf!("« {reg} » est un raccourcisseur de liens : la destination réelle est cachée. Faites-la afficher (outil « En-têtes HTTP » : il suit les redirections) avant de cliquer.", "“{reg}” is a link shortener: the real destination is hidden. Have it displayed (“HTTP headers and security” tool: it follows redirects) before clicking.")));
     }
     if FREE_HOSTS.iter().any(|h| reg.ends_with(&format!(".{h}")) || reg == *h) && !FREE_HOSTS.contains(&reg.as_str()) {
-        findings.push(finding(Severity::Info, "Ce site est hébergé sur un service gratuit où n'importe qui peut créer une page : le domaine appartient à l'hébergeur, pas à l'auteur du site."));
+        findings.push(finding(Severity::Info, tr("Ce site est hébergé sur un service gratuit où n'importe qui peut créer une page : le domaine appartient à l'hébergeur, pas à l'auteur du site.", "This site is hosted on a free service where anyone can create a page: the domain belongs to the host, not to the site's author.")));
     }
     if let Some((brand, official, kind, grave)) = brand_imitated(&unicode, &reg) {
-        findings.push(finding(if grave { Severity::Danger } else { Severity::Attention }, format!("Ce domaine ({reg}) {kind}. La marque concernée est « {brand} » ; son vrai site est par exemple {official}.")));
+        findings.push(finding(if grave { Severity::Danger } else { Severity::Attention }, tf!("Ce domaine ({reg}) {kind}. La marque concernée est « {brand} » ; son vrai site est par exemple {official}.", "This domain ({reg}) {kind}. The brand concerned is “{brand}”; its real site is for example {official}.")));
     }
 }
 
@@ -338,9 +341,9 @@ fn check_path(parts: &Parts, findings: &mut Vec<Finding>) {
         if extensions.last().is_some_and(|e| EXECUTABLE.contains(&e.as_str())) {
             let double = extensions.len() >= 2 && matches!(extensions[extensions.len() - 2].as_str(), "pdf" | "doc" | "docx" | "xls" | "xlsx" | "jpg" | "png" | "txt" | "zip" | "mp4");
             if double {
-                findings.push(finding(Severity::Danger, format!("Le fichier « {file} » a une double extension : il se présente comme un document mais lance un programme.")));
+                findings.push(finding(Severity::Danger, tf!("Le fichier « {file} » a une double extension : il se présente comme un document mais lance un programme.", "The file “{file}” has a double extension: it looks like a document but runs a program.")));
             } else {
-                findings.push(finding(Severity::Attention, format!("Le lien télécharge « {file} », un fichier qui lance un programme ou un script.")));
+                findings.push(finding(Severity::Attention, tf!("Le lien télécharge « {file} », un fichier qui lance un programme ou un script.", "The link downloads “{file}”, a file that runs a program or a script.")));
             }
         }
     }
@@ -351,7 +354,7 @@ fn check_path(parts: &Parts, findings: &mut Vec<Finding>) {
         }
         let decoded = crate::modules::encoding_toolbox::url_decode(value).unwrap_or_else(|_| value.to_string());
         if decoded.starts_with("http://") || decoded.starts_with("https://") || decoded.starts_with("//") {
-            findings.push(finding(Severity::Attention, format!("Le paramètre « {name} » contient une autre adresse ({decoded}) : ce site peut renvoyer le visiteur vers un autre site (« redirection ouverte »).")));
+            findings.push(finding(Severity::Attention, tf!("Le paramètre « {name} » contient une autre adresse ({decoded}) : ce site peut renvoyer le visiteur vers un autre site (« redirection ouverte »).", "The “{name}” parameter contains another address ({decoded}): this site may send the visitor to another site (“open redirect”).")));
         }
     }
 }
@@ -360,18 +363,18 @@ fn check_path(parts: &Parts, findings: &mut Vec<Finding>) {
 fn check_authority(parts: &Parts, findings: &mut Vec<Finding>) {
     match parts.scheme.as_str() {
         "https" => {}
-        "http" => findings.push(finding(Severity::Attention, "Le lien n'est pas chiffré (HTTP) : ce qui est saisi sur la page peut être lu en route.")),
-        "ftp" => findings.push(finding(Severity::Attention, "Protocole FTP : non chiffré et inhabituel pour un lien reçu.")),
-        other => findings.push(finding(Severity::Attention, format!("Protocole inhabituel : « {other} »."))),
+        "http" => findings.push(finding(Severity::Attention, tr("Le lien n'est pas chiffré (HTTP) : ce qui est saisi sur la page peut être lu en route.", "The link is not encrypted (HTTP): what is typed on the page can be read on the way."))),
+        "ftp" => findings.push(finding(Severity::Attention, tr("Protocole FTP : non chiffré et inhabituel pour un lien reçu.", "FTP protocol: unencrypted and unusual for a received link."))),
+        other => findings.push(finding(Severity::Attention, tf!("Protocole inhabituel : « {other} ».", "Unusual protocol: “{other}”."))),
     }
     if let Some(user) = &parts.userinfo {
         findings.push(finding(
             Severity::Danger,
-            format!("Le lien contient « {user}@ » : ce qui précède le « @ » n'est qu'un identifiant. Le vrai site est « {} », pas ce qui est écrit avant.", parts.host),
+            tf!("Le lien contient « {user}@ » : ce qui précède le « @ » n'est qu'un identifiant. Le vrai site est « {} », pas ce qui est écrit avant.", "The link contains “{user}@”: what comes before the “@” is only a user name. The real site is “{}”, not what is written before.", parts.host),
         ));
     }
     if let Some(port) = parts.port.filter(|p| !matches!(p, 80 | 443)) {
-        findings.push(finding(Severity::Info, format!("Port inhabituel : {port}.")));
+        findings.push(finding(Severity::Info, tf!("Port inhabituel : {port}.", "Unusual port: {port}.")));
     }
 }
 
@@ -380,46 +383,46 @@ pub fn analyze(raw: &str) -> Result<Report, String> {
     let (clean, hidden) = strip_invisible(raw);
     let mut findings = Vec::new();
     if hidden > 0 {
-        findings.push(finding(Severity::Danger, format!("Le lien contient {hidden} caractère(s) invisible(s) : ils servent à tromper l'œil ou les filtres. Ils ont été retirés pour l'analyse.")));
+        findings.push(finding(Severity::Danger, tf!("Le lien contient {hidden} caractère(s) invisible(s) : ils servent à tromper l'œil ou les filtres. Ils ont été retirés pour l'analyse.", "The link contains {hidden} invisible character(s): they are used to fool the eye or filters. They were removed for the analysis.")));
     }
     if clean.trim().is_empty() {
-        return Err("Collez le lien à analyser.".into());
+        return Err(tr("Collez le lien à analyser.", "Paste the link to analyse.").into());
     }
     let parts = split(&clean, &mut findings)?;
-    let mut rows = vec![("Protocole".to_string(), parts.scheme.to_uppercase()), ("Nom du site".to_string(), parts.host.clone())];
+    let mut rows = vec![(tr("Protocole", "Protocol").to_string(), parts.scheme.to_uppercase()), (tr("Nom du site", "Website name").to_string(), parts.host.clone())];
     check_authority(&parts, &mut findings);
     if parts.host.contains('%') {
-        findings.push(finding(Severity::Danger, "Le nom du site contient des caractères codés (%) : il est écrit pour ne pas être reconnu."));
+        findings.push(finding(Severity::Danger, tr("Le nom du site contient des caractères codés (%) : il est écrit pour ne pas être reconnu.", "The website name contains encoded characters (%): it is written so as not to be recognised.")));
     }
     if parts.host.starts_with('[') {
-        findings.push(finding(Severity::Attention, "Le lien pointe vers une adresse IPv6 et non vers un nom de site."));
+        findings.push(finding(Severity::Attention, tr("Le lien pointe vers une adresse IPv6 et non vers un nom de site.", "The link points to an IPv6 address and not to a website name.")));
     } else if let Some((ip, disguised)) = loose_ipv4(&parts.host) {
-        rows.push(("Adresse IP".into(), ip.to_string()));
+        rows.push((tr("Adresse IP", "IP address").into(), ip.to_string()));
         if disguised {
-            findings.push(finding(Severity::Danger, format!("L'adresse est écrite de façon déguisée (nombre, hexadécimal ou octal) : elle désigne en réalité {ip}.")));
+            findings.push(finding(Severity::Danger, tf!("L'adresse est écrite de façon déguisée (nombre, hexadécimal ou octal) : elle désigne en réalité {ip}.", "The address is written in a disguised way (number, hexadecimal or octal): it actually designates {ip}.")));
         } else {
-            findings.push(finding(Severity::Attention, "Le lien pointe vers une adresse IP et non vers un nom de site : les sites sérieux ont un nom."));
+            findings.push(finding(Severity::Attention, tr("Le lien pointe vers une adresse IP et non vers un nom de site : les sites sérieux ont un nom.", "The link points to an IP address and not to a website name: serious sites have a name.")));
         }
         if ip.is_private() || ip.is_loopback() || ip.is_link_local() {
-            findings.push(finding(Severity::Info, "C'est une adresse du réseau local : le lien vise un appareil de votre réseau (box, imprimante, serveur) ou votre propre machine."));
+            findings.push(finding(Severity::Info, tr("C'est une adresse du réseau local : le lien vise un appareil de votre réseau (box, imprimante, serveur) ou votre propre machine.", "This is a local network address: the link targets a device on your network (router, printer, server) or your own machine.")));
         }
     } else {
         check_domain(&parts, &mut findings, &mut rows);
     }
     if let Some(port) = parts.port {
-        rows.push(("Port".into(), port.to_string()));
+        rows.push((tr("Port", "Port").into(), port.to_string()));
     }
     let path: String = parts.path.chars().take(80).collect();
     if !path.is_empty() && path != "/" {
-        rows.push(("Chemin".into(), path));
+        rows.push((tr("Chemin", "Path").into(), path));
     }
     let params = parts.query.split('&').filter(|p| !p.is_empty()).count();
     if params > 0 {
-        rows.push(("Paramètres".into(), params.to_string()));
+        rows.push((tr("Paramètres", "Parameters").into(), params.to_string()));
     }
     check_path(&parts, &mut findings);
     if clean.chars().count() > 200 {
-        findings.push(finding(Severity::Info, format!("Lien très long ({} caractères) : la partie visible peut masquer le reste.", clean.chars().count())));
+        findings.push(finding(Severity::Info, tf!("Lien très long ({} caractères) : la partie visible peut masquer le reste.", "Very long link ({} characters): the visible part may hide the rest.", clean.chars().count())));
     }
     Ok(Report { rows, findings })
 }
@@ -546,5 +549,27 @@ mod tests {
         assert_eq!(normalize("Pay-Pa1"), "paypal");
         assert_eq!(normalize("arnazon"), "amazon");
         assert_eq!(registrable("a.b.exemple.com"), ("exemple.com".to_string(), 2));
+    }
+
+    #[test]
+    fn english_findings_and_rows() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let en = |link: &str| with_lang(Lang::En, || analyze(link).unwrap());
+        let r = en("https://www.paypal.com@evil-site.ru/login");
+        assert!(has(&r, Severity::Danger, "The real site is “evil-site.ru”"), "{:?}", r.findings);
+        assert_eq!(row(&r, "Website name"), "evil-site.ru");
+        let r = en("https://paypa1.com/login");
+        assert!(has(&r, Severity::Danger, "known brand"), "{:?}", r.findings);
+        let r = en("hxxp://exemple[.]com/a");
+        assert!(has(&r, Severity::Info, "Defanged"), "{:?}", r.findings);
+        assert_eq!(row(&r, "Protocol"), "HTTP");
+        let r = en("https://exemple.fr/a?x=1&y=2");
+        assert_eq!(row(&r, "Parameters"), "2");
+        assert_eq!(row(&r, "Main domain"), "exemple.fr");
+        let r = en("https://xn--80ak6aa92e.com/");
+        assert!(has(&r, Severity::Attention, "punycode"));
+        assert!(!row(&r, "Unicode name").is_empty());
+        assert!(with_lang(Lang::En, || analyze("javascript:alert(1)")).unwrap_err().contains("is not a link to a website"));
+        assert!(with_lang(Lang::En, || analyze("https:///")).unwrap_err().starts_with("No website name"));
     }
 }

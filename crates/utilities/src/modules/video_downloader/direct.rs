@@ -5,6 +5,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{ProgressUpdate, UtilityError};
 use ureq::ResponseExt;
 
@@ -36,6 +38,13 @@ pub enum Outcome {
 
 /// Fragment du message d'erreur quand le début d'un téléchargement interrompu est conservé pour être repris.
 pub const KEPT_MARK: &str = "sont conservés";
+/// Même repère dans le message anglais.
+pub const KEPT_MARK_EN: &str = "are kept";
+
+/// Vrai si ce message d'échec précise que le début déjà reçu a été conservé (le téléchargement pourra reprendre).
+pub fn is_kept(reason: &str) -> bool {
+    reason.contains(KEPT_MARK) || reason.contains(KEPT_MARK_EN)
+}
 
 /// Réglages d'un téléchargement direct.
 #[derive(Debug, Clone, Copy)]
@@ -122,8 +131,8 @@ pub fn download(
                 if retries < options.retries {
                     retries += 1;
                     let wait = options.retry_delay * retries;
-                    progress(ProgressUpdate::indeterminate(format!(
-                        "Connexion perdue ({} reçus). Nouvelle tentative {retries} sur {} dans {}…",
+                    progress(ProgressUpdate::indeterminate(tf!(
+                        "Connexion perdue ({} reçus). Nouvelle tentative {retries} sur {} dans {}…", "Connection lost ({} received). Retry {retries} of {} in {}…",
                         format::bytes(received),
                         options.retries,
                         format::duration(wait.as_secs().max(1)),
@@ -132,8 +141,8 @@ pub fn download(
                     continue;
                 }
                 if options.resume {
-                    return Err(UtilityError::Failed(format!(
-                        "{error} {} déjà reçus {KEPT_MARK} : relancez le même lien pour reprendre.",
+                    return Err(UtilityError::Failed(tf!(
+                        "{error} {} déjà reçus {KEPT_MARK} : relancez le même lien pour reprendre.", "{error} {} already received {KEPT_MARK_EN}: run the same link again to resume.",
                         format::bytes(received)
                     )));
                 }
@@ -179,11 +188,11 @@ fn announce(partial: Option<&Partial>, offset: u64, progress: &dyn Fn(ProgressUp
         Some(old) => progress(match old.meta.total.filter(|t| *t > 0) {
             Some(total) => ProgressUpdate::new(
                 offset as f64 / total as f64,
-                format!("Reprise : {} déjà reçus sur {}", format::bytes(offset), format::bytes(total)),
+                tf!("Reprise : {} déjà reçus sur {}", "Resuming: {} already received of {}", format::bytes(offset), format::bytes(total)),
             ),
-            None => ProgressUpdate::indeterminate(format!("Reprise : {} déjà reçus", format::bytes(offset))),
+            None => ProgressUpdate::indeterminate(tf!("Reprise : {} déjà reçus", "Resuming: {} already received", format::bytes(offset))),
         }),
-        None => progress(ProgressUpdate::indeterminate("Connexion au serveur…")),
+        None => progress(ProgressUpdate::indeterminate(tr("Connexion au serveur…", "Connecting to the server…"))),
     }
 }
 
@@ -258,14 +267,14 @@ fn fresh(
 ) -> Result<Outcome, Fail> {
     // 404 et 410 : la page n'existe pas, aucun extracteur n'y trouvera de vidéo.
     if status == 404 || status == 410 {
-        return Err(Fail::Fatal(UtilityError::Failed(format!(
-            "Lien introuvable : le serveur a répondu avec l'erreur {status}. Vérifiez l'adresse."
+        return Err(Fail::Fatal(UtilityError::Failed(tf!(
+            "Lien introuvable : le serveur a répondu avec l'erreur {status}. Vérifiez l'adresse.", "Link not found: the server answered with error {status}. Check the address."
         ))));
     }
     // Autres erreurs (403, 429, 5xx…) : certains sites refusent les programmes
     // mais restent accessibles à yt-dlp, qui prend alors le relais.
     if status >= 400 {
-        return Ok(Outcome::NotAFile(format!("Le serveur a répondu avec l'erreur {status}.")));
+        return Ok(Outcome::NotAFile(tf!("Le serveur a répondu avec l'erreur {status}.", "The server answered with error {status}.")));
     }
 
     // Le type MIME sert deux fois : repérer une page web (avant tout téléchargement), puis deviner l'extension.
@@ -275,7 +284,7 @@ fn fresh(
         .map(str::to_ascii_lowercase)
         .unwrap_or_default();
     if needs_extractor(&mime) {
-        return Ok(Outcome::NotAFile("Ce lien mène à une page web et non à un fichier vidéo.".into()));
+        return Ok(Outcome::NotAFile(tr("Ce lien mène à une page web et non à un fichier vidéo.", "This link leads to a web page, not to a video file.").into()));
     }
 
     let total = response.body().content_length().filter(|&len| len > 0);
@@ -346,7 +355,7 @@ fn finish(part: PathBuf, target: PathBuf, bytes: u64, resumed_from: u64, partial
         if let Some(old) = partial.take() {
             old.discard();
         }
-        Fail::Fatal(UtilityError::Failed(format!("Impossible de finaliser le fichier : {err}.")))
+        Fail::Fatal(UtilityError::Failed(tf!("Impossible de finaliser le fichier : {err}.", "Unable to finalise the file: {err}.")))
     })?;
     if let Some(old) = partial.take() {
         old.finish();
@@ -415,8 +424,8 @@ fn copy_with_progress(
         options.write(true).create(true).truncate(true);
     }
     let mut file = options.open(part).map_err(|err| {
-        CopyError::Fatal(UtilityError::Failed(format!(
-            "Impossible de créer le fichier dans ce dossier : {err}."
+        CopyError::Fatal(UtilityError::Failed(tf!(
+            "Impossible de créer le fichier dans ce dossier : {err}.", "Unable to create the file in this folder: {err}."
         )))
     })?;
 
@@ -430,14 +439,14 @@ fn copy_with_progress(
             Ok(read) => read,
             Err(err) => {
                 let _ = file.flush();
-                return Err(CopyError::Cut(UtilityError::Failed(format!("Téléchargement interrompu : {err}."))));
+                return Err(CopyError::Cut(UtilityError::Failed(tf!("Téléchargement interrompu : {err}.", "Download interrupted: {err}."))));
             }
         };
         if read == 0 {
             break;
         }
         file.write_all(&buffer[..read])
-            .map_err(|err| CopyError::Fatal(UtilityError::Failed(format!("Écriture impossible : {err}."))))?;
+            .map_err(|err| CopyError::Fatal(UtilityError::Failed(tf!("Écriture impossible : {err}.", "Writing impossible: {err}."))))?;
         done += read as u64;
 
         if last_report.elapsed() >= REPORT_EVERY {
@@ -446,12 +455,12 @@ fn copy_with_progress(
         }
     }
     file.flush()
-        .map_err(|err| CopyError::Fatal(UtilityError::Failed(format!("Écriture impossible : {err}."))))?;
+        .map_err(|err| CopyError::Fatal(UtilityError::Failed(tf!("Écriture impossible : {err}.", "Writing impossible: {err}."))))?;
 
     if let Some(expected) = total {
         if done < expected {
-            return Err(CopyError::Cut(UtilityError::Failed(format!(
-                "Téléchargement incomplet : {} reçus sur {}.",
+            return Err(CopyError::Cut(UtilityError::Failed(tf!(
+                "Téléchargement incomplet : {} reçus sur {}.", "Incomplete download: {} received of {}.",
                 format::bytes(done),
                 format::bytes(expected)
             ))));
@@ -474,18 +483,18 @@ fn update(done: u64, total: Option<u64>, offset: u64, elapsed: Duration) -> Prog
 
     match total {
         Some(total) => {
-            let mut message = format!("{} sur {}", format::bytes(done), format::bytes(total));
+            let mut message = tf!("{} sur {}", "{} of {}", format::bytes(done), format::bytes(total));
             if let Some(speed) = speed.filter(|s| *s > 0.0) {
                 message.push_str(&format!(", {}", format::speed(speed)));
                 if done < total {
                     let remaining = ((total - done) as f64 / speed).ceil() as u64;
-                    message.push_str(&format!(", {} restantes", format::duration(remaining)));
+                    message.push_str(&tf!(", {} restantes", ", {} left", format::duration(remaining)));
                 }
             }
             ProgressUpdate::new(done as f64 / total as f64, message)
         }
         None => {
-            let mut message = format!("{} reçus", format::bytes(done));
+            let mut message = tf!("{} reçus", "{} received", format::bytes(done));
             if let Some(speed) = speed {
                 message.push_str(&format!(", {}", format::speed(speed)));
             }
@@ -505,28 +514,28 @@ fn network_error(err: ureq::Error) -> UtilityError {
             | ErrorKind::ConnectionAborted
             | ErrorKind::NotConnected
             | ErrorKind::AddrNotAvailable => {
-                "Connexion impossible : le serveur est injoignable.".to_string()
+                tr("Connexion impossible : le serveur est injoignable.", "Connection impossible: the server is unreachable.").to_string()
             }
             ErrorKind::TimedOut | ErrorKind::WouldBlock => {
-                "Le serveur ne répond pas (délai dépassé).".to_string()
+                tr("Le serveur ne répond pas (délai dépassé).", "The server does not answer (timed out).").to_string()
             }
             ErrorKind::ConnectionReset | ErrorKind::UnexpectedEof | ErrorKind::BrokenPipe => {
-                "La connexion a été coupée par le serveur.".to_string()
+                tr("La connexion a été coupée par le serveur.", "The connection was cut by the server.").to_string()
             }
-            _ => format!("Erreur réseau : {io}."),
+            _ => tf!("Erreur réseau : {io}.", "Network error: {io}."),
         },
         ureq::Error::HostNotFound => {
-            "Adresse introuvable : vérifiez le lien et votre connexion internet.".to_string()
+            tr("Adresse introuvable : vérifiez le lien et votre connexion internet.", "Address not found: check the link and your internet connection.").to_string()
         }
         ureq::Error::ConnectionFailed => {
-            "Connexion impossible : le serveur est injoignable.".to_string()
+            tr("Connexion impossible : le serveur est injoignable.", "Connection impossible: the server is unreachable.").to_string()
         }
-        ureq::Error::Timeout(_) => "Le serveur ne répond pas (délai dépassé).".to_string(),
-        ureq::Error::BadUri(_) => "Ce lien n'est pas une adresse valide.".to_string(),
+        ureq::Error::Timeout(_) => tr("Le serveur ne répond pas (délai dépassé).", "The server does not answer (timed out).").to_string(),
+        ureq::Error::BadUri(_) => tr("Ce lien n'est pas une adresse valide.", "This link is not a valid address.").to_string(),
         ureq::Error::TooManyRedirects | ureq::Error::RedirectFailed => {
-            "Le lien redirige trop de fois ou vers une adresse invalide.".to_string()
+            tr("Le lien redirige trop de fois ou vers une adresse invalide.", "The link redirects too many times or to an invalid address.").to_string()
         }
-        other => format!("Erreur réseau : {other}."),
+        other => tf!("Erreur réseau : {other}.", "Network error: {other}."),
     };
     UtilityError::Failed(message)
 }

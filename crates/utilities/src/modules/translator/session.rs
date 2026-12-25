@@ -1,6 +1,8 @@
 //! Une session de traduction : le client du service, la mémoire de traduction facultative et les compteurs.
 //! Sert au texte saisi comme aux fichiers traduits par lot.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{ProgressUpdate, UtilityError};
 
 use super::api::Client;
@@ -94,7 +96,7 @@ impl<'a> Session<'a> {
             let lines: Vec<&str> = text.split_inclusive('\n').collect();
             let total = lines.len();
             for (index, line) in lines.iter().enumerate() {
-                progress(ProgressUpdate::new(index as f64 / total as f64, format!("Traduction : ligne {} sur {total}", index + 1)));
+                progress(ProgressUpdate::new(index as f64 / total as f64, tf!("Traduction : ligne {} sur {total}", "Translation: line {} of {total}", index + 1)));
                 out.push_str(&self.chunk_line(line)?);
             }
         } else {
@@ -103,12 +105,12 @@ impl<'a> Session<'a> {
             for (index, chunk) in chunks.iter().enumerate() {
                 progress(ProgressUpdate::new(
                     index as f64 / total as f64,
-                    if total > 1 { format!("Traduction : partie {} sur {total}", index + 1) } else { "Traduction en cours".into() },
+                    if total > 1 { tf!("Traduction : partie {} sur {total}", "Translation: part {} of {total}", index + 1) } else { tr("Traduction en cours", "Translation in progress").into() },
                 ));
                 out.push_str(&self.chunk(chunk)?);
             }
         }
-        progress(ProgressUpdate::new(1.0, "Traduction terminée"));
+        progress(ProgressUpdate::new(1.0, tr("Traduction terminée", "Translation complete")));
         Ok(out)
     }
 

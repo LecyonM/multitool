@@ -2,6 +2,8 @@
 
 use std::net::IpAddr;
 
+use multitool_core::i18n::tr;
+
 /// Une couche du protocole (Ethernet, IPv4, TCP, DNS…) avec ses champs décodés.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Layer {
@@ -99,26 +101,26 @@ pub fn service_name(port: u16) -> Option<&'static str> {
         20 | 21 => "FTP",
         22 => "SSH",
         23 => "Telnet",
-        25 | 587 => "SMTP (courrier)",
+        25 | 587 => tr("SMTP (courrier)", "SMTP (mail)"),
         53 => "DNS",
         67 | 68 => "DHCP",
-        80 | 8080 => "HTTP (web)",
-        110 => "POP3 (courrier)",
-        123 => "NTP (heure)",
-        135 => "RPC Windows",
+        80 | 8080 => tr("HTTP (web)", "HTTP (web)"),
+        110 => tr("POP3 (courrier)", "POP3 (mail)"),
+        123 => tr("NTP (heure)", "NTP (time)"),
+        135 => tr("RPC Windows", "Windows RPC"),
         137..=139 => "NetBIOS",
-        143 => "IMAP (courrier)",
+        143 => tr("IMAP (courrier)", "IMAP (mail)"),
         161 | 162 => "SNMP",
         389 => "LDAP",
-        443 | 8443 => "HTTPS (web chiffré)",
-        445 => "SMB (partage Windows)",
-        465 | 993 | 995 => "courrier chiffré",
+        443 | 8443 => tr("HTTPS (web chiffré)", "HTTPS (encrypted web)"),
+        445 => tr("SMB (partage Windows)", "SMB (Windows sharing)"),
+        465 | 993 | 995 => tr("courrier chiffré", "encrypted mail"),
         514 => "syslog",
         636 => "LDAPS",
         1433 => "SQL Server",
-        1900 => "SSDP (découverte UPnP)",
+        1900 => tr("SSDP (découverte UPnP)", "SSDP (UPnP discovery)"),
         3306 => "MySQL",
-        3389 => "Bureau à distance (RDP)",
+        3389 => tr("Bureau à distance (RDP)", "Remote Desktop (RDP)"),
         5353 => "mDNS",
         5355 => "LLMNR",
         5432 => "PostgreSQL",

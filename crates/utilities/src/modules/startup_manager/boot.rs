@@ -15,6 +15,8 @@
 
 use std::collections::BTreeMap;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::i18n::LocalDecimal;
 use serde_json::Value;
 
@@ -53,7 +55,7 @@ pub struct BootInfo {
 /// `{ "Id": 100|101, "Time": "2026-12-20T08:01:02.123Z", "Data": { "Name": …, … } }`. Les valeurs de `Data` peuvent
 /// être des textes ou des nombres. Un événement mal formé est ignoré ; un JSON illisible est une erreur.
 pub fn parse_boot_events(json: &str) -> Result<BootInfo, String> {
-    let value: Value = serde_json::from_str(json.trim()).map_err(|e| format!("réponse illisible : {e}"))?;
+    let value: Value = serde_json::from_str(json.trim()).map_err(|e| tf!("réponse illisible : {e}", "unreadable answer: {e}"))?;
     let events: Vec<&Value> = match &value {
         Value::Array(list) => list.iter().collect(),
         Value::Object(_) => vec![&value],
@@ -158,11 +160,11 @@ pub fn slow_app_for<'a>(entry: &Entry, info: &'a BootInfo) -> Option<&'a SlowApp
 /// Texte de la colonne « Impact au démarrage » d'une entrée (la mesure existe : voir `BootInfo::measured`).
 pub fn impact_text(entry: &Entry, info: &BootInfo) -> String {
     if !entry.enabled {
-        return "Désactivé".into();
+        return tr("Désactivé", "Disabled").into();
     }
     match slow_app_for(entry, info) {
-        Some(app) => format!("Ralentit le démarrage de {}", seconds_text(app.degradation_ms)),
-        None => "Aucun ralentissement signalé".into(),
+        Some(app) => tf!("Ralentit le démarrage de {}", "Slows the startup by {}", seconds_text(app.degradation_ms)),
+        None => tr("Aucun ralentissement signalé", "No slowdown reported").into(),
     }
 }
 
@@ -178,7 +180,7 @@ pub fn parse_systemd_analyze(text: &str) -> Option<String> {
         .find_map(|p| p.strip_suffix("(userspace)").and_then(duration_seconds))
         .map(duration_text);
     Some(match userspace {
-        Some(user) => format!("{total} (dont {user} une fois le noyau démarré)"),
+        Some(user) => tf!("{total} (dont {user} une fois le noyau démarré)", "{total} (of which {user} once the kernel has started)"),
         None => total,
     })
 }

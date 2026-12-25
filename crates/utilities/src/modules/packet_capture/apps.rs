@@ -6,6 +6,9 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use super::dissect::{be16, be32};
 use super::model::{mac_text, Dissected, Layer};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Reconnaît l'application d'un datagramme UDP d'après les ports et le contenu (DNS, mDNS, LLMNR, DHCP, SSDP, NTP, QUIC) ; sinon affiche le texte lisible.
 pub fn udp_payload(d: &mut Dissected, sport: u16, dport: u16, p: &[u8]) {
     let either = |port: u16| sport == port || dport == port;
@@ -25,7 +28,7 @@ pub fn udp_payload(d: &mut Dissected, sport: u16, dport: u16, p: &[u8]) {
         d.proto = "SSDP".into();
         d.facts.protos.push("ssdp");
         d.info = String::from_utf8_lossy(p).lines().next().unwrap_or("").to_string();
-        d.explain = format!("{} cherche ou annonce des appareils UPnP (imprimantes, TV, box…) sur le réseau local.", d.src);
+        d.explain = tf!("{} cherche ou annonce des appareils UPnP (imprimantes, TV, box…) sur le réseau local.", "{} looks for or announces UPnP devices (printers, TVs, routers…) on the local network.", d.src);
         readable(d, p);
         return;
     }
@@ -33,8 +36,8 @@ pub fn udp_payload(d: &mut Dissected, sport: u16, dport: u16, p: &[u8]) {
         d.proto = "NTP".into();
         d.facts.protos.push("ntp");
         let mode = p[0] & 7;
-        d.info = format!("NTP {}", if mode == 3 { "requête d'heure" } else if mode == 4 { "réponse d'heure" } else { "message" });
-        d.explain = if mode == 3 { format!("{} demande l'heure exacte à {}.", d.src, d.dst) } else { format!("{} donne l'heure à {}.", d.src, d.dst) };
+        d.info = format!("NTP {}", if mode == 3 { tr("requête d'heure", "time request") } else if mode == 4 { tr("réponse d'heure", "time reply") } else { "message" });
+        d.explain = if mode == 3 { tf!("{} demande l'heure exacte à {}.", "{} asks {} for the exact time.", d.src, d.dst) } else { tf!("{} donne l'heure à {}.", "{} gives the time to {}.", d.src, d.dst) };
         return;
     }
     // QUIC (HTTP/3) : paquet long dont le bit fixe est positionné, sur le port 443.
@@ -42,7 +45,7 @@ pub fn udp_payload(d: &mut Dissected, sport: u16, dport: u16, p: &[u8]) {
         d.proto = "QUIC".into();
         d.facts.protos.push("quic");
         d.info = format!("QUIC (HTTP/3) {sport} → {dport} Len={}", p.len());
-        d.explain = format!("{} échange des données chiffrées en QUIC (HTTP/3) avec {} : seul leur volume est visible.", d.src, d.dst);
+        d.explain = tf!("{} échange des données chiffrées en QUIC (HTTP/3) avec {} : seul leur volume est visible.", "{} exchanges encrypted data over QUIC (HTTP/3) with {}: only its volume is visible.", d.src, d.dst);
         return;
     }
     readable(d, p);
@@ -60,8 +63,8 @@ pub fn tcp_payload(d: &mut Dissected, sport: u16, dport: u16, p: &[u8]) {
         let banner = String::from_utf8_lossy(p).lines().next().unwrap_or("").trim().to_string();
         d.proto = "SSH".into();
         d.facts.protos.push("ssh");
-        d.info = format!("Bannière SSH : {banner}");
-        d.explain = format!("{} annonce son logiciel SSH ({banner}) : début d'une connexion à distance chiffrée.", d.src);
+        d.info = tf!("Bannière SSH : {banner}", "SSH banner: {banner}");
+        d.explain = tf!("{} annonce son logiciel SSH ({banner}) : début d'une connexion à distance chiffrée.", "{} announces its SSH software ({banner}): start of an encrypted remote connection.", d.src);
         return;
     }
     readable(d, p);
@@ -149,7 +152,7 @@ fn dns_rdata(m: &[u8], pos: usize, len: usize, kind: u16) -> String {
             Ipv6Addr::from(a).to_string()
         }
         2 | 5 | 12 => dns_name(m, pos).map(|(n, _)| n).unwrap_or_else(|| "?".into()),
-        15 if len > 2 => dns_name(m, pos + 2).map(|(n, _)| format!("{} (priorité {})", n, be16(m, pos).unwrap_or(0))).unwrap_or_else(|| "?".into()),
+        15 if len > 2 => dns_name(m, pos + 2).map(|(n, _)| tf!("{} (priorité {})", "{} (priority {})", n, be16(m, pos).unwrap_or(0))).unwrap_or_else(|| "?".into()),
         16 => {
             let (mut o, mut parts) = (0, Vec::new());
             while o < data.len() {
@@ -160,7 +163,7 @@ fn dns_rdata(m: &[u8], pos: usize, len: usize, kind: u16) -> String {
             format!("\"{}\"", parts.join(""))
         }
         33 if len > 6 => dns_name(m, pos + 6).map(|(n, _)| format!("{}:{}", n, be16(m, pos + 4).unwrap_or(0))).unwrap_or_else(|| "?".into()),
-        _ => format!("{len} octets"),
+        _ => tf!("{len} octets", "{len} bytes"),
     }
 }
 
@@ -197,19 +200,19 @@ fn dns(d: &mut Dissected, m: &[u8], label: &str) -> bool {
     }
     let mut layer = Layer::new(label);
     layer
-        .add("Identifiant", format!("0x{id:04x}"))
-        .add("Type de message", if response { "réponse" } else { "requête" })
-        .add("Récursion demandée", if flags & 0x0100 != 0 { "oui" } else { "non" })
-        .add("Réponse faisant autorité", if flags & 0x0400 != 0 { "oui" } else { "non" })
-        .add("Message tronqué", if flags & 0x0200 != 0 { "oui" } else { "non" })
-        .add("Code de retour", rcode_text(rcode))
-        .add("Questions / réponses / autorité / compléments", format!("{qd} / {an} / {ns} / {ar}"));
+        .add(tr("Identifiant", "Identifier"), format!("0x{id:04x}"))
+        .add(tr("Type de message", "Message type"), if response { tr("réponse", "response") } else { tr("requête", "query") })
+        .add(tr("Récursion demandée", "Recursion desired"), if flags & 0x0100 != 0 { tr("oui", "yes") } else { tr("non", "no") })
+        .add(tr("Réponse faisant autorité", "Authoritative answer"), if flags & 0x0400 != 0 { tr("oui", "yes") } else { tr("non", "no") })
+        .add(tr("Message tronqué", "Truncated message"), if flags & 0x0200 != 0 { tr("oui", "yes") } else { tr("non", "no") })
+        .add(tr("Code de retour", "Return code"), rcode_text(rcode))
+        .add(tr("Questions / réponses / autorité / compléments", "Questions / answers / authority / additional"), format!("{qd} / {an} / {ns} / {ar}"));
     for (name, kind) in &questions {
-        layer.add("Question", format!("{name} ({})", dns_type(*kind)));
+        layer.add(tr("Question", "Question"), format!("{name} ({})", dns_type(*kind)));
         d.facts.names.push(name.clone());
     }
     for (name, kind, ttl, value) in &answers {
-        layer.add("Réponse", format!("{name} {} {value} (valable {ttl} s)", dns_type(*kind)));
+        layer.add(tr("Réponse", "Answer"), tf!("{name} {} {value} (valable {ttl} s)", "{name} {} {value} (valid {ttl} s)", dns_type(*kind)));
     }
     d.layers.push(layer);
     d.proto = label.into();
@@ -222,24 +225,24 @@ fn dns(d: &mut Dissected, m: &[u8], label: &str) -> bool {
     let qname = q.map(|(n, _)| n.as_str()).unwrap_or("?");
     let qkind = q.map(|(_, k)| dns_type(*k)).unwrap_or_default();
     if !response {
-        d.info = format!("Requête {label} 0x{id:04x} {qtext}");
-        d.explain = format!(
-            "{} demande à {} l'adresse (enregistrement {qkind}) du nom « {qname} ».",
+        d.info = tf!("Requête {label} 0x{id:04x} {qtext}", "{label} query 0x{id:04x} {qtext}");
+        d.explain = tf!(
+            "{} demande à {} l'adresse (enregistrement {qkind}) du nom « {qname} ».", "{} asks {} for the address ({qkind} record) of the name “{qname}”.",
             d.src, d.dst
         );
     } else if rcode == 3 {
-        d.info = format!("Réponse {label} 0x{id:04x} : « {qname} » n'existe pas (NXDOMAIN)");
-        d.explain = format!("{} répond que le nom « {qname} » n'existe pas. Un serveur filtrant (Pi-hole, contrôle parental) peut aussi répondre ainsi pour bloquer un site.", d.src);
+        d.info = tf!("Réponse {label} 0x{id:04x} : « {qname} » n'existe pas (NXDOMAIN)", "{label} reply 0x{id:04x}: “{qname}” does not exist (NXDOMAIN)");
+        d.explain = tf!("{} répond que le nom « {qname} » n'existe pas. Un serveur filtrant (Pi-hole, contrôle parental) peut aussi répondre ainsi pour bloquer un site.", "{} answers that the name “{qname}” does not exist. A filtering server (Pi-hole, parental controls) can also answer like this to block a site.", d.src);
     } else if rcode != 0 {
-        d.info = format!("Réponse {label} 0x{id:04x} : erreur {}", rcode_text(rcode));
-        d.explain = format!("{} signale une erreur pour « {qname} » : {}.", d.src, rcode_text(rcode));
+        d.info = tf!("Réponse {label} 0x{id:04x} : erreur {}", "{label} reply 0x{id:04x}: error {}", rcode_text(rcode));
+        d.explain = tf!("{} signale une erreur pour « {qname} » : {}.", "{} reports an error for “{qname}”: {}.", d.src, rcode_text(rcode));
     } else if answers.is_empty() {
-        d.info = format!("Réponse {label} 0x{id:04x} {qtext} : aucune donnée");
-        d.explain = format!("{} répond qu'il n'a aucun enregistrement {qkind} pour « {qname} ».", d.src);
+        d.info = tf!("Réponse {label} 0x{id:04x} {qtext} : aucune donnée", "{label} reply 0x{id:04x} {qtext}: no data");
+        d.explain = tf!("{} répond qu'il n'a aucun enregistrement {qkind} pour « {qname} ».", "{} answers that it has no {qkind} record for “{qname}”.", d.src);
     } else {
         let list: Vec<String> = answers.iter().map(|(_, k, _, v)| format!("{} {v}", dns_type(*k))).collect();
-        d.info = format!("Réponse {label} 0x{id:04x} {qname} → {}", list.join(", "));
-        d.explain = format!("{} répond que « {qname} » correspond à {}.", d.src, list.join(", "));
+        d.info = tf!("Réponse {label} 0x{id:04x} {qname} → {}", "{label} reply 0x{id:04x} {qname} → {}", list.join(", "));
+        d.explain = tf!("{} répond que « {qname} » correspond à {}.", "{} answers that “{qname}” corresponds to {}.", d.src, list.join(", "));
     }
     true
 }
@@ -247,12 +250,12 @@ fn dns(d: &mut Dissected, m: &[u8], label: &str) -> bool {
 /// Signification française d'un code de réponse DNS.
 fn rcode_text(code: u16) -> String {
     match code {
-        0 => "aucune erreur".into(),
-        1 => "requête mal formée".into(),
-        2 => "échec du serveur".into(),
-        3 => "nom inexistant (NXDOMAIN)".into(),
-        4 => "non implémenté".into(),
-        5 => "refusé".into(),
+        0 => tr("aucune erreur", "no error").into(),
+        1 => tr("requête mal formée", "malformed query").into(),
+        2 => tr("échec du serveur", "server failure").into(),
+        3 => tr("nom inexistant (NXDOMAIN)", "nonexistent name (NXDOMAIN)").into(),
+        4 => tr("non implémenté", "not implemented").into(),
+        5 => tr("refusé", "refused").into(),
         other => format!("code {other}"),
     }
 }
@@ -307,39 +310,39 @@ fn dhcp(d: &mut Dissected, p: &[u8]) -> bool {
         8 => "Inform",
         _ => "message",
     };
-    let mut layer = Layer::new("DHCP (attribution d'adresse IP)");
+    let mut layer = Layer::new(tr("DHCP (attribution d'adresse IP)", "DHCP (IP address assignment)"));
     layer
-        .add("Type de message", kind_name)
-        .add("Sens", if op == 1 { "du client vers le serveur" } else { "du serveur vers le client" })
-        .add("Identifiant de transaction", format!("0x{xid:08x}"))
-        .add("MAC du client", &client_mac);
+        .add(tr("Type de message", "Message type"), kind_name)
+        .add(tr("Sens", "Direction"), if op == 1 { tr("du client vers le serveur", "from client to server") } else { tr("du serveur vers le client", "from server to client") })
+        .add(tr("Identifiant de transaction", "Transaction ID"), format!("0x{xid:08x}"))
+        .add(tr("MAC du client", "Client MAC"), &client_mac);
     if ciaddr != Ipv4Addr::UNSPECIFIED {
-        layer.add("IP actuelle du client", ciaddr.to_string());
+        layer.add(tr("IP actuelle du client", "Client's current IP"), ciaddr.to_string());
     }
     if yiaddr != Ipv4Addr::UNSPECIFIED {
-        layer.add("IP proposée ou attribuée", yiaddr.to_string());
+        layer.add(tr("IP proposée ou attribuée", "Offered or assigned IP"), yiaddr.to_string());
     }
     if siaddr != Ipv4Addr::UNSPECIFIED {
-        layer.add("IP du serveur suivant", siaddr.to_string());
+        layer.add(tr("IP du serveur suivant", "Next server IP"), siaddr.to_string());
     }
     if let Some(r) = requested {
-        layer.add("IP demandée", r.to_string());
+        layer.add(tr("IP demandée", "Requested IP"), r.to_string());
     }
     if let Some(h) = &host {
-        layer.add("Nom de la machine", h);
+        layer.add(tr("Nom de la machine", "Machine name"), h);
         d.facts.names.push(h.clone());
     }
     if let Some(s) = server {
-        layer.add("Serveur DHCP", s.to_string());
+        layer.add(tr("Serveur DHCP", "DHCP server"), s.to_string());
     }
     if let Some(l) = lease {
-        layer.add("Durée du bail", format!("{} h", l / 3600));
+        layer.add(tr("Durée du bail", "Lease time"), format!("{} h", l / 3600));
     }
     if let Some(r) = router {
-        layer.add("Passerelle", r.to_string());
+        layer.add(tr("Passerelle", "Gateway"), r.to_string());
     }
     if !dns_servers.is_empty() {
-        layer.add("Serveurs DNS", dns_servers.join(", "));
+        layer.add(tr("Serveurs DNS", "DNS servers"), dns_servers.join(", "));
     }
     d.layers.push(layer);
     d.proto = "DHCP".into();
@@ -347,14 +350,14 @@ fn dhcp(d: &mut Dissected, p: &[u8]) -> bool {
     let who = host.clone().map(|h| format!("{h} ({client_mac})")).unwrap_or(client_mac);
     d.info = format!("DHCP {kind_name} - transaction 0x{xid:08x}");
     d.explain = match kind {
-        1 => format!("{who} vient de se connecter et cherche un serveur DHCP pour obtenir une adresse IP."),
-        2 => format!("Le serveur DHCP {} propose l'adresse {yiaddr} à {who}.", d.src),
-        3 => format!("{who} demande officiellement l'adresse {} au serveur DHCP.", requested.map(|r| r.to_string()).unwrap_or_else(|| "proposée".into())),
-        5 => format!("Le serveur DHCP confirme : {who} peut utiliser {yiaddr}{}.", lease.map(|l| format!(" pendant {} h", l / 3600)).unwrap_or_default()),
-        6 => format!("Le serveur DHCP refuse la demande de {who} (NAK) : il devra recommencer."),
-        7 => format!("{who} rend son adresse IP au serveur DHCP."),
-        4 => format!("{who} refuse l'adresse proposée (souvent un conflit : elle est déjà utilisée)."),
-        _ => format!("Message DHCP échangé avec {who}."),
+        1 => tf!("{who} vient de se connecter et cherche un serveur DHCP pour obtenir une adresse IP.", "{who} has just connected and is looking for a DHCP server to get an IP address."),
+        2 => tf!("Le serveur DHCP {} propose l'adresse {yiaddr} à {who}.", "The DHCP server {} offers the address {yiaddr} to {who}.", d.src),
+        3 => tf!("{who} demande officiellement l'adresse {} au serveur DHCP.", "{who} formally requests the address {} from the DHCP server.", requested.map(|r| r.to_string()).unwrap_or_else(|| tr("proposée", "offered").into())),
+        5 => tf!("Le serveur DHCP confirme : {who} peut utiliser {yiaddr}{}.", "The DHCP server confirms: {who} may use {yiaddr}{}.", lease.map(|l| tf!(" pendant {} h", " for {} h", l / 3600)).unwrap_or_default()),
+        6 => tf!("Le serveur DHCP refuse la demande de {who} (NAK) : il devra recommencer.", "The DHCP server refuses the request of {who} (NAK): it will have to start again."),
+        7 => tf!("{who} rend son adresse IP au serveur DHCP.", "{who} gives its IP address back to the DHCP server."),
+        4 => tf!("{who} refuse l'adresse proposée (souvent un conflit : elle est déjà utilisée).", "{who} refuses the offered address (often a conflict: it is already in use)."),
+        _ => tf!("Message DHCP échangé avec {who}.", "DHCP message exchanged with {who}."),
     };
     true
 }
@@ -378,11 +381,11 @@ fn http(d: &mut Dissected, p: &[u8]) -> bool {
             k.trim().eq_ignore_ascii_case(name).then(|| v.trim().to_string())
         })
     };
-    let mut layer = Layer::new("HTTP (non chiffré)");
-    layer.add(if is_request { "Requête" } else { "Réponse" }, first);
+    let mut layer = Layer::new(tr("HTTP (non chiffré)", "HTTP (unencrypted)"));
+    layer.add(if is_request { tr("Requête", "Request") } else { tr("Réponse", "Response") }, first);
     for name in ["Host", "User-Agent", "Content-Type", "Content-Length", "Server", "Location", "Cookie", "Authorization"] {
         if let Some(v) = header(name) {
-            let shown = if matches!(name, "Cookie" | "Authorization") { format!("{} (envoyé en clair : visible par tous)", v.chars().take(60).collect::<String>()) } else { v };
+            let shown = if matches!(name, "Cookie" | "Authorization") { tf!("{} (envoyé en clair : visible par tous)", "{} (sent in clear text: visible to everyone)", v.chars().take(60).collect::<String>()) } else { v };
             layer.add(name, shown);
         }
     }
@@ -398,30 +401,30 @@ fn http(d: &mut Dissected, p: &[u8]) -> bool {
         let mut parts = first.split_whitespace();
         let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or("/"));
         let action = match method {
-            "GET" => "demande la page",
-            "POST" => "envoie des données au formulaire",
-            "PUT" | "PATCH" => "modifie la ressource",
-            "DELETE" => "demande la suppression de",
-            "HEAD" => "demande les informations (sans le contenu) de",
+            "GET" => tr("demande la page", "requests the page"),
+            "POST" => tr("envoie des données au formulaire", "sends data to the form"),
+            "PUT" | "PATCH" => tr("modifie la ressource", "modifies the resource"),
+            "DELETE" => tr("demande la suppression de", "requests the deletion of"),
+            "HEAD" => tr("demande les informations (sans le contenu) de", "requests the information (without the content) of"),
             _ => "interroge",
         };
-        d.explain = format!(
-            "{} {action} « {path} » du site {host}. Ce trafic HTTP n'est pas chiffré : toute personne sur le chemin peut lire la demande{}.",
+        d.explain = tf!(
+            "{} {action} « {path} » du site {host}. Ce trafic HTTP n'est pas chiffré : toute personne sur le chemin peut lire la demande{}.", "{} {action} “{path}” of the site {host}. This HTTP traffic is not encrypted: anyone on the path can read the request{}.",
             d.src,
-            if header("Cookie").is_some() || header("Authorization").is_some() { ", y compris ses identifiants" } else { "" }
+            if header("Cookie").is_some() || header("Authorization").is_some() { tr(", y compris ses identifiants", ", including its credentials") } else { "" }
         );
     } else {
         let code = first.split_whitespace().nth(1).unwrap_or("");
         let meaning = match code {
-            "200" => "la demande a réussi",
-            "301" | "302" | "307" | "308" => "la page a changé d'adresse (redirection)",
-            "304" => "la version déjà en mémoire est toujours valable",
-            "401" | "403" => "l'accès est refusé",
-            "404" => "la page n'existe pas",
-            "500" | "502" | "503" => "le serveur a rencontré une erreur",
-            _ => "voir le code HTTP",
+            "200" => tr("la demande a réussi", "the request succeeded"),
+            "301" | "302" | "307" | "308" => tr("la page a changé d'adresse (redirection)", "the page has moved (redirect)"),
+            "304" => tr("la version déjà en mémoire est toujours valable", "the cached version is still valid"),
+            "401" | "403" => tr("l'accès est refusé", "access is denied"),
+            "404" => tr("la page n'existe pas", "the page does not exist"),
+            "500" | "502" | "503" => tr("le serveur a rencontré une erreur", "the server hit an error"),
+            _ => tr("voir le code HTTP", "see the HTTP code"),
         };
-        d.explain = format!("{} répond « {} » à {} : {meaning}. Ce trafic HTTP n'est pas chiffré.", d.src, first, d.dst);
+        d.explain = tf!("{} répond « {} » à {} : {meaning}. Ce trafic HTTP n'est pas chiffré.", "{} answers “{}” to {}: {meaning}. This HTTP traffic is not encrypted.", d.src, first, d.dst);
     }
     readable(d, p);
     true
@@ -462,49 +465,49 @@ fn tls(d: &mut Dissected, p: &[u8]) -> bool {
     if !(0x14..=0x17).contains(&kind) || !(0x0300..=0x0304).contains(&version) || usize::from(len) > 18_432 {
         return false;
     }
-    let mut layer = Layer::new("TLS (chiffrement)");
-    layer.add("Type d'enregistrement", match kind {
-        0x14 => "changement de chiffrement",
+    let mut layer = Layer::new(tr("TLS (chiffrement)", "TLS (encryption)"));
+    layer.add(tr("Type d'enregistrement", "Record type"), match kind {
+        0x14 => tr("changement de chiffrement", "change cipher spec"),
         0x15 => "alerte",
-        0x16 => "négociation (handshake)",
-        _ => "données chiffrées",
+        0x16 => tr("négociation (handshake)", "handshake"),
+        _ => tr("données chiffrées", "encrypted data"),
     });
-    layer.add("Version annoncée", tls_version(version)).add("Longueur", format!("{len} octets"));
+    layer.add(tr("Version annoncée", "Announced version"), tls_version(version)).add(tr("Longueur", "Length"), tf!("{len} octets", "{len} bytes"));
     d.proto = "TLS".into();
     d.facts.protos.push("tls");
     let body = p.get(5..).unwrap_or(&[]);
     match kind {
         0x17 => {
-            d.info = format!("Données chiffrées ({len} octets)");
-            d.explain = format!("{} échange des données chiffrées (TLS) avec {} : leur contenu est illisible, seul leur volume est visible.", d.src, d.dst);
+            d.info = tf!("Données chiffrées ({len} octets)", "Encrypted data ({len} bytes)");
+            d.explain = tf!("{} échange des données chiffrées (TLS) avec {} : leur contenu est illisible, seul leur volume est visible.", "{} exchanges encrypted data (TLS) with {}: its content is unreadable, only its volume is visible.", d.src, d.dst);
         }
         0x15 => {
-            d.info = "Alerte TLS".into();
-            d.explain = format!("{} envoie une alerte TLS : fin normale de la session ou erreur de négociation (certificat, version…).", d.src);
+            d.info = tr("Alerte TLS", "TLS alert").into();
+            d.explain = tf!("{} envoie une alerte TLS : fin normale de la session ou erreur de négociation (certificat, version…).", "{} sends a TLS alert: normal end of the session or negotiation error (certificate, version…).", d.src);
         }
         0x14 => {
-            d.info = "Changement de chiffrement".into();
-            d.explain = format!("{} indique que la suite des échanges sera chiffrée.", d.src);
+            d.info = tr("Changement de chiffrement", "Change cipher spec").into();
+            d.explain = tf!("{} indique que la suite des échanges sera chiffrée.", "{} indicates that the rest of the exchange will be encrypted.", d.src);
         }
         _ => {
             let hs = body.first().copied().unwrap_or(0);
             let hs_name = match hs {
                 1 => "Client Hello",
                 2 => "Server Hello",
-                4 => "Nouveau ticket de session",
-                8 => "Extensions chiffrées",
-                11 => "Certificat",
-                12 => "Échange de clé serveur",
-                13 => "Demande de certificat client",
-                14 => "Server Hello terminé",
-                15 => "Vérification du certificat",
-                16 => "Échange de clé client",
-                20 => "Terminé (Finished)",
-                _ => "message de négociation chiffré",
+                4 => tr("Nouveau ticket de session", "New session ticket"),
+                8 => tr("Extensions chiffrées", "Encrypted extensions"),
+                11 => tr("Certificat", "Certificate"),
+                12 => tr("Échange de clé serveur", "Server key exchange"),
+                13 => tr("Demande de certificat client", "Client certificate request"),
+                14 => tr("Server Hello terminé", "Server Hello done"),
+                15 => tr("Vérification du certificat", "Certificate verify"),
+                16 => tr("Échange de clé client", "Client key exchange"),
+                20 => tr("Terminé (Finished)", "Finished"),
+                _ => tr("message de négociation chiffré", "encrypted handshake message"),
             };
-            layer.add("Message de négociation", hs_name);
+            layer.add(tr("Message de négociation", "Handshake message"), hs_name);
             d.info = format!("{} {hs_name}", tls_version(version));
-            d.explain = format!("{} négocie une connexion chiffrée avec {} (étape « {hs_name} »).", d.src, d.dst);
+            d.explain = tf!("{} négocie une connexion chiffrée avec {} (étape « {hs_name} »).", "{} negotiates an encrypted connection with {} (step “{hs_name}”).", d.src, d.dst);
             if hs == 1 || hs == 2 {
                 tls_hello(d, &mut layer, hs == 1, body);
             }
@@ -526,13 +529,13 @@ fn tls_hello(d: &mut Dissected, layer: &mut Layer, client: bool, b: &[u8]) {
     if client {
         let Some(cs_len) = be16(b, o) else { return };
         let suites: Vec<String> = b.get(o + 2..o + 2 + usize::from(cs_len)).unwrap_or(&[]).chunks_exact(2).map(|c| cipher_name(u16::from_be_bytes([c[0], c[1]]))).take(40).collect();
-        layer.add("Suites de chiffrement proposées", format!("{} (ex. {})", suites.len(), suites.iter().take(3).cloned().collect::<Vec<_>>().join(", ")));
+        layer.add(tr("Suites de chiffrement proposées", "Cipher suites offered"), tf!("{} (ex. {})", "{} (e.g. {})", suites.len(), suites.iter().take(3).cloned().collect::<Vec<_>>().join(", ")));
         o += 2 + usize::from(cs_len);
         let Some(&comp) = b.get(o) else { return };
         o += 1 + usize::from(comp);
     } else {
         let Some(c) = be16(b, o) else { return };
-        layer.add("Suite de chiffrement choisie", cipher_name(c));
+        layer.add(tr("Suite de chiffrement choisie", "Cipher suite chosen"), cipher_name(c));
         o += 3;
     }
     let Some(ext_len) = be16(b, o) else { return };
@@ -564,26 +567,26 @@ fn tls_hello(d: &mut Dissected, layer: &mut Layer, client: bool, b: &[u8]) {
         }
         o += 4 + len;
     }
-    layer.add("Version négociée", tls_version(version));
+    layer.add(tr("Version négociée", "Negotiated version"), tls_version(version));
     if !alpn.is_empty() {
-        layer.add("Protocoles applicatifs (ALPN)", alpn.join(", "));
+        layer.add(tr("Protocoles applicatifs (ALPN)", "Application protocols (ALPN)"), alpn.join(", "));
     }
     if client {
         match sni {
             Some(name) => {
-                layer.add("Nom du site demandé (SNI)", &name);
-                d.info = format!("{} Client Hello (SNI : {name})", tls_version(version));
-                d.explain = format!("{} démarre une connexion chiffrée ({}) vers « {name} ». Le nom du site est visible même si le contenu est chiffré.", d.src, tls_version(version));
+                layer.add(tr("Nom du site demandé (SNI)", "Requested site name (SNI)"), &name);
+                d.info = tf!("{} Client Hello (SNI : {name})", "{} Client Hello (SNI: {name})", tls_version(version));
+                d.explain = tf!("{} démarre une connexion chiffrée ({}) vers « {name} ». Le nom du site est visible même si le contenu est chiffré.", "{} starts an encrypted connection ({}) to “{name}”. The site name is visible even though the content is encrypted.", d.src, tls_version(version));
                 d.facts.names.push(name);
             }
             None => {
                 d.info = format!("{} Client Hello", tls_version(version));
-                d.explain = format!("{} démarre une connexion chiffrée ({}) avec {}.", d.src, tls_version(version), d.dst);
+                d.explain = tf!("{} démarre une connexion chiffrée ({}) avec {}.", "{} starts an encrypted connection ({}) with {}.", d.src, tls_version(version), d.dst);
             }
         }
     } else {
         d.info = format!("{} Server Hello", tls_version(version));
-        d.explain = format!("{} accepte la connexion chiffrée ({}) demandée par {}.", d.src, tls_version(version), d.dst);
+        d.explain = tf!("{} accepte la connexion chiffrée ({}) demandée par {}.", "{} accepts the encrypted connection ({}) requested by {}.", d.src, tls_version(version), d.dst);
     }
 }
 

@@ -5,6 +5,9 @@ use super::brands::BRANDS;
 use super::{url_check, Finding, Severity};
 use crate::modules::encoding_toolbox::{b64_decode, days_from_civil};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Résultat de l'analyse : lignes de synthèse, constats, et chemin parcouru par le message.
 #[derive(Debug)]
 pub struct Report {
@@ -220,28 +223,28 @@ fn hops(headers: &[(String, String)]) -> Vec<Vec<String>> {
 fn check_authentication(headers: &[(String, String)], findings: &mut Vec<Finding>, rows: &mut Vec<(String, String)>) {
     let (spf, dkim, dmarc) = (auth_result(headers, "spf"), auth_result(headers, "dkim"), auth_result(headers, "dmarc"));
     for (name, result, meaning) in [
-        ("SPF", &spf, "le serveur qui a envoyé le message est-il autorisé par le domaine de l'expéditeur ?"),
-        ("DKIM", &dkim, "la signature numérique du message est-elle valide ?"),
-        ("DMARC", &dmarc, "le domaine de l'expéditeur confirme-t-il que le message est bien de lui ?"),
+        ("SPF", &spf, tr("le serveur qui a envoyé le message est-il autorisé par le domaine de l'expéditeur ?", "is the server that sent the message authorised by the sender's domain?")),
+        ("DKIM", &dkim, tr("la signature numérique du message est-elle valide ?", "is the message's digital signature valid?")),
+        ("DMARC", &dmarc, tr("le domaine de l'expéditeur confirme-t-il que le message est bien de lui ?", "does the sender's domain confirm that the message really is from it?")),
     ] {
         match result.as_deref() {
-            Some(r @ ("pass" | "bestguesspass")) => rows.push((name.into(), format!("réussi ({r})"))),
+            Some(r @ ("pass" | "bestguesspass")) => rows.push((name.into(), tf!("réussi ({r})", "passed ({r})"))),
             Some(r @ ("fail" | "hardfail" | "permerror")) => {
-                rows.push((name.into(), format!("ÉCHEC ({r})")));
-                findings.push(finding(Severity::Danger, format!("{name} en échec : {meaning} La réponse est non : le message n'est probablement pas authentique.")));
+                rows.push((name.into(), tf!("ÉCHEC ({r})", "FAILED ({r})")));
+                findings.push(finding(Severity::Danger, tf!("{name} en échec : {meaning} La réponse est non : le message n'est probablement pas authentique.", "{name} failed: {meaning} The answer is no: the message is probably not authentic.")));
             }
             Some(r @ ("softfail" | "neutral" | "none" | "temperror" | "policy")) => {
-                rows.push((name.into(), format!("non concluant ({r})")));
-                findings.push(finding(Severity::Attention, format!("{name} non concluant ({r}) : {meaning}")));
+                rows.push((name.into(), tf!("non concluant ({r})", "inconclusive ({r})")));
+                findings.push(finding(Severity::Attention, tf!("{name} non concluant ({r}) : {meaning}", "{name} inconclusive ({r}): {meaning}")));
             }
             Some(other) => rows.push((name.into(), other.to_string())),
-            None => rows.push((name.into(), "absent des en-têtes".into())),
+            None => rows.push((name.into(), tr("absent des en-têtes", "absent from the headers").into())),
         }
     }
     if spf.is_none() && dkim.is_none() && dmarc.is_none() {
         findings.push(finding(
             Severity::Attention,
-            "Aucun résultat d'authentification dans ces en-têtes : copiez les en-têtes complets (« Afficher l'original » ou « Afficher les en-têtes ») depuis la boîte du destinataire, pas depuis le message envoyé.",
+            tr("Aucun résultat d'authentification dans ces en-têtes : copiez les en-têtes complets (« Afficher l'original » ou « Afficher les en-têtes ») depuis la boîte du destinataire, pas depuis le message envoyé.", "No authentication result in these headers: copy the full headers (“Show original” or “Show headers”) from the recipient's mailbox, not from the sent message."),
         ));
     }
 }
@@ -251,9 +254,9 @@ fn check_identity(headers: &[(String, String)], findings: &mut Vec<Finding>, row
     let from = first(headers, "from")?;
     let (name, addr) = address(from);
     let domain = domain_of(&addr);
-    rows.push(("De".into(), if name.is_empty() { addr.clone() } else { format!("{name} <{addr}>") }));
+    rows.push((tr("De", "From").into(), if name.is_empty() { addr.clone() } else { format!("{name} <{addr}>") }));
     let base = base_domain(&domain);
-    for (label, header) in [("Répondre à", "reply-to"), ("Chemin retour (Return-Path)", "return-path"), ("Expéditeur technique (Sender)", "sender")] {
+    for (label, header) in [(tr("Répondre à", "Reply-To"), "reply-to"), (tr("Chemin retour (Return-Path)", "Return path (Return-Path)"), "return-path"), (tr("Expéditeur technique (Sender)", "Technical sender (Sender)"), "sender")] {
         let Some(value) = first(headers, header) else { continue };
         let (_, other) = address(value);
         let other_domain = domain_of(&other);
@@ -261,7 +264,7 @@ fn check_identity(headers: &[(String, String)], findings: &mut Vec<Finding>, row
         if header != "sender" && !other_domain.is_empty() && base_domain(&other_domain) != base {
             if let Ok(report) = url_check::analyze(&format!("https://{other_domain}")) {
                 for f in report.findings.into_iter().filter(|f| f.severity != Severity::Info) {
-                    findings.push(finding(f.severity, format!("Domaine de « {label} » ({other_domain}) : {}", f.text)));
+                    findings.push(finding(f.severity, tf!("Domaine de « {label} » ({other_domain}) : {}", "Domain of “{label}” ({other_domain}): {}", f.text)));
                 }
             }
         }
@@ -269,7 +272,7 @@ fn check_identity(headers: &[(String, String)], findings: &mut Vec<Finding>, row
             let severity = if header == "reply-to" { Severity::Attention } else { Severity::Info };
             findings.push(finding(
                 severity,
-                format!("« {label} » pointe vers {other_domain}, pas vers {domain} : une réponse ou un rejet partirait ailleurs. C'est normal pour une lettre d'information envoyée par un prestataire, suspect pour un message « personnel »."),
+                tf!("« {label} » pointe vers {other_domain}, pas vers {domain} : une réponse ou un rejet partirait ailleurs. C'est normal pour une lettre d'information envoyée par un prestataire, suspect pour un message « personnel ».", "“{label}” points to {other_domain}, not to {domain}: a reply or a bounce would go elsewhere. This is normal for a newsletter sent by a provider, suspicious for a “personal” message."),
             ));
         }
     }
@@ -277,20 +280,20 @@ fn check_identity(headers: &[(String, String)], findings: &mut Vec<Finding>, row
     if lower_name.contains('@') {
         let shown_domain = lower_name.split('@').nth(1).unwrap_or("").split(|c: char| !(c.is_alphanumeric() || c == '.' || c == '-')).next().unwrap_or("");
         if !shown_domain.is_empty() && base_domain(shown_domain) != base {
-            findings.push(finding(Severity::Danger, format!("Le nom affiché contient l'adresse « {shown_domain} » alors que le message vient de {domain} : le nom affiché est trompeur.")));
+            findings.push(finding(Severity::Danger, tf!("Le nom affiché contient l'adresse « {shown_domain} » alors que le message vient de {domain} : le nom affiché est trompeur.", "The display name contains the address “{shown_domain}” while the message comes from {domain}: the display name is misleading.")));
         }
     }
     for (brand, official) in BRANDS {
         let mentions = lower_name.replace([' ', '-'], "").contains(brand);
         if mentions && !official.contains(&base.as_str()) {
-            findings.push(finding(Severity::Danger, format!("Le nom affiché évoque « {brand} » mais l'adresse est en {domain}, qui n'appartient pas à cette marque : usurpation probable.")));
+            findings.push(finding(Severity::Danger, tf!("Le nom affiché évoque « {brand} » mais l'adresse est en {domain}, qui n'appartient pas à cette marque : usurpation probable.", "The display name suggests “{brand}” but the address is on {domain}, which does not belong to this brand: probable impersonation.")));
             break;
         }
     }
     if !domain.is_empty() {
         if let Ok(report) = url_check::analyze(&format!("https://{domain}")) {
             for f in report.findings.into_iter().filter(|f| f.severity != Severity::Info) {
-                findings.push(finding(f.severity, format!("Domaine de l'expéditeur ({domain}) : {}", f.text)));
+                findings.push(finding(f.severity, tf!("Domaine de l'expéditeur ({domain}) : {}", "Sender's domain ({domain}): {}", f.text)));
             }
         }
     }
@@ -304,32 +307,32 @@ fn check_traces(headers: &[(String, String)], base: &str, findings: &mut Vec<Fin
         .filter_map(|v| v.split(';').map(str::trim).find_map(|t| t.strip_prefix("d=")).map(|d| d.to_lowercase()))
         .collect();
     if !signers.is_empty() {
-        rows.push(("Signé par (DKIM)".into(), signers.join(", ")));
+        rows.push((tr("Signé par (DKIM)", "Signed by (DKIM)").into(), signers.join(", ")));
         if !base.is_empty() && !signers.iter().any(|d| base_domain(d) == base) {
-            findings.push(finding(Severity::Attention, format!("Aucune signature DKIM ne vient du domaine de l'expéditeur ({base}) : le message est signé par {} seulement (normal avec un prestataire d'envoi, à surveiller sinon).", signers.join(", "))));
+            findings.push(finding(Severity::Attention, tf!("Aucune signature DKIM ne vient du domaine de l'expéditeur ({base}) : le message est signé par {} seulement (normal avec un prestataire d'envoi, à surveiller sinon).", "No DKIM signature comes from the sender's domain ({base}): the message is signed by {} only (normal with a sending provider, to watch otherwise).", signers.join(", "))));
         }
     }
     if let Some(subject) = first(headers, "subject") {
-        rows.push(("Objet".into(), decode_words(subject)));
+        rows.push((tr("Objet", "Subject").into(), decode_words(subject)));
     }
     match first(headers, "date") {
         Some(d) => {
-            rows.push(("Date".into(), d.to_string()));
+            rows.push((tr("Date", "Date").into(), d.to_string()));
             let oldest = all(headers, "received").last().and_then(|r| parse_date(r));
             if let (Some(sent), Some(first_hop)) = (parse_date(d), oldest) {
                 if (sent - first_hop).abs() > 2 * 86_400 {
-                    findings.push(finding(Severity::Attention, "La date écrite dans le message diffère de plus de deux jours de celle de son premier passage par un serveur : date falsifiée ou horloge déréglée."));
+                    findings.push(finding(Severity::Attention, tr("La date écrite dans le message diffère de plus de deux jours de celle de son premier passage par un serveur : date falsifiée ou horloge déréglée.", "The date written in the message differs by more than two days from that of its first passage through a server: forged date or misadjusted clock.")));
                 }
             }
         }
-        None => findings.push(finding(Severity::Attention, "Pas d'en-tête « Date » : les messages normaux en ont toujours un.")),
+        None => findings.push(finding(Severity::Attention, tr("Pas d'en-tête « Date » : les messages normaux en ont toujours un.", "No “Date” header: normal messages always have one."))),
     }
     match first(headers, "message-id") {
-        Some(id) => rows.push(("Identifiant du message".into(), id.to_string())),
-        None => findings.push(finding(Severity::Attention, "Pas d'identifiant de message (« Message-ID ») : inhabituel pour un message envoyé par un vrai serveur de messagerie.")),
+        Some(id) => rows.push((tr("Identifiant du message", "Message identifier").into(), id.to_string())),
+        None => findings.push(finding(Severity::Attention, tr("Pas d'identifiant de message (« Message-ID ») : inhabituel pour un message envoyé par un vrai serveur de messagerie.", "No message identifier (“Message-ID”): unusual for a message sent by a real mail server."))),
     }
     if let Some(agent) = first(headers, "x-mailer").or_else(|| first(headers, "user-agent")) {
-        rows.push(("Logiciel d'envoi".into(), agent.to_string()));
+        rows.push((tr("Logiciel d'envoi", "Sending software").into(), agent.to_string()));
     }
 }
 
@@ -337,7 +340,7 @@ fn check_traces(headers: &[(String, String)], base: &str, findings: &mut Vec<Fin
 pub fn analyze(text: &str) -> Result<Report, String> {
     let headers = parse_headers(text);
     if headers.len() < 3 || first(&headers, "from").is_none() {
-        return Err("Collez les en-têtes complets du message (au moins « From », « Date », « Received »…). Dans la messagerie : « Afficher l'original », « Afficher les en-têtes » ou « Voir le source ».".into());
+        return Err(tr("Collez les en-têtes complets du message (au moins « From », « Date », « Received »…). Dans la messagerie : « Afficher l'original », « Afficher les en-têtes » ou « Voir le source ».", "Paste the full headers of the message (at least “From”, “Date”, “Received”…). In the mail client: “Show original”, “Show headers” or “View source”.").into());
     }
     let mut rows = Vec::new();
     let mut findings = Vec::new();
@@ -345,9 +348,9 @@ pub fn analyze(text: &str) -> Result<Report, String> {
     check_authentication(&headers, &mut findings, &mut rows);
     check_traces(&headers, &base, &mut findings, &mut rows);
     let hops = hops(&headers);
-    rows.push(("Relais traversés".into(), hops.len().to_string()));
+    rows.push((tr("Relais traversés", "Relays crossed").into(), hops.len().to_string()));
     if let Some(origin) = hops.iter().find(|h| is_public_ip(&h[2])) {
-        rows.push(("Adresse d'origine probable".into(), format!("{} (relais {})", origin[2], origin[0])));
+        rows.push((tr("Adresse d'origine probable", "Probable origin address").into(), tf!("{} (relais {})", "{} (relay {})", origin[2], origin[0])));
     }
     Ok(Report { rows, findings, hops })
 }
@@ -441,5 +444,24 @@ Date: Thu, 24 Dec 2026 10:00:00 +0000\r\n\
         assert!(analyze("Subject: x\nDate: y\n").is_err(), "sans From");
         assert_eq!(base_domain("mail.exemple.co.uk"), "exemple.co.uk");
         assert_eq!(base_domain("a.b.exemple.com"), "exemple.com");
+    }
+
+    #[test]
+    fn english_report_has_english_rows_and_findings() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let good = with_lang(Lang::En, || analyze(GOOD).unwrap());
+        assert_eq!(row(&good, "SPF"), "passed (pass)");
+        assert_eq!(row(&good, "From"), "Éliot <contact@exemple.fr>");
+        assert_eq!(row(&good, "Subject"), "Votre facture de décembre");
+        assert_eq!(row(&good, "Signed by (DKIM)"), "exemple.fr");
+        assert_eq!(row(&good, "Probable origin address"), "203.0.113.25 (relay 1)");
+        let bad = with_lang(Lang::En, || analyze(PHISHING).unwrap());
+        assert!(has(&bad, Severity::Danger, "SPF failed"), "{:?}", bad.findings);
+        assert!(has(&bad, Severity::Danger, "DMARC failed"));
+        assert!(has(&bad, Severity::Attention, "DKIM inconclusive"));
+        assert!(has(&bad, Severity::Danger, "suggests “paypal”"));
+        assert!(has(&bad, Severity::Attention, "No message identifier"));
+        assert!(has(&bad, Severity::Attention, "more than two days"));
+        assert!(with_lang(Lang::En, || analyze("From: a@b.fr")).unwrap_err().starts_with("Paste the full headers"));
     }
 }

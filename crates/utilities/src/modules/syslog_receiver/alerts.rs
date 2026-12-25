@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 use super::Filter;
 
+use multitool_core::tf;
+
 /// Nombre maximal de règles.
 pub const MAX_RULES: usize = 20;
 /// Nombre de fichiers conservés après rotation (`syslog.1.log` à `syslog.5.log`).
@@ -24,9 +26,9 @@ pub fn parse_rules(text: &str) -> Result<Vec<Rule>, String> {
     let mut rules = Vec::new();
     for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
         if rules.len() == MAX_RULES {
-            return Err(format!("Trop de règles d'alerte : {MAX_RULES} au plus."));
+            return Err(tf!("Trop de règles d'alerte : {MAX_RULES} au plus.", "Too many alert rules: {MAX_RULES} at most."));
         }
-        let filter = Filter::parse(line).map_err(|e| format!("Règle d'alerte « {line} » : {e}"))?;
+        let filter = Filter::parse(line).map_err(|e| tf!("Règle d'alerte « {line} » : {e}", "Alert rule “{line}”: {e}"))?;
         rules.push(Rule { text: line.to_string(), filter });
     }
     Ok(rules)
@@ -49,9 +51,9 @@ impl Sink {
 
     /// Ouvre (en ajout) le fichier courant dans `dir`, créé au besoin.
     pub fn open(dir: &Path, max_bytes: u64) -> Result<Sink, String> {
-        fs::create_dir_all(dir).map_err(|e| format!("Dossier des journaux « {} » inutilisable : {e}", dir.display()))?;
+        fs::create_dir_all(dir).map_err(|e| tf!("Dossier des journaux « {} » inutilisable : {e}", "Log folder “{}” unusable: {e}", dir.display()))?;
         let path = Self::path(dir, 0);
-        let file = OpenOptions::new().create(true).append(true).open(&path).map_err(|e| format!("Impossible d'ouvrir « {} » : {e}", path.display()))?;
+        let file = OpenOptions::new().create(true).append(true).open(&path).map_err(|e| tf!("Impossible d'ouvrir « {} » : {e}", "Cannot open “{}”: {e}", path.display()))?;
         let size = file.metadata().map(|m| m.len()).unwrap_or(0);
         Ok(Sink { dir: dir.to_path_buf(), max_bytes: max_bytes.max(1024), file, size })
     }
@@ -63,7 +65,7 @@ impl Sink {
 
     /// Décale les fichiers (`.4` devient `.5`, … le courant devient `.1`, le plus ancien est supprimé) puis repart d'un fichier vide.
     fn rotate(&mut self) -> Result<(), String> {
-        let fail = |e: std::io::Error| format!("Rotation des journaux impossible : {e}");
+        let fail = |e: std::io::Error| tf!("Rotation des journaux impossible : {e}", "Log rotation impossible: {e}");
         let _ = fs::remove_file(Self::path(&self.dir, KEEP));
         for rank in (1..KEEP).rev() {
             let from = Self::path(&self.dir, rank);
@@ -85,7 +87,7 @@ impl Sink {
         if self.size > 0 && self.size + line.len() as u64 > self.max_bytes {
             self.rotate()?;
         }
-        self.file.write_all(line.as_bytes()).map_err(|e| format!("Écriture du journal impossible : {e}"))?;
+        self.file.write_all(line.as_bytes()).map_err(|e| tf!("Écriture du journal impossible : {e}", "Cannot write the log: {e}"))?;
         self.size += line.len() as u64;
         Ok(())
     }

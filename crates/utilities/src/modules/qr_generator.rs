@@ -2,6 +2,8 @@
 //! Le code est calculé sur la machine (rien n'est envoyé), dessiné par l'interface et exportable en SVG. Le mot de passe Wi-Fi
 //! se saisit dans un champ masqué, jamais enregistré, et n'est pas affiché dans le résultat.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Input, Matrix, Output, Utility, UtilityError, UtilityInfo};
 use qrcode::{Color, EcLevel, QrCode, Version};
 
@@ -11,42 +13,48 @@ pub fn register(registry: &mut multitool_core::Registry) {
 
 pub struct QrGenerator;
 
-const KINDS: [(&str, &str); 5] = [
-    ("text", "Texte libre ou adresse web"),
-    ("wifi", "Connexion Wi-Fi (le contenu est le nom du réseau)"),
-    ("email", "Adresse e-mail"),
-    ("phone", "Numéro de téléphone"),
-    ("geo", "Position GPS (latitude, longitude)"),
-];
+fn kinds() -> [(&'static str, &'static str); 5] {
+    [
+    ("text", tr("Texte libre ou adresse web", "Free text or web address")),
+    ("wifi", tr("Connexion Wi-Fi (le contenu est le nom du réseau)", "Wi-Fi connection (the content is the network name)")),
+    ("email", tr("Adresse e-mail", "E-mail address")),
+    ("phone", tr("Numéro de téléphone", "Phone number")),
+    ("geo", tr("Position GPS (latitude, longitude)", "GPS position (latitude, longitude)")),
+]
+}
 
-const SECURITY: [(&str, &str); 3] = [("WPA", "WPA / WPA2 / WPA3"), ("WEP", "WEP (ancien)"), ("nopass", "Réseau ouvert (sans mot de passe)")];
+fn security() -> [(&'static str, &'static str); 3] {
+    [("WPA", tr("WPA / WPA2 / WPA3", "WPA / WPA2 / WPA3")), ("WEP", tr("WEP (ancien)", "WEP (old)")), ("nopass", tr("Réseau ouvert (sans mot de passe)", "Open network (no password)"))]
+}
 
-const LEVELS: [(&str, &str); 4] = [
-    ("L", "L : 7 % de dégâts tolérés (code le plus petit)"),
-    ("M", "M : 15 % de dégâts tolérés (recommandé)"),
-    ("Q", "Q : 25 % de dégâts tolérés"),
-    ("H", "H : 30 % de dégâts tolérés (code le plus grand)"),
-];
+fn levels() -> [(&'static str, &'static str); 4] {
+    [
+    ("L", tr("L : 7 % de dégâts tolérés (code le plus petit)", "L: 7 % damage tolerated (smallest code)")),
+    ("M", tr("M : 15 % de dégâts tolérés (recommandé)", "M: 15 % damage tolerated (recommended)")),
+    ("Q", tr("Q : 25 % de dégâts tolérés", "Q: 25 % damage tolerated")),
+    ("H", tr("H : 30 % de dégâts tolérés (code le plus grand)", "H: 30 % damage tolerated (largest code)")),
+]
+}
 
 impl Utility for QrGenerator {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "qr_generator",
-            "Générateur de QR codes",
-            "Crée un QR code pour un texte, une adresse web, une connexion Wi-Fi, un e-mail, un téléphone ou une position GPS. Calculé sur cette machine, exportable en SVG.",
-            "Texte",
+            tr("Générateur de QR codes", "QR code generator"),
+            tr("Crée un QR code pour un texte, une adresse web, une connexion Wi-Fi, un e-mail, un téléphone ou une position GPS. Calculé sur cette machine, exportable en SVG.", "Creates a QR code for a text, a web address, a Wi-Fi connection, an e-mail, a phone number or a GPS position. Computed on this machine, exportable as SVG."),
+            tr("Texte", "Text"),
         )
         .order(40)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::select("kind", "Type de contenu", &KINDS),
-            Field::textarea("content", "Contenu (texte, adresse web, nom du réseau Wi-Fi, e-mail, numéro ou « latitude, longitude »)"),
-            Field::select("security", "Wi-Fi : sécurité du réseau", &SECURITY).optional(),
-            Field::secret("password", "Wi-Fi : mot de passe du réseau").optional(),
-            Field::checkbox("hidden", "Wi-Fi : réseau masqué"),
-            Field::select("level", "Correction d'erreurs", &LEVELS).default_value(serde_json::json!("M")),
+            Field::select("kind", tr("Type de contenu", "Type of content"), &kinds()),
+            Field::textarea("content", tr("Contenu (texte, adresse web, nom du réseau Wi-Fi, e-mail, numéro ou « latitude, longitude »)", "Content (text, web address, Wi-Fi network name, e-mail, number or “latitude, longitude”)")),
+            Field::select("security", tr("Wi-Fi : sécurité du réseau", "Wi-Fi: network security"), &security()).optional(),
+            Field::secret("password", tr("Wi-Fi : mot de passe du réseau", "Wi-Fi: network password")).optional(),
+            Field::checkbox("hidden", tr("Wi-Fi : réseau masqué", "Wi-Fi: hidden network")),
+            Field::select("level", tr("Correction d'erreurs", "Error correction"), &levels()).default_value(serde_json::json!("M")),
         ]
     }
 
@@ -55,7 +63,7 @@ impl Utility for QrGenerator {
         let kind = input.string("kind");
         let content = input.string("content");
         if content.trim().is_empty() {
-            return Err(bad("Saisissez le contenu du QR code.".into()));
+            return Err(bad(tr("Saisissez le contenu du QR code.", "Enter the content of the QR code.").into()));
         }
         let level = match input.string("level").as_str() {
             "L" => EcLevel::L,
@@ -69,12 +77,12 @@ impl Utility for QrGenerator {
             "phone" => phone_payload(&content).map_err(bad)?,
             "geo" => geo_payload(&content).map_err(bad)?,
             "text" => content.trim_end_matches(['\r', '\n']).to_string(),
-            other => return Err(bad(format!("Type de contenu inconnu : {other}"))),
+            other => return Err(bad(tf!("Type de contenu inconnu : {other}", "Unknown content type: {other}"))),
         };
         let code = QrCode::with_error_correction_level(payload.as_bytes(), level).map_err(|e| {
             bad(match e {
-                qrcode::types::QrError::DataTooLong => "Le contenu est trop long pour un QR code (environ 2 900 octets au maximum, moins avec une forte correction d'erreurs).".to_string(),
-                other => format!("Impossible de fabriquer le QR code : {other}"),
+                qrcode::types::QrError::DataTooLong => tr("Le contenu est trop long pour un QR code (environ 2 900 octets au maximum, moins avec une forte correction d'erreurs).", "The content is too long for a QR code (about 2,900 bytes at most, less with strong error correction).").to_string(),
+                other => tf!("Impossible de fabriquer le QR code : {other}", "Cannot build the QR code: {other}"),
             })
         })?;
         let width = code.width();
@@ -91,12 +99,12 @@ impl Utility for QrGenerator {
             EcLevel::H => "H (30 %)",
         };
         let rows = vec![
-            ("Contenu encodé".to_string(), shown.clone()),
-            ("Taille".to_string(), format!("{width} × {width} modules (version {version})")),
-            ("Correction d'erreurs".to_string(), level_name.to_string()),
-            ("Données".to_string(), format!("{} octets", payload.len())),
+            (tr("Contenu encodé", "Encoded content").to_string(), shown.clone()),
+            (tr("Taille", "Size").to_string(), tf!("{width} × {width} modules (version {version})", "{width} × {width} modules (version {version})")),
+            (tr("Correction d'erreurs", "Error correction").to_string(), level_name.to_string()),
+            (tr("Données", "Data").to_string(), tf!("{} octets", "{} bytes", payload.len())),
         ];
-        let caption = format!("Code QR contenant : {shown}");
+        let caption = tf!("Code QR contenant : {shown}", "QR code containing: {shown}");
         Ok(Output::table(rows).with_matrix(Matrix::from_modules(&modules, caption)))
     }
 }
@@ -117,13 +125,13 @@ fn wifi_escape(text: &str) -> String {
 fn wifi_payload(ssid: &str, security: &str, password: &str, hidden: bool) -> Result<String, String> {
     let security = if security.is_empty() { "WPA" } else { security };
     if !matches!(security, "WPA" | "WEP" | "nopass") {
-        return Err(format!("Sécurité Wi-Fi inconnue : {security}"));
+        return Err(tf!("Sécurité Wi-Fi inconnue : {security}", "Unknown Wi-Fi security: {security}"));
     }
     if ssid.chars().count() > 32 {
-        return Err("Un nom de réseau Wi-Fi fait au plus 32 caractères.".into());
+        return Err(tr("Un nom de réseau Wi-Fi fait au plus 32 caractères.", "A Wi-Fi network name is 32 characters at most.").into());
     }
     if security != "nopass" && password.is_empty() {
-        return Err("Saisissez le mot de passe du réseau, ou choisissez « Réseau ouvert ».".into());
+        return Err(tr("Saisissez le mot de passe du réseau, ou choisissez « Réseau ouvert ».", "Enter the network password, or choose “Open network”.").into());
     }
     let mut payload = format!("WIFI:T:{security};S:{};", wifi_escape(ssid));
     if security != "nopass" {
@@ -161,7 +169,7 @@ fn email_payload(text: &str) -> Result<String, String> {
         !local.is_empty() && domain.contains('.') && !domain.starts_with('.') && !domain.ends_with('.') && !address.contains(char::is_whitespace)
     });
     if !valid {
-        return Err("Adresse e-mail invalide : écrivez par exemple « nom@exemple.fr ».".into());
+        return Err(tr("Adresse e-mail invalide : écrivez par exemple « nom@exemple.fr ».", "Invalid e-mail address: write for example “name@example.com”.").into());
     }
     Ok(format!("mailto:{address}"))
 }
@@ -171,7 +179,7 @@ fn phone_payload(text: &str) -> Result<String, String> {
     let digits: String = text.trim().chars().filter(|c| !matches!(c, ' ' | '.' | '-' | '(' | ')')).collect();
     let number = digits.strip_prefix('+').unwrap_or(&digits);
     if number.len() < 3 || !number.chars().all(|c| c.is_ascii_digit()) {
-        return Err("Numéro invalide : écrivez par exemple « +33 6 12 34 56 78 ».".into());
+        return Err(tr("Numéro invalide : écrivez par exemple « +33 6 12 34 56 78 ».", "Invalid number: write for example “+44 7700 900123”.").into());
     }
     Ok(format!("tel:{digits}"))
 }
@@ -187,8 +195,8 @@ fn geo_payload(text: &str) -> Result<String, String> {
     };
     match numbers.as_slice() {
         [lat, lon] if (-90.0..=90.0).contains(lat) && (-180.0..=180.0).contains(lon) => Ok(format!("geo:{lat},{lon}")),
-        [_, _] => Err("Coordonnées hors limites : la latitude va de -90 à 90 et la longitude de -180 à 180.".into()),
-        _ => Err("Écrivez la latitude puis la longitude en degrés décimaux, par exemple « 48.8566, 2.3522 ».".into()),
+        [_, _] => Err(tr("Coordonnées hors limites : la latitude va de -90 à 90 et la longitude de -180 à 180.", "Coordinates out of range: latitude goes from -90 to 90 and longitude from -180 to 180.").into()),
+        _ => Err(tr("Écrivez la latitude puis la longitude en degrés décimaux, par exemple « 48.8566, 2.3522 ».", "Write the latitude then the longitude in decimal degrees, for example “48.8566, 2.3522”.").into()),
     }
 }
 
@@ -285,5 +293,16 @@ mod tests {
         assert_eq!(lines.len(), (matrix.size() + 4).div_ceil(2));
         assert!(lines.iter().all(|l| l.chars().count() == matrix.size() + 4));
         assert!(lines[0].chars().all(|c| c == '█'), "la marge est blanche (caractère plein)");
+    }
+
+    #[test]
+    fn english_messages_and_choices() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let error = with_lang(Lang::En, || QrGenerator.run(&Input::new().with("kind", "email").with("content", "nope")).unwrap_err().to_string());
+        assert!(error.contains("Invalid e-mail address"), "{error}");
+        let fields = with_lang(Lang::En, || QrGenerator.fields());
+        let json = serde_json::to_string(&fields).unwrap();
+        assert!(json.contains("Free text or web address") && json.contains("Error correction"), "{json}");
+        assert!(!json.contains("dégâts"));
     }
 }

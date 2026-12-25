@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{
     ActionOutcome, Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo,
 };
@@ -40,8 +42,8 @@ impl Utility for NetworkScanner {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "network_scanner",
-            "Scanner de réseau",
-            "Détecte les machines allumées sur un réseau (ping, connexions TCP, table ARP), comme « nmap -sn 192.168.1.0/24 ».",
+            tr("Scanner de réseau", "Network scanner"),
+            tr("Détecte les machines allumées sur un réseau (ping, connexions TCP, table ARP), comme « nmap -sn 192.168.1.0/24 ».", "Finds the machines that are powered on in a network (ping, TCP connections, ARP table), like “nmap -sn 192.168.1.0/24”."),
             "Réseau",
         ).watchable().order(70)
     }
@@ -50,15 +52,15 @@ impl Utility for NetworkScanner {
     /// recherche des noms (cochée) et case d'autorisation pour les adresses non privées.
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("target", "Réseau ou adresses à scanner")
-                .placeholder("192.168.1.0/24, 192.168.1.10-50 ou 192.168.1.20")
+            Field::text("target", tr("Réseau ou adresses à scanner", "Network or addresses to scan"))
+                .placeholder(tr("192.168.1.0/24, 192.168.1.10-50 ou 192.168.1.20", "192.168.1.0/24, 192.168.1.10-50 or 192.168.1.20"))
                 .default_value(json!(guess_local_network()))
-                .with_action("add_local_networks", "Ajouter mes réseaux"),
-            Field::checkbox("names", "Chercher aussi le nom des machines (plus lent)")
+                .with_action("add_local_networks", tr("Ajouter mes réseaux", "Add my networks")),
+            Field::checkbox("names", tr("Chercher aussi le nom des machines (plus lent)", "Also look up machine names (slower)"))
                 .default_value(json!(true)),
             Field::checkbox(
                 "confirm_public",
-                "J'ai l'autorisation de scanner des adresses hors de mon réseau local",
+                tr("J'ai l'autorisation de scanner des adresses hors de mon réseau local", "I am authorised to scan addresses outside my local network"),
             ),
         ]
     }
@@ -73,12 +75,12 @@ impl Utility for NetworkScanner {
     /// et signalé dans le message. Renvoie une erreur si aucune interface IPv4 n'est active ou si l'action est inconnue.
     fn field_action(&self, action: &str, input: &Input) -> Result<ActionOutcome, UtilityError> {
         if action != "add_local_networks" {
-            return Err(UtilityError::NotFound(format!("action « {action} »")));
+            return Err(UtilityError::NotFound(tf!("action « {action} »", "action “{action}”")));
         }
         let networks = local_networks::detect();
         if networks.is_empty() {
             return Err(UtilityError::Failed(
-                "Aucun réseau détecté : la machine ne semble connectée à aucun réseau IPv4 (câble ou Wi-Fi).".into(),
+                tr("Aucun réseau détecté : la machine ne semble connectée à aucun réseau IPv4 (câble ou Wi-Fi).", "No network detected: the machine does not seem to be connected to any IPv4 network (cable or Wi-Fi).").into(),
             ));
         }
         // On ajoute les réseaux un par un tant que le total reste scannable (maximum 4096 machines).
@@ -105,17 +107,17 @@ impl Utility for NetworkScanner {
                 .join(", ")
         };
         let mut message = if added.is_empty() && too_big.is_empty() {
-            format!("Vos réseaux sont déjà dans la liste : {}.", describe(&networks))
+            tf!("Vos réseaux sont déjà dans la liste : {}.", "Your networks are already in the list: {}.", describe(&networks))
         } else if added.is_empty() {
             String::new()
         } else if added.len() == 1 {
-            format!("Réseau ajouté : {}.", describe(&added))
+            tf!("Réseau ajouté : {}.", "Network added: {}.", describe(&added))
         } else {
-            format!("{} réseaux ajoutés : {}.", added.len(), describe(&added))
+            tf!("{} réseaux ajoutés : {}.", "{} networks added: {}.", added.len(), describe(&added))
         };
         if !too_big.is_empty() {
-            message.push_str(&format!(
-                " Non ajouté (trop de machines pour un seul scan, 4096 au maximum) : {}. Lancez-le séparément.",
+            message.push_str(&tf!(
+                " Non ajouté (trop de machines pour un seul scan, 4096 au maximum) : {}. Lancez-le séparément.", " Not added (too many machines for a single scan, 4096 at most): {}. Run it separately.",
                 describe(&too_big)
             ));
         }
@@ -136,13 +138,13 @@ impl Utility for NetworkScanner {
             && targets.iter().any(|ip| !is_private(IpAddr::V4(*ip)))
         {
             return Err(UtilityError::InvalidInput(
-                "Certaines adresses ne sont pas dans un réseau privé. Scannez uniquement des machines qui vous appartiennent ou dont vous avez l'autorisation, puis cochez la case d'autorisation.".into(),
+                tr("Certaines adresses ne sont pas dans un réseau privé. Scannez uniquement des machines qui vous appartiennent ou dont vous avez l'autorisation, puis cochez la case d'autorisation.", "Some addresses are not in a private network. Only scan machines that belong to you or that you are authorised to scan, then tick the authorisation box.").into(),
             ));
         }
         let started = Instant::now();
         let total = targets.len();
 
-        progress(ProgressUpdate::new(0.0, format!("0 machine testée sur {total}")));
+        progress(ProgressUpdate::new(0.0, tf!("0 machine testée sur {total}", "0 machines tested out of {total}")));
         let found: Mutex<Vec<(Ipv4Addr, String)>> = Mutex::new(Vec::new());
         run_parallel(
             total,
@@ -156,7 +158,7 @@ impl Utility for NetworkScanner {
                 let count = found.lock().unwrap().len();
                 progress(ProgressUpdate::new(
                     done as f64 / total as f64 * 0.9,
-                    format!("{done} machines testées sur {total} : {count} trouvée(s)"),
+                    tf!("{done} machines testées sur {total} : {count} trouvée(s)", "{done} machines tested out of {total}: {count} found"),
                 ));
             },
         );
@@ -186,14 +188,14 @@ impl Utility for NetworkScanner {
                 |done| {
                     progress(ProgressUpdate::new(
                         0.9 + done as f64 / count as f64 * 0.1,
-                        format!("Recherche des noms : {done} sur {count}"),
+                        tf!("Recherche des noms : {done} sur {count}", "Looking up names: {done} of {count}"),
                     ));
                 },
             );
         }
         let names = names.into_inner().unwrap();
 
-        let mut grid = Grid::new(&["Adresse IP", "Nom", "Adresse MAC", "Détectée par"]);
+        let mut grid = Grid::new(&[tr("Adresse IP", "IP address"), tr("Nom", "Name"), tr("Adresse MAC", "MAC address"), tr("Détectée par", "Detected by")]);
         for (ip, via) in &found {
             grid.push(vec![
                 ip.to_string(),
@@ -204,23 +206,23 @@ impl Utility for NetworkScanner {
         }
 
         let mut output = Output::table(vec![
-            ("Machines actives".to_string(), format!("{} sur {total}", found.len())),
-            ("Durée".to_string(), format_duration(started.elapsed().as_secs_f64())),
+            (tr("Machines actives", "Active machines").to_string(), tf!("{} sur {total}", "{} of {total}", found.len())),
+            (tr("Durée", "Duration").to_string(), format_duration(started.elapsed().as_secs_f64())),
         ]);
         let tcp_only = found.iter().filter(|(_, via)| via.starts_with("TCP")).count();
         // Seules les détections « TCP » (hors ping et ARP) sont suspectes : un équipement qui répond pour tout le monde n'a pas d'entrée ARP propre.
         let suspicious = looks_like_a_catch_all(total, tcp_only);
         output = if found.is_empty() {
-            output.with_text("Aucune machine n'a répondu. Vérifiez l'adresse du réseau et votre connexion ; une machine protégée par un pare-feu strict peut rester invisible.")
+            output.with_text(tr("Aucune machine n'a répondu. Vérifiez l'adresse du réseau et votre connexion ; une machine protégée par un pare-feu strict peut rester invisible.", "No machine answered. Check the network address and your connection; a machine behind a strict firewall may stay invisible."))
         } else {
             let note = if suspicious {
-                "Attention : presque toutes les adresses semblent répondre, aucune au ping. Un pare-feu, un routeur ou un proxy répond probablement à la place des machines : ces résultats ne sont pas fiables. Vérifiez l'adresse du réseau."
+                tr("Attention : presque toutes les adresses semblent répondre, aucune au ping. Un pare-feu, un routeur ou un proxy répond probablement à la place des machines : ces résultats ne sont pas fiables. Vérifiez l'adresse du réseau.", "Warning: almost every address seems to answer, none to ping. A firewall, a router or a proxy is probably answering in place of the machines: these results are not reliable. Check the network address.")
             } else {
-                "Les adresses MAC ne sont visibles que sur votre réseau local. Une machine dont le pare-feu bloque tout peut ne pas apparaître."
+                tr("Les adresses MAC ne sont visibles que sur votre réseau local. Une machine dont le pare-feu bloque tout peut ne pas apparaître.", "MAC addresses are only visible on your local network. A machine whose firewall blocks everything may not appear.")
             };
             output.with_grid(grid).with_text(note)
         };
-        progress(ProgressUpdate::new(1.0, "Scan terminé"));
+        progress(ProgressUpdate::new(1.0, tr("Scan terminé", "Scan finished")));
         Ok(output)
     }
 }
@@ -379,5 +381,25 @@ mod tests {
         let fields = NetworkScanner.fields();
         let default = fields[0].default.as_ref().unwrap().as_str().unwrap();
         assert!(parse_targets(default).is_ok(), "{default}");
+    }
+
+    #[test]
+    fn the_english_report_has_english_labels_and_messages() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let _keep = TcpListener::bind("127.0.0.1:0").unwrap();
+        let input = Input::new().with("target", "127.0.0.1").with("names", false);
+        let output = with_lang(Lang::En, || NetworkScanner.run(&input).unwrap());
+        assert_eq!(output.table[0].label, "Active machines");
+        assert_eq!(output.table[0].value, "1 of 1");
+        assert_eq!(output.table[1].label, "Duration");
+        let grid = output.grid.unwrap();
+        assert_eq!(grid.columns, ["IP address", "Name", "MAC address", "Detected by"]);
+        let public = Input::new().with("target", "8.8.8.8");
+        let error = with_lang(Lang::En, || NetworkScanner.run(&public).unwrap_err().to_string());
+        assert!(error.contains("authorised"), "{error}");
+        let fields = with_lang(Lang::En, || NetworkScanner.fields());
+        assert_eq!(fields[0].label, "Network or addresses to scan");
+        let unknown = with_lang(Lang::En, || NetworkScanner.field_action("nothing", &input).unwrap_err().to_string());
+        assert!(unknown.contains("action “nothing”"), "{unknown}");
     }
 }

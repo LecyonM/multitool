@@ -334,7 +334,7 @@ fn interfaces_report(found: &BTreeMap<u32, Interface>) -> Output {
         (tr("Désactivées par l'administrateur", "Disabled by the administrator").to_string(), disabled.to_string()),
         (tr("Avec des erreurs", "With errors").to_string(), with_errors.to_string()),
     ];
-    let mut grid = Grid::new(&["N°", tr("Nom", "Name"), tr("Alias", "Alias"), tr("Type", "Type"), tr("Vitesse", "Speed"), tr("État", "State"), tr("Reçu", "Received"), tr("Émis", "Sent"), tr("Erreurs (reçues / émises)", "Errors (received / sent)")]);
+    let mut grid = Grid::new(&[tr("N°", "No."), tr("Nom", "Name"), tr("Alias", "Alias"), tr("Type", "Type"), tr("Vitesse", "Speed"), tr("État", "State"), tr("Reçu", "Received"), tr("Émis", "Sent"), tr("Erreurs (reçues / émises)", "Errors (received / sent)")]);
     for (index, i) in found {
         let name = if i.name.is_empty() { i.description.clone() } else { i.name.clone() };
         let counted = |n: Option<u64>| n.map_or_else(|| "—".to_string(), mib::size);

@@ -1,6 +1,8 @@
 //! Mises à jour en attente : `apt` ou `dnf` sous Linux, le service Windows Update (COM, via PowerShell) sous Windows,
 //! `softwareupdate` sous macOS. Les lecteurs de sortie sont des fonctions pures ; la lecture ne installe rien.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{command_text, hidden_command};
 
 /// Mises à jour trouvées.
@@ -18,9 +20,9 @@ impl Pending {
     /// Valeur de la ligne du tableau.
     pub fn summary(&self) -> String {
         match (self.total, self.security) {
-            (0, _) => format!("aucune en attente (d'après {})", self.tool),
-            (n, 0) => format!("{n} en attente (d'après {})", self.tool),
-            (n, s) => format!("{n} en attente dont {s} de sécurité (d'après {})", self.tool),
+            (0, _) => tf!("aucune en attente (d'après {})", "none pending (according to {})", self.tool),
+            (n, 0) => tf!("{n} en attente (d'après {})", "{n} pending (according to {})", self.tool),
+            (n, s) => tf!("{n} en attente dont {s} de sécurité (d'après {})", "{n} pending, {s} of them security updates (according to {})", self.tool),
         }
     }
 
@@ -28,7 +30,7 @@ impl Pending {
     pub fn list(&self, max: usize) -> String {
         let mut text = self.titles.iter().take(max).map(|t| format!("  {t}")).collect::<Vec<_>>().join("\n");
         if self.titles.len() > max {
-            text.push_str(&format!("\n  … et {} autre(s)", self.titles.len() - max));
+            text.push_str(&tf!("\n  … et {} autre(s)", "\n  … and {} more", self.titles.len() - max));
         }
         text
     }
@@ -39,9 +41,9 @@ impl Pending {
             return None;
         }
         Some(if self.security > 0 {
-            format!("{} mise(s) à jour de sécurité en attente : installez-les rapidement.", self.security)
+            tf!("{} mise(s) à jour de sécurité en attente : installez-les rapidement.", "{} pending security update(s): install them quickly.", self.security)
         } else {
-            format!("{} mise(s) à jour en attente : installez-les à l'occasion.", self.total)
+            tf!("{} mise(s) à jour en attente : installez-les à l'occasion.", "{} pending update(s): install them when convenient.", self.total)
         })
     }
 }
@@ -124,11 +126,11 @@ pub fn parse_macos(text: &str) -> Pending {
 pub fn collect() -> Result<Pending, String> {
     if cfg!(windows) {
         let script = "$r=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher().Search('IsInstalled=0 and IsHidden=0');foreach($u in $r.Updates){$s=($u.Categories|Where-Object{$_.Name -like '*Security*'}).Count -gt 0;\"$(if($s){'S'}else{'O'})|$($u.Title)\"}";
-        let text = command_text("powershell", &["-NoProfile", "-Command", script]).ok_or("PowerShell est introuvable.")?;
+        let text = command_text("powershell", &["-NoProfile", "-Command", script]).ok_or(tr("PowerShell est introuvable.", "PowerShell cannot be found."))?;
         return Ok(parse_windows(&text));
     }
     if cfg!(target_os = "macos") {
-        let text = command_text("softwareupdate", &["-l"]).ok_or("« softwareupdate » est introuvable.")?;
+        let text = command_text("softwareupdate", &["-l"]).ok_or(tr("« softwareupdate » est introuvable.", "“softwareupdate” cannot be found."))?;
         return Ok(parse_macos(&text));
     }
     // LC_ALL=C : les en-têtes traduits d'apt ne gênent pas, mais la suite « -security » doit rester lisible telle quelle.
@@ -138,7 +140,7 @@ pub fn collect() -> Result<Pending, String> {
     if let Some(text) = command_text("dnf", &["-q", "check-update"]) {
         return Ok(parse_dnf(&text));
     }
-    Err("ni « apt » ni « dnf » n'est disponible sur ce système.".into())
+    Err(tr("ni « apt » ni « dnf » n'est disponible sur ce système.", "neither “apt” nor “dnf” is available on this system.").into())
 }
 
 #[cfg(test)]

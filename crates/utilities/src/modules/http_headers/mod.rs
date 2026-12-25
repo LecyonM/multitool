@@ -5,6 +5,8 @@ mod preload;
 
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -20,18 +22,18 @@ impl Utility for HttpHeaders {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "http_headers",
-            "En-têtes HTTP et sécurité",
-            "Affiche les redirections et les en-têtes d'une adresse web, et signale les protections de sécurité absentes (HSTS, CSP, cookies…).",
+            tr("En-têtes HTTP et sécurité", "HTTP headers and security"),
+            tr("Affiche les redirections et les en-têtes d'une adresse web, et signale les protections de sécurité absentes (HSTS, CSP, cookies…).", "Shows the redirects and headers of a web address, and flags the missing security protections (HSTS, CSP, cookies…)."),
             "Internet",
         ).watchable().order(10)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("url", "Adresse")
+            Field::text("url", tr("Adresse", "Address"))
                 .default_value(json!("https://www.wikipedia.org"))
-                .placeholder("https://exemple.com (https:// ajouté si absent)"),
-            Field::checkbox("preload", "Vérifier aussi l'inscription à la liste de préchargement HSTS (envoie le nom de domaine à hstspreload.org)"),
+                .placeholder(tr("https://exemple.com (https:// ajouté si absent)", "https://example.com (https:// added if missing)")),
+            Field::checkbox("preload", tr("Vérifier aussi l'inscription à la liste de préchargement HSTS (envoie le nom de domaine à hstspreload.org)", "Also check the registration in the HSTS preload list (sends the domain name to hstspreload.org)")),
         ]
     }
 
@@ -47,15 +49,15 @@ impl Utility for HttpHeaders {
 pub fn normalize_url(text: &str) -> Result<String, String> {
     let text = text.trim();
     if text.is_empty() {
-        return Err("Saisissez une adresse, par exemple https://exemple.com.".into());
+        return Err(tr("Saisissez une adresse, par exemple https://exemple.com.", "Enter an address, for example https://example.com.").into());
     }
     let url = if text.contains("://") { text.to_string() } else { format!("https://{text}") };
     let lower = url.to_ascii_lowercase();
     if !(lower.starts_with("http://") || lower.starts_with("https://")) {
-        return Err("Seules les adresses http:// et https:// sont acceptées.".into());
+        return Err(tr("Seules les adresses http:// et https:// sont acceptées.", "Only http:// and https:// addresses are accepted.").into());
     }
     if url.chars().any(char::is_whitespace) {
-        return Err("L'adresse ne doit pas contenir d'espace.".into());
+        return Err(tr("L'adresse ne doit pas contenir d'espace.", "The address must not contain a space.").into());
     }
     Ok(url)
 }
@@ -96,7 +98,7 @@ fn resolve(base: &str, location: &str) -> String {
 /// Suit les redirections à la main (12 s au plus par requête, nombre limité de sauts) et garde les en-têtes de chaque étape.
 pub fn fetch(start: &str) -> Result<Report, String> {
     let config = ureq::Agent::config_builder()
-        .user_agent("Multitool (analyse d'en-têtes)")
+        .user_agent(tr("Multitool (analyse d'en-têtes)", "Multitool (header analysis)"))
         .http_status_as_error(false)
         .max_redirects(0)
         .timeout_global(Some(Duration::from_secs(12)))
@@ -129,11 +131,11 @@ pub fn fetch(start: &str) -> Result<Report, String> {
 /// Message d'erreur réseau en français (domaine introuvable, délai dépassé, connexion refusée…).
 fn network_error(err: ureq::Error) -> String {
     match err {
-        ureq::Error::HostNotFound => "Ce nom de domaine est introuvable.".into(),
-        ureq::Error::ConnectionFailed => "Connexion impossible : le serveur est injoignable ou refuse la connexion.".into(),
-        ureq::Error::Timeout(_) => "Le serveur ne répond pas (délai dépassé).".into(),
-        ureq::Error::BadUri(_) => "Ce lien n'est pas une adresse valide.".into(),
-        other => format!("Requête impossible : {other}"),
+        ureq::Error::HostNotFound => tr("Ce nom de domaine est introuvable.", "This domain name cannot be found.").into(),
+        ureq::Error::ConnectionFailed => tr("Connexion impossible : le serveur est injoignable ou refuse la connexion.", "Connection impossible: the server is unreachable or refuses the connection.").into(),
+        ureq::Error::Timeout(_) => tr("Le serveur ne répond pas (délai dépassé).", "The server does not answer (timed out).").into(),
+        ureq::Error::BadUri(_) => tr("Ce lien n'est pas une adresse valide.", "This link is not a valid address.").into(),
+        other => tf!("Requête impossible : {other}", "Request impossible: {other}"),
     }
 }
 
@@ -154,10 +156,10 @@ impl Level {
     /// Libellé français du niveau de gravité d'un constat.
     fn label(self) -> &'static str {
         match self {
-            Level::Good => "Correct",
-            Level::Warn => "À améliorer",
-            Level::Missing => "Absent",
-            Level::Info => "Information",
+            Level::Good => tr("Correct", "Good"),
+            Level::Warn => tr("À améliorer", "To improve"),
+            Level::Missing => tr("Absent", "Missing"),
+            Level::Info => tr("Information", "Information"),
         }
     }
 }
@@ -169,7 +171,7 @@ pub fn audit(headers: &[(String, String)], https: bool) -> Vec<(String, Level, S
 
     if https {
         match header(headers, "strict-transport-security") {
-            None => add("Strict-Transport-Security", Level::Missing, "Le navigateur n'est pas forcé de rester en HTTPS : une première visite en http:// reste exposée."),
+            None => add("Strict-Transport-Security", Level::Missing, tr("Le navigateur n'est pas forcé de rester en HTTPS : une première visite en http:// reste exposée.", "The browser is not forced to stay on HTTPS: a first visit over http:// remains exposed.")),
             Some(v) => {
                 let age = v
                     .split(';')
@@ -177,64 +179,64 @@ pub fn audit(headers: &[(String, String)], https: bool) -> Vec<(String, Level, S
                     .find_map(|n| n.trim().parse::<u64>().ok())
                     .unwrap_or(0);
                 if age >= 15_552_000 {
-                    add("Strict-Transport-Security", Level::Good, &format!("Actif pour {} jours.", age / 86_400));
+                    add("Strict-Transport-Security", Level::Good, &tf!("Actif pour {} jours.", "Active for {} days.", age / 86_400));
                 } else {
-                    add("Strict-Transport-Security", Level::Warn, &format!("Durée courte ({} jours) : visez au moins 180 jours.", age / 86_400));
+                    add("Strict-Transport-Security", Level::Warn, &tf!("Durée courte ({} jours) : visez au moins 180 jours.", "Short duration ({} days): aim for at least 180 days.", age / 86_400));
                 }
-                add("HSTS preload (en-tête)", Level::Info, &preload::header_note(&preload::parse_header(v)));
+                add(tr("HSTS preload (en-tête)", "HSTS preload (header)"), Level::Info, &preload::header_note(&preload::parse_header(v)));
             }
         }
     } else {
-        add("Strict-Transport-Security", Level::Warn, "Réponse reçue en http:// : aucun chiffrement.");
+        add("Strict-Transport-Security", Level::Warn, tr("Réponse reçue en http:// : aucun chiffrement.", "Response received over http://: no encryption."));
     }
     match header(headers, "content-security-policy") {
-        None => add("Content-Security-Policy", Level::Missing, "Aucune politique limitant les scripts et ressources chargés : une faille d'injection serait plus grave."),
+        None => add("Content-Security-Policy", Level::Missing, tr("Aucune politique limitant les scripts et ressources chargés : une faille d'injection serait plus grave.", "No policy limiting the scripts and resources loaded: an injection flaw would be more serious.")),
         Some(v) if v.contains("'unsafe-inline'") || v.contains("'unsafe-eval'") => {
-            add("Content-Security-Policy", Level::Warn, "Présente, mais autorise 'unsafe-inline' ou 'unsafe-eval', ce qui affaiblit sa protection.")
+            add("Content-Security-Policy", Level::Warn, tr("Présente, mais autorise 'unsafe-inline' ou 'unsafe-eval', ce qui affaiblit sa protection.", "Present, but allows 'unsafe-inline' or 'unsafe-eval', which weakens its protection."))
         }
         Some(v) if csp_weaknesses(v).is_some() => {
-            add("Content-Security-Policy", Level::Warn, &format!("Présente, mais {}.", csp_weaknesses(v).unwrap_or_default()))
+            add("Content-Security-Policy", Level::Warn, &tf!("Présente, mais {}.", "Present, but {}.", csp_weaknesses(v).unwrap_or_default()))
         }
-        Some(_) => add("Content-Security-Policy", Level::Good, "Politique définie."),
+        Some(_) => add("Content-Security-Policy", Level::Good, tr("Politique définie.", "Policy defined.")),
     }
     if let Some(origin) = header(headers, "access-control-allow-origin") {
         let credentials = header(headers, "access-control-allow-credentials").is_some_and(|v| v.eq_ignore_ascii_case("true"));
         if origin.trim() == "*" && credentials {
-            add("CORS (Access-Control-Allow-Origin)", Level::Warn, "« * » avec identifiants autorisés : configuration dangereuse (les navigateurs la refusent, mais elle trahit une erreur).");
+            add("CORS (Access-Control-Allow-Origin)", Level::Warn, tr("« * » avec identifiants autorisés : configuration dangereuse (les navigateurs la refusent, mais elle trahit une erreur).", "“*” with credentials allowed: dangerous configuration (browsers refuse it, but it reveals a mistake)."));
         } else if origin.trim() == "*" {
-            add("CORS (Access-Control-Allow-Origin)", Level::Info, "Ouvert à tous les sites : normal pour une API publique, à éviter pour des données privées.");
+            add("CORS (Access-Control-Allow-Origin)", Level::Info, tr("Ouvert à tous les sites : normal pour une API publique, à éviter pour des données privées.", "Open to all sites: normal for a public API, to avoid for private data."));
         } else {
-            add("CORS (Access-Control-Allow-Origin)", Level::Good, &format!("Limité à {origin}."));
+            add("CORS (Access-Control-Allow-Origin)", Level::Good, &tf!("Limité à {origin}.", "Limited to {origin}."));
         }
     }
     match header(headers, "x-content-type-options") {
-        Some(v) if v.eq_ignore_ascii_case("nosniff") => add("X-Content-Type-Options", Level::Good, "nosniff : le navigateur respecte le type de contenu annoncé."),
-        _ => add("X-Content-Type-Options", Level::Missing, "Ajoutez « nosniff » pour empêcher le navigateur de deviner le type des fichiers."),
+        Some(v) if v.eq_ignore_ascii_case("nosniff") => add("X-Content-Type-Options", Level::Good, tr("nosniff : le navigateur respecte le type de contenu annoncé.", "nosniff: the browser respects the announced content type.")),
+        _ => add("X-Content-Type-Options", Level::Missing, tr("Ajoutez « nosniff » pour empêcher le navigateur de deviner le type des fichiers.", "Add “nosniff” to stop the browser from guessing the type of files.")),
     }
     let framing = header(headers, "x-frame-options").is_some()
         || header(headers, "content-security-policy").is_some_and(|v| v.contains("frame-ancestors"));
     if framing {
-        add("Protection contre l'intégration (clickjacking)", Level::Good, "X-Frame-Options ou frame-ancestors présent.");
+        add(tr("Protection contre l'intégration (clickjacking)", "Protection against embedding (clickjacking)"), Level::Good, tr("X-Frame-Options ou frame-ancestors présent.", "X-Frame-Options or frame-ancestors present."));
     } else {
-        add("Protection contre l'intégration (clickjacking)", Level::Missing, "Aucun X-Frame-Options ni frame-ancestors : la page peut être affichée dans un cadre d'un autre site.");
+        add(tr("Protection contre l'intégration (clickjacking)", "Protection against embedding (clickjacking)"), Level::Missing, tr("Aucun X-Frame-Options ni frame-ancestors : la page peut être affichée dans un cadre d'un autre site.", "No X-Frame-Options or frame-ancestors: the page can be displayed in a frame of another site."));
     }
     if header(headers, "referrer-policy").is_some() {
-        add("Referrer-Policy", Level::Good, "Définie.");
+        add("Referrer-Policy", Level::Good, tr("Définie.", "Defined."));
     } else {
-        add("Referrer-Policy", Level::Missing, "Le navigateur décide seul de ce qu'il transmet comme page d'origine.");
+        add("Referrer-Policy", Level::Missing, tr("Le navigateur décide seul de ce qu'il transmet comme page d'origine.", "The browser decides on its own what it passes as the origin page."));
     }
     if header(headers, "permissions-policy").is_some() {
-        add("Permissions-Policy", Level::Good, "Définie.");
+        add("Permissions-Policy", Level::Good, tr("Définie.", "Defined."));
     } else {
-        add("Permissions-Policy", Level::Missing, "Caméra, micro, géolocalisation… ne sont pas explicitement restreints.");
+        add("Permissions-Policy", Level::Missing, tr("Caméra, micro, géolocalisation… ne sont pas explicitement restreints.", "Camera, microphone, geolocation… are not explicitly restricted."));
     }
-    for (name, why) in [("server", "annonce le logiciel serveur"), ("x-powered-by", "annonce la technologie utilisée"), ("x-aspnet-version", "annonce la version d'ASP.NET")] {
+    for (name, why) in [("server", tr("annonce le logiciel serveur", "announces the server software")), ("x-powered-by", tr("annonce la technologie utilisée", "announces the technology used")), ("x-aspnet-version", tr("annonce la version d'ASP.NET", "announces the ASP.NET version"))] {
         if let Some(v) = header(headers, name) {
             let has_digit = v.chars().any(|c| c.is_ascii_digit());
             if name != "server" || has_digit {
-                add(&format!("{name} : {v}"), Level::Warn, &format!("Cet en-tête {why} : utile à un attaquant pour cibler une faille connue."));
+                add(&tf!("{name} : {v}", "{name}: {v}"), Level::Warn, &tf!("Cet en-tête {why} : utile à un attaquant pour cibler une faille connue.", "This header {why}: useful to an attacker to target a known flaw."));
             } else {
-                add(&format!("{name} : {v}"), Level::Info, "Nom du serveur sans numéro de version.");
+                add(&tf!("{name} : {v}", "{name}: {v}"), Level::Info, tr("Nom du serveur sans numéro de version.", "Server name without a version number."));
             }
         }
     }
@@ -252,9 +254,9 @@ pub fn audit(headers: &[(String, String)], https: bool) -> Vec<(String, Level, S
             missing.push("SameSite");
         }
         if missing.is_empty() {
-            add(&format!("Cookie {name}"), Level::Good, "Secure, HttpOnly et SameSite présents.");
+            add(&tf!("Cookie {name}", "Cookie {name}"), Level::Good, tr("Secure, HttpOnly et SameSite présents.", "Secure, HttpOnly and SameSite present."));
         } else {
-            add(&format!("Cookie {name}"), Level::Warn, &format!("Attribut(s) manquant(s) : {}.", missing.join(", ")));
+            add(&tf!("Cookie {name}", "Cookie {name}"), Level::Warn, &tf!("Attribut(s) manquant(s) : {}.", "Missing attribute(s): {}.", missing.join(", ")));
         }
     }
     out
@@ -268,16 +270,16 @@ pub fn csp_weaknesses(csp: &str) -> Option<String> {
     if let Some(d) = script {
         let sources: Vec<&str> = d.split_whitespace().skip(1).collect();
         if sources.contains(&"*") {
-            issues.push("les scripts peuvent venir de n'importe où (*)");
+            issues.push(tr("les scripts peuvent venir de n'importe où (*)", "scripts can come from anywhere (*)"));
         }
         if sources.iter().any(|s| *s == "data:" || *s == "http:" || *s == "https:") {
-            issues.push("les scripts peuvent venir de sources trop larges (data:, http: ou https:)");
+            issues.push(tr("les scripts peuvent venir de sources trop larges (data:, http: ou https:)", "scripts can come from sources that are too broad (data:, http: or https:)"));
         }
     } else {
-        issues.push("ni script-src ni default-src : les scripts ne sont pas encadrés");
+        issues.push(tr("ni script-src ni default-src : les scripts ne sont pas encadrés", "neither script-src nor default-src: scripts are not restricted"));
     }
     if directive("object-src").is_none() && directive("default-src").is_none() {
-        issues.push("object-src absent (plugins non restreints)");
+        issues.push(tr("object-src absent (plugins non restreints)", "object-src missing (plugins not restricted)"));
     }
     (!issues.is_empty()).then(|| issues.join(" ; "))
 }
@@ -289,14 +291,14 @@ pub fn redirect_findings(hops: &[Hop]) -> Vec<(String, Level, String)> {
     if let (Some(first), Some(last)) = (hops.first(), hops.last()) {
         if !is_https(&first.url) {
             if is_https(&last.url) {
-                out.push(("Redirection http → https".into(), Level::Good, "L'adresse en http:// renvoie bien vers la version chiffrée.".into()));
+                out.push((tr("Redirection http → https", "Redirect http → https").into(), Level::Good, tr("L'adresse en http:// renvoie bien vers la version chiffrée.", "The http:// address does redirect to the encrypted version.").into()));
             } else {
-                out.push(("Redirection http → https".into(), Level::Missing, "Le site répond en http:// sans rediriger vers https:// : les échanges ne sont pas chiffrés.".into()));
+                out.push((tr("Redirection http → https", "Redirect http → https").into(), Level::Missing, tr("Le site répond en http:// sans rediriger vers https:// : les échanges ne sont pas chiffrés.", "The site answers over http:// without redirecting to https://: exchanges are not encrypted.").into()));
             }
         }
     }
     if hops.windows(2).any(|w| is_https(&w[0].url) && !is_https(&w[1].url)) {
-        out.push(("Redirection https → http".into(), Level::Warn, "Une étape repasse de https:// à http:// : le chiffrement est perdu en route.".into()));
+        out.push((tr("Redirection https → http", "Redirect https → http").into(), Level::Warn, tr("Une étape repasse de https:// à http:// : le chiffrement est perdu en route.", "A step goes back from https:// to http://: the encryption is lost on the way.").into()));
     }
     out
 }
@@ -331,12 +333,12 @@ type Registration = (Option<String>, Result<preload::Status, String>);
 fn check_registration(report: &Report, api: &str) -> Registration {
     let last = report.hops.last().expect("au moins une réponse");
     if !last.url.to_ascii_lowercase().starts_with("https://") {
-        return (None, Err("Sans objet : la réponse finale n'est pas en https://.".into()));
+        return (None, Err(tr("Sans objet : la réponse finale n'est pas en https://.", "Not applicable: the final response is not over https://.").into()));
     }
     match preload::host_of(&last.url).as_deref().and_then(preload::domain_for) {
-        None => (None, Err("Sans objet : adresse IP ou nom local, jamais inscriptibles.".into())),
+        None => (None, Err(tr("Sans objet : adresse IP ou nom local, jamais inscriptibles.", "Not applicable: IP address or local name, which can never be registered.").into())),
         Some(domain) => {
-            let status = preload::fetch_status(api, &domain).map_err(|e| format!("Vérification impossible : {e}"));
+            let status = preload::fetch_status(api, &domain).map_err(|e| tf!("Vérification impossible : {e}", "Check impossible: {e}"));
             (Some(domain), status)
         }
     }
@@ -357,7 +359,7 @@ fn render(report: &Report, registration: Option<Registration>) -> Output {
                 let (level, advice) = preload::advice(header.as_ref(), &status);
                 let domain = domain.unwrap_or_default();
                 preload_row = Some(format!("{} ({domain})", status.label()));
-                findings.push((format!("HSTS preload (liste, {domain})"), level, advice));
+                findings.push((tf!("HSTS preload (liste, {domain})", "HSTS preload (list, {domain})"), level, advice));
             }
             Err(reason) => preload_row = Some(reason),
         }
@@ -366,34 +368,34 @@ fn render(report: &Report, registration: Option<Registration>) -> Output {
     let problems = findings.iter().filter(|(_, l, _)| matches!(l, Level::Missing | Level::Warn)).count();
 
     let mut summary = vec![
-        ("Adresse finale".to_string(), last.url.clone()),
-        ("Code de réponse".to_string(), format!("{} {}", last.status, status_text(last.status))),
-        ("Redirections".to_string(), (report.hops.len() - 1).to_string()),
-        ("Temps de la dernière réponse".to_string(), format!("{} ms", last.millis)),
-        ("Points de sécurité à revoir".to_string(), problems.to_string()),
-        ("Note de sécurité".to_string(), format!("{letter} ({percent} % des contrôles réussis)")),
+        (tr("Adresse finale", "Final address").to_string(), last.url.clone()),
+        (tr("Code de réponse", "Response code").to_string(), format!("{} {}", last.status, status_text(last.status))),
+        (tr("Redirections", "Redirects").to_string(), (report.hops.len() - 1).to_string()),
+        (tr("Temps de la dernière réponse", "Time of the last response").to_string(), format!("{} ms", last.millis)),
+        (tr("Points de sécurité à revoir", "Security points to review").to_string(), problems.to_string()),
+        (tr("Note de sécurité", "Security grade").to_string(), tf!("{letter} ({percent} % des contrôles réussis)", "{letter} ({percent} % of the checks passed)")),
     ];
     if let Some(row) = preload_row {
-        summary.push(("Liste de préchargement HSTS".to_string(), row));
+        summary.push((tr("Liste de préchargement HSTS", "HSTS preload list").to_string(), row));
     }
     if report.too_many {
-        summary.push(("Attention".to_string(), format!("Arrêt après {MAX_HOPS} redirections : la chaîne ne se termine peut-être jamais.")));
+        summary.push((tr("Attention", "Warning").to_string(), tf!("Arrêt après {MAX_HOPS} redirections : la chaîne ne se termine peut-être jamais.", "Stopped after {MAX_HOPS} redirects: the chain may never end.")));
     }
 
-    let mut grid = Grid::new(&["Catégorie", "Nom", "Valeur ou constat"]);
+    let mut grid = Grid::new(&[tr("Catégorie", "Category"), tr("Nom", "Name"), tr("Valeur ou constat", "Value or finding")]);
     for (i, hop) in report.hops.iter().enumerate() {
-        grid.push(vec!["Étape".into(), format!("{}", i + 1), format!("{} → {} {} ({} ms)", hop.url, hop.status, status_text(hop.status), hop.millis)]);
+        grid.push(vec![tr("Étape", "Step").into(), format!("{}", i + 1), format!("{} → {} {} ({} ms)", hop.url, hop.status, status_text(hop.status), hop.millis)]);
     }
     for (name, level, note) in &findings {
-        grid.push(vec![format!("Sécurité : {}", level.label()), name.clone(), note.clone()]);
+        grid.push(vec![tf!("Sécurité : {}", "Security: {}", level.label()), name.clone(), note.clone()]);
     }
     for (k, v) in &last.headers {
-        grid.push(vec!["En-tête".into(), k.clone(), v.clone()]);
+        grid.push(vec![tr("En-tête", "Header").into(), k.clone(), v.clone()]);
     }
     let text = if problems == 0 {
-        "Les protections courantes sont en place.".to_string()
+        tr("Les protections courantes sont en place.", "The usual protections are in place.").to_string()
     } else {
-        format!("{problems} point(s) de sécurité à revoir : voir les lignes « Absent » et « À améliorer ».")
+        tf!("{problems} point(s) de sécurité à revoir : voir les lignes « Absent » et « À améliorer ».", "{problems} security point(s) to review: see the “Missing” and “To improve” lines.")
     };
     Output::table(summary).with_grid(grid).with_text(text)
 }
@@ -402,23 +404,23 @@ fn render(report: &Report, registration: Option<Registration>) -> Output {
 fn status_text(code: u16) -> &'static str {
     match code {
         200 => "OK",
-        201 => "Créé",
-        204 => "Sans contenu",
-        301 => "Déplacé définitivement",
-        302 => "Trouvé (redirection temporaire)",
-        303 => "Voir ailleurs",
-        307 => "Redirection temporaire",
-        308 => "Redirection permanente",
-        400 => "Requête incorrecte",
-        401 => "Authentification requise",
-        403 => "Accès interdit",
-        404 => "Introuvable",
-        405 => "Méthode non autorisée",
-        429 => "Trop de requêtes",
-        500 => "Erreur du serveur",
-        502 => "Mauvaise passerelle",
-        503 => "Service indisponible",
-        504 => "Délai de la passerelle dépassé",
+        201 => tr("Créé", "Created"),
+        204 => tr("Sans contenu", "No content"),
+        301 => tr("Déplacé définitivement", "Moved permanently"),
+        302 => tr("Trouvé (redirection temporaire)", "Found (temporary redirect)"),
+        303 => tr("Voir ailleurs", "See other"),
+        307 => tr("Redirection temporaire", "Temporary redirect"),
+        308 => tr("Redirection permanente", "Permanent redirect"),
+        400 => tr("Requête incorrecte", "Bad request"),
+        401 => tr("Authentification requise", "Authentication required"),
+        403 => tr("Accès interdit", "Forbidden"),
+        404 => tr("Introuvable", "Not found"),
+        405 => tr("Méthode non autorisée", "Method not allowed"),
+        429 => tr("Trop de requêtes", "Too many requests"),
+        500 => tr("Erreur du serveur", "Server error"),
+        502 => tr("Mauvaise passerelle", "Bad gateway"),
+        503 => tr("Service indisponible", "Service unavailable"),
+        504 => tr("Délai de la passerelle dépassé", "Gateway timeout"),
         _ => "",
     }
 }
@@ -648,5 +650,18 @@ mod tests {
         let mixed = vec![("a".to_string(), Level::Good, String::new()), ("b".to_string(), Level::Missing, String::new())];
         assert_eq!(grade(&mixed), ("D", 50));
         assert_eq!(grade(&[]).0, "F");
+    }
+
+
+    #[test]
+    fn english_findings_levels_and_notes() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let headers = vec![("Server".to_string(), "nginx/1.18".to_string()), ("Set-Cookie".to_string(), "sid=1".to_string())];
+        let found = with_lang(Lang::En, || audit(&headers, true));
+        assert!(found.iter().any(|(name, level, note)| name == "Strict-Transport-Security" && *level == Level::Missing && note.starts_with("The browser is not forced")), "{found:?}");
+        assert!(found.iter().any(|(name, _, note)| name == "server: nginx/1.18" && note.starts_with("This header announces the server software")), "{found:?}");
+        assert!(found.iter().any(|(name, _, note)| name == "Cookie sid" && note.starts_with("Missing attribute(s)")), "{found:?}");
+        assert_eq!(with_lang(Lang::En, || Level::Warn.label()), "To improve");
+        assert_eq!(with_lang(Lang::Fr, || Level::Warn.label()), "À améliorer");
     }
 }

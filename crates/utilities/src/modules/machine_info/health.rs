@@ -1,6 +1,8 @@
 //! Santé des disques physiques (S.M.A.R.T.) : `smartctl` (smartmontools) sous Linux, `Get-PhysicalDisk` sous Windows,
 //! `diskutil` sous macOS. Les lecteurs de sortie sont des fonctions pures, essayées sur des relevés réels.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{command_text, format_size};
 use serde_json::Value;
 
@@ -17,10 +19,10 @@ impl Verdict {
     /// Libellé français.
     pub fn label(self) -> &'static str {
         match self {
-            Verdict::Good => "Bon état",
-            Verdict::Warning => "À surveiller",
-            Verdict::Bad => "Défaillant",
-            Verdict::Unknown => "Inconnu",
+            Verdict::Good => tr("Bon état", "Good condition"),
+            Verdict::Warning => tr("À surveiller", "Needs attention"),
+            Verdict::Bad => tr("Défaillant", "Failing"),
+            Verdict::Unknown => tr("Inconnu", "Unknown"),
         }
     }
 }
@@ -45,14 +47,14 @@ impl DiskHealth {
             head = format!("{head} ({})", format_size(size));
         }
         let detail = if self.details.is_empty() { String::new() } else { format!(" : {}", self.details.join(", ")) };
-        ("Santé du disque".to_string(), format!("{head} — {}{detail}", self.verdict.label()))
+        (tr("Santé du disque", "Disk health").to_string(), format!("{head} — {}{detail}", self.verdict.label()))
     }
 
     /// Conseil quand le disque n'est pas en bon état.
     pub fn advice(&self) -> Option<String> {
         match self.verdict {
-            Verdict::Bad => Some(format!("Disque « {} » signalé défaillant : sauvegardez vos données tout de suite, puis remplacez-le.", self.name)),
-            Verdict::Warning => Some(format!("Disque « {} » à surveiller ({}) : vérifiez vos sauvegardes et suivez son évolution.", self.name, self.details.join(", "))),
+            Verdict::Bad => Some(tf!("Disque « {} » signalé défaillant : sauvegardez vos données tout de suite, puis remplacez-le.", "Disk “{}” reported as failing: back up your data right away, then replace it.", self.name)),
+            Verdict::Warning => Some(tf!("Disque « {} » à surveiller ({}) : vérifiez vos sauvegardes et suivez son évolution.", "Disk “{}” needs attention ({}): check your backups and follow its evolution.", self.name, self.details.join(", "))),
             _ => None,
         }
     }
@@ -92,7 +94,7 @@ pub fn parse_smartctl(json: &str) -> Option<DiskHealth> {
     } else {
         match v["rotation_rate"].as_u64() {
             Some(0) => "SSD",
-            Some(_) => "disque dur",
+            Some(_) => tr("disque dur", "hard disk"),
             None => "",
         }
     };
@@ -105,26 +107,26 @@ pub fn parse_smartctl(json: &str) -> Option<DiskHealth> {
     if let Some(log) = nvme {
         if log.get("critical_warning").and_then(Value::as_u64).unwrap_or(0) != 0 {
             verdict = Verdict::Bad;
-            details.push("alerte critique du disque".into());
+            details.push(tr("alerte critique du disque", "critical disk alert").into());
         }
         if let Some(used) = log.get("percentage_used").and_then(Value::as_u64) {
             if used >= 90 {
-                flag(&mut verdict, &mut details, format!("usure {used} %"));
+                flag(&mut verdict, &mut details, tf!("usure {used} %", "wear {used} %"));
             } else {
-                details.push(format!("usure {used} %"));
+                details.push(tf!("usure {used} %", "wear {used} %"));
             }
         }
         if let (Some(spare), Some(threshold)) = (log.get("available_spare").and_then(Value::as_u64), log.get("available_spare_threshold").and_then(Value::as_u64)) {
             if spare <= threshold {
-                flag(&mut verdict, &mut details, format!("réserve de remplacement {spare} % (seuil {threshold} %)"));
+                flag(&mut verdict, &mut details, tf!("réserve de remplacement {spare} % (seuil {threshold} %)", "replacement reserve {spare} % (threshold {threshold} %)"));
             }
         }
         if let Some(errors) = log.get("media_errors").and_then(Value::as_u64).filter(|e| *e > 0) {
-            flag(&mut verdict, &mut details, format!("{errors} erreur(s) de support"));
+            flag(&mut verdict, &mut details, tf!("{errors} erreur(s) de support", "{errors} media error(s)"));
         }
     }
     if let Some(table) = v["ata_smart_attributes"]["table"].as_array() {
-        for (id, label) in [(5u64, "secteurs réalloués"), (197, "secteurs en attente"), (198, "secteurs irrécupérables")] {
+        for (id, label) in [(5u64, tr("secteurs réalloués", "reallocated sectors")), (197, tr("secteurs en attente", "pending sectors")), (198, tr("secteurs irrécupérables", "uncorrectable sectors"))] {
             let raw = table.iter().find(|a| a["id"].as_u64() == Some(id)).and_then(|a| a["raw"]["value"].as_u64()).unwrap_or(0);
             if raw > 0 {
                 flag(&mut verdict, &mut details, format!("{raw} {label}"));
@@ -132,19 +134,19 @@ pub fn parse_smartctl(json: &str) -> Option<DiskHealth> {
         }
         if let Some(wear) = table.iter().find(|a| matches!(a["id"].as_u64(), Some(177 | 231 | 233))).and_then(|a| a["value"].as_u64()) {
             if wear <= 10 {
-                flag(&mut verdict, &mut details, format!("usure presque complète ({wear} % de vie restante)"));
+                flag(&mut verdict, &mut details, tf!("usure presque complète ({wear} % de vie restante)", "wear almost complete ({wear} % of life left)"));
             }
         }
     }
     if let Some(t) = v["temperature"]["current"].as_i64() {
         if t >= 60 {
-            flag(&mut verdict, &mut details, format!("{t} °C (chaud)"));
+            flag(&mut verdict, &mut details, tf!("{t} °C (chaud)", "{t} °C (hot)"));
         } else {
             details.push(format!("{t} °C"));
         }
     }
     if let Some(hours) = v["power_on_time"]["hours"].as_u64().or_else(|| nvme.and_then(|l| l.get("power_on_hours")).and_then(Value::as_u64)) {
-        details.push(format!("{hours} h de fonctionnement"));
+        details.push(tf!("{hours} h de fonctionnement", "{hours} h of operation"));
     }
     Some(DiskHealth { name, kind: kind.to_string(), size: v["user_capacity"]["bytes"].as_u64(), verdict, details })
 }
@@ -170,7 +172,7 @@ pub fn parse_windows(json: &str) -> Vec<DiskHealth> {
             };
             let mut details = Vec::new();
             if !operational.is_empty() && !operational.eq_ignore_ascii_case("ok") {
-                details.push(format!("état : {operational}"));
+                details.push(tf!("état : {operational}", "state: {operational}"));
             }
             if let Some(t) = d["Temp"].as_i64().filter(|t| *t > 0) {
                 if t >= 60 && verdict == Verdict::Good {
@@ -182,22 +184,22 @@ pub fn parse_windows(json: &str) -> Vec<DiskHealth> {
                 if wear >= 90 && verdict == Verdict::Good {
                     verdict = Verdict::Warning;
                 }
-                details.push(format!("usure {wear} %"));
+                details.push(tf!("usure {wear} %", "wear {wear} %"));
             }
             let errors = d["ReadErr"].as_u64().unwrap_or(0) + d["WriteErr"].as_u64().unwrap_or(0);
             if errors > 0 {
                 if verdict == Verdict::Good {
                     verdict = Verdict::Warning;
                 }
-                details.push(format!("{errors} erreur(s) non corrigée(s)"));
+                details.push(tf!("{errors} erreur(s) non corrigée(s)", "{errors} uncorrected error(s)"));
             }
             if let Some(hours) = d["Hours"].as_u64() {
-                details.push(format!("{hours} h de fonctionnement"));
+                details.push(tf!("{hours} h de fonctionnement", "{hours} h of operation"));
             }
             let kind = match d["Type"].as_str().unwrap_or("") {
                 "SSD" => "SSD",
-                "HDD" => "disque dur",
-                "SCM" => "mémoire persistante",
+                "HDD" => tr("disque dur", "hard disk"),
+                "SCM" => tr("mémoire persistante", "persistent memory"),
                 _ => "",
             };
             Some(DiskHealth { name, kind: kind.to_string(), size: d["Size"].as_u64(), verdict, details })
@@ -222,7 +224,7 @@ pub fn parse_macos(text: &str) -> Vec<DiskHealth> {
         };
         let kind = match field("Solid State").as_deref() {
             Some("Yes") => "SSD",
-            Some("No") => "disque dur",
+            Some("No") => tr("disque dur", "hard disk"),
             _ => "",
         };
         out.push(DiskHealth { name, kind: kind.to_string(), size: None, verdict, details: Vec::new() });
@@ -243,17 +245,17 @@ pub fn collect() -> Collected {
         let script = "$d=Get-PhysicalDisk|ForEach-Object{$r=$_|Get-StorageReliabilityCounter -ErrorAction SilentlyContinue;[pscustomobject]@{Name=$_.FriendlyName;Type=[string]$_.MediaType;Health=[string]$_.HealthStatus;Op=[string]$_.OperationalStatus;Size=$_.Size;Temp=$r.Temperature;Wear=$r.Wear;Hours=$r.PowerOnHours;ReadErr=$r.ReadErrorsUncorrected;WriteErr=$r.WriteErrorsUncorrected}};ConvertTo-Json -InputObject @($d)";
         return match command_text("powershell", &["-NoProfile", "-Command", script]).map(|t| parse_windows(&t)) {
             Some(disks) if !disks.is_empty() => Collected { disks, note: None },
-            _ => Collected { disks: Vec::new(), note: Some("lecture impossible (PowerShell ou « Get-PhysicalDisk » indisponible ; certains disques ne sont lisibles qu'en administrateur)".into()) },
+            _ => Collected { disks: Vec::new(), note: Some(tr("lecture impossible (PowerShell ou « Get-PhysicalDisk » indisponible ; certains disques ne sont lisibles qu'en administrateur)", "cannot read (PowerShell or “Get-PhysicalDisk” unavailable; some disks can only be read as administrator)").into()) },
         };
     }
     if cfg!(target_os = "macos") {
         return match command_text("diskutil", &["info", "-all"]).map(|t| parse_macos(&t)) {
             Some(disks) if !disks.is_empty() => Collected { disks, note: None },
-            _ => Collected { disks: Vec::new(), note: Some("aucun état S.M.A.R.T. exposé par « diskutil » (disques externes ou virtuels)".into()) },
+            _ => Collected { disks: Vec::new(), note: Some(tr("aucun état S.M.A.R.T. exposé par « diskutil » (disques externes ou virtuels)", "no S.M.A.R.T. state exposed by “diskutil” (external or virtual disks)").into()) },
         };
     }
     let Some(scan) = command_text("smartctl", &["--scan", "-j"]) else {
-        return Collected { disks: Vec::new(), note: Some("« smartctl » est absent : installez le paquet smartmontools pour lire la santé des disques".into()) };
+        return Collected { disks: Vec::new(), note: Some(tr("« smartctl » est absent : installez le paquet smartmontools pour lire la santé des disques", "“smartctl” is missing: install the smartmontools package to read the disk health").into()) };
     };
     let mut disks = Vec::new();
     let mut denied = None;
@@ -266,8 +268,8 @@ pub fn collect() -> Collected {
     }
     let note = if disks.is_empty() {
         Some(match denied {
-            Some(error) => format!("lecture refusée ({error}) : relancez Multitool avec les droits administrateur"),
-            None => "aucun disque lisible par « smartctl »".into(),
+            Some(error) => tf!("lecture refusée ({error}) : relancez Multitool avec les droits administrateur", "read refused ({error}): restart Multitool with administrator rights"),
+            None => tr("aucun disque lisible par « smartctl »", "no disk readable by “smartctl”").into(),
         })
     } else {
         None

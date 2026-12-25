@@ -9,6 +9,8 @@ use std::net::Ipv4Addr;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use libloading::Library;
 
 #[repr(C)]
@@ -86,11 +88,11 @@ unsafe impl Sync for Lib {}
 /// Ce qu'il faut installer, selon le système.
 pub fn install_hint() -> &'static str {
     if cfg!(windows) {
-        "Installez Npcap (gratuit pour un usage personnel) : https://npcap.com, en laissant cochée l'option « Support raw 802.11 » désactivée et « Restrict access to Administrators » décochée si vous voulez capturer sans droits administrateur, puis relancez Multitool."
+        tr("Installez Npcap (gratuit pour un usage personnel) : https://npcap.com, en laissant cochée l'option « Support raw 802.11 » désactivée et « Restrict access to Administrators » décochée si vous voulez capturer sans droits administrateur, puis relancez Multitool.", "Install Npcap (free for personal use): https://npcap.com, leaving the “Support raw 802.11” option unticked and “Restrict access to Administrators” unticked if you want to capture without administrator rights, then restart Multitool.")
     } else if cfg!(target_os = "macos") {
-        "libpcap est normalement fourni avec macOS. La capture demande l'accès aux interfaces : lancez Multitool avec les droits administrateur, ou installez les « ChmodBPF » fournis avec Wireshark."
+        tr("libpcap est normalement fourni avec macOS. La capture demande l'accès aux interfaces : lancez Multitool avec les droits administrateur, ou installez les « ChmodBPF » fournis avec Wireshark.", "libpcap normally comes with macOS. The capture needs access to the interfaces: start Multitool with administrator rights, or install the “ChmodBPF” scripts that come with Wireshark.")
     } else {
-        "Installez libpcap (Debian/Ubuntu : sudo apt install libpcap0.8 ; Fedora : sudo dnf install libpcap), puis donnez le droit de capturer : lancez Multitool avec sudo, ou une seule fois sudo setcap cap_net_raw,cap_net_admin=eip sur l'exécutable."
+        tr("Installez libpcap (Debian/Ubuntu : sudo apt install libpcap0.8 ; Fedora : sudo dnf install libpcap), puis donnez le droit de capturer : lancez Multitool avec sudo, ou une seule fois sudo setcap cap_net_raw,cap_net_admin=eip sur l'exécutable.", "Install libpcap (Debian/Ubuntu: sudo apt install libpcap0.8; Fedora: sudo dnf install libpcap), then grant the right to capture: start Multitool with sudo, or run sudo setcap cap_net_raw,cap_net_admin=eip once on the executable.")
     }
 }
 
@@ -129,7 +131,7 @@ fn load() -> Result<Lib, String> {
             Err(error) => last = error.to_string(),
         }
     }
-    Err(format!("libpcap / Npcap est introuvable ({last}). {}", install_hint()))
+    Err(tf!("libpcap / Npcap est introuvable ({last}). {}", "libpcap / Npcap cannot be found ({last}). {}", install_hint()))
 }
 
 /// Récupère dans la bibliothèque chargée les fonctions de capture utilisées par l'outil.
@@ -137,7 +139,7 @@ fn bind(library: Library) -> Result<Lib, String> {
     macro_rules! sym {
         ($name:literal) => {
             *unsafe { library.get($name) }
-                .map_err(|e| format!("Fonction {} absente de libpcap : {e}", String::from_utf8_lossy(&$name[..$name.len() - 1])))?
+                .map_err(|e| tf!("Fonction {} absente de libpcap : {e}", "Function {} missing from libpcap: {e}", String::from_utf8_lossy(&$name[..$name.len() - 1])))?
         };
     }
     Ok(Lib {
@@ -181,10 +183,10 @@ impl Interface {
         let mut label = match &self.friendly {
             Some(name) => name.clone(),
             None if self.description.is_empty() || self.description == self.name => short(&self.name),
-            None => format!("{} (interne)", self.description),
+            None => tf!("{} (interne)", "{} (internal)", self.description),
         };
         if self.loopback {
-            label.push_str(" (boucle locale)");
+            label.push_str(tr(" (boucle locale)", " (loopback)"));
         }
         if let Some(ip) = self.addrs.iter().find(|a| !a.is_link_local()).or(self.addrs.first()) {
             label.push_str(&format!(" — {ip}"));
@@ -260,7 +262,7 @@ pub fn list_interfaces() -> Result<Vec<Interface>, String> {
     let mut errbuf = vec![0 as c_char; 256];
     let mut head: *mut PcapIf = std::ptr::null_mut();
     if unsafe { (lib.findalldevs)(&mut head, errbuf.as_mut_ptr()) } != 0 {
-        return Err(format!("Liste des interfaces impossible : {}", c_text(errbuf.as_ptr())));
+        return Err(tf!("Liste des interfaces impossible : {}", "Cannot list the interfaces: {}", c_text(errbuf.as_ptr())));
     }
     let names = super::ifnames::connection_names();
     let mut found = Vec::new();
@@ -320,16 +322,16 @@ impl Capture {
     /// Ouvre l'interface. `bpf` est un filtre de capture (syntaxe tcpdump), vide = tout.
     pub fn open(interface: &str, promiscuous: bool, bpf: &str) -> Result<Self, String> {
         let lib = lib()?;
-        let name = CString::new(interface).map_err(|_| "Nom d'interface invalide".to_string())?;
+        let name = CString::new(interface).map_err(|_| tr("Nom d'interface invalide", "Invalid interface name").to_string())?;
         let mut errbuf = vec![0 as c_char; 256];
         let handle = unsafe { (lib.open_live)(name.as_ptr(), 65_535, promiscuous as c_int, 100, errbuf.as_mut_ptr()) };
         if handle.is_null() {
             let message = c_text(errbuf.as_ptr());
             let denied = message.to_lowercase().contains("permission") || message.to_lowercase().contains("operation not permitted");
             return Err(if denied {
-                format!("Accès refusé à l'interface « {interface} » : {message}. {}", install_hint())
+                tf!("Accès refusé à l'interface « {interface} » : {message}. {}", "Access to the interface “{interface}” denied: {message}. {}", install_hint())
             } else {
-                format!("Ouverture de « {interface} » impossible : {message}")
+                tf!("Ouverture de « {interface} » impossible : {message}", "Cannot open “{interface}”: {message}")
             });
         }
         // Lecture non bloquante : sinon certains pilotes ne rendent jamais la main quand le réseau est calme.
@@ -343,15 +345,15 @@ impl Capture {
 
     /// Compile et applique un filtre de capture BPF (syntaxe tcpdump) ; les erreurs sont expliquées en français.
     fn set_filter(&mut self, bpf: &str) -> Result<(), String> {
-        let text = CString::new(bpf).map_err(|_| "Filtre de capture invalide".to_string())?;
+        let text = CString::new(bpf).map_err(|_| tr("Filtre de capture invalide", "Invalid capture filter").to_string())?;
         let mut program = BpfProgram { len: 0, insns: std::ptr::null_mut() };
         if unsafe { (self.lib.compile)(self.handle, &mut program, text.as_ptr(), 1, 0xffff_ffff) } != 0 {
-            return Err(format!("Filtre de capture « {bpf} » invalide : {}", self.error()));
+            return Err(tf!("Filtre de capture « {bpf} » invalide : {}", "Capture filter “{bpf}” invalid: {}", self.error()));
         }
         let status = unsafe { (self.lib.setfilter)(self.handle, &mut program) };
         unsafe { (self.lib.freecode)(&mut program) };
         if status != 0 {
-            return Err(format!("Filtre de capture refusé : {}", self.error()));
+            return Err(tf!("Filtre de capture refusé : {}", "Capture filter refused: {}", self.error()));
         }
         Ok(())
     }

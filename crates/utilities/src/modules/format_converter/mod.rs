@@ -7,6 +7,8 @@
 mod csv;
 mod xml;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 use serde_norway::{Mapping, Number, Value};
@@ -51,22 +53,30 @@ impl Format {
     }
 }
 
-const FROM: [(&str, &str); 5] = [("auto", "Détecter automatiquement"), ("json", "JSON"), ("yaml", "YAML"), ("csv", "CSV (tableau)"), ("xml", "XML")];
-const TO: [(&str, &str); 4] = [("yaml", "YAML"), ("json", "JSON"), ("csv", "CSV (tableau)"), ("xml", "XML")];
-const DELIMITERS: [(&str, &str); 5] = [
-    ("auto", "Automatique"),
-    ("semicolon", "Point-virgule ( ; )"),
-    ("comma", "Virgule ( , )"),
-    ("tab", "Tabulation"),
-    ("pipe", "Barre verticale ( | )"),
-];
+fn from_options() -> [(&'static str, &'static str); 5] {
+    [("auto", tr("Détecter automatiquement", "Detect automatically")), ("json", "JSON"), ("yaml", "YAML"), ("csv", tr("CSV (tableau)", "CSV (table)")), ("xml", "XML")]
+}
+
+fn to_options() -> [(&'static str, &'static str); 4] {
+    [("yaml", "YAML"), ("json", "JSON"), ("csv", tr("CSV (tableau)", "CSV (table)")), ("xml", "XML")]
+}
+
+fn delimiter_options() -> [(&'static str, &'static str); 5] {
+    [
+        ("auto", tr("Automatique", "Automatic")),
+        ("semicolon", tr("Point-virgule ( ; )", "Semicolon ( ; )")),
+        ("comma", tr("Virgule ( , )", "Comma ( , )")),
+        ("tab", tr("Tabulation", "Tab")),
+        ("pipe", tr("Barre verticale ( | )", "Vertical bar ( | )")),
+    ]
+}
 
 impl Utility for FormatConverter {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "format_converter",
-            "Convertisseur de formats",
-            "Convertit un contenu entre JSON, YAML, CSV et XML en gardant l'ordre des clés, et dit ce qui n'a pas pu être conservé (commentaires, attributs, valeurs imbriquées). Tout reste sur votre machine.",
+            tr("Convertisseur de formats", "Format converter"),
+            tr("Convertit un contenu entre JSON, YAML, CSV et XML en gardant l'ordre des clés, et dit ce qui n'a pas pu être conservé (commentaires, attributs, valeurs imbriquées). Tout reste sur votre machine.", "Converts content between JSON, YAML, CSV and XML while keeping key order, and tells you what could not be preserved (comments, attributes, nested values). Everything stays on your machine."),
             "Texte",
         )
         .order(50)
@@ -74,22 +84,22 @@ impl Utility for FormatConverter {
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::textarea("text", "Contenu à convertir").default_value(json!("{\"nom\": \"Ada\", \"age\": 36, \"langages\": [\"Rust\", \"C\"]}")),
-            Field::select("from", "Format du contenu", &FROM),
-            Field::select("to", "Convertir en", &TO),
-            Field::select("delimiter", "Séparateur CSV (automatique : deviné à la lecture, point-virgule à l'écriture)", &DELIMITERS),
-            Field::checkbox("types", "Reconnaître les nombres et les booléens (lecture d'un CSV ou d'un XML)").default_value(json!(true)),
-            Field::checkbox("compact", "Écrire sans retraits ni sauts de ligne (JSON et XML)"),
+            Field::textarea("text", tr("Contenu à convertir", "Content to convert")).default_value(json!(tr("{\"nom\": \"Ada\", \"age\": 36, \"langages\": [\"Rust\", \"C\"]}", "{\"name\": \"Ada\", \"age\": 36, \"languages\": [\"Rust\", \"C\"]}"))),
+            Field::select("from", tr("Format du contenu", "Content format"), &from_options()),
+            Field::select("to", tr("Convertir en", "Convert to"), &to_options()),
+            Field::select("delimiter", tr("Séparateur CSV (automatique : deviné à la lecture, point-virgule à l'écriture)", "CSV delimiter (automatic: guessed when reading, semicolon when writing)"), &delimiter_options()),
+            Field::checkbox("types", tr("Reconnaître les nombres et les booléens (lecture d'un CSV ou d'un XML)", "Recognise numbers and booleans (when reading a CSV or XML)")).default_value(json!(true)),
+            Field::checkbox("compact", tr("Écrire sans retraits ni sauts de ligne (JSON et XML)", "Write without indentation or line breaks (JSON and XML)")),
         ]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let text = input.string("text");
         if text.trim().is_empty() {
-            return Err(UtilityError::InvalidInput("Collez le contenu à convertir.".into()));
+            return Err(UtilityError::InvalidInput(tr("Collez le contenu à convertir.", "Paste the content to convert.").into()));
         }
         if text.len() > MAX_BYTES {
-            return Err(UtilityError::InvalidInput(format!("Le contenu dépasse {} Mo : découpez-le avant de le convertir.", MAX_BYTES / 1_000_000)));
+            return Err(UtilityError::InvalidInput(tf!("Le contenu dépasse {} Mo : découpez-le avant de le convertir.", "The content exceeds {} MB: split it before converting.", MAX_BYTES / 1_000_000)));
         }
         let to = Format::parse(&input.string("to")).unwrap_or(Format::Yaml);
         let types = input.bool("types");
@@ -102,14 +112,14 @@ impl Utility for FormatConverter {
         let value = clean(read.value, &mut notes).map_err(UtilityError::InvalidInput)?;
         let written = write(&value, to, delimiter.or(read.delimiter).unwrap_or(';'), compact, &mut notes).map_err(UtilityError::InvalidInput)?;
 
-        let origin = if source.is_some() { read.format.label().to_string() } else { format!("{} (détecté)", read.format.label()) };
+        let origin = if source.is_some() { read.format.label().to_string() } else { tf!("{} (détecté)", "{} (detected)", read.format.label()) };
         let mut rows = vec![
-            ("Format lu".to_string(), origin),
-            ("Format écrit".to_string(), to.label().to_string()),
-            ("Contenu".to_string(), describe(&value)),
-            ("Taille".to_string(), format!("{} → {} octets", text.len(), written.len())),
+            (tr("Format lu", "Format read").to_string(), origin),
+            (tr("Format écrit", "Format written").to_string(), to.label().to_string()),
+            (tr("Contenu", "Content").to_string(), describe(&value)),
+            (tr("Taille", "Size").to_string(), tf!("{} → {} octets", "{} → {} bytes", text.len(), written.len())),
         ];
-        rows.extend(notes.into_iter().map(|note| ("Remarque".to_string(), note)));
+        rows.extend(notes.into_iter().map(|note| (tr("Remarque", "Note").to_string(), note)));
         Ok(Output::table(rows).with_text(written.clone()).with_copy(written))
     }
 }
@@ -128,10 +138,10 @@ fn delimiter_choice(id: &str) -> Option<char> {
 /// Nom français d'un séparateur CSV, pour les remarques.
 fn delimiter_name(delimiter: char) -> &'static str {
     match delimiter {
-        ';' => "point-virgule",
-        ',' => "virgule",
-        '\t' => "tabulation",
-        _ => "barre verticale",
+        ';' => tr("point-virgule", "semicolon"),
+        ',' => tr("virgule", "comma"),
+        '\t' => tr("tabulation", "tab"),
+        _ => tr("barre verticale", "vertical bar"),
     }
 }
 
@@ -139,9 +149,9 @@ fn delimiter_name(delimiter: char) -> &'static str {
 fn describe(value: &Value) -> String {
     let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n > 1 { many } else { one });
     match value {
-        Value::Sequence(items) => format!("une liste de {}", plural(items.len(), "élément", "éléments")),
-        Value::Mapping(object) => format!("un objet de {}", plural(object.len(), "clé", "clés")),
-        _ => "une valeur simple".to_string(),
+        Value::Sequence(items) => tf!("une liste de {}", "a list of {}", plural(items.len(), tr("élément", "item"), tr("éléments", "items"))),
+        Value::Mapping(object) => tf!("un objet de {}", "an object of {}", plural(object.len(), tr("clé", "key"), tr("clés", "keys"))),
+        _ => tr("une valeur simple", "a simple value").to_string(),
     }
 }
 
@@ -222,7 +232,7 @@ fn read(text: &str, source: Option<Format>, delimiter: Option<char>, types: bool
             Ok(read) if format == Format::Yaml && csv::looks_tabular(text) && !matches!(read.value, Value::Mapping(_) | Value::Sequence(_)) => continue,
             Ok(read) => {
                 if let (Format::Yaml, Some(json_error)) = (format, &first_error) {
-                    notes.push(format!("Ce texte n'est pas du JSON valide ({}) mais se lit comme du YAML : il a été converti ainsi.", json_error.trim_end_matches('.')));
+                    notes.push(tf!("Ce texte n'est pas du JSON valide ({}) mais se lit comme du YAML : il a été converti ainsi.", "This text is not valid JSON ({}) but reads as YAML: it was converted that way.", json_error.trim_end_matches('.')));
                 }
                 notes.extend(attempt);
                 return Ok(read);
@@ -232,7 +242,7 @@ fn read(text: &str, source: Option<Format>, delimiter: Option<char>, types: bool
             }
         }
     }
-    Err(first_error.unwrap_or_else(|| "le format n'est pas reconnu : choisissez-le dans la liste".into()))
+    Err(first_error.unwrap_or_else(|| tr("le format n'est pas reconnu : choisissez-le dans la liste", "the format is not recognised: choose it from the list").into()))
 }
 
 /// Lit le texte dans le format donné ; les remarques (séparateur deviné, commentaires perdus, attributs) vont dans `notes`.
@@ -243,25 +253,25 @@ fn read_as(text: &str, format: Format, delimiter: Option<char>, types: bool, not
         Format::Yaml => {
             let comments = text.lines().filter(|l| l.trim_start().starts_with('#')).count();
             if comments > 0 {
-                notes.push(format!("{comments} ligne(s) de commentaire YAML ne sont pas conservées."));
+                notes.push(tf!("{comments} ligne(s) de commentaire YAML ne sont pas conservées.", "{comments} YAML comment line(s) are not kept."));
             }
             parse_yaml(text).map(plain)
         }
         Format::Csv => {
             let chosen = delimiter.unwrap_or_else(|| csv::detect_delimiter(text));
             if delimiter.is_none() {
-                notes.push(format!("Séparateur CSV deviné : {}.", delimiter_name(chosen)));
+                notes.push(tf!("Séparateur CSV deviné : {}.", "CSV delimiter guessed: {}.", delimiter_name(chosen)));
             }
-            let value = csv::to_value(text, chosen, types).map_err(|e| format!("CSV invalide : {e}."))?;
+            let value = csv::to_value(text, chosen, types).map_err(|e| tf!("CSV invalide : {e}.", "Invalid CSV: {e}."))?;
             Ok(Read { value, format, delimiter: Some(chosen) })
         }
         Format::Xml => {
-            let read = xml::to_value(text, types).map_err(|e| format!("XML invalide : {e}."))?;
+            let read = xml::to_value(text, types).map_err(|e| tf!("XML invalide : {e}.", "Invalid XML: {e}."))?;
             if read.attributes > 0 || read.mixed > 0 {
-                notes.push(format!(
-                    "{} attribut(s) écrits avec « @ » devant leur nom{}.",
+                notes.push(tf!(
+                    "{} attribut(s) écrits avec « @ » devant leur nom{}.", "{} attribute(s) written with “@” in front of their name{}.",
                     read.attributes,
-                    if read.mixed > 0 { format!(", {} texte(s) mêlé(s) à des balises rangés sous « #text »", read.mixed) } else { String::new() }
+                    if read.mixed > 0 { tf!(", {} texte(s) mêlé(s) à des balises rangés sous « #text »", ", {} text(s) mixed with tags placed under “#text”", read.mixed) } else { String::new() }
                 ));
             }
             Ok(plain(read.value))
@@ -274,25 +284,25 @@ fn parse_json(text: &str) -> Result<Value, String> {
     serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')).map_err(|e| {
         let message = e.to_string();
         let detail = if e.is_eof() {
-            "le texte s'arrête trop tôt (accolade, crochet ou guillemet non fermé)".to_string()
+            tr("le texte s'arrête trop tôt (accolade, crochet ou guillemet non fermé)", "the text ends too early (unclosed brace, bracket or quote)").to_string()
         } else {
-            french_json_message(message.split(" at line ").next().unwrap_or(&message))
+            friendly_json_message(message.split(" at line ").next().unwrap_or(&message))
         };
-        format!("JSON invalide, ligne {}, colonne {} : {detail}.", e.line(), e.column())
+        tf!("JSON invalide, ligne {}, colonne {} : {detail}.", "Invalid JSON, line {}, column {}: {detail}.", e.line(), e.column())
     })
 }
 
 /// Traduit les messages d'erreur les plus courants de l'analyseur JSON ; les autres restent tels quels.
-fn french_json_message(message: &str) -> String {
+fn friendly_json_message(message: &str) -> String {
     let table: [(&str, &str); 8] = [
-        ("expected `,` or `}`", "il manque une virgule ou une accolade fermante"),
-        ("expected `,` or `]`", "il manque une virgule ou un crochet fermant"),
-        ("expected `:`", "il manque « : » après la clé"),
-        ("key must be a string", "une clé doit être entre guillemets doubles"),
-        ("trailing comma", "virgule en trop avant la fermeture"),
-        ("trailing characters", "du texte suit la fin du contenu JSON"),
-        ("expected value", "une valeur est attendue ici (texte entre guillemets doubles, nombre, true, false, null, liste ou objet)"),
-        ("invalid escape", "séquence d'échappement invalide dans un texte"),
+        ("expected `,` or `}`", tr("il manque une virgule ou une accolade fermante", "a comma or a closing brace is missing")),
+        ("expected `,` or `]`", tr("il manque une virgule ou un crochet fermant", "a comma or a closing bracket is missing")),
+        ("expected `:`", tr("il manque « : » après la clé", "a “:” is missing after the key")),
+        ("key must be a string", tr("une clé doit être entre guillemets doubles", "a key must be in double quotes")),
+        ("trailing comma", tr("virgule en trop avant la fermeture", "extra comma before the closing")),
+        ("trailing characters", tr("du texte suit la fin du contenu JSON", "text follows the end of the JSON content")),
+        ("expected value", tr("une valeur est attendue ici (texte entre guillemets doubles, nombre, true, false, null, liste ou objet)", "a value is expected here (text in double quotes, number, true, false, null, list or object)")),
+        ("invalid escape", tr("séquence d'échappement invalide dans un texte", "invalid escape sequence in a text")),
     ];
     table.iter().find(|(english, _)| message.contains(english)).map(|(_, french)| french.to_string()).unwrap_or_else(|| message.to_string())
 }
@@ -302,9 +312,9 @@ fn parse_yaml(text: &str) -> Result<Value, String> {
     serde_norway::from_str::<Value>(text.trim_start_matches('\u{feff}')).map_err(|e| {
         let message = e.to_string();
         if message.contains("more than one document") {
-            "YAML invalide : le texte contient plusieurs documents séparés par « --- ». Convertissez-les un par un.".to_string()
+            tr("YAML invalide : le texte contient plusieurs documents séparés par « --- ». Convertissez-les un par un.", "Invalid YAML: the text contains several documents separated by “---”. Convert them one by one.").to_string()
         } else {
-            format!("YAML invalide : {message}.")
+            tf!("YAML invalide : {message}.", "Invalid YAML: {message}.")
         }
     })
 }
@@ -322,13 +332,13 @@ fn clean(value: Value, notes: &mut Vec<String>) -> Result<Value, String> {
     let mut report = Cleanup::default();
     let value = clean_value(value, 0, &mut report)?;
     if report.tags > 0 {
-        notes.push(format!("{} étiquette(s) YAML (!tag) ignorée(s).", report.tags));
+        notes.push(tf!("{} étiquette(s) YAML (!tag) ignorée(s).", "{} YAML tag(s) (!tag) ignored.", report.tags));
     }
     if report.keys > 0 {
-        notes.push(format!("{} clé(s) qui n'étaient pas du texte ont été écrites en texte.", report.keys));
+        notes.push(tf!("{} clé(s) qui n'étaient pas du texte ont été écrites en texte.", "{} key(s) that were not text were written as text.", report.keys));
     }
     if report.non_finite > 0 {
-        notes.push(format!("{} nombre(s) infini(s) ou « pas un nombre » ont été remplacés par null.", report.non_finite));
+        notes.push(tf!("{} nombre(s) infini(s) ou « pas un nombre » ont été remplacés par null.", "{} infinite number(s) or “not a number” replaced with null.", report.non_finite));
     }
     Ok(value)
 }
@@ -336,7 +346,7 @@ fn clean(value: Value, notes: &mut Vec<String>) -> Result<Value, String> {
 /// Version récursive de `clean` : retire les étiquettes, met les clés en texte, remplace les nombres non finis par `null`.
 fn clean_value(value: Value, depth: usize, report: &mut Cleanup) -> Result<Value, String> {
     if depth > 200 {
-        return Err("le contenu est imbriqué sur plus de 200 niveaux".into());
+        return Err(tr("le contenu est imbriqué sur plus de 200 niveaux", "the content is nested more than 200 levels deep").into());
     }
     Ok(match value {
         Value::Tagged(tagged) => {
@@ -356,7 +366,7 @@ fn clean_value(value: Value, depth: usize, report: &mut Cleanup) -> Result<Value
                             other => scalar_text(other),
                         }
                     }
-                    _ => return Err("une clé est une liste ou un objet : c'est possible en YAML, pas dans les autres formats".into()),
+                    _ => return Err(tr("une clé est une liste ou un objet : c'est possible en YAML, pas dans les autres formats", "a key is a list or an object: possible in YAML, not in other formats").into()),
                 };
                 cleaned.insert(key(&name), clean_value(item, depth + 1, report)?);
             }
@@ -374,31 +384,31 @@ fn clean_value(value: Value, depth: usize, report: &mut Cleanup) -> Result<Value
 fn write(value: &Value, to: Format, delimiter: char, compact: bool, notes: &mut Vec<String>) -> Result<String, String> {
     match to {
         Format::Json => {
-            let mut text = if compact { serde_json::to_string(value) } else { serde_json::to_string_pretty(value) }.map_err(|e| format!("Écriture JSON impossible : {e}."))?;
+            let mut text = if compact { serde_json::to_string(value) } else { serde_json::to_string_pretty(value) }.map_err(|e| tf!("Écriture JSON impossible : {e}.", "JSON writing impossible: {e}."))?;
             text.push('\n');
             Ok(text)
         }
-        Format::Yaml => serde_norway::to_string(value).map_err(|e| format!("Écriture YAML impossible : {e}.")),
+        Format::Yaml => serde_norway::to_string(value).map_err(|e| tf!("Écriture YAML impossible : {e}.", "YAML writing impossible: {e}.")),
         Format::Csv => {
-            let report = csv::from_value(value, delimiter).map_err(|e| format!("Conversion en CSV impossible : {e}."))?;
+            let report = csv::from_value(value, delimiter).map_err(|e| tf!("Conversion en CSV impossible : {e}.", "Conversion to CSV impossible: {e}."))?;
             if report.nested > 0 {
-                notes.push(format!("{} cellule(s) contenaient une liste ou un objet : ils sont écrits en JSON dans la cellule.", report.nested));
+                notes.push(tf!("{} cellule(s) contenaient une liste ou un objet : ils sont écrits en JSON dans la cellule.", "{} cell(s) contained a list or an object: they are written as JSON in the cell.", report.nested));
             }
             if report.formulas > 0 {
-                notes.push(format!(
-                    "{} cellule(s) commencent par = + - ou @ : un tableur pourrait les exécuter comme des formules. Vérifiez-les avant d'ouvrir le fichier dans un tableur.",
+                notes.push(tf!(
+                    "{} cellule(s) commencent par = + - ou @ : un tableur pourrait les exécuter comme des formules. Vérifiez-les avant d'ouvrir le fichier dans un tableur.", "{} cell(s) start with = + - or @: a spreadsheet might run them as formulas. Check them before opening the file in a spreadsheet.",
                     report.formulas
                 ));
             }
             Ok(report.text)
         }
         Format::Xml => {
-            let written = xml::from_value(value, compact).map_err(|e| format!("Conversion en XML impossible : {e}."))?;
+            let written = xml::from_value(value, compact).map_err(|e| tf!("Conversion en XML impossible : {e}.", "Conversion to XML impossible: {e}."))?;
             if written.renamed > 0 {
-                notes.push(format!("{} nom(s) de clé ne pouvaient pas servir de nom d'élément XML : espaces et signes remplacés par « _ », « _ » ajouté devant un chiffre.", written.renamed));
+                notes.push(tf!("{} nom(s) de clé ne pouvaient pas servir de nom d'élément XML : espaces et signes remplacés par « _ », « _ » ajouté devant un chiffre.", "{} key name(s) could not be used as an XML element name: spaces and signs replaced with “_”, “_” added before a digit.", written.renamed));
             }
             if written.removed > 0 {
-                notes.push(format!("{} caractère(s) de contrôle interdits en XML ont été supprimés.", written.removed));
+                notes.push(tf!("{} caractère(s) de contrôle interdits en XML ont été supprimés.", "{} control character(s) forbidden in XML were removed.", written.removed));
             }
             Ok(written.text)
         }
@@ -562,5 +572,31 @@ mod tests {
         let mut registry = multitool_core::Registry::new();
         register(&mut registry);
         assert!(registry.get("format_converter").is_some());
+    }
+
+    #[test]
+    fn english_labels_notes_errors_and_names() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let en_notes = |output: &Output| -> Vec<String> { output.table.iter().filter(|e| e.label == "Note").map(|e| e.value.clone()).collect() };
+        let csv = "id;nom;prix\n1;Stylo;1.5\n2;\"Cahier; A4\";2\n";
+        let out = with_lang(Lang::En, || convert(csv, "auto", "json").unwrap());
+        assert_eq!(out.table[0].label, "Format read");
+        assert!(out.table[0].value.contains("detected"), "{:?}", out.table[0]);
+        assert_eq!(out.table[1].label, "Format written");
+        assert_eq!(out.table[2].value, "a list of 2 items");
+        assert!(out.table[3].value.ends_with("bytes"), "{:?}", out.table[3]);
+        assert!(en_notes(&out).iter().any(|n| n.contains("semicolon")), "{:?}", en_notes(&out));
+        let yaml = with_lang(Lang::En, || convert("# note\nname: Ada\n", "yaml", "json").unwrap());
+        assert!(en_notes(&yaml).iter().any(|n| n.contains("YAML comment line(s) are not kept")), "{:?}", en_notes(&yaml));
+        let err = with_lang(Lang::En, || convert("{\"a\": 1 \"b\": 2}", "json", "yaml"));
+        assert!(matches!(&err, Err(UtilityError::InvalidInput(m)) if m.starts_with("Invalid JSON, line 1") && m.contains("a comma or a closing brace is missing")), "{err:?}");
+        let early = with_lang(Lang::En, || convert("{\"a\": ", "json", "yaml"));
+        assert!(matches!(&early, Err(UtilityError::InvalidInput(m)) if m.contains("the text ends too early")), "{early:?}");
+        let xml = with_lang(Lang::En, || convert("[1, 2]", "json", "xml").unwrap());
+        assert!(xml.text.contains("<root>"), "{}", xml.text);
+        let empty = with_lang(Lang::En, || convert("   ", "auto", "json"));
+        assert!(matches!(&empty, Err(UtilityError::InvalidInput(m)) if m == "Paste the content to convert."));
+        let fields = with_lang(Lang::En, || FormatConverter.fields());
+        assert_eq!(fields[0].label, "Content to convert");
     }
 }

@@ -3,6 +3,8 @@
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, ToSocketAddrs};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::UtilityError;
 
 /// Nombre maximal de machines pour un scan de réseau.
@@ -24,7 +26,7 @@ pub fn parse_targets(spec: &str) -> Result<Vec<Ipv4Addr>, UtilityError> {
         .collect();
     if parts.is_empty() {
         return Err(invalid(
-            "Indiquez un réseau à scanner, par exemple 192.168.1.0/24.",
+            tr("Indiquez un réseau à scanner, par exemple 192.168.1.0/24.", "Enter a network to scan, for example 192.168.1.0/24."),
         ));
     }
     for part in parts {
@@ -38,8 +40,8 @@ pub fn parse_targets(spec: &str) -> Result<Vec<Ipv4Addr>, UtilityError> {
         };
         let count = (last - first) as usize + 1;
         if hosts.len() + count > MAX_HOSTS {
-            return Err(invalid(format!(
-                "Trop d'adresses à scanner : le maximum est {MAX_HOSTS} machines par scan (l'équivalent d'un réseau /20). Réduisez la plage."
+            return Err(invalid(tf!(
+                "Trop d'adresses à scanner : le maximum est {MAX_HOSTS} machines par scan (l'équivalent d'un réseau /20). Réduisez la plage.", "Too many addresses to scan: the maximum is {MAX_HOSTS} machines per scan (the equivalent of a /20 network). Reduce the range."
             )));
         }
         hosts.extend((first..=last).map(Ipv4Addr::from));
@@ -52,16 +54,16 @@ pub fn parse_targets(spec: &str) -> Result<Vec<Ipv4Addr>, UtilityError> {
 fn cidr_bounds(whole: &str, address: &str, prefix: &str) -> Result<(u32, u32), UtilityError> {
     let address: Ipv4Addr = address
         .parse()
-        .map_err(|_| invalid(format!("Adresse invalide : « {whole} ».")))?;
+        .map_err(|_| invalid(tf!("Adresse invalide : « {whole} ».", "Invalid address: “{whole}”.")))?;
     let prefix: u32 = prefix
         .parse()
         .ok()
         .filter(|p| *p <= 32)
-        .ok_or_else(|| invalid(format!("Masque invalide dans « {whole} » : utilisez un nombre de 0 à 32.")))?;
+        .ok_or_else(|| invalid(tf!("Masque invalide dans « {whole} » : utilisez un nombre de 0 à 32.", "Invalid mask in “{whole}”: use a number from 0 to 32.")))?;
     let size = 1u64 << (32 - prefix);
     if size > (MAX_HOSTS as u64) + 2 {
-        return Err(invalid(format!(
-            "Le réseau « {whole} » contient {size} adresses : le maximum est {MAX_HOSTS} machines par scan (/20). Choisissez un réseau plus petit, par exemple /24."
+        return Err(invalid(tf!(
+            "Le réseau « {whole} » contient {size} adresses : le maximum est {MAX_HOSTS} machines par scan (/20). Choisissez un réseau plus petit, par exemple /24.", "The network “{whole}” contains {size} addresses: the maximum is {MAX_HOSTS} machines per scan (/20). Choose a smaller network, for example /24."
         )));
     }
     let mask = if prefix == 0 { 0 } else { u32::MAX << (32 - prefix) };
@@ -78,25 +80,25 @@ fn cidr_bounds(whole: &str, address: &str, prefix: &str) -> Result<(u32, u32), U
 fn range_bounds(whole: &str, start: &str, end: &str) -> Result<(u32, u32), UtilityError> {
     let start: Ipv4Addr = start
         .parse()
-        .map_err(|_| invalid(format!("Plage invalide : « {whole} ».")))?;
+        .map_err(|_| invalid(tf!("Plage invalide : « {whole} ».", "Invalid range: “{whole}”.")))?;
     let end: Ipv4Addr = if let Ok(full) = end.parse::<Ipv4Addr>() {
         full
     } else {
         let last: u8 = end
             .parse()
-            .map_err(|_| invalid(format!("Plage invalide : « {whole} ».")))?;
+            .map_err(|_| invalid(tf!("Plage invalide : « {whole} ».", "Invalid range: “{whole}”.")))?;
         let [a, b, c, _] = start.octets();
         Ipv4Addr::new(a, b, c, last)
     };
     let (first, last) = (u32::from(start), u32::from(end));
     if last < first {
-        return Err(invalid(format!(
-            "Plage invalide : « {whole} » se termine avant son début."
+        return Err(invalid(tf!(
+            "Plage invalide : « {whole} » se termine avant son début.", "Invalid range: “{whole}” ends before it starts."
         )));
     }
     if (last - first) as usize >= MAX_HOSTS {
-        return Err(invalid(format!(
-            "La plage « {whole} » est trop grande : le maximum est {MAX_HOSTS} machines par scan."
+        return Err(invalid(tf!(
+            "La plage « {whole} » est trop grande : le maximum est {MAX_HOSTS} machines par scan.", "The range “{whole}” is too large: the maximum is {MAX_HOSTS} machines per scan."
         )));
     }
     Ok((first, last))
@@ -109,11 +111,11 @@ fn single_address(text: &str) -> Result<Ipv4Addr, UtilityError> {
     }
     match resolve(text) {
         Some(IpAddr::V4(address)) => Ok(address),
-        Some(IpAddr::V6(_)) => Err(invalid(format!(
-            "« {text} » n'a qu'une adresse IPv6 : le scanner de réseau ne gère que l'IPv4."
+        Some(IpAddr::V6(_)) => Err(invalid(tf!(
+            "« {text} » n'a qu'une adresse IPv6 : le scanner de réseau ne gère que l'IPv4.", "“{text}” only has an IPv6 address: the network scanner only handles IPv4."
         ))),
-        None => Err(invalid(format!(
-            "« {text} » n'est ni une adresse IP ni un nom de machine connu."
+        None => Err(invalid(tf!(
+            "« {text} » n'est ni une adresse IP ni un nom de machine connu.", "“{text}” is neither an IP address nor a known machine name."
         ))),
     }
 }
@@ -145,7 +147,7 @@ pub fn parse_ports(spec: &str) -> Result<Vec<u16>, UtilityError> {
         .collect();
     if parts.is_empty() {
         return Err(invalid(
-            "Indiquez les ports à tester, par exemple 1-1024, 22,80,443 ou « tous ».",
+            tr("Indiquez les ports à tester, par exemple 1-1024, 22,80,443 ou « tous ».", "Enter the ports to test, for example 1-1024, 22,80,443 or “all”."),
         ));
     }
     parts.retain(|part| match super::services::preset(part) {
@@ -167,8 +169,8 @@ pub fn parse_ports(spec: &str) -> Result<Vec<u16>, UtilityError> {
             }
         };
         if last < first {
-            return Err(invalid(format!(
-                "Plage de ports invalide : « {part} » se termine avant son début."
+            return Err(invalid(tf!(
+                "Plage de ports invalide : « {part} » se termine avant son début.", "Invalid port range: “{part}” ends before it starts."
             )));
         }
         ports.extend(first..=last);
@@ -182,8 +184,8 @@ fn port_number(whole: &str, text: &str) -> Result<u16, UtilityError> {
         .ok()
         .filter(|port| *port >= 1)
         .ok_or_else(|| {
-            invalid(format!(
-                "Port invalide dans « {whole} » : utilisez des nombres de 1 à 65535."
+            invalid(tf!(
+                "Port invalide dans « {whole} » : utilisez des nombres de 1 à 65535.", "Invalid port in “{whole}”: use numbers from 1 to 65535."
             ))
         })
 }

@@ -6,6 +6,8 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Grid, Output};
 
 use super::{fetch_geo, is_public, Geo};
@@ -49,8 +51,8 @@ pub fn extract_ips(text: &str) -> Vec<(IpAddr, usize)> {
 /// Type de réseau en quelques mots (colonne du tableau).
 fn kind_label(geo: &Geo) -> &'static str {
     match super::signals::network_kind(&geo.isp, &geo.org, &geo.domain) {
-        super::signals::NetworkKind::Vpn(_) => "VPN ou proxy probable",
-        super::signals::NetworkKind::Hosting(_) => "Hébergeur probable",
+        super::signals::NetworkKind::Vpn(_) => tr("VPN ou proxy probable", "VPN or proxy probable"),
+        super::signals::NetworkKind::Hosting(_) => tr("Hébergeur probable", "Hosting provider probable"),
         super::signals::NetworkKind::Unknown => "—",
     }
 }
@@ -88,7 +90,7 @@ pub fn run_batch(base: &str, text: &str) -> Batch {
                 let i = next.fetch_add(1, Ordering::SeqCst);
                 let Some((ip, _)) = public.get(i) else { break };
                 let result = if limited.load(Ordering::SeqCst) {
-                    Err("non interrogée : le service a limité le débit".to_string())
+                    Err(tr("non interrogée : le service a limité le débit", "not queried: the service limited the rate").to_string())
                 } else {
                     let r = fetch_geo(base, Some(&ip.to_string()));
                     if r.as_ref().is_err_and(|e| e.starts_with("Trop de demandes")) {
@@ -103,7 +105,7 @@ pub fn run_batch(base: &str, text: &str) -> Batch {
     let results = public
         .into_iter()
         .zip(slots)
-        .map(|((ip, n), slot)| (ip, n, slot.into_inner().unwrap_or_else(|p| p.into_inner()).unwrap_or_else(|| Err("non interrogée".into()))))
+        .map(|((ip, n), slot)| (ip, n, slot.into_inner().unwrap_or_else(|p| p.into_inner()).unwrap_or_else(|| Err(tr("non interrogée", "not queried").into()))))
         .collect();
     Batch { distinct, occurrences, ignored, skipped, results }
 }
@@ -113,37 +115,37 @@ pub fn render(batch: &Batch) -> Output {
     let ok = batch.results.iter().filter(|(_, _, r)| r.is_ok()).count();
     let failed = batch.results.len() - ok;
     let mut summary = vec![
-        ("Adresses trouvées".to_string(), format!("{} distincte(s), {} occurrence(s)", batch.distinct, batch.occurrences)),
-        ("Adresses publiques interrogées".to_string(), batch.results.len().to_string()),
+        (tr("Adresses trouvées", "Addresses found").to_string(), tf!("{} distincte(s), {} occurrence(s)", "{} distinct, {} occurrence(s)", batch.distinct, batch.occurrences)),
+        (tr("Adresses publiques interrogées", "Public addresses queried").to_string(), batch.results.len().to_string()),
     ];
     if batch.ignored > 0 {
-        summary.push(("Ignorées (privées ou réservées)".into(), batch.ignored.to_string()));
+        summary.push((tr("Ignorées (privées ou réservées)", "Ignored (private or reserved)").into(), batch.ignored.to_string()));
     }
     if batch.skipped > 0 {
-        summary.push(("Non interrogées (au-delà de la limite)".into(), format!("{} : seules les {MAX_BATCH} plus fréquentes sont localisées", batch.skipped)));
+        summary.push((tr("Non interrogées (au-delà de la limite)", "Not queried (beyond the limit)").into(), tf!("{} : seules les {MAX_BATCH} plus fréquentes sont localisées", "{}: only the {MAX_BATCH} most frequent are located", batch.skipped)));
     }
     if failed > 0 {
-        summary.push(("Sans résultat".into(), failed.to_string()));
+        summary.push((tr("Sans résultat", "No result").into(), failed.to_string()));
     }
     let mut by_country: HashMap<String, usize> = HashMap::new();
     for (_, n, result) in &batch.results {
         if let Ok(geo) = result {
-            let name = if geo.country.is_empty() { "inconnu".to_string() } else { geo.country.clone() };
+            let name = if geo.country.is_empty() { tr("inconnu", "unknown").to_string() } else { geo.country.clone() };
             *by_country.entry(name).or_default() += n;
         }
     }
     let mut countries: Vec<(String, usize)> = by_country.into_iter().collect();
     countries.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     if !countries.is_empty() {
-        summary.push(("Pays les plus fréquents".into(), countries.iter().take(5).map(|(c, n)| format!("{c} ×{n}")).collect::<Vec<_>>().join(", ")));
+        summary.push((tr("Pays les plus fréquents", "Most frequent countries").into(), countries.iter().take(5).map(|(c, n)| format!("{c} ×{n}")).collect::<Vec<_>>().join(", ")));
     }
 
     let hosted = batch.results.iter().filter(|(_, _, r)| r.as_ref().is_ok_and(|geo| kind_label(geo) != "—")).count();
     if hosted > 0 {
-        summary.push(("Hébergeurs ou VPN probables".into(), format!("{hosted} adresse(s) : voir la colonne « Type de réseau »")));
+        summary.push((tr("Hébergeurs ou VPN probables", "Probable hosts or VPNs").into(), tf!("{hosted} adresse(s) : voir la colonne « Type de réseau »", "{hosted} address(es): see the “Network type” column")));
     }
 
-    let mut grid = Grid::new(&["Adresse", "Occurrences", "Pays", "Région", "Ville", "Fournisseur ou organisation", "Réseau (AS)", "Type de réseau"]);
+    let mut grid = Grid::new(&[tr("Adresse", "Address"), tr("Occurrences", "Occurrences"), tr("Pays", "Country"), tr("Région", "Region"), tr("Ville", "City"), tr("Fournisseur ou organisation", "Provider or organisation"), tr("Réseau (AS)", "Network (AS)"), tr("Type de réseau", "Network type")]);
     for (ip, n, result) in &batch.results {
         match result {
             Ok(geo) => {
@@ -151,13 +153,13 @@ pub fn render(batch: &Batch) -> Output {
                 let country = [geo.flag.as_str(), geo.country.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" ");
                 grid.push(vec![ip.to_string(), n.to_string(), country, geo.region.clone(), geo.city.clone(), provider, geo.asn.filter(|a| *a > 0).map(|a| format!("AS{a}")).unwrap_or_default(), kind_label(geo).into()]);
             }
-            Err(reason) => grid.push(vec![ip.to_string(), n.to_string(), format!("Erreur : {reason}"), String::new(), String::new(), String::new(), String::new(), String::new()]),
+            Err(reason) => grid.push(vec![ip.to_string(), n.to_string(), tf!("Erreur : {reason}", "Error: {reason}"), String::new(), String::new(), String::new(), String::new(), String::new()]),
         }
     }
     let text = if batch.results.is_empty() {
-        "Aucune adresse IP publique trouvée dans le texte : les adresses privées, locales et réservées sont ignorées.".to_string()
+        tr("Aucune adresse IP publique trouvée dans le texte : les adresses privées, locales et réservées sont ignorées.", "No public IP address found in the text: private, local and reserved addresses are ignored.").to_string()
     } else {
-        "Chaque adresse publique est envoyée au service de géolocalisation (ipwho.is) : ne collez pas un journal dont les adresses sont confidentielles. La position est celle du fournisseur d'accès (ville ou région), pas celle d'une personne ; les adresses en tête de liste sont les plus fréquentes du texte.".to_string()
+        tr("Chaque adresse publique est envoyée au service de géolocalisation (ipwho.is) : ne collez pas un journal dont les adresses sont confidentielles. La position est celle du fournisseur d'accès (ville ou région), pas celle d'une personne ; les adresses en tête de liste sont les plus fréquentes du texte.", "Each public address is sent to the geolocation service (ipwho.is): do not paste a log whose addresses are confidential. The position is that of the internet provider (city or region), not of a person; addresses at the top of the list are the most frequent in the text.").to_string()
     };
     Output::table(summary).with_grid(grid).with_text(text)
 }
@@ -264,5 +266,22 @@ mod tests {
         let out = render(&batch);
         assert!(out.table.iter().any(|e| e.label.starts_with("Non interrogées") && e.value.starts_with("5 ")));
         assert_eq!(render(&run_batch(&base, "192.168.1.1 10.0.0.1")).text, "Aucune adresse IP publique trouvée dans le texte : les adresses privées, locales et réservées sont ignorées.");
+    }
+
+    #[test]
+    fn the_english_batch_report_has_english_labels() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let base = fake_service();
+        let batch = run_batch(&base, "8.8.8.8 1.1.1.1 1.1.1.1 192.168.0.1 8.8.4.4 9.9.9.9");
+        let out = with_lang(Lang::En, || render(&batch));
+        let value = |label: &str| out.table.iter().find(|e| e.label == label).map(|e| e.value.clone());
+        assert_eq!(value("Addresses found").as_deref(), Some("5 distinct, 6 occurrence(s)"));
+        assert_eq!(value("Public addresses queried").as_deref(), Some("4"));
+        assert_eq!(value("Ignored (private or reserved)").as_deref(), Some("1"));
+        assert_eq!(value("No result").as_deref(), Some("1"));
+        let grid = out.grid.unwrap();
+        assert_eq!(grid.columns, ["Address", "Occurrences", "Country", "Region", "City", "Provider or organisation", "Network (AS)", "Network type"]);
+        assert!(grid.rows.iter().any(|r| r[2].starts_with("Error: ")), "{:?}", grid.rows);
+        assert!(out.text.contains("ipwho.is"));
     }
 }

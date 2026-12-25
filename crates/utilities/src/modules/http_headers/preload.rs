@@ -4,6 +4,8 @@
 use std::net::IpAddr;
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use serde_json::Value;
 
 use super::Level;
@@ -44,7 +46,7 @@ impl Header {
     pub fn missing(&self) -> Vec<&'static str> {
         let mut out = Vec::new();
         if self.max_age < MIN_AGE {
-            out.push("max-age d'au moins 31536000 (un an)");
+            out.push(tr("max-age d'au moins 31536000 (un an)", "max-age of at least 31536000 (one year)"));
         }
         if !self.include_subdomains {
             out.push("includeSubDomains");
@@ -64,10 +66,10 @@ impl Header {
 /// Phrase décrivant la conformité de l'en-tête, sans interroger personne.
 pub fn header_note(header: &Header) -> String {
     if header.ready() {
-        "L'en-tête remplit les conditions de la liste de préchargement (max-age d'au moins un an, includeSubDomains, preload).".into()
+        tr("L'en-tête remplit les conditions de la liste de préchargement (max-age d'au moins un an, includeSubDomains, preload).", "The header meets the conditions of the preload list (max-age of at least one year, includeSubDomains, preload).").into()
     } else {
-        format!(
-            "Pas prêt pour la liste de préchargement : il manque {}. Facultatif, mais à ne demander que si tous les sous-domaines sont en HTTPS : un retrait de la liste prend des mois.",
+        tf!(
+            "Pas prêt pour la liste de préchargement : il manque {}. Facultatif, mais à ne demander que si tous les sous-domaines sont en HTTPS : un retrait de la liste prend des mois.", "Not ready for the preload list: {} missing. Optional, but only request it if all subdomains are on HTTPS: removal from the list takes months.",
             header.missing().join(", ")
         )
     }
@@ -88,20 +90,20 @@ impl Status {
     /// Libellé court pour le tableau.
     pub fn label(&self) -> String {
         match self {
-            Status::Preloaded => "Inscrit (précharge dans les navigateurs)".into(),
-            Status::Pending => "Demande en attente".into(),
-            Status::Unknown => "Non inscrit".into(),
-            Status::Rejected => "Demande refusée".into(),
-            Status::Removed => "Retiré de la liste".into(),
-            Status::Other(s) => format!("Statut inconnu : {s}"),
+            Status::Preloaded => tr("Inscrit (précharge dans les navigateurs)", "Registered (preloaded in browsers)").into(),
+            Status::Pending => tr("Demande en attente", "Request pending").into(),
+            Status::Unknown => tr("Non inscrit", "Not registered").into(),
+            Status::Rejected => tr("Demande refusée", "Request rejected").into(),
+            Status::Removed => tr("Retiré de la liste", "Removed from the list").into(),
+            Status::Other(s) => tf!("Statut inconnu : {s}", "Unknown status: {s}"),
         }
     }
 }
 
 /// Lit la réponse de l'API (`{"name": "exemple.com", "status": "preloaded"}`) ; un statut inédit est conservé tel quel.
 pub fn parse_status(json: &str) -> Result<Status, String> {
-    let value: Value = serde_json::from_str(json).map_err(|_| "Réponse illisible de hstspreload.org.".to_string())?;
-    let status = value.get("status").and_then(Value::as_str).ok_or_else(|| "Réponse inattendue de hstspreload.org (pas de statut).".to_string())?;
+    let value: Value = serde_json::from_str(json).map_err(|_| tr("Réponse illisible de hstspreload.org.", "Unreadable answer from hstspreload.org.").to_string())?;
+    let status = value.get("status").and_then(Value::as_str).ok_or_else(|| tr("Réponse inattendue de hstspreload.org (pas de statut).", "Unexpected answer from hstspreload.org (no status).").to_string())?;
     Ok(match status.to_ascii_lowercase().as_str() {
         "preloaded" => Status::Preloaded,
         "pending" => Status::Pending,
@@ -145,12 +147,12 @@ pub fn fetch_status(api: &str, domain: &str) -> Result<Status, String> {
         .build();
     let agent = ureq::Agent::new_with_config(config);
     let mut response = agent.get(api).query("domain", domain).call().map_err(|e| match e {
-        ureq::Error::StatusCode(code) => format!("hstspreload.org a répondu par une erreur HTTP {code}."),
-        ureq::Error::HostNotFound => "hstspreload.org est introuvable (pas de connexion ?).".into(),
-        ureq::Error::Timeout(_) => "hstspreload.org ne répond pas (délai dépassé).".into(),
-        other => format!("Interrogation de hstspreload.org impossible : {other}"),
+        ureq::Error::StatusCode(code) => tf!("hstspreload.org a répondu par une erreur HTTP {code}.", "hstspreload.org answered with HTTP error {code}."),
+        ureq::Error::HostNotFound => tr("hstspreload.org est introuvable (pas de connexion ?).", "hstspreload.org cannot be found (no connection?).").into(),
+        ureq::Error::Timeout(_) => tr("hstspreload.org ne répond pas (délai dépassé).", "hstspreload.org does not answer (timed out).").into(),
+        other => tf!("Interrogation de hstspreload.org impossible : {other}", "Cannot query hstspreload.org: {other}"),
     })?;
-    let body = response.body_mut().read_to_string().map_err(|e| format!("Lecture de la réponse impossible : {e}"))?;
+    let body = response.body_mut().read_to_string().map_err(|e| tf!("Lecture de la réponse impossible : {e}", "Cannot read the answer: {e}"))?;
     parse_status(&body)
 }
 
@@ -158,23 +160,23 @@ pub fn fetch_status(api: &str, domain: &str) -> Result<Status, String> {
 pub fn advice(header: Option<&Header>, status: &Status) -> (Level, String) {
     let missing = match header {
         Some(h) => h.missing(),
-        None => vec!["l'en-tête Strict-Transport-Security"],
+        None => vec![tr("l'en-tête Strict-Transport-Security", "the Strict-Transport-Security header")],
     };
     let ready = missing.is_empty();
     match status {
-        Status::Preloaded if ready => (Level::Good, "Inscrit dans la liste intégrée aux navigateurs, et l'en-tête reste conforme.".into()),
+        Status::Preloaded if ready => (Level::Good, tr("Inscrit dans la liste intégrée aux navigateurs, et l'en-tête reste conforme.", "Registered in the list built into browsers, and the header is still compliant.").into()),
         Status::Preloaded | Status::Pending => (
             Level::Warn,
-            format!("Inscrit ou en attente, mais l'en-tête ne remplit plus les conditions (il manque {}) : le domaine risque d'être retiré de la liste.", missing.join(", ")),
+            tf!("Inscrit ou en attente, mais l'en-tête ne remplit plus les conditions (il manque {}) : le domaine risque d'être retiré de la liste.", "Registered or pending, but the header no longer meets the conditions ({} missing): the domain may be removed from the list.", missing.join(", ")),
         ),
         Status::Unknown if ready => (
             Level::Info,
-            "Non inscrit, mais l'en-tête est conforme : la demande peut se faire sur hstspreload.org (seulement si tous les sous-domaines sont en HTTPS, car le retrait est lent).".into(),
+            tr("Non inscrit, mais l'en-tête est conforme : la demande peut se faire sur hstspreload.org (seulement si tous les sous-domaines sont en HTTPS, car le retrait est lent).", "Not registered, but the header is compliant: the request can be made on hstspreload.org (only if all subdomains are on HTTPS, because removal is slow).").into(),
         ),
-        Status::Unknown => (Level::Info, format!("Non inscrit. Pour pouvoir l'être, l'en-tête doit comporter : {}.", missing.join(", "))),
-        Status::Rejected => (Level::Warn, "La demande a été refusée par hstspreload.org : corrigez les points signalés sur ce site, puis redemandez.".into()),
-        Status::Removed => (Level::Info, "Le domaine a été retiré de la liste.".into()),
-        Status::Other(s) => (Level::Info, format!("Statut renvoyé par hstspreload.org non reconnu : « {s} ».")),
+        Status::Unknown => (Level::Info, tf!("Non inscrit. Pour pouvoir l'être, l'en-tête doit comporter : {}.", "Not registered. To be eligible, the header must contain: {}.", missing.join(", "))),
+        Status::Rejected => (Level::Warn, tr("La demande a été refusée par hstspreload.org : corrigez les points signalés sur ce site, puis redemandez.", "The request was rejected by hstspreload.org: fix the points reported on that site, then ask again.").into()),
+        Status::Removed => (Level::Info, tr("Le domaine a été retiré de la liste.", "The domain was removed from the list.").into()),
+        Status::Other(s) => (Level::Info, tf!("Statut renvoyé par hstspreload.org non reconnu : « {s} ».", "Status returned by hstspreload.org not recognised: “{s}”.")),
     }
 }
 

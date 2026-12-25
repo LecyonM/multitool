@@ -3,6 +3,8 @@
 //! Saisie : `[date] [heure] [fuseau source] [→ fuseaux à afficher]`, par exemple « 2026-12-25 14:30 Paris → Tokyo New York ».
 //! Sans date, on prend aujourd'hui ; sans heure, minuit ; sans fuseau, UTC ; sans « → », une liste de villes courantes.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use jiff::civil::{Date, DateTime, Time};
 use jiff::tz::{AmbiguousOffset, Offset, TimeZone};
 use jiff::{Timestamp, Zoned};
@@ -30,18 +32,25 @@ const ALIASES: &[(&str, &str)] = &[
     ("madrid", "Europe/Madrid"),
     ("rome", "Europe/Rome"),
     ("bruxelles", "Europe/Brussels"),
+    ("brussels", "Europe/Brussels"),
     ("amsterdam", "Europe/Amsterdam"),
     ("zurich", "Europe/Zurich"),
     ("geneve", "Europe/Zurich"),
+    ("geneva", "Europe/Zurich"),
     ("lisbonne", "Europe/Lisbon"),
+    ("lisbon", "Europe/Lisbon"),
     ("athenes", "Europe/Athens"),
+    ("athens", "Europe/Athens"),
     ("istanbul", "Europe/Istanbul"),
     ("moscou", "Europe/Moscow"),
+    ("moscow", "Europe/Moscow"),
     ("le caire", "Africa/Cairo"),
     ("caire", "Africa/Cairo"),
+    ("cairo", "Africa/Cairo"),
     ("johannesburg", "Africa/Johannesburg"),
     ("casablanca", "Africa/Casablanca"),
     ("alger", "Africa/Algiers"),
+    ("algiers", "Africa/Algiers"),
     ("tunis", "Africa/Tunis"),
     ("dakar", "Africa/Dakar"),
     ("new york", "America/New_York"),
@@ -64,6 +73,7 @@ const ALIASES: &[(&str, &str)] = &[
     ("shanghai", "Asia/Shanghai"),
     ("hong kong", "Asia/Hong_Kong"),
     ("singapour", "Asia/Singapore"),
+    ("singapore", "Asia/Singapore"),
     ("bangkok", "Asia/Bangkok"),
     ("dubai", "Asia/Dubai"),
     ("delhi", "Asia/Kolkata"),
@@ -81,8 +91,26 @@ const ALIASES: &[(&str, &str)] = &[
     ("z", "UTC"),
 ];
 
-const DAYS: [&str; 7] = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
-const MONTHS: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+fn days() -> [&'static str; 7] {
+    [tr("lun.", "Mon"), tr("mar.", "Tue"), tr("mer.", "Wed"), tr("jeu.", "Thu"), tr("ven.", "Fri"), tr("sam.", "Sat"), tr("dim.", "Sun")]
+}
+
+fn months() -> [&'static str; 12] {
+    [
+        tr("janv.", "Jan"),
+        tr("févr.", "Feb"),
+        tr("mars", "Mar"),
+        tr("avr.", "Apr"),
+        tr("mai", "May"),
+        tr("juin", "Jun"),
+        tr("juil.", "Jul"),
+        tr("août", "Aug"),
+        tr("sept.", "Sep"),
+        tr("oct.", "Oct"),
+        tr("nov.", "Nov"),
+        tr("déc.", "Dec"),
+    ]
+}
 
 /// Minuscules sans accents ni tirets, pour comparer les noms de villes.
 fn simplify(text: &str) -> String {
@@ -114,10 +142,10 @@ fn fixed_offset(text: &str) -> Option<Result<i32, String>> {
     let body = &rest[rest.chars().next()?.len_utf8()..];
     let (hours, minutes) = body.split_once(':').unwrap_or((body, "0"));
     let (Ok(h), Ok(m)) = (hours.parse::<i32>(), minutes.parse::<i32>()) else {
-        return Some(Err(format!("Décalage « {text} » illisible : écrivez par exemple « UTC+2 » ou « +05:30 ».")));
+        return Some(Err(tf!("Décalage « {text} » illisible : écrivez par exemple « UTC+2 » ou « +05:30 ».", "Offset “{text}” unreadable: write for example “UTC+2” or “+05:30”.")));
     };
     if h > 14 || m > 59 {
-        return Some(Err(format!("Décalage « {text} » impossible (au plus ±14 h).")));
+        return Some(Err(tf!("Décalage « {text} » impossible (au plus ±14 h).", "Offset “{text}” impossible (±14 h at most).")));
     }
     Some(Ok(sign * (h * 3600 + m * 60)))
 }
@@ -126,14 +154,14 @@ fn fixed_offset(text: &str) -> Option<Result<i32, String>> {
 pub fn zone(text: &str) -> Result<TimeZone, String> {
     if let Some(offset) = fixed_offset(text) {
         let seconds = offset?;
-        return Offset::from_seconds(seconds).map(TimeZone::fixed).map_err(|_| format!("Décalage « {text} » impossible."));
+        return Offset::from_seconds(seconds).map(TimeZone::fixed).map_err(|_| tf!("Décalage « {text} » impossible.", "Offset “{text}” impossible."));
     }
     let key = simplify(text);
     if let Some((_, iana)) = ALIASES.iter().find(|(alias, _)| *alias == key) {
-        return TimeZone::get(iana).map_err(|e| format!("Fuseau « {iana} » introuvable : {e}"));
+        return TimeZone::get(iana).map_err(|e| tf!("Fuseau « {iana} » introuvable : {e}", "Time zone “{iana}” not found: {e}"));
     }
     TimeZone::get(text.trim()).map_err(|_| {
-        format!("Fuseau « {} » inconnu. Utilisez un nom de ville courant (Paris, Tokyo, New York…), un identifiant comme Europe/Paris, ou un décalage comme UTC+2.", text.trim())
+        tf!("Fuseau « {} » inconnu. Utilisez un nom de ville courant (Paris, Tokyo, New York…), un identifiant comme Europe/Paris, ou un décalage comme UTC+2.", "Unknown time zone “{}”. Use a common city name (Paris, Tokyo, New York…), an identifier such as Europe/Paris, or an offset such as UTC+2.", text.trim())
     })
 }
 
@@ -191,7 +219,7 @@ pub fn parse(text: &str, now: Timestamp) -> Result<Request, String> {
     let mut time = None;
     while let Some(token) = tokens.first() {
         if date.is_none() && looks_like_date(token) {
-            date = Some(parse_date(token).ok_or_else(|| format!("Date impossible : « {token} » (écrivez 2026-12-25 ou 25/12/2026)."))?);
+            date = Some(parse_date(token).ok_or_else(|| tf!("Date impossible : « {token} » (écrivez 2026-12-25 ou 25/12/2026).", "Impossible date: “{token}” (write 2026-12-25 or 25/12/2026)."))?);
         } else if time.is_none() && parse_time(token).is_some() {
             time = parse_time(token);
         } else {
@@ -208,11 +236,11 @@ pub fn parse(text: &str, now: Timestamp) -> Result<Request, String> {
         let datetime = DateTime::from_parts(date, time.unwrap_or(Time::midnight()));
         let ambiguous = source.to_ambiguous_zoned(datetime);
         match ambiguous.offset() {
-            AmbiguousOffset::Gap { .. } => note = Some("Cette heure n'existe pas dans le fuseau d'origine (passage à l'heure d'été) : elle a été avancée d'une heure.".to_string()),
-            AmbiguousOffset::Fold { .. } => note = Some("Cette heure existe deux fois dans le fuseau d'origine (retour à l'heure d'hiver) : la première occurrence est utilisée.".to_string()),
+            AmbiguousOffset::Gap { .. } => note = Some(tr("Cette heure n'existe pas dans le fuseau d'origine (passage à l'heure d'été) : elle a été avancée d'une heure.", "This time does not exist in the origin time zone (switch to daylight saving time): it was moved forward by one hour.").to_string()),
+            AmbiguousOffset::Fold { .. } => note = Some(tr("Cette heure existe deux fois dans le fuseau d'origine (retour à l'heure d'hiver) : la première occurrence est utilisée.", "This time exists twice in the origin time zone (return to standard time): the first occurrence is used.").to_string()),
             AmbiguousOffset::Unambiguous { .. } => {}
         }
-        ambiguous.compatible().map_err(|e| format!("Date impossible : {e}"))?
+        ambiguous.compatible().map_err(|e| tf!("Date impossible : {e}", "Impossible date: {e}"))?
     };
     let names: Vec<String> = if right.is_empty() {
         DEFAULT_ZONES.iter().map(|z| z.to_string()).collect()
@@ -225,7 +253,7 @@ pub fn parse(text: &str, now: Timestamp) -> Result<Request, String> {
         targets.push((name.clone(), zone(&name)?));
     }
     if targets.len() > 20 {
-        return Err("20 fuseaux au plus à la fois.".into());
+        return Err(tr("20 fuseaux au plus à la fois.", "20 time zones at most at a time.").into());
     }
     Ok(Request { start, targets, note })
 }
@@ -256,8 +284,8 @@ fn offset_text(seconds: i32) -> String {
 
 /// « ven. 25 déc. 2026 14:30 » : jour de la semaine et mois en français.
 fn date_text(z: &Zoned) -> String {
-    let weekday = DAYS[z.weekday().to_monday_zero_offset() as usize];
-    format!("{weekday} {} {} {} {:02}:{:02}", z.day(), MONTHS[z.month() as usize - 1], z.year(), z.hour(), z.minute())
+    let weekday = days()[z.weekday().to_monday_zero_offset() as usize];
+    format!("{weekday} {} {} {} {:02}:{:02}", z.day(), months()[z.month() as usize - 1], z.year(), z.hour(), z.minute())
 }
 
 /// Phrase décrivant l'heure dans un fuseau : date, décalage, heure d'été, écart de jour avec la date d'origine.
@@ -265,16 +293,16 @@ fn describe(z: &Zoned, origin: &Zoned) -> String {
     let info = z.time_zone().to_offset_info(z.timestamp());
     let mut text = format!("{} ({}", date_text(z), offset_text(z.offset().seconds()));
     if info.dst().is_dst() {
-        text.push_str(", heure d'été");
+        text.push_str(tr(", heure d'été", ", daylight saving time"));
     }
     text.push(')');
     let days = z.date().since((jiff::Unit::Day, origin.date())).map(|s| s.get_days()).unwrap_or(0);
     match days {
         0 => {}
-        1 => text.push_str("  → lendemain"),
-        -1 => text.push_str("  → veille"),
-        d if d > 0 => text.push_str(&format!("  → +{d} jours")),
-        d => text.push_str(&format!("  → {d} jours")),
+        1 => text.push_str(tr("  → lendemain", "  → next day")),
+        -1 => text.push_str(tr("  → veille", "  → previous day")),
+        d if d > 0 => text.push_str(&tf!("  → +{d} jours", "  → +{d} days")),
+        d => text.push_str(&tf!("  → {d} jours", "  → {d} days")),
     }
     text
 }
@@ -283,16 +311,16 @@ fn describe(z: &Zoned, origin: &Zoned) -> String {
 pub fn output(request: &Request) -> Output {
     let origin = &request.start;
     let origin_name = origin.time_zone().iana_name().map(str::to_string).unwrap_or_else(|| offset_text(origin.offset().seconds()));
-    let mut rows = vec![(format!("Heure de départ ({origin_name})"), describe(origin, origin))];
+    let mut rows = vec![(tf!("Heure de départ ({origin_name})", "Start time ({origin_name})"), describe(origin, origin))];
     for (name, tz) in &request.targets {
         let converted = origin.with_time_zone(tz.clone());
         let label = tz.iana_name().map(str::to_string).unwrap_or_else(|| name.clone());
         rows.push((label, describe(&converted, origin)));
     }
-    rows.push(("Horodatage Unix".to_string(), origin.timestamp().as_second().to_string()));
+    rows.push((tr("Horodatage Unix", "Unix timestamp").to_string(), origin.timestamp().as_second().to_string()));
     let mut output = Output::table(rows);
     if let Some(note) = &request.note {
-        output = output.with_text(format!("Attention : {note}"));
+        output = output.with_text(tf!("Attention : {note}", "Warning: {note}"));
     }
     output
 }

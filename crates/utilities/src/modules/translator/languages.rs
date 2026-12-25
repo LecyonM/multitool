@@ -1,88 +1,92 @@
 //! Langues proposées, des plus parlées au monde aux moins parlées (locuteurs natifs et seconds).
 
-/// `(code, nom en français)`. Les codes sont ceux attendus par MyMemory (ISO 639-1, `zh-CN`, `zh-TW`).
-pub const LANGUAGES: &[(&str, &str)] = &[
-    ("en", "Anglais"),
-    ("zh-CN", "Chinois (mandarin, simplifié)"),
-    ("hi", "Hindi"),
-    ("es", "Espagnol"),
-    ("fr", "Français"),
-    ("ar", "Arabe"),
-    ("bn", "Bengali"),
-    ("pt", "Portugais"),
-    ("ru", "Russe"),
-    ("ur", "Ourdou"),
-    ("id", "Indonésien"),
-    ("de", "Allemand"),
-    ("ja", "Japonais"),
-    ("sw", "Swahili"),
-    ("mr", "Marathi"),
-    ("te", "Télougou"),
-    ("tr", "Turc"),
-    ("ta", "Tamoul"),
-    ("vi", "Vietnamien"),
-    ("ko", "Coréen"),
-    ("it", "Italien"),
-    ("th", "Thaï"),
-    ("gu", "Gujarati"),
-    ("fa", "Persan"),
-    ("pl", "Polonais"),
-    ("uk", "Ukrainien"),
-    ("pa", "Pendjabi"),
-    ("kn", "Kannada"),
-    ("ml", "Malayalam"),
-    ("ms", "Malais"),
-    ("jv", "Javanais"),
-    ("ha", "Haoussa"),
-    ("my", "Birman"),
-    ("ro", "Roumain"),
-    ("nl", "Néerlandais"),
-    ("am", "Amharique"),
-    ("yo", "Yoruba"),
-    ("ne", "Népalais"),
-    ("si", "Cingalais"),
-    ("km", "Khmer"),
-    ("fil", "Filipino (tagalog)"),
-    ("el", "Grec"),
-    ("cs", "Tchèque"),
-    ("sv", "Suédois"),
-    ("hu", "Hongrois"),
-    ("he", "Hébreu"),
-    ("zh-TW", "Chinois (traditionnel)"),
-    ("bg", "Bulgare"),
-    ("da", "Danois"),
-    ("fi", "Finnois"),
-    ("no", "Norvégien"),
-    ("sk", "Slovaque"),
-    ("sr", "Serbe"),
-    ("hr", "Croate"),
-    ("ca", "Catalan"),
-    ("lt", "Lituanien"),
-    ("lv", "Letton"),
-    ("et", "Estonien"),
-    ("sl", "Slovène"),
-    ("af", "Afrikaans"),
-    ("az", "Azéri"),
-    ("kk", "Kazakh"),
-    ("uz", "Ouzbek"),
-    ("hy", "Arménien"),
-    ("ka", "Géorgien"),
+use multitool_core::i18n::tr;
+
+/// `(code, nom en français, nom en anglais)`. Les codes sont ceux attendus par MyMemory (ISO 639-1, `zh-CN`, `zh-TW`).
+pub const LANGUAGES: &[(&str, &str, &str)] = &[
+    ("en", "Anglais", "English"),
+    ("zh-CN", "Chinois (mandarin, simplifié)", "Chinese (Mandarin, simplified)"),
+    ("hi", "Hindi", "Hindi"),
+    ("es", "Espagnol", "Spanish"),
+    ("fr", "Français", "French"),
+    ("ar", "Arabe", "Arabic"),
+    ("bn", "Bengali", "Bengali"),
+    ("pt", "Portugais", "Portuguese"),
+    ("ru", "Russe", "Russian"),
+    ("ur", "Ourdou", "Urdu"),
+    ("id", "Indonésien", "Indonesian"),
+    ("de", "Allemand", "German"),
+    ("ja", "Japonais", "Japanese"),
+    ("sw", "Swahili", "Swahili"),
+    ("mr", "Marathi", "Marathi"),
+    ("te", "Télougou", "Telugu"),
+    ("tr", "Turc", "Turkish"),
+    ("ta", "Tamoul", "Tamil"),
+    ("vi", "Vietnamien", "Vietnamese"),
+    ("ko", "Coréen", "Korean"),
+    ("it", "Italien", "Italian"),
+    ("th", "Thaï", "Thai"),
+    ("gu", "Gujarati", "Gujarati"),
+    ("fa", "Persan", "Persian"),
+    ("pl", "Polonais", "Polish"),
+    ("uk", "Ukrainien", "Ukrainian"),
+    ("pa", "Pendjabi", "Punjabi"),
+    ("kn", "Kannada", "Kannada"),
+    ("ml", "Malayalam", "Malayalam"),
+    ("ms", "Malais", "Malay"),
+    ("jv", "Javanais", "Javanese"),
+    ("ha", "Haoussa", "Hausa"),
+    ("my", "Birman", "Burmese"),
+    ("ro", "Roumain", "Romanian"),
+    ("nl", "Néerlandais", "Dutch"),
+    ("am", "Amharique", "Amharic"),
+    ("yo", "Yoruba", "Yoruba"),
+    ("ne", "Népalais", "Nepali"),
+    ("si", "Cingalais", "Sinhala"),
+    ("km", "Khmer", "Khmer"),
+    ("fil", "Filipino (tagalog)", "Filipino (Tagalog)"),
+    ("el", "Grec", "Greek"),
+    ("cs", "Tchèque", "Czech"),
+    ("sv", "Suédois", "Swedish"),
+    ("hu", "Hongrois", "Hungarian"),
+    ("he", "Hébreu", "Hebrew"),
+    ("zh-TW", "Chinois (traditionnel)", "Chinese (traditional)"),
+    ("bg", "Bulgare", "Bulgarian"),
+    ("da", "Danois", "Danish"),
+    ("fi", "Finnois", "Finnish"),
+    ("no", "Norvégien", "Norwegian"),
+    ("sk", "Slovaque", "Slovak"),
+    ("sr", "Serbe", "Serbian"),
+    ("hr", "Croate", "Croatian"),
+    ("ca", "Catalan", "Catalan"),
+    ("lt", "Lituanien", "Lithuanian"),
+    ("lv", "Letton", "Latvian"),
+    ("et", "Estonien", "Estonian"),
+    ("sl", "Slovène", "Slovenian"),
+    ("af", "Afrikaans", "Afrikaans"),
+    ("az", "Azéri", "Azerbaijani"),
+    ("kk", "Kazakh", "Kazakh"),
+    ("uz", "Ouzbek", "Uzbek"),
+    ("hy", "Arménien", "Armenian"),
+    ("ka", "Géorgien", "Georgian"),
 ];
 
 /// Valeur du menu « langue d'origine » pour laisser le service deviner la langue.
 pub const AUTO: &str = "auto";
 
-/// Nom français d'une langue, ou le code lui-même s'il est inconnu.
+/// Nom d'une langue dans la langue de l'interface, ou le code lui-même s'il est inconnu.
 pub fn name_of(code: &str) -> &str {
-    LANGUAGES
-        .iter()
-        .find(|(known, _)| *known == code)
-        .map_or(code, |(_, name)| name)
+    LANGUAGES.iter().find(|(known, _, _)| *known == code).map_or(code, |(_, fr, en)| tr(fr, en))
+}
+
+/// Les langues proposées sous la forme `(code, nom)` attendue par un menu déroulant, dans la langue de l'interface.
+pub fn options() -> Vec<(&'static str, &'static str)> {
+    LANGUAGES.iter().map(|(code, fr, en)| (*code, tr(fr, en))).collect()
 }
 
 /// Vrai si le code de langue (`fr`, `en`, `zh-CN`…) fait partie des langues proposées.
 pub fn is_known(code: &str) -> bool {
-    LANGUAGES.iter().any(|(known, _)| *known == code)
+    LANGUAGES.iter().any(|(known, _, _)| *known == code)
 }
 
 #[cfg(test)]
@@ -92,8 +96,10 @@ mod tests {
 
     #[test]
     fn codes_and_names_are_unique() {
-        let codes: HashSet<_> = LANGUAGES.iter().map(|(c, _)| *c).collect();
-        let names: HashSet<_> = LANGUAGES.iter().map(|(_, n)| *n).collect();
+        let codes: HashSet<_> = LANGUAGES.iter().map(|(c, _, _)| *c).collect();
+        let names: HashSet<_> = LANGUAGES.iter().map(|(_, n, _)| *n).collect();
+        let english: HashSet<_> = LANGUAGES.iter().map(|(_, _, n)| *n).collect();
+        assert_eq!(english.len(), LANGUAGES.len());
         assert_eq!(codes.len(), LANGUAGES.len());
         assert_eq!(names.len(), LANGUAGES.len());
     }
@@ -109,6 +115,11 @@ mod tests {
     #[test]
     fn lookup_falls_back_to_the_code() {
         assert_eq!(name_of("fr"), "Français");
+        multitool_core::i18n::with_lang(multitool_core::i18n::Lang::En, || {
+            assert_eq!(name_of("fr"), "French");
+            assert_eq!(options()[0], ("en", "English"));
+        });
+        assert_eq!(options()[0], ("en", "Anglais"));
         assert_eq!(name_of("xx"), "xx");
         assert!(!is_known(AUTO));
     }

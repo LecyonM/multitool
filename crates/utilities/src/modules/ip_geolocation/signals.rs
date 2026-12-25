@@ -10,6 +10,8 @@ use std::collections::HashSet;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use serde_json::Value;
 
 use super::super::dns_lookup;
@@ -76,9 +78,9 @@ pub fn network_kind(isp: &str, org: &str, domain: &str) -> NetworkKind {
 /// Phrase pour le tableau.
 pub fn network_kind_text(kind: &NetworkKind) -> String {
     match kind {
-        NetworkKind::Vpn(name) => format!("Service VPN ou proxy probable (le nom du réseau contient « {name} ») : l'adresse est celle d'un serveur, pas d'une personne"),
-        NetworkKind::Hosting(name) => format!("Hébergeur, cloud ou centre de données probable (« {name} ») : adresse de serveur, trafic de VPN, de proxy ou de robot possible"),
-        NetworkKind::Unknown => "Rien d'un hébergeur ni d'un VPN dans le nom du réseau : plutôt un fournisseur d'accès, une entreprise ou un opérateur mobile".into(),
+        NetworkKind::Vpn(name) => tf!("Service VPN ou proxy probable (le nom du réseau contient « {name} ») : l'adresse est celle d'un serveur, pas d'une personne", "Probable VPN or proxy service (the network name contains “{name}”): the address belongs to a server, not a person"),
+        NetworkKind::Hosting(name) => tf!("Hébergeur, cloud ou centre de données probable (« {name} ») : adresse de serveur, trafic de VPN, de proxy ou de robot possible", "Probable hosting, cloud or data-centre provider (“{name}”): server address, VPN, proxy or bot traffic possible"),
+        NetworkKind::Unknown => tr("Rien d'un hébergeur ni d'un VPN dans le nom du réseau : plutôt un fournisseur d'accès, une entreprise ou un opérateur mobile", "Nothing of a host or a VPN in the network name: more likely an internet provider, a company or a mobile operator").into(),
     }
 }
 
@@ -92,18 +94,18 @@ pub fn parse_tor_list(text: &str) -> HashSet<IpAddr> {
 fn get(url: &str, timeout: Duration) -> Result<String, String> {
     let config = ureq::Agent::config_builder().user_agent("Multitool (analyse d'adresse IP)").http_status_as_error(false).timeout_global(Some(timeout)).build();
     let mut response = ureq::Agent::new_with_config(config).get(url).call().map_err(|e| match e {
-        ureq::Error::HostNotFound => "service introuvable (pas de connexion internet ?)".to_string(),
-        ureq::Error::Timeout(_) => "délai dépassé".to_string(),
-        other => format!("requête impossible : {other}"),
+        ureq::Error::HostNotFound => tr("service introuvable (pas de connexion internet ?)", "service not found (no internet connection?)").to_string(),
+        ureq::Error::Timeout(_) => tr("délai dépassé", "timed out").to_string(),
+        other => tf!("requête impossible : {other}", "request impossible: {other}"),
     })?;
     let status = response.status().as_u16();
     if status == 429 {
-        return Err("trop de demandes, réessayez dans quelques minutes".into());
+        return Err(tr("trop de demandes, réessayez dans quelques minutes", "too many requests, try again in a few minutes").into());
     }
     if status != 200 {
-        return Err(format!("erreur du service (code {status})"));
+        return Err(tf!("erreur du service (code {status})", "service error (code {status})"));
     }
-    response.body_mut().read_to_string().map_err(|e| format!("lecture impossible : {e}"))
+    response.body_mut().read_to_string().map_err(|e| tf!("lecture impossible : {e}", "cannot read: {e}"))
 }
 
 /// Dit si l'adresse est une sortie Tor connue, d'après la liste officielle.
@@ -111,7 +113,7 @@ pub fn tor_exit(ip: IpAddr) -> Result<bool, String> {
     let url = std::env::var("MULTITOOL_TOR_URL").unwrap_or_else(|_| TOR_LIST.to_string());
     let list = parse_tor_list(&get(&url, Duration::from_secs(10))?);
     if list.is_empty() {
-        return Err("liste vide ou illisible".into());
+        return Err(tr("liste vide ou illisible", "empty or unreadable list").into());
     }
     Ok(list.contains(&ip))
 }
@@ -155,18 +157,18 @@ pub fn explain_code(zone: &str, code: &str) -> (String, bool) {
     let last: u32 = code.rsplit('.').next().and_then(|n| n.parse().ok()).unwrap_or(0);
     match zone {
         "zen.spamhaus.org" => match last {
-            2 | 3 => ("source de spam (SBL)".into(), true),
-            4..=7 => ("machine piratée ou infectée (XBL)".into(), true),
-            9 => ("réseau détourné (DROP)".into(), true),
-            10 | 11 => ("plage d'adresses d'abonnés grand public (PBL) : normal pour une box, sans gravité".into(), false),
-            _ => (format!("listée (code {code})"), true),
+            2 | 3 => (tr("source de spam (SBL)", "spam source (SBL)").into(), true),
+            4..=7 => (tr("machine piratée ou infectée (XBL)", "hijacked or infected machine (XBL)").into(), true),
+            9 => (tr("réseau détourné (DROP)", "hijacked network (DROP)").into(), true),
+            10 | 11 => (tr("plage d'adresses d'abonnés grand public (PBL) : normal pour une box, sans gravité", "range of consumer subscriber addresses (PBL): normal for a home router, harmless").into(), false),
+            _ => (tf!("listée (code {code})", "listed (code {code})"), true),
         },
         "dnsbl.dronebl.org" => match last {
-            8..=11 | 14 => ("proxy ouvert".into(), true),
-            _ => (format!("machine infectée ou source d'attaques (code {code})"), true),
+            8..=11 | 14 => (tr("proxy ouvert", "open proxy").into(), true),
+            _ => (tf!("machine infectée ou source d'attaques (code {code})", "infected machine or source of attacks (code {code})"), true),
         },
-        "bl.spamcop.net" => ("source de spam signalée".into(), true),
-        _ => (format!("listée (code {code})"), true),
+        "bl.spamcop.net" => (tr("source de spam signalée", "reported spam source").into(), true),
+        _ => (tf!("listée (code {code})", "listed (code {code})"), true),
     }
 }
 
@@ -183,15 +185,15 @@ pub fn check_blocklist(server: SocketAddr, ip: IpAddr, zone: &str, timeout: Dura
                 }
                 // Spamhaus refuse les résolveurs publics et les volumes élevés avec 127.255.255.x : ce n'est pas une inscription.
                 if codes.iter().all(|c| c.starts_with("127.255.255.")) {
-                    return Listing::Unknown("liste interrogée par un résolveur refusé ou trop sollicité : réponse sans valeur".into());
+                    return Listing::Unknown(tr("liste interrogée par un résolveur refusé ou trop sollicité : réponse sans valeur", "list queried through a refused or overloaded resolver: answer is worthless").into());
                 }
                 let mut meanings: Vec<(String, bool)> = codes.iter().filter(|c| !c.starts_with("127.255.255.")).map(|c| explain_code(zone, c)).collect();
                 meanings.sort();
                 meanings.dedup();
                 let bad = meanings.iter().any(|(_, bad)| *bad);
-                Listing::Listed { meaning: meanings.into_iter().map(|(m, _)| m).collect::<Vec<_>>().join(" ; "), bad }
+                Listing::Listed { meaning: meanings.into_iter().map(|(m, _)| m).collect::<Vec<_>>().join(tr(" ; ", "; ")), bad }
             }
-            other => Listing::Unknown(format!("le serveur DNS a répondu par une erreur (code {other})")),
+            other => Listing::Unknown(tf!("le serveur DNS a répondu par une erreur (code {other})", "the DNS server answered with an error (code {other})")),
         },
     }
 }
@@ -202,7 +204,7 @@ pub fn check_blocklists(server: SocketAddr, ip: IpAddr) -> Vec<(&'static str, Li
         let handles: Vec<_> = BLOCKLISTS.iter().map(|(zone, name)| (*name, scope.spawn(move || check_blocklist(server, ip, zone, Duration::from_secs(4))))).collect();
         handles
             .into_iter()
-            .map(|(name, handle)| (name, handle.join().unwrap_or_else(|_| Listing::Unknown("contrôle interrompu".into()))))
+            .map(|(name, handle)| (name, handle.join().unwrap_or_else(|_| Listing::Unknown(tr("contrôle interrompu", "check interrupted").into()))))
             .collect()
     })
 }
@@ -229,13 +231,13 @@ pub struct Second {
 
 /// Lit la réponse d'ipinfo.io (`{"country":"US","loc":"37.4,-122.0","org":"AS15169 Google LLC",…}`).
 pub fn parse_second(text: &str) -> Result<Second, String> {
-    let v: Value = serde_json::from_str(text).map_err(|_| "réponse illisible".to_string())?;
+    let v: Value = serde_json::from_str(text).map_err(|_| tr("réponse illisible", "unreadable answer").to_string())?;
     if let Some(error) = v.get("error") {
-        let message = error.get("message").and_then(Value::as_str).or_else(|| error.as_str()).unwrap_or("refusée");
-        return Err(format!("adresse refusée : {message}"));
+        let message = error.get("message").and_then(Value::as_str).or_else(|| error.as_str()).unwrap_or(tr("refusée", "refused"));
+        return Err(tf!("adresse refusée : {message}", "address refused: {message}"));
     }
     if v.get("ip").and_then(Value::as_str).is_none() {
-        return Err("réponse sans adresse".into());
+        return Err(tr("réponse sans adresse", "answer without an address").into());
     }
     let s = |key: &str| v.get(key).and_then(Value::as_str).unwrap_or("").to_string();
     let org = s("org");
@@ -283,34 +285,34 @@ pub fn compare(first: &Geo, second: &Second) -> (String, bool) {
     let mut agree = true;
     if !first.code.is_empty() && !second.country_code.is_empty() {
         if first.code.eq_ignore_ascii_case(&second.country_code) {
-            notes.push(format!("même pays ({})", first.code));
+            notes.push(tf!("même pays ({})", "same country ({})", first.code));
         } else {
             agree = false;
-            notes.push(format!("pays différents ({} d'un côté, {} de l'autre)", first.code, second.country_code));
+            notes.push(tf!("pays différents ({} d'un côté, {} de l'autre)", "different countries ({} on one side, {} on the other)", first.code, second.country_code));
         }
     }
     if let (Some(a), Some(b), Some(c), Some(d)) = (first.latitude, first.longitude, second.latitude, second.longitude) {
         let km = distance_km(a, b, c, d);
         if km < 50.0 {
-            notes.push(format!("positions à {km:.0} km l'une de l'autre"));
+            notes.push(tf!("positions à {km:.0} km l'une de l'autre", "positions {km:.0} km apart"));
         } else if first.code.eq_ignore_ascii_case(&second.country_code) {
-            notes.push(format!("positions à {km:.0} km l'une de l'autre (même pays, villes différentes)"));
+            notes.push(tf!("positions à {km:.0} km l'une de l'autre (même pays, villes différentes)", "positions {km:.0} km apart (same country, different cities)"));
         } else {
-            notes.push(format!("positions à {km:.0} km l'une de l'autre"));
+            notes.push(tf!("positions à {km:.0} km l'une de l'autre", "positions {km:.0} km apart"));
         }
     }
     if let (Some(a), Some(b)) = (first.asn.filter(|a| *a > 0), second.asn) {
         if a == b {
-            notes.push(format!("même réseau (AS{a})"));
+            notes.push(tf!("même réseau (AS{a})", "same network (AS{a})"));
         } else {
             agree = false;
-            notes.push(format!("réseaux différents (AS{a} et AS{b})"));
+            notes.push(tf!("réseaux différents (AS{a} et AS{b})", "different networks (AS{a} and AS{b})"));
         }
     }
     if notes.is_empty() {
-        return ("pas assez d'éléments pour comparer".into(), true);
+        return (tr("pas assez d'éléments pour comparer", "not enough elements to compare").into(), true);
     }
-    (format!("{} : {}", if agree { "sources d'accord" } else { "sources en désaccord" }, notes.join(", ")), agree)
+    (tf!("{} : {}", "{}: {}", if agree { tr("sources d'accord", "sources agree") } else { tr("sources en désaccord", "sources disagree") }, notes.join(", ")), agree)
 }
 
 // ---------- analyse approfondie ----------
@@ -327,13 +329,13 @@ impl Deep {
     pub fn gather(geo: &Geo) -> Deep {
         let ip = geo.ip.parse::<IpAddr>().ok();
         std::thread::scope(|scope| {
-            let tor = scope.spawn(|| ip.ok_or_else(|| "adresse illisible".to_string()).and_then(tor_exit));
+            let tor = scope.spawn(|| ip.ok_or_else(|| tr("adresse illisible", "unreadable address").to_string()).and_then(tor_exit));
             let lists = scope.spawn(|| ip.map(|ip| check_blocklists(blocklist_server(), ip)).unwrap_or_default());
             let second = scope.spawn(|| fetch_second(Some(&geo.ip)));
             Deep {
-                tor: tor.join().unwrap_or_else(|_| Err("contrôle interrompu".into())),
+                tor: tor.join().unwrap_or_else(|_| Err(tr("contrôle interrompu", "check interrupted").into())),
                 lists: lists.join().unwrap_or_default(),
-                second: second.join().unwrap_or_else(|_| Err("contrôle interrompu".into())),
+                second: second.join().unwrap_or_else(|_| Err(tr("contrôle interrompu", "check interrupted").into())),
             }
         })
     }
@@ -344,13 +346,13 @@ pub fn indices(kind: &NetworkKind, deep: &Deep, first: &Geo) -> (Vec<String>, us
     let mut flags = Vec::new();
     let mut unavailable = 0;
     match &deep.tor {
-        Ok(true) => flags.push("sortie du réseau Tor".to_string()),
+        Ok(true) => flags.push(tr("sortie du réseau Tor", "Tor network exit").to_string()),
         Ok(false) => {}
         Err(_) => unavailable += 1,
     }
     match kind {
-        NetworkKind::Vpn(_) => flags.push("service VPN ou proxy probable".into()),
-        NetworkKind::Hosting(_) => flags.push("adresse d'hébergeur ou de cloud".into()),
+        NetworkKind::Vpn(_) => flags.push(tr("service VPN ou proxy probable", "probable VPN or proxy service").into()),
+        NetworkKind::Hosting(_) => flags.push(tr("adresse d'hébergeur ou de cloud", "hosting or cloud provider address").into()),
         NetworkKind::Unknown => {}
     }
     let mut listed = Vec::new();
@@ -365,15 +367,15 @@ pub fn indices(kind: &NetworkKind, deep: &Deep, first: &Geo) -> (Vec<String>, us
         unavailable += 1;
     }
     if !listed.is_empty() {
-        flags.push(format!("listée par {}", listed.join(", ")));
+        flags.push(tf!("listée par {}", "listed by {}", listed.join(", ")));
     }
     match &deep.second {
         Ok(second) => {
             if !compare(first, second).1 {
-                flags.push("positions contradictoires entre les deux sources (position peu fiable)".into());
+                flags.push(tr("positions contradictoires entre les deux sources (position peu fiable)", "contradictory positions between the two sources (unreliable position)").into());
             }
             if second.anycast {
-                flags.push("adresse anycast (servie depuis plusieurs endroits)".into());
+                flags.push(tr("adresse anycast (servie depuis plusieurs endroits)", "anycast address (served from several places)").into());
             }
         }
         Err(_) => unavailable += 1,
@@ -389,24 +391,24 @@ fn or_dash(text: &str) -> &str {
 pub fn deep_rows(kind: &NetworkKind, deep: &Deep, first: &Geo) -> Vec<(String, String)> {
     let mut rows = Vec::new();
     rows.push((
-        "Sortie Tor".to_string(),
+        tr("Sortie Tor", "Tor exit").to_string(),
         match &deep.tor {
-            Ok(true) => "OUI : sortie du réseau Tor (liste officielle du projet Tor), le trafic vient d'un utilisateur anonymisé".to_string(),
-            Ok(false) => "non (absente de la liste officielle des sorties Tor)".to_string(),
-            Err(why) => format!("indisponible : {why}"),
+            Ok(true) => tr("OUI : sortie du réseau Tor (liste officielle du projet Tor), le trafic vient d'un utilisateur anonymisé", "YES: Tor network exit (official Tor project list), the traffic comes from an anonymised user").to_string(),
+            Ok(false) => tr("non (absente de la liste officielle des sorties Tor)", "no (absent from the official list of Tor exits)").to_string(),
+            Err(why) => tf!("indisponible : {why}", "unavailable: {why}"),
         },
     ));
     if deep.lists.is_empty() {
-        rows.push(("Réputation".to_string(), "indisponible : adresse illisible".to_string()));
+        rows.push((tr("Réputation", "Reputation").to_string(), tr("indisponible : adresse illisible", "unavailable: unreadable address").to_string()));
     }
     for (name, listing) in &deep.lists {
         rows.push((
-            format!("Réputation : {name}"),
+            tf!("Réputation : {name}", "Reputation: {name}"),
             match listing {
-                Listing::Clean => "non listée".to_string(),
-                Listing::Listed { meaning, bad: true } => format!("LISTÉE : {meaning}"),
-                Listing::Listed { meaning, bad: false } => format!("listée, {meaning}"),
-                Listing::Unknown(why) => format!("indisponible : {why}"),
+                Listing::Clean => tr("non listée", "not listed").to_string(),
+                Listing::Listed { meaning, bad: true } => tf!("LISTÉE : {meaning}", "LISTED: {meaning}"),
+                Listing::Listed { meaning, bad: false } => tf!("listée, {meaning}", "listed, {meaning}"),
+                Listing::Unknown(why) => tf!("indisponible : {why}", "unavailable: {why}"),
             },
         ));
     }
@@ -417,19 +419,20 @@ pub fn deep_rows(kind: &NetworkKind, deep: &Deep, first: &Geo) -> Vec<(String, S
                 Some(asn) => format!("AS{asn} {}", second.org).trim().to_string(),
                 None => second.org.clone(),
             };
-            rows.push(("Deuxième source (ipinfo.io)".to_string(), format!("{} ; {}", or_dash(&place), or_dash(&network))));
-            rows.push(("Accord des deux sources".to_string(), compare(first, second).0));
+            rows.push((tr("Deuxième source (ipinfo.io)", "Second source (ipinfo.io)").to_string(), tf!("{} ; {}", "{}; {}", or_dash(&place), or_dash(&network))));
+            rows.push((tr("Accord des deux sources", "Agreement of the two sources").to_string(), compare(first, second).0));
             if second.anycast {
-                rows.push(("Adresse anycast".to_string(), "oui : la même adresse est servie depuis plusieurs endroits, la position n'est qu'un exemple".to_string()));
+                rows.push((tr("Adresse anycast", "Anycast address").to_string(), tr("oui : la même adresse est servie depuis plusieurs endroits, la position n'est qu'un exemple", "yes: the same address is served from several places, the position is only an example").to_string()));
             }
         }
-        Err(why) => rows.push(("Deuxième source (ipinfo.io)".to_string(), format!("indisponible : {why}"))),
+        Err(why) => rows.push((tr("Deuxième source (ipinfo.io)", "Second source (ipinfo.io)").to_string(), tf!("indisponible : {why}", "unavailable: {why}"))),
     }
     let (flags, unavailable) = indices(kind, deep, first);
-    let tail = if unavailable > 0 { format!(" ({unavailable} contrôle{} indisponible{})", if unavailable > 1 { "s" } else { "" }, if unavailable > 1 { "s" } else { "" }) } else { String::new() };
+    let plural = if unavailable > 1 { "s" } else { "" };
+    let tail = if unavailable > 0 { tf!(" ({unavailable} contrôle{plural} indisponible{plural})", " ({unavailable} check{plural} unavailable)") } else { String::new() };
     rows.push((
-        "Indices relevés".to_string(),
-        if flags.is_empty() { format!("aucun signe d'anonymisation ni de mauvaise réputation parmi les contrôles possibles{tail}") } else { format!("{}{tail}", flags.join(" ; ")) },
+        tr("Indices relevés", "Indicators found").to_string(),
+        if flags.is_empty() { tf!("aucun signe d'anonymisation ni de mauvaise réputation parmi les contrôles possibles{tail}", "no sign of anonymisation or bad reputation among the possible checks{tail}") } else { format!("{}{tail}", flags.join(tr(" ; ", "; "))) },
     ));
     rows
 }
@@ -665,5 +668,28 @@ mod tests {
         let km = distance_km(48.8566, 2.3522, 51.5074, -0.1278);
         assert!((340.0..348.0).contains(&km), "{km}");
         assert!(distance_km(10.0, 10.0, 10.0, 10.0) < 0.001);
+    }
+
+    #[test]
+    fn english_rows_findings_and_comparison() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let geo = Geo { isp: "Google LLC".into(), org: "Google LLC".into(), ..first() };
+        let second = Second { country_code: "FR".into(), region: "Île-de-France".into(), city: "Paris".into(), asn: Some(3215), org: "Orange".into(), latitude: Some(48.85), longitude: Some(2.35), anycast: true };
+        let deep = Deep { tor: Ok(true), lists: vec![("SpamCop", Listing::Listed { meaning: "reported spam source".into(), bad: true }), ("DroneBL", Listing::Unknown("refused".into()))], second: Ok(second.clone()) };
+        let (rows, comparison) = with_lang(Lang::En, || {
+            let kind = network_kind(&geo.isp, &geo.org, "");
+            (deep_rows(&kind, &deep, &geo), compare(&geo, &second))
+        });
+        let value = |label: &str| rows.iter().find(|(l, _)| l == label).map(|(_, v)| v.clone()).unwrap_or_else(|| panic!("{label} missing: {rows:?}"));
+        assert!(value("Tor exit").starts_with("YES: Tor network exit"));
+        assert!(value("Reputation: SpamCop").starts_with("LISTED: reported spam source"));
+        assert!(value("Second source (ipinfo.io)").starts_with("FR, Île-de-France, Paris; AS3215 Orange"), "{rows:?}");
+        assert!(value("Anycast address").starts_with("yes"));
+        let flags = value("Indicators found");
+        assert!(flags.contains("Tor network exit") && flags.contains("hosting or cloud") && flags.contains("listed by SpamCop") && flags.contains("contradictory positions"), "{flags}");
+        assert!(flags.ends_with("(1 check unavailable)"), "{flags}");
+        assert!(comparison.0.starts_with("sources disagree: different countries (US on one side, FR on the other)"), "{}", comparison.0);
+        let none = with_lang(Lang::En, || compare(&Geo::default(), &Second { country_code: String::new(), region: String::new(), city: String::new(), asn: None, org: String::new(), latitude: None, longitude: None, anycast: false }));
+        assert_eq!(none.0, "not enough elements to compare");
     }
 }

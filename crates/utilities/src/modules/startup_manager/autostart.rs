@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use super::boot::{self, BootInfo};
 use super::{Backend, Entry};
 
+use multitool_core::i18n::tr;
+
 pub struct Autostart {
     user_dir: PathBuf,
     system_dirs: Vec<PathBuf>,
@@ -138,7 +140,7 @@ impl Backend for Autostart {
                     id: file,
                     name,
                     command,
-                    origin: if is_user { "Dossier de l'utilisateur".into() } else { "Système".into() },
+                    origin: if is_user { tr("Dossier de l'utilisateur", "User folder").into() } else { tr("Système", "System").into() },
                     enabled: is_enabled(&content),
                 })
             })
@@ -167,9 +169,9 @@ impl Backend for Autostart {
 
     fn set_enabled(&self, id: &str, enabled: bool) -> Result<(), String> {
         if !is_desktop_file_name(id) {
-            return Err("nom de fichier invalide".into());
+            return Err(tr("nom de fichier invalide", "invalid file name").into());
         }
-        let source = self.source(id).ok_or("fichier introuvable")?;
+        let source = self.source(id).ok_or(tr("fichier introuvable", "file not found"))?;
         let content = fs::read_to_string(&source).map_err(|e| e.to_string())?;
         let mut updated = set_key(&content, "Hidden", if enabled { "false" } else { "true" });
         if value(&updated, "X-GNOME-Autostart-enabled").is_some() {

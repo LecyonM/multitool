@@ -11,6 +11,8 @@ mod boot;
 #[cfg(windows)]
 mod windows;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{
     Field, Input, Output, ProgressUpdate, Registry, ResultAction, Selection, Utility,
     UtilityError, UtilityInfo,
@@ -76,8 +78,8 @@ impl Utility for StartupManager {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "startup_manager",
-            "Gestionnaire de démarrage",
-            "Liste les programmes lancés à l'ouverture de votre session et les désactive ou les réactive. Rien n'est supprimé : chaque changement est réversible.",
+            tr("Gestionnaire de démarrage", "Startup manager"),
+            tr("Liste les programmes lancés à l'ouverture de votre session et les désactive ou les réactive. Rien n'est supprimé : chaque changement est réversible.", "Lists the programs launched when your session opens and disables or re-enables them. Nothing is deleted: every change can be reverted."),
             "Système",
         ).watchable().order(20)
     }
@@ -102,28 +104,28 @@ impl Utility for StartupManager {
             "refresh" => return Ok(self.list_output(None)),
             "enable" => true,
             "disable" => false,
-            other => return Err(UtilityError::NotFound(format!("action « {other} »"))),
+            other => return Err(UtilityError::NotFound(tf!("action « {other} »", "action “{other}”"))),
         };
         if keys.is_empty() {
-            return Err(UtilityError::InvalidInput("Cochez au moins un programme.".into()));
+            return Err(UtilityError::InvalidInput(tr("Cochez au moins un programme.", "Tick at least one program.").into()));
         }
-        progress(ProgressUpdate::indeterminate("Modification en cours…"));
+        progress(ProgressUpdate::indeterminate(tr("Modification en cours…", "Change in progress…")));
         let known = self.backend.entries();
         let (mut done, mut failures) = (0, Vec::new());
         for key in keys {
             let Some(entry) = known.iter().find(|e| &e.id == key) else {
-                failures.push("une entrée n'existe plus (actualisez la liste)".to_string());
+                failures.push(tr("une entrée n'existe plus (actualisez la liste)", "an entry no longer exists (refresh the list)").to_string());
                 continue;
             };
             match self.backend.set_enabled(&entry.id, enable) {
                 Ok(()) => done += 1,
-                Err(error) => failures.push(format!("{} : {error}", entry.name)),
+                Err(error) => failures.push(tf!("{} : {error}", "{} : {error}", entry.name)),
             }
         }
-        let verb = if enable { "activé" } else { "désactivé" };
-        let mut report = format!("{done} programme(s) {verb}(s) au démarrage.");
+        let verb = if enable { tr("activé", "enabled") } else { tr("désactivé", "disabled") };
+        let mut report = tf!("{done} programme(s) {verb}(s) au démarrage.", "{done} program(s) {verb} at startup.");
         if !failures.is_empty() {
-            report.push_str(&format!("\nNon modifiés : {}", failures.join(" ; ")));
+            report.push_str(&tf!("\nNon modifiés : {}", "\nNot changed: {}", failures.join(" ; ")));
         }
         Ok(self.list_output(Some(report)))
     }
@@ -138,13 +140,13 @@ pub fn advice(name: &str, command: &str) -> &'static str {
     let hay = format!("{name} {command}").to_lowercase();
     if let Some(path) = first_path(command) {
         if !path.contains('%') && !path.contains('$') && !std::path::Path::new(&path).exists() {
-            return "Fichier introuvable : entrée orpheline, à désactiver";
+            return tr("Fichier introuvable : entrée orpheline, à désactiver", "File not found: orphan entry, to disable");
         }
     }
     if KEEP.iter().any(|k| hay.contains(k)) {
-        "À conserver : sécurité ou matériel"
+        tr("À conserver : sécurité ou matériel", "To keep: security or hardware")
     } else if OPTIONAL.iter().any(|k| hay.contains(k)) {
-        "Souvent inutile au démarrage : peut être lancé à la demande"
+        tr("Souvent inutile au démarrage : peut être lancé à la demande", "Often unnecessary at startup: can be launched on demand")
     } else {
         ""
     }
@@ -172,23 +174,23 @@ impl StartupManager {
         entries.sort_by_key(|e| e.name.to_lowercase());
         let enabled = entries.iter().filter(|e| e.enabled).count();
         let boot = self.backend.boot_info();
-        let mut columns = vec!["Nom", "État", "Commande", "Origine"];
+        let mut columns = vec![tr("Nom", "Name"), tr("État", "State"), tr("Commande", "Command"), tr("Origine", "Origin")];
         if boot.measured {
-            columns.push("Impact au démarrage");
+            columns.push(tr("Impact au démarrage", "Startup impact"));
         }
-        columns.push("Conseil");
-        let mut selection = Selection::new(&format!("Démarrage ({enabled} actif(s) sur {})", entries.len()), &columns);
-        selection.empty_message = "Aucun programme ne se lance au démarrage.".into();
+        columns.push(tr("Conseil", "Advice"));
+        let mut selection = Selection::new(&tf!("Démarrage ({enabled} actif(s) sur {})", "Startup ({enabled} active out of {})", entries.len()), &columns);
+        selection.empty_message = tr("Aucun programme ne se lance au démarrage.", "No program starts at startup.").into();
         let (mut optional, mut orphan) = (0, 0);
         for e in &entries {
             let tip = advice(&e.name, &e.command);
-            if e.enabled && tip.starts_with("Souvent inutile") {
+            if e.enabled && tip.starts_with(tr("Souvent inutile", "Often unnecessary")) {
                 optional += 1;
             }
-            if e.enabled && tip.starts_with("Fichier introuvable") {
+            if e.enabled && tip.starts_with(tr("Fichier introuvable", "File not found")) {
                 orphan += 1;
             }
-            let state = if e.enabled { "Actif" } else { "Désactivé" };
+            let state = if e.enabled { tr("Actif", "Active") } else { tr("Désactivé", "Disabled") };
             let mut cells = vec![e.name.clone(), state.into(), e.command.clone(), e.origin.clone()];
             if boot.measured {
                 cells.push(boot::impact_text(e, &boot));
@@ -197,31 +199,31 @@ impl StartupManager {
             selection.push(e.id.clone(), cells, false);
         }
         selection.actions = vec![
-            ResultAction::new("disable", "Désactiver au démarrage").selecting(1, None),
-            ResultAction::new("enable", "Réactiver au démarrage").selecting(1, None),
-            ResultAction::new("refresh", "Actualiser"),
+            ResultAction::new("disable", tr("Désactiver au démarrage", "Disable at startup")).selecting(1, None),
+            ResultAction::new("enable", tr("Réactiver au démarrage", "Re-enable at startup")).selecting(1, None),
+            ResultAction::new("refresh", tr("Actualiser", "Refresh")),
         ];
         let mut text = report.unwrap_or_else(|| {
-            "Les changements s'appliquent à la prochaine ouverture de session.".into()
+            tr("Les changements s'appliquent à la prochaine ouverture de session.", "Changes apply the next time you sign in.").into()
         });
         if optional + orphan > 0 {
-            text.push_str(&format!(
-                "\n{optional} programme(s) actif(s) sont souvent inutiles au démarrage et {orphan} pointent vers un fichier introuvable : voir la colonne « Conseil » (désactiver ralentit moins le démarrage, rien n'est supprimé)."
+            text.push_str(&tf!(
+                "\n{optional} programme(s) actif(s) sont souvent inutiles au démarrage et {orphan} pointent vers un fichier introuvable : voir la colonne « Conseil » (désactiver ralentit moins le démarrage, rien n'est supprimé).", "\n{optional} active program(s) are often unnecessary at startup and {orphan} point to a missing file: see the “Advice” column (disabling slows the startup less, nothing is deleted)."
             ));
         }
         let mut table = Vec::new();
         if let Some(ms) = boot.last_boot_ms {
-            table.push(("Dernier démarrage mesuré".to_string(), boot::seconds_text(ms)));
+            table.push((tr("Dernier démarrage mesuré", "Last measured startup").to_string(), boot::seconds_text(ms)));
         }
         if let Some(summary) = &boot.summary {
-            table.push(("Dernier démarrage du système".to_string(), summary.clone()));
+            table.push((tr("Dernier démarrage du système", "Last system startup").to_string(), summary.clone()));
         }
         if boot.measured {
             let flagged = entries.iter().filter(|e| e.enabled && boot::slow_app_for(e, &boot).is_some()).count();
-            table.push(("Programmes de démarrage signalés comme lents".to_string(), flagged.to_string()));
-            text.push_str("\nColonne « Impact au démarrage » : relevé du journal de diagnostic de Windows (Diagnostics-Performance) ; « aucun ralentissement signalé » veut dire que Windows n'a pas jugé ce programme fautif, pas qu'il ne coûte rien.");
+            table.push((tr("Programmes de démarrage signalés comme lents", "Startup programs reported as slow").to_string(), flagged.to_string()));
+            text.push_str(tr("\nColonne « Impact au démarrage » : relevé du journal de diagnostic de Windows (Diagnostics-Performance) ; « aucun ralentissement signalé » veut dire que Windows n'a pas jugé ce programme fautif, pas qu'il ne coûte rien.", "\n“Startup impact” column: read from the Windows diagnostics log (Diagnostics-Performance); “no slowdown reported” means Windows did not judge this program at fault, not that it costs nothing."));
         } else if !boot.note.is_empty() {
-            text.push_str(&format!("\nImpact au démarrage non mesuré : {}", boot.note));
+            text.push_str(&tf!("\nImpact au démarrage non mesuré : {}", "\nStartup impact not measured: {}", boot.note));
         }
         Output::table(table).with_selection(selection).with_text(text)
     }
@@ -385,5 +387,24 @@ mod tests {
         let m = manager();
         assert!(matches!(act(&m, "disable", &[]), Err(UtilityError::InvalidInput(_))));
         assert!(matches!(act(&m, "boom", &["a"]), Err(UtilityError::NotFound(_))));
+    }
+
+
+    #[test]
+    fn english_advice_counts_and_reports_follow_the_language() {
+        use multitool_core::i18n::{with_lang, Lang};
+        with_lang(Lang::En, || {
+            let out = manager().run(&Input::default()).unwrap();
+            let sel = out.selection.unwrap();
+            assert!(sel.title.contains("3 active out of 3"), "{}", sel.title);
+            assert_eq!(sel.columns[1], "State");
+            assert_eq!(sel.rows[0].cells[1], "Active");
+            let disabled = act(&manager(), "disable", &["a"]).unwrap();
+            assert!(disabled.selection.as_ref().unwrap().title.contains("2 active out of 3"));
+            assert!(disabled.text.contains("1 program(s) disabled at startup."), "{}", disabled.text);
+            assert!(advice("Spotify", "spotify --minimized").starts_with("Often unnecessary"));
+            assert!(advice("Absent", "/chemin/qui/nexiste/pas --x").starts_with("File not found"));
+            assert!(act(&manager(), "disable", &[]).unwrap_err().to_string().contains("Tick at least one program"));
+        });
     }
 }

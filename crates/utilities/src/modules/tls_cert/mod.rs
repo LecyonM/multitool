@@ -9,6 +9,8 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::client::WebPkiServerVerifier;
@@ -28,20 +30,20 @@ impl Utility for TlsCert {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "tls_cert",
-            "Certificat TLS d'un serveur",
-            "Lit le certificat HTTPS (ou autre service TLS) d'un serveur : validité, expiration, noms couverts, émetteur et chaîne complète.",
+            tr("Certificat TLS d'un serveur", "TLS certificate of a server"),
+            tr("Lit le certificat HTTPS (ou autre service TLS) d'un serveur : validité, expiration, noms couverts, émetteur et chaîne complète.", "Reads the HTTPS (or other TLS) certificate of a server: validity, expiry, covered names, issuer and full chain."),
             "Sécurité",
         ).watchable().order(30)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("host", "Serveur").default_value(json!("www.wikipedia.org")).placeholder("exemple.com, exemple.com:8443 ou https://exemple.com"),
-            Field::textarea("more", "Surveiller plusieurs serveurs (un par ligne, ajoutés au serveur ci-dessus)")
+            Field::text("host", tr("Serveur", "Server")).default_value(json!("www.wikipedia.org")).placeholder(tr("exemple.com, exemple.com:8443 ou https://exemple.com", "example.com, example.com:8443 or https://example.com")),
+            Field::textarea("more", tr("Surveiller plusieurs serveurs (un par ligne, ajoutés au serveur ci-dessus)", "Watch several servers (one per line, added to the server above)"))
                 .placeholder("exemple.com\nmail.exemple.com:993")
                 .optional(),
             Field::number("port", "Port").default_value(json!(443)).range(1.0, 65535.0).optional(),
-            Field::checkbox("probe", "Tester aussi les versions de TLS et les suites de chiffrement acceptées (une soixantaine de connexions courtes, quelques secondes ; un seul serveur)"),
+            Field::checkbox("probe", tr("Tester aussi les versions de TLS et les suites de chiffrement acceptées (une soixantaine de connexions courtes, quelques secondes ; un seul serveur)", "Also test the accepted TLS versions and cipher suites (about sixty short connections, a few seconds; a single server)")),
         ]
     }
 
@@ -51,20 +53,20 @@ impl Utility for TlsCert {
         let probe = input.bool("probe");
         if probe && !more.trim().is_empty() {
             return Err(UtilityError::InvalidInput(
-                "Le test des versions et des suites ne se fait que pour un seul serveur : décochez la case ou videz la liste des autres serveurs.".into(),
+                tr("Le test des versions et des suites ne se fait que pour un seul serveur : décochez la case ou videz la liste des autres serveurs.", "The versions and suites test only works for a single server: untick the box or empty the list of other servers.").into(),
             ));
         }
         if !more.trim().is_empty() {
             let mut targets = vec![(host, port)];
             for line in more.lines().map(str::trim).filter(|l| !l.is_empty()) {
-                targets.push(parse_target(line, None).map_err(|e| UtilityError::InvalidInput(format!("« {line} » : {e}")))?);
+                targets.push(parse_target(line, None).map_err(|e| UtilityError::InvalidInput(tf!("« {line} » : {e}", "“{line}”: {e}")))?);
             }
             if targets.len() > 40 {
-                return Err(UtilityError::InvalidInput("40 serveurs au plus à la fois.".into()));
+                return Err(UtilityError::InvalidInput(tr("40 serveurs au plus à la fois.", "40 servers at most at a time.").into()));
             }
             let results: Vec<Result<Found, String>> = std::thread::scope(|s| {
                 let handles: Vec<_> = targets.iter().map(|(h, p)| s.spawn(move || inspect(h, *p, Duration::from_secs(8)))).collect();
-                handles.into_iter().map(|h| h.join().unwrap_or(Err("erreur interne".into()))).collect()
+                handles.into_iter().map(|h| h.join().unwrap_or(Err(tr("erreur interne", "internal error").into()))).collect()
             });
             return Ok(render_watch(&targets, &results, now_secs()));
         }
@@ -84,7 +86,7 @@ impl Utility for TlsCert {
 pub fn parse_target(text: &str, port_field: Option<u16>) -> Result<(String, u16), String> {
     let mut t = text.trim();
     if t.is_empty() {
-        return Err("Saisissez un nom de serveur, par exemple exemple.com.".into());
+        return Err(tr("Saisissez un nom de serveur, par exemple exemple.com.", "Enter a server name, for example example.com.").into());
     }
     if let Some((_, rest)) = t.split_once("://") {
         t = rest;
@@ -92,20 +94,20 @@ pub fn parse_target(text: &str, port_field: Option<u16>) -> Result<(String, u16)
     t = t.split(['/', '?', '#']).next().unwrap_or(t);
     let default = port_field.unwrap_or(443);
     let (host, port) = if let Some(rest) = t.strip_prefix('[') {
-        let (h, after) = rest.split_once(']').ok_or("Adresse IPv6 incomplète : il manque « ] ».")?;
-        let p = after.strip_prefix(':').map(|p| p.parse::<u16>().map_err(|_| "Port invalide.".to_string())).transpose()?;
+        let (h, after) = rest.split_once(']').ok_or(tr("Adresse IPv6 incomplète : il manque « ] ».", "Incomplete IPv6 address: the “]” is missing."))?;
+        let p = after.strip_prefix(':').map(|p| p.parse::<u16>().map_err(|_| tr("Port invalide.", "Invalid port.").to_string())).transpose()?;
         (h.to_string(), p.unwrap_or(default))
     } else if t.matches(':').count() == 1 {
         let (h, p) = t.split_once(':').unwrap();
-        (h.to_string(), p.parse::<u16>().map_err(|_| "Port invalide.".to_string())?)
+        (h.to_string(), p.parse::<u16>().map_err(|_| tr("Port invalide.", "Invalid port.").to_string())?)
     } else {
         (t.to_string(), default)
     };
     if host.is_empty() || host.chars().any(char::is_whitespace) {
-        return Err("Nom de serveur invalide.".into());
+        return Err(tr("Nom de serveur invalide.", "Invalid server name.").into());
     }
     if port == 0 {
-        return Err("Port invalide.".into());
+        return Err(tr("Port invalide.", "Invalid port.").into());
     }
     Ok((host, port))
 }
@@ -177,7 +179,7 @@ pub type Verdict = Arc<Mutex<Option<String>>>;
 /// Configuration cliente qui accepte toute chaîne mais retient le verdict d'une vraie vérification (racines, nom, dates).
 pub fn recording_config(roots: RootCertStore) -> Result<(Arc<ClientConfig>, Verdict), String> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let inner = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build().map_err(|e| format!("Vérification impossible : {e}"))?;
+    let inner = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build().map_err(|e| tf!("Vérification impossible : {e}", "Verification impossible: {e}"))?;
     let verdict = Arc::new(Mutex::new(None));
     let config = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
@@ -192,7 +194,7 @@ pub fn recording_config(roots: RootCertStore) -> Result<(Arc<ClientConfig>, Verd
 pub fn found_after_handshake(conn: &ClientConnection, verdict: &Verdict) -> Result<Found, String> {
     let chain: Vec<Vec<u8>> = conn.peer_certificates().map(|c| c.iter().map(|d| d.as_ref().to_vec()).collect()).unwrap_or_default();
     if chain.is_empty() {
-        return Err("Le serveur n'a présenté aucun certificat.".into());
+        return Err(tr("Le serveur n'a présenté aucun certificat.", "The server presented no certificate.").into());
     }
     let version = conn.protocol_version().map(|v| format!("{v:?}").replace("TLSv1_", "TLS 1.")).unwrap_or_default();
     let cipher = conn.negotiated_cipher_suite().map(|c| format!("{:?}", c.suite())).unwrap_or_default();
@@ -203,10 +205,10 @@ pub fn found_after_handshake(conn: &ClientConnection, verdict: &Verdict) -> Resu
 /// Comme `inspect`, avec des autorités de confiance au choix (utile aux tests) : la connexion réussit même si le certificat est refusé, et le verdict de la vérification est conservé pour l'affichage.
 pub fn inspect_with_roots(host: &str, port: u16, timeout: Duration, roots: RootCertStore) -> Result<Found, String> {
     let (config, verdict) = recording_config(roots)?;
-    let name = ServerName::try_from(host.to_string()).map_err(|_| "Nom de serveur invalide.".to_string())?;
-    let addrs: Vec<_> = (host, port).to_socket_addrs().map_err(|_| "Ce nom de domaine est introuvable.".to_string())?.collect();
+    let name = ServerName::try_from(host.to_string()).map_err(|_| tr("Nom de serveur invalide.", "Invalid server name.").to_string())?;
+    let addrs: Vec<_> = (host, port).to_socket_addrs().map_err(|_| tr("Ce nom de domaine est introuvable.", "This domain name cannot be found.").to_string())?.collect();
     if addrs.is_empty() {
-        return Err("Ce nom de domaine est introuvable.".into());
+        return Err(tr("Ce nom de domaine est introuvable.", "This domain name cannot be found.").into());
     }
     // Un nom peut avoir une adresse IPv6 et une IPv4 : on essaie chacune avant de renoncer.
     let mut last_error = None;
@@ -225,9 +227,9 @@ pub fn inspect_with_roots(host: &str, port: u16, timeout: Duration, roots: RootC
         None => {
             let e = last_error.expect("au moins une tentative");
             return Err(match e.kind() {
-                std::io::ErrorKind::TimedOut => "Le serveur ne répond pas (délai dépassé).".to_string(),
-                std::io::ErrorKind::ConnectionRefused => "Connexion refusée : aucun service n'écoute sur ce port.".to_string(),
-                _ => format!("Connexion impossible : {e}"),
+                std::io::ErrorKind::TimedOut => tr("Le serveur ne répond pas (délai dépassé).", "The server does not answer (timed out).").to_string(),
+                std::io::ErrorKind::ConnectionRefused => tr("Connexion refusée : aucun service n'écoute sur ce port.", "Connection refused: no service is listening on this port.").to_string(),
+                _ => tf!("Connexion impossible : {e}", "Connection impossible: {e}"),
             });
         }
     };
@@ -235,7 +237,7 @@ pub fn inspect_with_roots(host: &str, port: u16, timeout: Duration, roots: RootC
     tcp.set_write_timeout(Some(timeout)).ok();
     let mut conn = ClientConnection::new(config, name).map_err(|e| e.to_string())?;
     while conn.is_handshaking() {
-        conn.complete_io(&mut tcp).map_err(|e| format!("Échange TLS impossible (ce port ne parle peut-être pas TLS) : {e}"))?;
+        conn.complete_io(&mut tcp).map_err(|e| tf!("Échange TLS impossible (ce port ne parle peut-être pas TLS) : {e}", "TLS exchange impossible (this port may not speak TLS): {e}"))?;
     }
     let found = found_after_handshake(&conn, &verdict)?;
     conn.send_close_notify();
@@ -262,15 +264,15 @@ pub struct CertInfo {
 /// Nom lisible d'un algorithme de signature d'après son identifiant (OID).
 fn signature_name(oid: &str) -> String {
     match oid {
-        "1.2.840.113549.1.1.11" => "RSA avec SHA-256",
-        "1.2.840.113549.1.1.12" => "RSA avec SHA-384",
-        "1.2.840.113549.1.1.13" => "RSA avec SHA-512",
-        "1.2.840.113549.1.1.5" => "RSA avec SHA-1 (obsolète)",
-        "1.2.840.113549.1.1.4" => "RSA avec MD5 (obsolète)",
+        "1.2.840.113549.1.1.11" => tr("RSA avec SHA-256", "RSA with SHA-256"),
+        "1.2.840.113549.1.1.12" => tr("RSA avec SHA-384", "RSA with SHA-384"),
+        "1.2.840.113549.1.1.13" => tr("RSA avec SHA-512", "RSA with SHA-512"),
+        "1.2.840.113549.1.1.5" => tr("RSA avec SHA-1 (obsolète)", "RSA with SHA-1 (obsolete)"),
+        "1.2.840.113549.1.1.4" => tr("RSA avec MD5 (obsolète)", "RSA with MD5 (obsolete)"),
         "1.2.840.113549.1.1.10" => "RSA-PSS",
-        "1.2.840.10045.4.3.2" => "ECDSA avec SHA-256",
-        "1.2.840.10045.4.3.3" => "ECDSA avec SHA-384",
-        "1.2.840.10045.4.3.4" => "ECDSA avec SHA-512",
+        "1.2.840.10045.4.3.2" => tr("ECDSA avec SHA-256", "ECDSA with SHA-256"),
+        "1.2.840.10045.4.3.3" => tr("ECDSA avec SHA-384", "ECDSA with SHA-384"),
+        "1.2.840.10045.4.3.4" => tr("ECDSA avec SHA-512", "ECDSA with SHA-512"),
         "1.3.101.112" => "Ed25519",
         other => return format!("OID {other}"),
     }
@@ -279,7 +281,7 @@ fn signature_name(oid: &str) -> String {
 
 /// Décode un certificat X.509 : sujet, émetteur, validité, noms alternatifs, clé, signature et empreinte.
 pub fn parse_cert(der: &[u8]) -> Result<CertInfo, String> {
-    let (_, cert) = parse_x509_certificate(der).map_err(|e| format!("Certificat illisible : {e}"))?;
+    let (_, cert) = parse_x509_certificate(der).map_err(|e| tf!("Certificat illisible : {e}", "Unreadable certificate: {e}"))?;
     let mut names = Vec::new();
     if let Ok(Some(san)) = cert.subject_alternative_name() {
         for n in &san.value.general_names {
@@ -353,11 +355,11 @@ pub fn days_left(not_after: i64, now: i64) -> i64 {
 /// Phrase sur l'échéance : expiré depuis N jours, expire aujourd'hui, dans N jours.
 pub fn expiry_text(days: i64) -> String {
     match days {
-        d if d < 0 => format!("expiré depuis {} jour(s)", -d),
-        0 => "expire aujourd'hui".to_string(),
-        d if d <= 14 => format!("expire dans {d} jour(s) : à renouveler en urgence"),
-        d if d <= 30 => format!("expire dans {d} jours : à renouveler bientôt"),
-        d => format!("valable encore {d} jours"),
+        d if d < 0 => tf!("expiré depuis {} jour(s)", "expired {} day(s) ago", -d),
+        0 => tr("expire aujourd'hui", "expires today").to_string(),
+        d if d <= 14 => tf!("expire dans {d} jour(s) : à renouveler en urgence", "expires in {d} day(s): renew urgently"),
+        d if d <= 30 => tf!("expire dans {d} jours : à renouveler bientôt", "expires in {d} days: renew soon"),
+        d => tf!("valable encore {d} jours", "still valid for {d} days"),
     }
 }
 
@@ -365,19 +367,19 @@ pub fn expiry_text(days: i64) -> String {
 pub fn explain_trust(error: &str) -> String {
     let e = error.to_ascii_lowercase();
     if e.contains("expired") {
-        "Certificat expiré.".into()
+        tr("Certificat expiré.", "Certificate expired.").into()
     } else if e.contains("notvalidyet") || e.contains("not valid yet") {
-        "Certificat pas encore valable (date de début dans le futur, ou horloge de cet ordinateur en retard).".into()
+        tr("Certificat pas encore valable (date de début dans le futur, ou horloge de cet ordinateur en retard).", "Certificate not valid yet (start date in the future, or this computer's clock is behind).").into()
     } else if e.contains("unknownissuer") || e.contains("unknown issuer") {
-        "Émetteur inconnu : certificat auto-signé, ou autorité absente des racines de confiance (chaîne incomplète côté serveur, ou autorité privée).".into()
+        tr("Émetteur inconnu : certificat auto-signé, ou autorité absente des racines de confiance (chaîne incomplète côté serveur, ou autorité privée).", "Unknown issuer: self-signed certificate, or authority missing from the trusted roots (incomplete chain on the server side, or private authority).").into()
     } else if e.contains("notvalidforname") || e.contains("not valid for name") || e.contains("notvalidfor") {
-        "Le certificat n'est pas valable pour ce nom de serveur.".into()
+        tr("Le certificat n'est pas valable pour ce nom de serveur.", "The certificate is not valid for this server name.").into()
     } else if e.contains("causedasendentity") {
-        "Certificat de serveur marqué comme autorité de certification (CA:TRUE), typique d'un certificat auto-signé créé avec openssl : les navigateurs le refusent aussi.".into()
+        tr("Certificat de serveur marqué comme autorité de certification (CA:TRUE), typique d'un certificat auto-signé créé avec openssl : les navigateurs le refusent aussi.", "Server certificate flagged as a certificate authority (CA:TRUE), typical of a self-signed certificate created with openssl: browsers refuse it too.").into()
     } else if e.contains("revoked") {
-        "Certificat révoqué.".into()
+        tr("Certificat révoqué.", "Certificate revoked.").into()
     } else {
-        format!("Rejeté : {error}")
+        tf!("Rejeté : {error}", "Rejected: {error}")
     }
 }
 
@@ -394,7 +396,7 @@ pub fn render_watch(targets: &[(String, u16)], results: &[Result<Found, String>]
         match result {
             Err(e) => {
                 failed += 1;
-                lines.push(Line { days: None, cells: vec![name, "Injoignable".into(), "—".into(), "—".into(), "—".into(), e.clone()] });
+                lines.push(Line { days: None, cells: vec![name, tr("Injoignable", "Unreachable").into(), "—".into(), "—".into(), "—".into(), e.clone()] });
             }
             Ok(found) => {
                 let leaf = found.chain.first().and_then(|d| parse_cert(d).ok());
@@ -403,10 +405,10 @@ pub fn render_watch(targets: &[(String, u16)], results: &[Result<Found, String>]
                     urgent += 1;
                 }
                 let trust = match &found.trust_error {
-                    None => "De confiance".to_string(),
+                    None => tr("De confiance", "Trusted").to_string(),
                     Some(e) => {
                         untrusted += 1;
-                        format!("NON : {}", explain_trust(e))
+                        tf!("NON : {}", "NO: {}", explain_trust(e))
                     }
                 };
                 lines.push(Line {
@@ -424,25 +426,25 @@ pub fn render_watch(targets: &[(String, u16)], results: &[Result<Found, String>]
         }
     }
     lines.sort_by_key(|l| l.days.unwrap_or(i64::MIN));
-    let mut grid = Grid::new(&["Serveur", "Confiance", "Expire le", "Jours restants", "Émetteur", "Protocole"]);
+    let mut grid = Grid::new(&[tr("Serveur", "Server"), tr("Confiance", "Trust"), tr("Expire le", "Expires on"), tr("Jours restants", "Days left"), tr("Émetteur", "Issuer"), tr("Protocole", "Protocol")]);
     for l in lines {
         grid.push(l.cells);
     }
     let mut text = Vec::new();
     if urgent > 0 {
-        text.push(format!("{urgent} certificat(s) expirent dans 30 jours ou moins (ou sont déjà expirés) : à renouveler."));
+        text.push(tf!("{urgent} certificat(s) expirent dans 30 jours ou moins (ou sont déjà expirés) : à renouveler.", "{urgent} certificate(s) expire within 30 days or less (or have already expired): renew them."));
     }
     if untrusted > 0 {
-        text.push(format!("{untrusted} certificat(s) ne sont pas de confiance."));
+        text.push(tf!("{untrusted} certificat(s) ne sont pas de confiance.", "{untrusted} certificate(s) are not trusted."));
     }
     if text.is_empty() && failed == 0 {
-        text.push("Tous les certificats sont valides pour plus de 30 jours.".into());
+        text.push(tr("Tous les certificats sont valides pour plus de 30 jours.", "All certificates are valid for more than 30 days.").into());
     }
     Output::table(vec![
-        ("Serveurs vérifiés".to_string(), targets.len().to_string()),
-        ("À renouveler (30 jours ou moins)".into(), urgent.to_string()),
-        ("Non fiables".into(), untrusted.to_string()),
-        ("Injoignables".into(), failed.to_string()),
+        (tr("Serveurs vérifiés", "Servers checked").to_string(), targets.len().to_string()),
+        (tr("À renouveler (30 jours ou moins)", "To renew (30 days or less)").into(), urgent.to_string()),
+        (tr("Non fiables", "Untrusted").into(), untrusted.to_string()),
+        (tr("Injoignables", "Unreachable").into(), failed.to_string()),
     ])
     .with_grid(grid)
     .with_text(text.join("\n"))
@@ -452,34 +454,34 @@ pub fn render_watch(targets: &[(String, u16)], results: &[Result<Found, String>]
 pub fn render(host: &str, port: u16, found: &Found, now: i64) -> Output {
     let parsed: Vec<Result<CertInfo, String>> = found.chain.iter().map(|d| parse_cert(d)).collect();
     let leaf = parsed.first().and_then(|r| r.as_ref().ok());
-    let mut rows = vec![("Serveur".to_string(), format!("{host}:{port}"))];
+    let mut rows = vec![(tr("Serveur", "Server").to_string(), format!("{host}:{port}"))];
     match &found.trust_error {
-        None => rows.push(("Confiance".to_string(), "Certificat de confiance : chaîne valide, nom correct, dates en cours.".to_string())),
-        Some(e) => rows.push(("Confiance".to_string(), format!("NON DE CONFIANCE : {}", explain_trust(e)))),
+        None => rows.push((tr("Confiance", "Trust").to_string(), tr("Certificat de confiance : chaîne valide, nom correct, dates en cours.", "Trusted certificate: valid chain, correct name, current dates.").to_string())),
+        Some(e) => rows.push((tr("Confiance", "Trust").to_string(), tf!("NON DE CONFIANCE : {}", "NOT TRUSTED: {}", explain_trust(e)))),
     }
     if let Some(c) = leaf {
         let days = days_left(c.not_after, now);
-        rows.push(("Expiration".to_string(), format!("{} ({})", date(c.not_after), expiry_text(days))));
-        rows.push(("Valable à partir du".to_string(), date(c.not_before)));
-        rows.push(("Sujet".to_string(), c.subject.clone()));
-        rows.push(("Émetteur".to_string(), c.issuer.clone()));
-        rows.push(("Noms couverts".to_string(), if c.names.is_empty() { "aucun (nom lu dans le sujet seulement)".to_string() } else { c.names.join(", ") }));
-        rows.push(("Clé publique".to_string(), c.key.clone()));
-        rows.push(("Signature".to_string(), c.signature.clone()));
-        rows.push(("Empreinte SHA-256".to_string(), c.sha256.clone()));
+        rows.push((tr("Expiration", "Expiry").to_string(), format!("{} ({})", date(c.not_after), expiry_text(days))));
+        rows.push((tr("Valable à partir du", "Valid from").to_string(), date(c.not_before)));
+        rows.push((tr("Sujet", "Subject").to_string(), c.subject.clone()));
+        rows.push((tr("Émetteur", "Issuer").to_string(), c.issuer.clone()));
+        rows.push((tr("Noms couverts", "Covered names").to_string(), if c.names.is_empty() { tr("aucun (nom lu dans le sujet seulement)", "none (name read from the subject only)").to_string() } else { c.names.join(", ") }));
+        rows.push((tr("Clé publique", "Public key").to_string(), c.key.clone()));
+        rows.push((tr("Signature", "Signature").to_string(), c.signature.clone()));
+        rows.push((tr("Empreinte SHA-256", "SHA-256 fingerprint").to_string(), c.sha256.clone()));
     }
-    rows.push(("Protocole négocié".to_string(), found.version.clone()));
-    rows.push(("Suite de chiffrement".to_string(), found.cipher.clone()));
-    rows.push(("Certificats dans la chaîne".to_string(), found.chain.len().to_string()));
+    rows.push((tr("Protocole négocié", "Negotiated protocol").to_string(), found.version.clone()));
+    rows.push((tr("Suite de chiffrement", "Cipher suite").to_string(), found.cipher.clone()));
+    rows.push((tr("Certificats dans la chaîne", "Certificates in the chain").to_string(), found.chain.len().to_string()));
 
-    let mut grid = Grid::new(&["Rang", "Sujet", "Émetteur", "Valable jusqu'au", "Jours restants", "Clé"]);
+    let mut grid = Grid::new(&[tr("Rang", "Rank"), tr("Sujet", "Subject"), tr("Émetteur", "Issuer"), tr("Valable jusqu'au", "Valid until"), tr("Jours restants", "Days left"), tr("Clé", "Key")]);
     for (i, r) in parsed.iter().enumerate() {
         match r {
             Ok(c) => grid.push(vec![
                 match i {
-                    0 => "Serveur".to_string(),
-                    n if c.self_signed => format!("{n} (racine)"),
-                    n => format!("{n} (intermédiaire)"),
+                    0 => tr("Serveur", "Server").to_string(),
+                    n if c.self_signed => tf!("{n} (racine)", "{n} (root)"),
+                    n => tf!("{n} (intermédiaire)", "{n} (intermediate)"),
                 },
                 c.subject.clone(),
                 c.issuer.clone(),
@@ -493,17 +495,17 @@ pub fn render(host: &str, port: u16, found: &Found, now: i64) -> Output {
     let mut notes = Vec::new();
     if let Some(c) = leaf {
         if c.self_signed {
-            notes.push("Le certificat du serveur est auto-signé : les navigateurs afficheront un avertissement.".to_string());
+            notes.push(tr("Le certificat du serveur est auto-signé : les navigateurs afficheront un avertissement.", "The server certificate is self-signed: browsers will show a warning.").to_string());
         }
-        if c.signature.contains("obsolète") {
-            notes.push("La signature utilise un algorithme obsolète.".to_string());
+        if c.signature.contains("obsolète") || c.signature.contains("obsolete") {
+            notes.push(tr("La signature utilise un algorithme obsolète.", "The signature uses an obsolete algorithm.").to_string());
         }
         if c.key.starts_with("RSA ") && c.key.split_whitespace().nth(1).and_then(|b| b.parse::<u32>().ok()).is_some_and(|b| b < 2048) {
-            notes.push("Clé RSA de moins de 2048 bits : trop faible.".to_string());
+            notes.push(tr("Clé RSA de moins de 2048 bits : trop faible.", "RSA key under 2048 bits: too weak.").to_string());
         }
     }
     if found.version.contains("1.0") || found.version.contains("1.1") {
-        notes.push("Protocole ancien négocié.".to_string());
+        notes.push(tr("Protocole ancien négocié.", "Old protocol negotiated.").to_string());
     }
     Output::table(rows).with_grid(grid).with_text(notes.join("\n"))
 }
@@ -717,5 +719,31 @@ mod tests {
         assert!(grid.rows[1][0].ends_with(":8443") && grid.rows[1][1].starts_with("NON"));
         assert_eq!(out.table[2].value, "1");
         assert_eq!(out.table[3].value, "1");
+    }
+
+    #[test]
+    fn english_report_has_english_labels_and_verdicts() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let (cert, key) = make_cert(&["localhost"], 2099);
+        let port = serve_tls(cert, key);
+        let found = inspect("localhost", port, Duration::from_secs(5)).unwrap();
+        let out = with_lang(Lang::En, || render("localhost", port, &found, now_secs()));
+        let trust = out.table.iter().find(|e| e.label == "Trust").expect("Trust row");
+        assert!(trust.value.starts_with("NOT TRUSTED"), "{}", trust.value);
+        assert!(trust.value.contains("Unknown issuer"), "{}", trust.value);
+        assert!(out.text.contains("self-signed"), "{}", out.text);
+        for label in ["Server", "Expiry", "Valid from", "Subject", "Issuer", "Covered names", "Public key", "Signature", "Negotiated protocol", "Cipher suite", "Certificates in the chain"] {
+            assert!(out.table.iter().any(|e| e.label == label), "{label} missing: {:?}", out.table);
+        }
+        assert_eq!(out.grid.as_ref().unwrap().columns, ["Rank", "Subject", "Issuer", "Valid until", "Days left", "Key"]);
+        assert_eq!(out.grid.as_ref().unwrap().rows[0][0], "Server");
+        with_lang(Lang::En, || {
+            assert_eq!(expiry_text(-3), "expired 3 day(s) ago");
+            assert_eq!(expiry_text(10), "expires in 10 day(s): renew urgently");
+            assert_eq!(expiry_text(90), "still valid for 90 days");
+            assert!(explain_trust("InvalidCertificate(Expired)").starts_with("Certificate expired"));
+        });
+        let obsolete = with_lang(Lang::En, || signature_name("1.2.840.113549.1.1.5"));
+        assert_eq!(obsolete, "RSA with SHA-1 (obsolete)");
     }
 }

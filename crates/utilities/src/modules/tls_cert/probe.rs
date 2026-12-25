@@ -10,6 +10,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Solidité d'une suite de chiffrement, de la meilleure à la pire (l'ordre sert au tri et au verdict).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Strength {
@@ -26,10 +29,10 @@ pub enum Strength {
 impl Strength {
     pub fn label(self) -> &'static str {
         match self {
-            Strength::Strong => "Fort",
-            Strength::Fair => "Correct",
-            Strength::Weak => "Faible",
-            Strength::Broken => "Dangereux",
+            Strength::Strong => tr("Fort", "Strong"),
+            Strength::Fair => tr("Correct", "Fair"),
+            Strength::Weak => tr("Faible", "Weak"),
+            Strength::Broken => tr("Dangereux", "Dangerous"),
         }
     }
 }
@@ -245,10 +248,10 @@ fn parse_hello(data: &[u8]) -> Option<Reply> {
 fn probe_once(address: SocketAddr, host: &str, version: u16, suites: &[u16], timeout: Duration) -> Result<Reply, String> {
     let mut random = [0u8; 32];
     getrandom::fill(&mut random).map_err(|e| e.to_string())?;
-    let mut stream = TcpStream::connect_timeout(&address, timeout).map_err(|e| format!("connexion impossible ({e})"))?;
+    let mut stream = TcpStream::connect_timeout(&address, timeout).map_err(|e| tf!("connexion impossible ({e})", "connection impossible ({e})"))?;
     stream.set_read_timeout(Some(timeout)).ok();
     stream.set_write_timeout(Some(timeout)).ok();
-    stream.write_all(&client_hello(host, version, suites, &random)).map_err(|e| format!("envoi impossible ({e})"))?;
+    stream.write_all(&client_hello(host, version, suites, &random)).map_err(|e| tf!("envoi impossible ({e})", "sending impossible ({e})"))?;
     let mut data = Vec::new();
     let mut buffer = [0u8; 4096];
     loop {
@@ -256,7 +259,7 @@ fn probe_once(address: SocketAddr, host: &str, version: u16, suites: &[u16], tim
             Ok(0) => break,
             Ok(n) => data.extend_from_slice(&buffer[..n]),
             Err(e) if matches!(e.kind(), ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::BrokenPipe | ErrorKind::UnexpectedEof) => break,
-            Err(e) if data.is_empty() => return Err(format!("pas de réponse ({e})")),
+            Err(e) if data.is_empty() => return Err(tf!("pas de réponse ({e})", "no answer ({e})")),
             Err(_) => break,
         }
         // Un enregistrement entier suffit (l'en-tête annonce sa longueur).
@@ -304,7 +307,7 @@ pub struct Report {
 
 /// Teste les versions puis les suites de TLS 1.3 et 1.2 d'un serveur. `Err` si le serveur ne répond à aucun essai.
 pub fn scan(host: &str, port: u16, timeout: Duration) -> Result<Report, String> {
-    let address = (host, port).to_socket_addrs().map_err(|e| format!("Adresse introuvable : {e}"))?.next().ok_or("Adresse introuvable.")?;
+    let address = (host, port).to_socket_addrs().map_err(|e| tf!("Adresse introuvable : {e}", "Address not found: {e}"))?.next().ok_or(tr("Adresse introuvable.", "Address not found."))?;
     let version_replies = parallel(VERSIONS.len(), 5, |i| probe_once(address, host, VERSIONS[i].0, probe_suites(VERSIONS[i].0), timeout));
     let mut unanswered = 0;
     let versions: Vec<(&'static str, Verdict)> = VERSIONS
@@ -324,7 +327,7 @@ pub fn scan(host: &str, port: u16, timeout: Duration) -> Result<Report, String> 
         .collect();
     if version_replies.iter().all(Result::is_err) {
         let reason = version_replies.into_iter().find_map(Result::err).unwrap_or_default();
-        return Err(format!("Le serveur ne répond à aucun essai ({reason})."));
+        return Err(tf!("Le serveur ne répond à aucun essai ({reason}).", "The server answers none of the attempts ({reason})."));
     }
     let accepts = |code: u16| VERSIONS.iter().zip(&versions).any(|((v, _), (_, ok))| *v == code && *ok == Some(true));
     let candidates: Vec<&'static Suite> = SUITES.iter().filter(|s| accepts(s.version)).collect();
@@ -350,11 +353,11 @@ impl Report {
     pub fn rating(&self) -> &'static str {
         let worst = self.accepted.first().map(|s| s.strength);
         if self.accepts("SSL 3.0") || worst == Some(Strength::Broken) {
-            "Mauvaise"
+            tr("Mauvaise", "Bad")
         } else if self.accepts("TLS 1.0") || self.accepts("TLS 1.1") || worst == Some(Strength::Weak) {
-            "À améliorer"
+            tr("À améliorer", "To improve")
         } else {
-            "Bonne"
+            tr("Bonne", "Good")
         }
     }
 
@@ -366,49 +369,49 @@ impl Report {
         let old = names(&["SSL 3.0", "TLS 1.0", "TLS 1.1"]);
         let count = |s: Strength| self.accepted.iter().filter(|x| x.strength == s).count();
         let mut parts = Vec::new();
-        for (strength, plural) in [(Strength::Strong, "fortes"), (Strength::Fair, "correctes"), (Strength::Weak, "faibles"), (Strength::Broken, "dangereuses")] {
+        for (strength, plural) in [(Strength::Strong, tr("fortes", "strong")), (Strength::Fair, tr("correctes", "fair")), (Strength::Weak, tr("faibles", "weak")), (Strength::Broken, tr("dangereuses", "dangerous"))] {
             if count(strength) > 0 {
                 parts.push(format!("{} {plural}", count(strength)));
             }
         }
         let mut rows = vec![
-            ("Versions de TLS acceptées".to_string(), if modern.is_empty() { "aucune version moderne".to_string() } else { modern.join(", ") }),
-            ("Versions abandonnées acceptées".to_string(), if old.is_empty() { "aucune".to_string() } else { old.join(", ") }),
-            ("Suites de chiffrement acceptées".to_string(), if parts.is_empty() { "aucune".to_string() } else { format!("{} : {}", self.accepted.len(), parts.join(", ")) }),
-            ("Évaluation TLS".to_string(), self.rating().to_string()),
+            (tr("Versions de TLS acceptées", "TLS versions accepted").to_string(), if modern.is_empty() { tr("aucune version moderne", "no modern version").to_string() } else { modern.join(", ") }),
+            (tr("Versions abandonnées acceptées", "Deprecated versions accepted").to_string(), if old.is_empty() { tr("aucune", "none").to_string() } else { old.join(", ") }),
+            (tr("Suites de chiffrement acceptées", "Cipher suites accepted").to_string(), if parts.is_empty() { tr("aucune", "none").to_string() } else { tf!("{} : {}", "{}: {}", self.accepted.len(), parts.join(", ")) }),
+            (tr("Évaluation TLS", "TLS rating").to_string(), self.rating().to_string()),
         ];
         if self.unanswered > 0 {
-            rows.push(("Essais sans réponse".to_string(), format!("{} (résultat à confirmer)", self.unanswered)));
+            rows.push((tr("Essais sans réponse", "Attempts without answer").to_string(), tf!("{} (résultat à confirmer)", "{} (result to be confirmed)", self.unanswered)));
         }
-        let mut text = String::from("Test actif des versions et des suites : une version et une suite proposées à la fois, connexion refermée aussitôt.");
+        let mut text = String::from(tr("Test actif des versions et des suites : une version et une suite proposées à la fois, connexion refermée aussitôt.", "Active test of versions and suites: one version and one suite offered at a time, connection closed immediately."));
         if !self.accepted.is_empty() {
-            text.push_str("\n\nSuites acceptées (les plus risquées d'abord) :");
+            text.push_str(tr("\n\nSuites acceptées (les plus risquées d'abord) :", "\n\nAccepted suites (riskiest first):"));
             for s in &self.accepted {
                 let version = if s.version == 0x0304 { "TLS 1.3" } else { "TLS 1.2" };
-                text.push_str(&format!("\n- {} : {} ({version})", s.strength.label(), s.name));
+                text.push_str(&tf!("\n- {} : {} ({version})", "\n- {}: {} ({version})", s.strength.label(), s.name));
             }
         }
         let mut advice = Vec::new();
         if self.accepts("SSL 3.0") {
-            advice.push("SSL 3.0 est cassé (attaque POODLE) : désactivez-le immédiatement.");
+            advice.push(tr("SSL 3.0 est cassé (attaque POODLE) : désactivez-le immédiatement.", "SSL 3.0 is broken (POODLE attack): disable it immediately."));
         }
         if self.accepts("TLS 1.0") || self.accepts("TLS 1.1") {
-            advice.push("TLS 1.0 et 1.1 sont abandonnés depuis 2021 (RFC 8996) : n'acceptez que TLS 1.2 et 1.3.");
+            advice.push(tr("TLS 1.0 et 1.1 sont abandonnés depuis 2021 (RFC 8996) : n'acceptez que TLS 1.2 et 1.3.", "TLS 1.0 and 1.1 have been deprecated since 2021 (RFC 8996): only accept TLS 1.2 and 1.3."));
         }
         if count(Strength::Broken) > 0 {
-            advice.push("Des suites dangereuses (RC4, NULL, EXPORT, DES ou anonymes) sont acceptées : retirez-les de la configuration.");
+            advice.push(tr("Des suites dangereuses (RC4, NULL, EXPORT, DES ou anonymes) sont acceptées : retirez-les de la configuration.", "Dangerous suites (RC4, NULL, EXPORT, DES or anonymous) are accepted: remove them from the configuration."));
         }
         if self.accepted.iter().any(|s| s.name.contains("3DES")) {
-            advice.push("3DES est vulnérable à l'attaque SWEET32 : retirez-le.");
+            advice.push(tr("3DES est vulnérable à l'attaque SWEET32 : retirez-le.", "3DES is vulnerable to the SWEET32 attack: remove it."));
         }
         if self.accepted.iter().any(|s| s.strength == Strength::Weak && s.name.starts_with("RSA_")) {
-            advice.push("Les suites « RSA_… » n'offrent pas la confidentialité persistante : préférez ECDHE.");
+            advice.push(tr("Les suites « RSA_… » n'offrent pas la confidentialité persistante : préférez ECDHE.", "The “RSA_…” suites do not offer forward secrecy: prefer ECDHE."));
         }
         if !self.accepts("TLS 1.3") && self.accepts("TLS 1.2") {
-            advice.push("TLS 1.3 n'est pas proposé : plus rapide et plus sûr, activez-le si votre serveur le permet.");
+            advice.push(tr("TLS 1.3 n'est pas proposé : plus rapide et plus sûr, activez-le si votre serveur le permet.", "TLS 1.3 is not offered: faster and safer, enable it if your server allows it."));
         }
         if !advice.is_empty() {
-            text.push_str("\n\nConseils :");
+            text.push_str(tr("\n\nConseils :", "\n\nAdvice:"));
             for line in advice {
                 text.push_str(&format!("\n- {line}"));
             }
@@ -630,5 +633,24 @@ mod tests {
         let unanswered = Report { versions: vec![("TLS 1.2", None)], accepted: vec![], unanswered: 3 };
         let (rows, _) = unanswered.describe();
         assert!(rows.iter().any(|(l, v)| l == "Essais sans réponse" && v.starts_with('3')));
+    }
+
+    #[test]
+    fn english_probe_report_has_english_rows_and_advice() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let port = weak_server();
+        let report = scan("127.0.0.1", port, Duration::from_secs(5)).unwrap();
+        with_lang(Lang::En, || {
+            assert_eq!(report.rating(), "Bad");
+            let (rows, text) = report.describe();
+            assert_eq!(rows[0].0, "TLS versions accepted");
+            assert_eq!(rows[1].0, "Deprecated versions accepted");
+            assert!(rows[2].1.contains("dangerous") && rows[2].1.contains("weak") && rows[2].1.contains("strong"), "{rows:?}");
+            assert_eq!(rows.last().unwrap().0, "TLS rating");
+            for needle in ["POODLE", "RFC 8996", "RC4", "SWEET32", "forward secrecy", "TLS 1.3 is not offered", "Advice:", "Accepted suites"] {
+                assert!(text.contains(needle), "“{needle}” missing:\n{text}");
+            }
+            assert_eq!(Strength::Broken.label(), "Dangerous");
+        });
     }
 }

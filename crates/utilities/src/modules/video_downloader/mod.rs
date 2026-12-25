@@ -25,6 +25,8 @@ mod resume_tests;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{
     Field, Grid, Input, Output, ProgressUpdate, Registry, Utility, UtilityError, UtilityInfo,
 };
@@ -39,8 +41,8 @@ impl Utility for VideoDownloader {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "video_downloader",
-            "Téléchargeur de vidéo",
-            "Télécharge une ou plusieurs vidéos à partir de liens internet (fichier direct ou page d'un site vidéo avec yt-dlp), avec file d'attente et reprise des téléchargements interrompus.",
+            tr("Téléchargeur de vidéo", "Video downloader"),
+            tr("Télécharge une ou plusieurs vidéos à partir de liens internet (fichier direct ou page d'un site vidéo avec yt-dlp), avec file d'attente et reprise des téléchargements interrompus.", "Downloads one or more videos from internet links (direct file or a video-site page with yt-dlp), with a queue and resume of interrupted downloads."),
             "Internet",
         ).order(30)
     }
@@ -49,13 +51,13 @@ impl Utility for VideoDownloader {
     /// tentatives. La qualité ne concerne que les pages de sites vidéo (yt-dlp) ; un fichier direct est téléchargé tel quel.
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::textarea("url", "Lien(s) de la vidéo (un par ligne)").placeholder("https://…"),
-            Field::folder("folder", "Dossier de destination"),
+            Field::textarea("url", tr("Lien(s) de la vidéo (un par ligne)", "Video link(s) (one per line)")).placeholder("https://…"),
+            Field::folder("folder", tr("Dossier de destination", "Destination folder")),
             Field::select(
                 "quality",
-                "Qualité maximale (sites vidéo)",
+                tr("Qualité maximale (sites vidéo)", "Maximum quality (video sites)"),
                 &[
-                    ("best", "La meilleure disponible"),
+                    ("best", tr("La meilleure disponible", "The best available")),
                     ("1080", "1080p"),
                     ("720", "720p"),
                     ("480", "480p"),
@@ -63,14 +65,14 @@ impl Utility for VideoDownloader {
             ),
             Field::select(
                 "resume",
-                "Si un téléchargement a déjà eu lieu ou a été interrompu",
+                tr("Si un téléchargement a déjà eu lieu ou a été interrompu", "If a download has already taken place or was interrupted"),
                 &[
-                    ("yes", "Reprendre et sauter les vidéos terminées"),
-                    ("no", "Tout retélécharger"),
+                    ("yes", tr("Reprendre et sauter les vidéos terminées", "Resume and skip the finished videos")),
+                    ("no", tr("Tout retélécharger", "Download everything again")),
                 ],
             )
             .default_value(json!("yes")),
-            Field::number("retries", "Nouvelles tentatives en cas de coupure en cours de téléchargement")
+            Field::number("retries", tr("Nouvelles tentatives en cas de coupure en cours de téléchargement", "Retries when the connection drops during a download"))
                 .range(0.0, MAX_RETRIES as f64)
                 .default_value(json!(2)),
         ]
@@ -133,13 +135,13 @@ fn fetch(
 ) -> Result<Fetched, UtilityError> {
     // Le téléchargement direct est toujours essayé en premier : il ne demande aucun programme externe.
     match direct::download(url, dir, options, progress)? {
-        direct::Outcome::Saved(saved) => Ok(Fetched { saved, engine: "lien direct" }),
+        direct::Outcome::Saved(saved) => Ok(Fetched { saved, engine: tr("lien direct", "direct link") }),
         direct::Outcome::NotAFile(reason) => match ytdlp.get() {
             Some(program) => Ok(Fetched {
                 saved: ytdlp::download(&program, url, dir, quality, options.resume, progress)?,
                 engine: "yt-dlp",
             }),
-            None => Err(UtilityError::Failed(format!("{reason} {}", ytdlp::NOT_INSTALLED))),
+            None => Err(UtilityError::Failed(format!("{reason} {}", ytdlp::not_installed()))),
         },
     }
 }
@@ -170,11 +172,11 @@ fn execute_with_delay(
 ) -> Result<Output, UtilityError> {
     let links = queue::parse_links(&input.string("url"));
     if links.urls.is_empty() {
-        return Err(UtilityError::InvalidInput("Saisissez le lien de la vidéo.".into()));
+        return Err(UtilityError::InvalidInput(tr("Saisissez le lien de la vidéo.", "Enter the video link.").into()));
     }
     if links.urls.len() > queue::MAX_LINKS {
-        return Err(UtilityError::InvalidInput(format!(
-            "{} liens au plus par file d'attente ({} saisis) : relancez avec la suite après celle-ci.",
+        return Err(UtilityError::InvalidInput(tf!(
+            "{} liens au plus par file d'attente ({} saisis) : relancez avec la suite après celle-ci.", "{} links at most per queue ({} entered): run again with the rest after this one.",
             queue::MAX_LINKS,
             links.urls.len()
         )));
@@ -206,7 +208,7 @@ fn execute_with_delay(
                 progress(update);
             } else {
                 let fraction = (index as f64 + update.fraction.unwrap_or(0.0)) / count as f64;
-                progress(ProgressUpdate::new(fraction, format!("Vidéo {} sur {count} : {}", index + 1, update.message)));
+                progress(ProgressUpdate::new(fraction, tf!("Vidéo {} sur {count} : {}", "Video {} of {count}: {}", index + 1, update.message)));
             }
         };
         let outcome = match valid {
@@ -233,7 +235,7 @@ fn execute_with_delay(
         results.push((url.clone(), outcome));
     }
 
-    progress(ProgressUpdate::new(1.0, "Téléchargement terminé"));
+    progress(ProgressUpdate::new(1.0, tr("Téléchargement terminé", "Download complete")));
     Ok(if single {
         let (_, outcome) = results.remove(0);
         single_report(outcome)
@@ -253,12 +255,12 @@ fn single_report(outcome: Outcome) -> Output {
             let mut extra = Vec::new();
             if fetched.saved.resumed_from > 0 {
                 extra.push((
-                    "Reprise".to_string(),
-                    format!("à {} : le début était déjà sur le disque (téléchargement interrompu précédemment)", format::bytes(fetched.saved.resumed_from)),
+                    tr("Reprise", "Resumed").to_string(),
+                    tf!("à {} : le début était déjà sur le disque (téléchargement interrompu précédemment)", "at {}: the start was already on the disk (download interrupted earlier)", format::bytes(fetched.saved.resumed_from)),
                 ));
             }
             if fetched.saved.retries > 0 {
-                extra.push(("Nouvelles tentatives".to_string(), fetched.saved.retries.to_string()));
+                extra.push((tr("Nouvelles tentatives", "Retries").to_string(), fetched.saved.retries.to_string()));
             }
             (fetched.saved.path, fetched.saved.bytes, extra)
         }
@@ -268,9 +270,9 @@ fn single_report(outcome: Outcome) -> Output {
     };
     let folder = path.parent().map(|parent| parent.display().to_string()).unwrap_or_default();
     let mut rows = vec![
-        ("Fichier".to_string(), name_of(&path)),
-        ("Dossier".to_string(), folder),
-        ("Taille".to_string(), format::bytes(bytes)),
+        (tr("Fichier", "File").to_string(), name_of(&path)),
+        (tr("Dossier", "Folder").to_string(), folder),
+        (tr("Taille", "Size").to_string(), format::bytes(bytes)),
     ];
     rows.extend(extra);
     Output::table(rows)
@@ -281,7 +283,7 @@ fn queue_report(dir: &Path, results: &[(String, Outcome)], duplicates: usize) ->
     let count = |wanted: fn(&Outcome) -> bool| results.iter().filter(|(_, o)| wanted(o)).count();
     let downloaded = count(|o| matches!(o, Outcome::Downloaded(_)));
     let skipped = count(|o| matches!(o, Outcome::AlreadyDone { .. }));
-    let interrupted = count(|o| matches!(o, Outcome::Failed(reason) if reason.contains(direct::KEPT_MARK)));
+    let interrupted = count(|o| matches!(o, Outcome::Failed(reason) if direct::is_kept(reason)));
     let failed = count(|o| matches!(o, Outcome::Failed(_))) - interrupted;
     let resumed = results
         .iter()
@@ -296,41 +298,41 @@ fn queue_report(dir: &Path, results: &[(String, Outcome)], duplicates: usize) ->
         .sum();
 
     let mut rows = vec![
-        ("Liens".to_string(), results.len().to_string()),
-        ("Téléchargés".to_string(), format!("{downloaded} sur {}", results.len())),
+        (tr("Liens", "Links").to_string(), results.len().to_string()),
+        (tr("Téléchargés", "Downloaded").to_string(), tf!("{downloaded} sur {}", "{downloaded} of {}", results.len())),
     ];
     if skipped > 0 {
-        rows.push(("Déjà téléchargés (ignorés)".to_string(), skipped.to_string()));
+        rows.push((tr("Déjà téléchargés (ignorés)", "Already downloaded (skipped)").to_string(), skipped.to_string()));
     }
     if interrupted > 0 {
-        rows.push(("Interrompus (début conservé)".to_string(), interrupted.to_string()));
+        rows.push((tr("Interrompus (début conservé)", "Interrupted (start kept)").to_string(), interrupted.to_string()));
     }
     if failed > 0 {
-        rows.push(("En échec".to_string(), failed.to_string()));
+        rows.push((tr("En échec", "Failed").to_string(), failed.to_string()));
     }
     if resumed > 0 {
-        rows.push(("Repris après une interruption".to_string(), resumed.to_string()));
+        rows.push((tr("Repris après une interruption", "Resumed after an interruption").to_string(), resumed.to_string()));
     }
     if duplicates > 0 {
-        rows.push(("Doublons ignorés".to_string(), duplicates.to_string()));
+        rows.push((tr("Doublons ignorés", "Duplicates skipped").to_string(), duplicates.to_string()));
     }
-    rows.push(("Taille téléchargée".to_string(), format::bytes(received)));
-    rows.push(("Dossier".to_string(), dir.display().to_string()));
+    rows.push((tr("Taille téléchargée", "Size downloaded").to_string(), format::bytes(received)));
+    rows.push((tr("Dossier", "Folder").to_string(), dir.display().to_string()));
 
-    let mut grid = Grid::new(&["Lien", "État", "Fichier", "Taille", "Détail"]);
+    let mut grid = Grid::new(&[tr("Lien", "Link"), tr("État", "Status"), tr("Fichier", "File"), tr("Taille", "Size"), tr("Détail", "Details")]);
     for (url, outcome) in results {
         grid.push(match outcome {
             Outcome::Downloaded(f) => {
                 let mut detail = vec![f.engine.to_string()];
                 if f.saved.resumed_from > 0 {
-                    detail.push(format!("repris à {}", format::bytes(f.saved.resumed_from)));
+                    detail.push(tf!("repris à {}", "resumed at {}", format::bytes(f.saved.resumed_from)));
                 }
                 if f.saved.retries > 0 {
-                    detail.push(format!("{} nouvelle(s) tentative(s)", f.saved.retries));
+                    detail.push(tf!("{} nouvelle(s) tentative(s)", "{} retry attempt(s)", f.saved.retries));
                 }
                 vec![
                     url.clone(),
-                    if f.saved.resumed_from > 0 { "Repris puis terminé" } else { "Téléchargé" }.to_string(),
+                    if f.saved.resumed_from > 0 { tr("Repris puis terminé", "Resumed then finished") } else { tr("Téléchargé", "Downloaded") }.to_string(),
                     name_of(&f.saved.path),
                     format::bytes(f.saved.bytes),
                     detail.join(", "),
@@ -338,23 +340,23 @@ fn queue_report(dir: &Path, results: &[(String, Outcome)], duplicates: usize) ->
             }
             Outcome::AlreadyDone { path, bytes } => vec![
                 url.clone(),
-                "Déjà téléchargé".to_string(),
+                tr("Déjà téléchargé", "Already downloaded").to_string(),
                 name_of(path),
                 format::bytes(*bytes),
-                "ignoré (« Tout retélécharger » pour le refaire)".to_string(),
+                tr("ignoré (« Tout retélécharger » pour le refaire)", "skipped (“Download everything again” to redo it)").to_string(),
             ],
             Outcome::Failed(reason) => {
-                let state = if reason.contains(direct::KEPT_MARK) { "Interrompu" } else { "Échec" };
+                let state = if direct::is_kept(reason) { tr("Interrompu", "Interrupted") } else { tr("Échec", "Failed") };
                 vec![url.clone(), state.to_string(), "—".to_string(), "—".to_string(), reason.clone()]
             }
         });
     }
     let mut note = String::new();
     if failed + interrupted > 0 {
-        note.push_str("Pour réessayer les liens en échec ou interrompus, relancez la même liste : les vidéos terminées sont sautées et les téléchargements interrompus reprennent là où ils s'étaient arrêtés. ");
+        note.push_str(tr("Pour réessayer les liens en échec ou interrompus, relancez la même liste : les vidéos terminées sont sautées et les téléchargements interrompus reprennent là où ils s'étaient arrêtés. ", "To retry the failed or interrupted links, run the same list again: finished videos are skipped and interrupted downloads resume where they stopped. "));
     }
-    note.push_str(&format!(
-        "Le fichier {} du dossier de destination retient les vidéos terminées (liens et noms de fichiers) ; supprimez-le pour tout oublier.",
+    note.push_str(&tf!(
+        "Le fichier {} du dossier de destination retient les vidéos terminées (liens et noms de fichiers) ; supprimez-le pour tout oublier.", "The {} file in the destination folder remembers the finished videos (links and file names); delete it to forget everything.",
         queue::JOURNAL_NAME
     ));
     Output::table(rows).with_grid(grid).with_text(note)
@@ -366,7 +368,7 @@ fn validate_url(raw: &str) -> Result<String, UtilityError> {
     let url = raw.trim();
     if url.is_empty() {
         return Err(UtilityError::InvalidInput(
-            "Saisissez le lien de la vidéo.".into(),
+            tr("Saisissez le lien de la vidéo.", "Enter the video link.").into(),
         ));
     }
     let lower = url.to_ascii_lowercase();
@@ -374,16 +376,16 @@ fn validate_url(raw: &str) -> Result<String, UtilityError> {
         .strip_prefix("https://")
         .or_else(|| lower.strip_prefix("http://"))
         .ok_or_else(|| {
-            UtilityError::InvalidInput("Le lien doit commencer par http:// ou https://.".into())
+            UtilityError::InvalidInput(tr("Le lien doit commencer par http:// ou https://.", "The link must start with http:// or https://.").into())
         })?;
     if url.chars().any(char::is_whitespace) {
         return Err(UtilityError::InvalidInput(
-            "Le lien ne doit pas contenir d'espaces.".into(),
+            tr("Le lien ne doit pas contenir d'espaces.", "The link must not contain spaces.").into(),
         ));
     }
     if host.is_empty() || host.starts_with('/') {
         return Err(UtilityError::InvalidInput(
-            "Ce lien n'est pas une adresse valide.".into(),
+            tr("Ce lien n'est pas une adresse valide.", "This link is not a valid address.").into(),
         ));
     }
     Ok(url.to_string())
@@ -395,17 +397,17 @@ fn prepare_folder(raw: &str) -> Result<PathBuf, UtilityError> {
     let raw = raw.trim();
     if raw.is_empty() {
         return Err(UtilityError::InvalidInput(
-            "Choisissez le dossier de destination.".into(),
+            tr("Choisissez le dossier de destination.", "Choose the destination folder.").into(),
         ));
     }
     let dir = Path::new(raw);
     if dir.is_file() {
         return Err(UtilityError::InvalidInput(
-            "Le dossier de destination est en réalité un fichier.".into(),
+            tr("Le dossier de destination est en réalité un fichier.", "The destination folder is actually a file.").into(),
         ));
     }
     std::fs::create_dir_all(dir).map_err(|err| {
-        UtilityError::Failed(format!("Impossible de créer le dossier de destination : {err}."))
+        UtilityError::Failed(tf!("Impossible de créer le dossier de destination : {err}.", "Unable to create the destination folder: {err}."))
     })?;
     Ok(dir.to_path_buf())
 }
@@ -919,5 +921,42 @@ echo "MTFILE|$dir/Ma vidéo [abc].mp4"
             .iter()
             .any(|u| u.fraction.is_some() && u.message.contains("sur")));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn english_report_sizes_errors_and_queue_table() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let server = serve();
+        let dir = temp_dir("english");
+        let folder = dir.to_str().unwrap().to_string();
+        let single = with_lang(Lang::En, || run_collecting(&input(&format!("{server}/clip.mp4"), &dir), &no_ytdlp).0.unwrap());
+        assert_eq!(single.table[0].label, "File");
+        assert_eq!(single.table[2].label, "Size");
+        assert_eq!(single.table[2].value, "600.0 KB");
+        let dir2 = temp_dir("english-queue");
+        let list = format!("{server}/clip.mp4\n{server}/clip.mp4\n{server}/missing.mp4");
+        let queue = with_lang(Lang::En, || run_collecting(&input(&list, &dir2), &no_ytdlp).0.unwrap());
+        let label = |l: &str| queue.table.iter().find(|e| e.label == l).map(|e| e.value.clone());
+        assert_eq!(label("Links").as_deref(), Some("2"), "{:?}", queue.table);
+        assert_eq!(label("Duplicates skipped").as_deref(), Some("1"), "{:?}", queue.table);
+        let grid = queue.grid.unwrap();
+        assert_eq!(grid.columns, ["Link", "Status", "File", "Size", "Details"]);
+        assert_eq!(grid.rows[0][1], "Downloaded");
+        assert_eq!(grid.rows[0][4], "direct link");
+        assert_eq!(grid.rows[1][1], "Failed");
+        let rerun = with_lang(Lang::En, || run_collecting(&input(&list, &dir2), &no_ytdlp).0.unwrap());
+        assert_eq!(rerun.grid.unwrap().rows[0][1], "Already downloaded");
+        let check = |url: &str, folder: &str, expected: &str| {
+            let message = with_lang(Lang::En, || execute(&Input::new().with("url", url).with("folder", folder), &|_| {}, &no_ytdlp).unwrap_err().to_string());
+            assert!(message.contains(expected), "{url:?}: {message}");
+        };
+        check("", &folder, "Enter the video link");
+        check("ftp://example.com/a.mp4", &folder, "must start with http://");
+        check("https://example.com/a b.mp4", &folder, "must not contain spaces");
+        check("https://example.com/a.mp4", "", "Choose the destination folder");
+        assert!(with_lang(Lang::En, ytdlp::not_installed).contains("not found"), "the English message is available");
+        assert!(direct::is_kept("x 12 KB already received are kept: run it again") && direct::is_kept("x sont conservés"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        std::fs::remove_dir_all(&dir2).unwrap();
     }
 }

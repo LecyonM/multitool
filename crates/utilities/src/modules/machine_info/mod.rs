@@ -7,6 +7,8 @@ mod updates;
 
 use std::path::Path;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::i18n::LocalDecimal;
 use multitool_core::{format_size, Field, Grid, Input, Output, Registry, Utility, UtilityError, UtilityInfo};
 use sysinfo::{Components, DiskKind, Disks, System};
@@ -21,16 +23,16 @@ impl Utility for MachineInfo {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "machine_info",
-            "Fiche de la machine",
-            "Résume votre ordinateur : système, processeur, mémoire, disques et place libre, températures, santé des disques (S.M.A.R.T.) et mises à jour en attente. Exportable en PDF.",
+            tr("Fiche de la machine", "Machine sheet"),
+            tr("Résume votre ordinateur : système, processeur, mémoire, disques et place libre, températures, santé des disques (S.M.A.R.T.) et mises à jour en attente. Exportable en PDF.", "Summarises your computer: system, processor, memory, disks and free space, temperatures, disk health (S.M.A.R.T.) and pending updates. Exportable as PDF."),
             "Système",
         ).watchable().order(10)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::checkbox("smart", "Lire la santé des disques (S.M.A.R.T. ; peut demander les droits administrateur)").default_value(serde_json::json!(true)),
-            Field::checkbox("updates", "Chercher les mises à jour en attente (Windows et macOS : jusqu'à une minute)"),
+            Field::checkbox("smart", tr("Lire la santé des disques (S.M.A.R.T. ; peut demander les droits administrateur)", "Read the disk health (S.M.A.R.T.; may require administrator rights)")).default_value(serde_json::json!(true)),
+            Field::checkbox("updates", tr("Chercher les mises à jour en attente (Windows et macOS : jusqu'à une minute)", "Look for pending updates (Windows and macOS: up to a minute)")),
         ]
     }
 
@@ -48,9 +50,9 @@ fn percent(part: u64, total: u64) -> String {
 fn duration_text(seconds: u64) -> String {
     let (days, hours, minutes) = (seconds / 86_400, seconds % 86_400 / 3600, seconds % 3600 / 60);
     match (days, hours) {
-        (0, 0) => format!("{minutes} min"),
-        (0, _) => format!("{hours} h {minutes:02} min"),
-        _ => format!("{days} j {hours} h {minutes:02} min"),
+        (0, 0) => tf!("{minutes} min", "{minutes} min"),
+        (0, _) => tf!("{hours} h {minutes:02} min", "{hours} h {minutes:02} min"),
+        _ => tf!("{days} j {hours} h {minutes:02} min", "{days} d {hours} h {minutes:02} min"),
     }
 }
 
@@ -77,11 +79,11 @@ pub fn describe_with(options: Options) -> Output {
         (system.used_memory() * 100).checked_div(system.total_memory()).unwrap_or(0),
         System::uptime(),
         disks.list().iter().filter(|d| d.total_space() > 0 && !d.is_removable()).map(|d| (d.mount_point().display().to_string(), d.available_space() * 100 / d.total_space())).collect(),
-        rows.iter().find(|(k, _)| k == "Batterie (santé)").and_then(|(_, v)| v.split(' ').next().and_then(|n| n.trim_end_matches('%').parse().ok())),
+        rows.iter().find(|(k, _)| k == tr("Batterie (santé)", "Battery (health)")).and_then(|(_, v)| v.split(' ').next().and_then(|n| n.trim_end_matches('%').parse().ok())),
     );
     let advice: Vec<String> = advice.into_iter().chain(checks.advice).collect();
     if !advice.is_empty() {
-        text.push_str("\n\nÀ surveiller :\n");
+        text.push_str(tr("\n\nÀ surveiller :\n", "\n\nTo watch:\n"));
         for a in &advice {
             text.push_str(&format!("  • {a}\n"));
         }
@@ -105,26 +107,26 @@ fn system_rows(system: &System) -> Vec<(String, String)> {
     let used = system.used_memory();
 
     let mut rows: Vec<(String, String)> = vec![
-        ("Nom de la machine".into(), System::host_name().unwrap_or_else(|| "inconnu".into())),
-        ("Système".into(), if os.is_empty() { "inconnu".into() } else { os }),
-        ("Version du noyau".into(), System::kernel_version().unwrap_or_else(|| "inconnue".into())),
-        ("Architecture".into(), System::cpu_arch()),
-        ("Allumée depuis".into(), duration_text(System::uptime())),
-        ("Processeur".into(), brand.unwrap_or_else(|| "inconnu".into())),
+        (tr("Nom de la machine", "Machine name").into(), System::host_name().unwrap_or_else(|| tr("inconnu", "unknown").into())),
+        (tr("Système", "System").into(), if os.is_empty() { tr("inconnu", "unknown").into() } else { os }),
+        (tr("Version du noyau", "Kernel version").into(), System::kernel_version().unwrap_or_else(|| tr("inconnue", "unknown").into())),
+        (tr("Architecture", "Architecture").into(), System::cpu_arch()),
+        (tr("Allumée depuis", "Powered on for").into(), duration_text(System::uptime())),
+        (tr("Processeur", "Processor").into(), brand.unwrap_or_else(|| tr("inconnu", "unknown").into())),
         (
-            "Cœurs".into(),
+            tr("Cœurs", "Cores").into(),
             match physical {
-                Some(p) => format!("{p} physiques, {logical} logiques"),
-                None => format!("{logical} logiques"),
+                Some(p) => tf!("{p} physiques, {logical} logiques", "{p} physical, {logical} logical"),
+                None => tf!("{logical} logiques", "{logical} logical"),
             },
         ),
     ];
     if mhz > 0 {
-        rows.push(("Fréquence".into(), format!("{:.2} GHz", mhz as f64 / 1000.0).local_decimal()));
+        rows.push((tr("Fréquence", "Frequency").into(), format!("{:.2} GHz", mhz as f64 / 1000.0).local_decimal()));
     }
-    rows.push(("Mémoire (RAM)".into(), format!("{} au total, {} utilisés ({})", format_size(total), format_size(used), percent(used, total))));
+    rows.push((tr("Mémoire (RAM)", "Memory (RAM)").into(), tf!("{} au total, {} utilisés ({})", "{} in total, {} used ({})", format_size(total), format_size(used), percent(used, total))));
     if system.total_swap() > 0 {
-        rows.push(("Mémoire d'échange".into(), format!("{} au total, {} utilisés", format_size(system.total_swap()), format_size(system.used_swap()))));
+        rows.push((tr("Mémoire d'échange", "Swap memory").into(), tf!("{} au total, {} utilisés", "{} in total, {} used", format_size(system.total_swap()), format_size(system.used_swap()))));
     }
     rows
 }
@@ -147,19 +149,19 @@ fn optional_checks(options: Options, rows: &mut Vec<(String, String)>) -> Option
             checks.advice.extend(disk.advice());
         }
         if let Some(note) = found.note {
-            rows.push(("Santé des disques".into(), format!("non lue : {note}")));
+            rows.push((tr("Santé des disques", "Disk health").into(), tf!("non lue : {note}", "not read: {note}")));
         }
     }
     if options.updates {
         match updates::collect() {
             Ok(pending) => {
-                rows.push(("Mises à jour en attente".into(), pending.summary()));
+                rows.push((tr("Mises à jour en attente", "Pending updates").into(), pending.summary()));
                 checks.advice.extend(pending.advice());
                 if pending.total > 0 {
-                    checks.text = format!("Mises à jour en attente :\n{}\n\n", pending.list(25));
+                    checks.text = tf!("Mises à jour en attente :\n{}\n\n", "Pending updates:\n{}\n\n", pending.list(25));
                 }
             }
-            Err(reason) => rows.push(("Mises à jour en attente".into(), format!("non lues : {reason}"))),
+            Err(reason) => rows.push((tr("Mises à jour en attente", "Pending updates").into(), tf!("non lues : {reason}", "not read: {reason}"))),
         }
     }
     checks
@@ -167,19 +169,19 @@ fn optional_checks(options: Options, rows: &mut Vec<(String, String)>) -> Option
 
 /// Tableau des disques, triés par point de montage.
 fn disks_grid(disks: &Disks) -> Grid {
-    let mut grid = Grid::new(&["Disque", "Emplacement", "Type", "Système de fichiers", "Total", "Libre", "Occupé"]);
+    let mut grid = Grid::new(&[tr("Disque", "Disk"), tr("Emplacement", "Location"), tr("Type", "Type"), tr("Système de fichiers", "File system"), tr("Total", "Total"), tr("Libre", "Free"), tr("Occupé", "Used")]);
     let mut listed: Vec<_> = disks.list().iter().filter(|d| d.total_space() > 0).collect();
     listed.sort_by_key(|d| d.mount_point().to_path_buf());
     for disk in listed {
         let kind = match disk.kind() {
             DiskKind::SSD => "SSD",
-            DiskKind::HDD => "Disque dur",
+            DiskKind::HDD => tr("Disque dur", "Hard disk"),
             _ => "—",
         };
         let name = disk.name().to_string_lossy().into_owned();
-        let removable = if disk.is_removable() { " (amovible)" } else { "" };
+        let removable = if disk.is_removable() { tr(" (amovible)", " (removable)") } else { "" };
         grid.push(vec![
-            if name.is_empty() { "(sans nom)".into() } else { name },
+            if name.is_empty() { tr("(sans nom)", "(no name)").into() } else { name },
             disk.mount_point().display().to_string(),
             format!("{kind}{removable}"),
             disk.file_system().to_string_lossy().into_owned(),
@@ -200,9 +202,9 @@ fn temperatures_text() -> String {
         .filter_map(|c| c.temperature().filter(|t| t.is_finite() && *t > 0.0).map(|t| format!("{} : {t:.0} °C", c.label())))
         .collect();
     if temps.is_empty() {
-        return "Températures : non disponibles sur ce système (Windows ne les expose pas sans pilote dédié).".to_string();
+        return tr("Températures : non disponibles sur ce système (Windows ne les expose pas sans pilote dédié).", "Temperatures: not available on this system (Windows does not expose them without a dedicated driver).").to_string();
     }
-    let mut text = String::from("Températures :\n");
+    let mut text = String::from(tr("Températures :\n", "Temperatures:\n"));
     for line in temps.iter().take(12) {
         text.push_str(&format!("  {line}\n"));
     }
@@ -213,18 +215,18 @@ fn temperatures_text() -> String {
 pub fn advice(ram_percent: u64, uptime: u64, disks_free_percent: Vec<(String, u64)>, battery_health: Option<u64>) -> Vec<String> {
     let mut out = Vec::new();
     if ram_percent >= 90 {
-        out.push(format!("Mémoire utilisée à {ram_percent} % : fermez des programmes ou envisagez plus de RAM."));
+        out.push(tf!("Mémoire utilisée à {ram_percent} % : fermez des programmes ou envisagez plus de RAM.", "Memory used at {ram_percent} %: close programs or consider more RAM."));
     }
     for (mount, free) in disks_free_percent {
         if free < 10 {
-            out.push(format!("Disque {mount} presque plein ({free} % libre) : libérez de la place (voir « Espace disque » et « Nettoyeur de fichiers temporaires »)."));
+            out.push(tf!("Disque {mount} presque plein ({free} % libre) : libérez de la place (voir « Espace disque » et « Nettoyeur de fichiers temporaires »).", "Disk {mount} almost full ({free} % free): free up some space (see “Disk space” and “Temporary files cleaner”)."));
         }
     }
     if uptime > 30 * 86_400 {
-        out.push(format!("Pas de redémarrage depuis {} jours : les mises à jour du système sont peut-être en attente.", uptime / 86_400));
+        out.push(tf!("Pas de redémarrage depuis {} jours : les mises à jour du système sont peut-être en attente.", "No restart for {} days: system updates may be pending.", uptime / 86_400));
     }
     if let Some(health) = battery_health.filter(|h| *h < 60) {
-        out.push(format!("Batterie usée ({health} % de sa capacité d'origine) : pensez à la remplacer."));
+        out.push(tf!("Batterie usée ({health} % de sa capacité d'origine) : pensez à la remplacer.", "Worn battery ({health} % of its original capacity): consider replacing it."));
     }
     out
 }
@@ -259,13 +261,13 @@ pub fn linux_dmi_rows(dir: &Path) -> Vec<(String, String)> {
     let mut rows = Vec::new();
     let model = [get("sys_vendor"), get("product_name")].into_iter().flatten().collect::<Vec<_>>().join(" ");
     if !model.is_empty() {
-        rows.push(("Modèle".to_string(), model));
+        rows.push((tr("Modèle", "Model").to_string(), model));
     }
     if let Some(board) = get("board_name") {
-        rows.push(("Carte mère".to_string(), [get("board_vendor"), Some(board)].into_iter().flatten().collect::<Vec<_>>().join(" ")));
+        rows.push((tr("Carte mère", "Motherboard").to_string(), [get("board_vendor"), Some(board)].into_iter().flatten().collect::<Vec<_>>().join(" ")));
     }
     if let Some(version) = get("bios_version") {
-        rows.push(("BIOS / UEFI".to_string(), format!("{version}{}", get("bios_date").map_or(String::new(), |d| format!(" du {d}")))));
+        rows.push((tr("BIOS / UEFI", "BIOS / UEFI").to_string(), format!("{version}{}", get("bios_date").map_or(String::new(), |d| tf!(" du {d}", " dated {d}")))));
     }
     rows
 }
@@ -280,22 +282,22 @@ pub fn linux_battery_rows(dir: &Path) -> Vec<(String, String)> {
     let mut rows = Vec::new();
     if let Some(level) = number("capacity") {
         let status = match read_trimmed(&path.join("status")).as_deref() {
-            Some("Charging") => "en charge",
-            Some("Discharging") => "sur batterie",
-            Some("Full") => "pleine",
-            _ => "état inconnu",
+            Some("Charging") => tr("en charge", "charging"),
+            Some("Discharging") => tr("sur batterie", "on battery"),
+            Some("Full") => tr("pleine", "full"),
+            _ => tr("état inconnu", "unknown state"),
         };
-        rows.push(("Batterie".to_string(), format!("{level:.0} % ({status})")));
+        rows.push((tr("Batterie", "Battery").to_string(), tf!("{level:.0} % ({status})", "{level:.0} % ({status})")));
     }
     let full = number("energy_full").or_else(|| number("charge_full"));
     let design = number("energy_full_design").or_else(|| number("charge_full_design"));
     if let (Some(full), Some(design)) = (full, design) {
         if design > 0.0 {
-            rows.push(("Batterie (santé)".to_string(), format!("{:.0} % de la capacité d'origine", (full / design * 100.0).min(100.0))));
+            rows.push((tr("Batterie (santé)", "Battery (health)").to_string(), tf!("{:.0} % de la capacité d'origine", "{:.0} % of the original capacity", (full / design * 100.0).min(100.0))));
         }
     }
     if let Some(cycles) = number("cycle_count").filter(|c| *c > 0.0) {
-        rows.push(("Batterie (cycles)".to_string(), format!("{cycles:.0}")));
+        rows.push((tr("Batterie (cycles)", "Battery (cycles)").to_string(), format!("{cycles:.0}")));
     }
     rows
 }
@@ -318,16 +320,16 @@ pub fn parse_windows_hardware(text: &str) -> Vec<(String, String)> {
     }
     let model = format!("{} {}", parts[0], parts[1]).trim().to_string();
     if !model.is_empty() {
-        rows.push(("Modèle".to_string(), model));
+        rows.push((tr("Modèle", "Model").to_string(), model));
     }
     if !parts[2].is_empty() {
-        rows.push(("BIOS / UEFI".to_string(), parts[2].to_string()));
+        rows.push((tr("BIOS / UEFI", "BIOS / UEFI").to_string(), parts[2].to_string()));
     }
     if !parts[3].is_empty() {
-        rows.push(("Carte graphique".to_string(), parts[3].to_string()));
+        rows.push((tr("Carte graphique", "Graphics card").to_string(), parts[3].to_string()));
     }
     if let Ok(level) = parts[4].parse::<u32>() {
-        rows.push(("Batterie".to_string(), format!("{level} %")));
+        rows.push((tr("Batterie", "Battery").to_string(), format!("{level} %")));
     }
     rows
 }
@@ -409,5 +411,30 @@ mod tests {
         assert!(rows.iter().any(|(k, v)| k == "Carte graphique" && v.contains("NVIDIA")));
         assert!(rows.iter().any(|(k, v)| k == "Batterie" && v == "87 %"));
         assert!(parse_windows_hardware("rien").is_empty());
+    }
+
+
+    #[test]
+    fn english_rows_for_battery_bios_and_health() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let dir = std::env::temp_dir().join(format!("mt-machine-en-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let dmi = dir.join("dmi");
+        let bat = dir.join("power").join("BAT0");
+        std::fs::create_dir_all(&dmi).unwrap();
+        std::fs::create_dir_all(&bat).unwrap();
+        for (f, v) in [("sys_vendor", "LENOVO"), ("product_name", "ThinkPad X1"), ("bios_version", "N3J"), ("bios_date", "03/02/2024")] {
+            std::fs::write(dmi.join(f), format!("{v}\n")).unwrap();
+        }
+        for (f, v) in [("type", "Battery"), ("capacity", "80"), ("status", "Discharging"), ("energy_full", "40000"), ("energy_full_design", "50000")] {
+            std::fs::write(bat.join(f), format!("{v}\n")).unwrap();
+        }
+        let rows = with_lang(Lang::En, || linux_dmi_rows(&dmi));
+        assert_eq!(rows[0].0, "Model");
+        assert!(rows.iter().any(|(k, v)| k == "BIOS / UEFI" && v.contains("dated 03/02/2024")), "{rows:?}");
+        let battery = with_lang(Lang::En, || linux_battery_rows(&dir.join("power")));
+        assert!(battery.iter().any(|(k, v)| k == "Battery" && v == "80 % (on battery)"), "{battery:?}");
+        assert!(battery.iter().any(|(k, v)| k == "Battery (health)" && v.ends_with("of the original capacity")), "{battery:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

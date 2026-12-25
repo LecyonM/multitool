@@ -1,20 +1,20 @@
 //! Mise en forme (en français) des tailles, vitesses et durées affichées sous la barre.
 
-use multitool_core::i18n::LocalDecimal;
+use multitool_core::i18n::{tr, LocalDecimal};
 
 /// `1536` donne « 1,5 Ko ».
 pub fn bytes(count: u64) -> String {
-    const UNITS: [&str; 5] = ["o", "Ko", "Mo", "Go", "To"];
+    let units: [&str; 5] = [tr("o", "B"), tr("Ko", "KB"), tr("Mo", "MB"), tr("Go", "GB"), tr("To", "TB")];
     if count < 1024 {
-        return format!("{count} o");
+        return format!("{count} {}", units[0]);
     }
     let mut value = count as f64;
     let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
+    while value >= 1024.0 && unit < units.len() - 1 {
         value /= 1024.0;
         unit += 1;
     }
-    format!("{} {}", decimal(value), UNITS[unit])
+    format!("{} {}", decimal(value), units[unit])
 }
 
 /// `3_355_443.0` donne « 3,2 Mo/s ».

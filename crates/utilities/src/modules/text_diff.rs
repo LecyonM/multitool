@@ -1,6 +1,8 @@
 //! « Comparateur de textes » : compare deux textes ligne par ligne et montre ce qui a été ajouté, supprimé ou modifié, avec
 //! quelques lignes de contexte. Algorithme : plus longue sous-suite commune (programmation dynamique), sans dépendance.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -19,19 +21,19 @@ impl Utility for TextDiff {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "text_diff",
-            "Comparateur de textes",
-            "Compare deux textes ligne par ligne et montre les lignes ajoutées, supprimées ou modifiées (fichiers de configuration, versions d'un document, réponses d'un serveur).",
-            "Texte",
+            tr("Comparateur de textes", "Text comparator"),
+            tr("Compare deux textes ligne par ligne et montre les lignes ajoutées, supprimées ou modifiées (fichiers de configuration, versions d'un document, réponses d'un serveur).", "Compares two texts line by line and shows the added, removed or modified lines (configuration files, versions of a document, server answers)."),
+            tr("Texte", "Text"),
         )
         .order(30)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::textarea("a", "Texte d'origine").default_value(json!("serveur = alpha\nport = 80\nmode = test\nlog = oui")),
-            Field::textarea("b", "Texte modifié").default_value(json!("serveur = alpha\nport = 8080\nmode = test\nlog = oui\ncache = 5")),
-            Field::checkbox("ignore_space", "Ignorer les espaces en début et fin de ligne et les espaces multiples"),
-            Field::checkbox("ignore_case", "Ignorer les majuscules"),
+            Field::textarea("a", tr("Texte d'origine", "Original text")).default_value(json!(tr("serveur = alpha\nport = 80\nmode = test\nlog = oui", "server = alpha\nport = 80\nmode = test\nlog = yes"))),
+            Field::textarea("b", tr("Texte modifié", "Modified text")).default_value(json!(tr("serveur = alpha\nport = 8080\nmode = test\nlog = oui\ncache = 5", "server = alpha\nport = 8080\nmode = test\nlog = yes\ncache = 5"))),
+            Field::checkbox("ignore_space", tr("Ignorer les espaces en début et fin de ligne et les espaces multiples", "Ignore spaces at the start and end of lines and repeated spaces")),
+            Field::checkbox("ignore_case", tr("Ignorer les majuscules", "Ignore case")),
         ]
     }
 
@@ -42,7 +44,7 @@ impl Utility for TextDiff {
         let left: Vec<&str> = a.lines().collect();
         let right: Vec<&str> = b.lines().collect();
         if left.len() > MAX_LINES || right.len() > MAX_LINES {
-            return Err(UtilityError::InvalidInput(format!("{MAX_LINES} lignes au plus par texte.")));
+            return Err(UtilityError::InvalidInput(tf!("{MAX_LINES} lignes au plus par texte.", "{MAX_LINES} lines at most per text.")));
         }
         let ops = diff(&left, &right, |x, y| normalise(x, ignore_space, ignore_case) == normalise(y, ignore_space, ignore_case));
         Ok(report(&ops, &left, &right))
@@ -126,16 +128,16 @@ fn count(ops: &[Op]) -> (usize, usize, usize, usize) {
 fn report(ops: &[Op], left: &[&str], right: &[&str]) -> Output {
     let (same, removed, added, changed) = count(ops);
     let mut rows = vec![
-        ("Lignes identiques".to_string(), same.to_string()),
-        ("Lignes modifiées".into(), changed.to_string()),
-        ("Lignes supprimées".into(), removed.to_string()),
-        ("Lignes ajoutées".into(), added.to_string()),
+        (tr("Lignes identiques", "Identical lines").to_string(), same.to_string()),
+        (tr("Lignes modifiées", "Modified lines").into(), changed.to_string()),
+        (tr("Lignes supprimées", "Removed lines").into(), removed.to_string()),
+        (tr("Lignes ajoutées", "Added lines").into(), added.to_string()),
     ];
     if removed + added + changed == 0 {
-        rows.push(("Verdict".into(), "les deux textes sont identiques".into()));
+        rows.push((tr("Verdict", "Verdict").into(), tr("les deux textes sont identiques", "the two texts are identical").into()));
         return Output::table(rows);
     }
-    rows.push(("Verdict".into(), format!("{} ligne(s) différente(s)", removed + added + changed)));
+    rows.push((tr("Verdict", "Verdict").into(), tf!("{} ligne(s) différente(s)", "{} different line(s)", removed + added + changed)));
     // On garde les différences et `CONTEXT` lignes identiques autour ; les passages inchangés plus longs sont résumés.
     let keep: Vec<bool> = (0..ops.len())
         .map(|k| {
@@ -144,7 +146,7 @@ fn report(ops: &[Op], left: &[&str], right: &[&str]) -> Output {
             !matches!(ops[k], Op::Same(..)) || ops[lo..=hi].iter().any(|o| !matches!(o, Op::Same(..)))
         })
         .collect();
-    let mut grid = Grid::new(&["Changement", "Ligne (origine)", "Ligne (modifié)", "Texte"]);
+    let mut grid = Grid::new(&[tr("Changement", "Change"), tr("Ligne (origine)", "Line (original)"), tr("Ligne (modifié)", "Line (modified)"), tr("Texte", "Text")]);
     let mut skipped = 0usize;
     for (k, op) in ops.iter().enumerate() {
         if !keep[k] {
@@ -152,21 +154,21 @@ fn report(ops: &[Op], left: &[&str], right: &[&str]) -> Output {
             continue;
         }
         if skipped > 0 {
-            grid.push(vec!["…".into(), "".into(), "".into(), format!("{skipped} ligne(s) identique(s) non affichée(s)")]);
+            grid.push(vec!["…".into(), "".into(), "".into(), tf!("{skipped} ligne(s) identique(s) non affichée(s)", "{skipped} identical line(s) not shown")]);
             skipped = 0;
         }
         grid.push(match *op {
             Op::Same(i, j) => vec!["  ".into(), (i + 1).to_string(), (j + 1).to_string(), left[i].into()],
-            Op::Removed(i) => vec!["− supprimée".into(), (i + 1).to_string(), "".into(), left[i].into()],
-            Op::Added(j) => vec!["+ ajoutée".into(), "".into(), (j + 1).to_string(), right[j].into()],
+            Op::Removed(i) => vec![tr("− supprimée", "− removed").into(), (i + 1).to_string(), "".into(), left[i].into()],
+            Op::Added(j) => vec![tr("+ ajoutée", "+ added").into(), "".into(), (j + 1).to_string(), right[j].into()],
         });
     }
     if skipped > 0 {
-        grid.push(vec!["…".into(), "".into(), "".into(), format!("{skipped} ligne(s) identique(s) non affichée(s)")]);
+        grid.push(vec!["…".into(), "".into(), "".into(), tf!("{skipped} ligne(s) identique(s) non affichée(s)", "{skipped} identical line(s) not shown")]);
     }
     Output::table(rows)
         .with_grid(grid)
-        .with_text("Une ligne modifiée apparaît comme une suppression suivie d'une addition. Les options permettent d'ignorer les espaces (indentation, espaces en fin de ligne) et les majuscules.")
+        .with_text(tr("Une ligne modifiée apparaît comme une suppression suivie d'une addition. Les options permettent d'ignorer les espaces (indentation, espaces en fin de ligne) et les majuscules.", "A modified line appears as a removal followed by an addition. The options let you ignore spaces (indentation, trailing spaces) and case."))
 }
 
 #[cfg(test)]
@@ -221,5 +223,18 @@ mod tests {
         assert!(grid.rows.len() < 14);
         let huge = "x\n".repeat(MAX_LINES + 1);
         assert!(TextDiff.run(&Input::new().with("a", huge.as_str()).with("b", "")).is_err());
+    }
+
+    #[test]
+    fn the_english_report_has_english_labels() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let out = with_lang(Lang::En, || TextDiff.run(&Input::new().with("a", "one\ntwo").with("b", "one\nthree")).unwrap());
+        assert_eq!(out.table[0].label, "Identical lines");
+        assert!(out.table.iter().any(|row| row.label == "Verdict" && row.value.ends_with("different line(s)")));
+        let grid = out.grid.unwrap();
+        assert_eq!(grid.columns[0], "Change");
+        assert!(grid.rows.iter().any(|row| row[0] == "− removed") && grid.rows.iter().any(|row| row[0] == "+ added"));
+        let same = with_lang(Lang::En, || TextDiff.run(&Input::new().with("a", "x").with("b", "x")).unwrap());
+        assert!(same.table.iter().any(|row| row.value == "the two texts are identical"));
     }
 }

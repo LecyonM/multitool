@@ -9,6 +9,8 @@ use std::process::Stdio;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{ProgressUpdate, UtilityError};
 
 use super::direct::Saved;
@@ -25,7 +27,9 @@ const FILE_TAG: &str = "MTFILE";
 
 /// Message affiché quand yt-dlp n'est trouvé nulle part (voir [`find`]) ; il indique comment l'installer
 /// selon le système.
-pub const NOT_INSTALLED: &str = "yt-dlp est introuvable. Installez-le (Windows : « winget install yt-dlp » ; macOS : « brew install yt-dlp » ; Linux : « pip install yt-dlp »), ou placez yt-dlp à côté de l'application, puis relancez.";
+pub fn not_installed() -> &'static str {
+    tr("yt-dlp est introuvable. Installez-le (Windows : « winget install yt-dlp » ; macOS : « brew install yt-dlp » ; Linux : « pip install yt-dlp »), ou placez yt-dlp à côté de l'application, puis relancez.", "yt-dlp not found. Install it (Windows: “winget install yt-dlp”; macOS: “brew install yt-dlp”; Linux: “pip install yt-dlp”), or put yt-dlp next to the application, then run again.")
+}
 
 /// Qualité maximale demandée (en hauteur d'image) ; `best` = pas de limite.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -258,24 +262,24 @@ fn progress_for(
     track: Track,
 ) -> ProgressUpdate {
     let prefix = match track {
-        Track::Video => "Vidéo : ",
-        Track::Audio => "Audio : ",
+        Track::Video => tr("Vidéo : ", "Video: "),
+        Track::Audio => tr("Audio : ", "Audio: "),
         Track::Both => "",
     };
     let mut message = match total {
-        Some(total) => format!(
-            "{prefix}{} sur {}",
+        Some(total) => tf!(
+            "{prefix}{} sur {}", "{prefix}{} of {}",
             format::bytes(downloaded),
             format::bytes(total)
         ),
-        None => format!("{prefix}{} reçus", format::bytes(downloaded)),
+        None => tf!("{prefix}{} reçus", "{prefix}{} received", format::bytes(downloaded)),
     };
     if let Some(speed) = speed.filter(|s| *s > 0.0) {
         message.push_str(&format!(", {}", format::speed(speed)));
     }
     // yt-dlp renvoie 0 à la toute fin du transfert : inutile à afficher.
     if let Some(eta) = eta.filter(|&seconds| seconds > 0) {
-        message.push_str(&format!(", {} restantes", format::duration(eta)));
+        message.push_str(&tf!(", {} restantes", ", {} left", format::duration(eta)));
     }
     match total {
         Some(total) => ProgressUpdate::new(downloaded as f64 / total as f64, message),
@@ -287,9 +291,9 @@ fn progress_for(
 /// reçoivent un texte générique.
 fn postprocess_message(processor: &str) -> &'static str {
     match processor {
-        "Merger" => "Assemblage de la vidéo et de l'audio…",
-        "ExtractAudio" => "Extraction de l'audio…",
-        _ => "Finalisation du fichier…",
+        "Merger" => tr("Assemblage de la vidéo et de l'audio…", "Merging video and audio…"),
+        "ExtractAudio" => tr("Extraction de l'audio…", "Extracting the audio…"),
+        _ => tr("Finalisation du fichier…", "Finalising the file…"),
     }
 }
 
@@ -303,10 +307,10 @@ fn explain_error(stderr: &str, code: Option<i32>) -> String {
 
     match message {
         Some(text) if text.contains("Unsupported URL") => {
-            "Ce lien n'est ni un fichier vidéo ni une page prise en charge par yt-dlp.".into()
+            tr("Ce lien n'est ni un fichier vidéo ni une page prise en charge par yt-dlp.", "This link is neither a video file nor a page supported by yt-dlp.").into()
         }
-        Some(text) if text.to_lowercase().contains("ffmpeg") => format!(
-            "yt-dlp a besoin de ffmpeg pour cette vidéo. Installez ffmpeg (Windows : « winget install ffmpeg »), puis réessayez. Détail : {text}"
+        Some(text) if text.to_lowercase().contains("ffmpeg") => tf!(
+            "yt-dlp a besoin de ffmpeg pour cette vidéo. Installez ffmpeg (Windows : « winget install ffmpeg »), puis réessayez. Détail : {text}", "yt-dlp needs ffmpeg for this video. Install ffmpeg (Windows: “winget install ffmpeg”), then try again. Detail: {text}"
         ),
         // Le site a changé sa façon de servir les vidéos : une version récente de yt-dlp suffit souvent.
         Some(text)
@@ -314,14 +318,14 @@ fn explain_error(stderr: &str, code: Option<i32>) -> String {
                 || text.contains("latest version")
                 || text.contains("Unable to extract") =>
         {
-            format!(
-                "yt-dlp n'arrive plus à lire ce site, ce qui arrive quand le site change : mettez yt-dlp à jour (Windows : « yt-dlp -U » ou « winget upgrade yt-dlp » ; macOS : « brew upgrade yt-dlp » ; Linux : « pip install -U yt-dlp »), puis réessayez. Si l'erreur persiste après la mise à jour, le site n'est pas (ou plus) pris en charge. Détail : {text}"
+            tf!(
+                "yt-dlp n'arrive plus à lire ce site, ce qui arrive quand le site change : mettez yt-dlp à jour (Windows : « yt-dlp -U » ou « winget upgrade yt-dlp » ; macOS : « brew upgrade yt-dlp » ; Linux : « pip install -U yt-dlp »), puis réessayez. Si l'erreur persiste après la mise à jour, le site n'est pas (ou plus) pris en charge. Détail : {text}", "yt-dlp can no longer read this site, which happens when the site changes: update yt-dlp (Windows: “yt-dlp -U” or “winget upgrade yt-dlp”; macOS: “brew upgrade yt-dlp”; Linux: “pip install -U yt-dlp”), then try again. If the error persists after the update, the site is not (or no longer) supported. Detail: {text}"
             )
         }
-        Some(text) => format!("yt-dlp n'a pas pu télécharger cette vidéo : {text}"),
+        Some(text) => tf!("yt-dlp n'a pas pu télécharger cette vidéo : {text}", "yt-dlp could not download this video: {text}"),
         None => match code {
-            Some(code) => format!("yt-dlp s'est arrêté avec le code {code}."),
-            None => "yt-dlp a été interrompu.".into(),
+            Some(code) => tf!("yt-dlp s'est arrêté avec le code {code}.", "yt-dlp stopped with code {code}."),
+            None => tr("yt-dlp a été interrompu.", "yt-dlp was interrupted.").into(),
         },
     }
 }
@@ -337,7 +341,7 @@ pub fn download(
     resume: bool,
     progress: &dyn Fn(ProgressUpdate),
 ) -> Result<Saved, UtilityError> {
-    progress(ProgressUpdate::indeterminate("Analyse du lien avec yt-dlp…"));
+    progress(ProgressUpdate::indeterminate(tr("Analyse du lien avec yt-dlp…", "Analysing the link with yt-dlp…")));
 
     let ffmpeg = find_ffmpeg();
     let selector = format_selector(quality, ffmpeg.is_some());
@@ -350,7 +354,7 @@ pub fn download(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|err| UtilityError::Failed(format!("Impossible de lancer yt-dlp : {err}.")))?;
+        .map_err(|err| UtilityError::Failed(tf!("Impossible de lancer yt-dlp : {err}.", "Unable to start yt-dlp: {err}.")))?;
 
     // stderr est lu à part : s'il se remplissait sans être vidé, yt-dlp se bloquerait.
     let mut stderr_pipe = child.stderr.take().expect("stderr redirigé");
@@ -391,7 +395,7 @@ pub fn download(
 
     let status = child
         .wait()
-        .map_err(|err| UtilityError::Failed(format!("yt-dlp s'est arrêté brutalement : {err}.")))?;
+        .map_err(|err| UtilityError::Failed(tf!("yt-dlp s'est arrêté brutalement : {err}.", "yt-dlp stopped abruptly: {err}.")))?;
     let stderr = stderr_reader.join().unwrap_or_default();
 
     if !status.success() {
@@ -401,9 +405,9 @@ pub fn download(
     let path = final_path
         .map(PathBuf::from)
         .filter(|path| path.is_file())
-        .ok_or_else(|| UtilityError::Failed("yt-dlp n'a produit aucun fichier.".into()))?;
+        .ok_or_else(|| UtilityError::Failed(tr("yt-dlp n'a produit aucun fichier.", "yt-dlp produced no file.").into()))?;
     let bytes = path.metadata().map(|meta| meta.len()).unwrap_or(0);
-    progress(ProgressUpdate::new(1.0, "Terminé"));
+    progress(ProgressUpdate::new(1.0, tr("Terminé", "Done")));
     Ok(Saved { path, bytes, resumed_from: 0, retries: 0 })
 }
 

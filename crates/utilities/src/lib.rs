@@ -126,25 +126,8 @@ mod tests {
     /// être vide à la fin. Un outil retiré d'ici est contrôlé par `english_descriptors_contain_no_french`.
     const NOT_YET_TRANSLATED: &[&str] = &[
         "program_uninstaller",
-        "network_scanner",
-        "port_scanner",
-        "packet_capture",
-        "syslog_receiver",
-        "encoding_toolbox",
-        "http_headers",
-        "whois_rdap",
-        "ip_geolocation",
-        "leak_test",
-        "video_downloader",
         "security_audit",
         "file_scanner",
-        "tls_cert",
-        "pwned_password",
-        "link_analyzer",
-        "machine_info",
-        "startup_manager",
-        "process_monitor",
-        "event_viewer",
         "disk_usage",
         "duplicates",
         "folder_compare",
@@ -153,11 +136,6 @@ mod tests {
         "file_hash",
         "folder_tidy",
         "secure_eraser",
-        "translator",
-        "regex_tester",
-        "text_diff",
-        "qr_generator",
-        "format_converter",
     ];
 
     /// En anglais, aucun texte d'un outil (nom, description, catégorie, champs, options, aide à la saisie) ne doit

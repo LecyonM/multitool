@@ -16,6 +16,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSection, LiveSession, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -34,8 +36,8 @@ impl Utility for SyslogReceiver {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "syslog_receiver",
-            "Récepteur syslog",
-            "Reçoit en direct les journaux (syslog) des routeurs, pare-feu, serveurs et NAS du réseau, avec gravité, origine et filtre.",
+            tr("Récepteur syslog", "Syslog receiver"),
+            tr("Reçoit en direct les journaux (syslog) des routeurs, pare-feu, serveurs et NAS du réseau, avec gravité, origine et filtre.", "Receives live the logs (syslog) of the routers, firewalls, servers and NAS of the network, with severity, origin and filter."),
             "Réseau",
         ).order(150)
         .live()
@@ -43,23 +45,23 @@ impl Utility for SyslogReceiver {
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::number("port", "Port d'écoute (UDP et TCP)").default_value(json!(514)).range(1.0, 65535.0).placeholder("514 est le port standard (droits administrateur) ; 5514 sans droits"),
-            Field::textarea("alerts", "Règles d'alerte (une par ligne, mêmes critères que le filtre : gravite:erreur, programme:sshd, Failed password…)")
-                .placeholder("gravite:erreur\nFailed password\nprogramme:sshd hote:routeur")
+            Field::number("port", tr("Port d'écoute (UDP et TCP)", "Listening port (UDP and TCP)")).default_value(json!(514)).range(1.0, 65535.0).placeholder(tr("514 est le port standard (droits administrateur) ; 5514 sans droits", "514 is the standard port (administrator rights); 5514 without rights")),
+            Field::textarea("alerts", tr("Règles d'alerte (une par ligne, mêmes critères que le filtre : gravite:erreur, programme:sshd, Failed password…)", "Alert rules (one per line, same criteria as the filter: severity:error, program:sshd, Failed password…)"))
+                .placeholder(tr("gravite:erreur\nFailed password\nprogramme:sshd hote:routeur", "severity:error\nFailed password\nprogram:sshd host:router"))
                 .optional(),
-            Field::folder("folder", "Enregistrer aussi chaque message dans un dossier (journal « syslog.log » qui tourne ; vide = pas d'enregistrement)").default_value(json!("")).optional(),
-            Field::number("max_mb", "Taille d'un fichier journal avant rotation (Mo, 5 fichiers conservés)").default_value(json!(10)).range(1.0, 1000.0).optional(),
+            Field::folder("folder", tr("Enregistrer aussi chaque message dans un dossier (journal « syslog.log » qui tourne ; vide = pas d'enregistrement)", "Also save every message in a folder (rotating “syslog.log” log; empty = no saving)")).default_value(json!("")).optional(),
+            Field::number("max_mb", tr("Taille d'un fichier journal avant rotation (Mo, 5 fichiers conservés)", "Size of a log file before rotation (MB, 5 files kept)")).default_value(json!(10)).range(1.0, 1000.0).optional(),
         ]
     }
 
     fn run(&self, _input: &Input) -> Result<Output, UtilityError> {
-        Err(UtilityError::Failed("Cet outil fonctionne en direct : utilisez « Démarrer ».".into()))
+        Err(UtilityError::Failed(tr("Cet outil fonctionne en direct : utilisez « Démarrer ».", "This tool works live: use “Start”.").into()))
     }
 
     fn start_live(&self, input: &Input) -> Result<Arc<dyn LiveSession>, UtilityError> {
         let port = input.number("port").unwrap_or(514.0) as u16;
         if port == 0 {
-            return Err(UtilityError::InvalidInput("Port invalide.".into()));
+            return Err(UtilityError::InvalidInput(tr("Port invalide.", "Invalid port.").into()));
         }
         let rules = alerts::parse_rules(&input.string("alerts")).map_err(UtilityError::InvalidInput)?;
         let folder = input.string("folder");
@@ -73,7 +75,9 @@ impl Utility for SyslogReceiver {
     }
 }
 
-const SEVERITIES: [&str; 8] = ["Urgence", "Alerte", "Critique", "Erreur", "Avertissement", "Notice", "Info", "Débogage"];
+fn severities() -> [&'static str; 8] {
+    [tr("Urgence", "Emergency"), tr("Alerte", "Alert"), tr("Critique", "Critical"), tr("Erreur", "Error"), tr("Avertissement", "Warning"), tr("Notice", "Notice"), tr("Info", "Info"), tr("Débogage", "Debug")]
+}
 const FACILITIES: [&str; 24] = [
     "kern", "user", "mail", "daemon", "auth", "syslog", "lpr", "news", "uucp", "cron", "authpriv", "ftp", "ntp", "audit", "alert", "clock", "local0", "local1", "local2", "local3", "local4", "local5", "local6", "local7",
 ];
@@ -100,7 +104,7 @@ impl Parsed {
     }
     /// Nom français de la gravité, ou « — » si le message n'en indique pas.
     pub fn severity_name(&self) -> &'static str {
-        self.severity().map(|s| SEVERITIES[s as usize]).unwrap_or("—")
+        self.severity().map(|s| severities()[s as usize]).unwrap_or("—")
     }
     /// Nom de l'origine du message, ou « — » si elle est inconnue.
     pub fn facility_name(&self) -> &'static str {
@@ -195,20 +199,29 @@ fn skip_structured_data(s: &str) -> &str {
     s.get(i..).unwrap_or("").trim_start()
 }
 
+/// Libellé du format de décodage dans la langue choisie (en interne, le format reste une clé française).
+fn format_label(format: &'static str) -> &'static str {
+    match format {
+        "syslog sans en-tête" => tr("syslog sans en-tête", "syslog without header"),
+        "texte brut" => tr("texte brut", "plain text"),
+        other => other,
+    }
+}
+
 /// Phrase en français qui résume le message : qui l'envoie, sur quelle machine et ce que sa gravité signifie.
 fn explain(p: &Parsed, source: &str) -> String {
-    let who = if p.program.is_empty() { "un programme non identifié".to_string() } else { format!("le programme « {} »", p.program) };
+    let who = if p.program.is_empty() { tr("un programme non identifié", "an unidentified program").to_string() } else { tf!("le programme « {} »", "the program “{}”", p.program) };
     let host = if p.host.is_empty() { source.to_string() } else { p.host.clone() };
     let meaning = match p.severity() {
-        Some(0..=2) => "grave : une intervention est probablement nécessaire",
-        Some(3) => "une erreur s'est produite",
-        Some(4) => "un avertissement : à surveiller",
-        Some(5) => "un événement notable, sans problème",
-        Some(6) => "une information de fonctionnement courant",
-        Some(_) => "un message de débogage, utile aux développeurs",
-        None => "sans niveau de gravité indiqué",
+        Some(0..=2) => tr("grave : une intervention est probablement nécessaire", "serious: an intervention is probably needed"),
+        Some(3) => tr("une erreur s'est produite", "an error occurred"),
+        Some(4) => tr("un avertissement : à surveiller", "a warning: worth watching"),
+        Some(5) => tr("un événement notable, sans problème", "a notable event, not a problem"),
+        Some(6) => tr("une information de fonctionnement courant", "routine operating information"),
+        Some(_) => tr("un message de débogage, utile aux développeurs", "a debugging message, useful to developers"),
+        None => tr("sans niveau de gravité indiqué", "no severity level given"),
     };
-    format!("Message de {who} sur {host} ({}) : {meaning}.", p.severity_name())
+    tf!("Message de {who} sur {host} ({}) : {meaning}.", "Message from {who} on {host} ({}): {meaning}.", p.severity_name())
 }
 
 #[derive(Debug, Clone)]
@@ -294,11 +307,11 @@ impl Filter {
         let mut f = Filter::default();
         for token in text.split_whitespace() {
             let lower = token.to_lowercase();
-            if let Some((key, value)) = lower.split_once(':').filter(|(k, v)| !v.is_empty() && ["gravite", "gravité", "hote", "hôte", "programme", "source"].contains(k)) {
+            if let Some((key, value)) = lower.split_once(':').filter(|(k, v)| !v.is_empty() && ["gravite", "gravité", "severity", "hote", "hôte", "host", "programme", "program", "source"].contains(k)) {
                 match key {
-                    "gravite" | "gravité" => f.max_severity = Some(severity_from(value).ok_or_else(|| format!("Gravité inconnue « {value} » : essayez erreur, avertissement, info… ou un chiffre de 0 à 7."))?),
-                    "hote" | "hôte" => f.host.push(value.to_string()),
-                    "programme" => f.program.push(value.to_string()),
+                    "gravite" | "gravité" | "severity" => f.max_severity = Some(severity_from(value).ok_or_else(|| tf!("Gravité inconnue « {value} » : essayez erreur, avertissement, info… ou un chiffre de 0 à 7.", "Unknown severity “{value}”: try error, warning, info… or a number from 0 to 7."))?),
+                    "hote" | "hôte" | "host" => f.host.push(value.to_string()),
+                    "programme" | "program" => f.program.push(value.to_string()),
                     _ => f.source.push(value.to_string()),
                 }
             } else {
@@ -363,10 +376,10 @@ impl Store {
         let total: usize = extras.hits.iter().sum();
         let mut text = String::new();
         if total > 0 {
-            text.push_str(&format!(" · ⚠ {total} alerte(s)"));
+            text.push_str(&tf!(" · ⚠ {total} alerte(s)", " · ⚠ {total} alert(s)"));
         }
         if let Some(sink) = &extras.sink {
-            text.push_str(&format!(" · journal : {}", sink.dir().display()));
+            text.push_str(&tf!(" · journal : {}", " · log: {}", sink.dir().display()));
         }
         if let Some(error) = &extras.sink_error {
             text.push_str(&format!(" · {error}"));
@@ -425,7 +438,7 @@ fn cited_addresses(msgs: &[Msg]) -> String {
         return String::new();
     }
     let shown = list.iter().take(15).map(|(ip, n)| format!("  {ip}  ×{n}")).collect::<Vec<_>>().join("\n");
-    format!("Adresses IP publiques citées dans les messages (les plus fréquentes) :\n{shown}\n\nPour savoir d'où elles viennent, collez-les dans « Géolocalisation d'une adresse IP » (champ « Plusieurs adresses »).")
+    tf!("Adresses IP publiques citées dans les messages (les plus fréquentes) :\n{shown}\n\nPour savoir d'où elles viennent, collez-les dans « Géolocalisation d'une adresse IP » (champ « Plusieurs adresses »).", "Public IP addresses mentioned in the messages (most frequent):\n{shown}\n\nTo find out where they come from, paste them into “IP address geolocation” (“Several addresses” field).")
 }
 
 /// Affichage hexadécimal par lignes de 16 octets, avec la version texte à droite.
@@ -461,9 +474,9 @@ fn lan_addresses() -> Vec<String> {
 /// Message d'erreur clair quand l'ouverture du port échoue (droits insuffisants, port déjà utilisé…).
 fn bind_error(e: &std::io::Error, port: u16, proto: &str) -> String {
     match e.kind() {
-        std::io::ErrorKind::PermissionDenied => format!("Droits insuffisants pour écouter le port {port} : lancez Multitool en administrateur, ou choisissez un port au-dessus de 1024 (5514 par exemple) et indiquez-le sur vos équipements."),
-        std::io::ErrorKind::AddrInUse => format!("Le port {proto} {port} est déjà utilisé (un autre récepteur syslog tourne peut-être) : choisissez un autre port."),
-        _ => format!("Écoute impossible sur le port {proto} {port} : {e}"),
+        std::io::ErrorKind::PermissionDenied => tf!("Droits insuffisants pour écouter le port {port} : lancez Multitool en administrateur, ou choisissez un port au-dessus de 1024 (5514 par exemple) et indiquez-le sur vos équipements.", "Not enough rights to listen on port {port}: run Multitool as administrator, or choose a port above 1024 (5514 for example) and give it to your devices."),
+        std::io::ErrorKind::AddrInUse => tf!("Le port {proto} {port} est déjà utilisé (un autre récepteur syslog tourne peut-être) : choisissez un autre port.", "The {proto} port {port} is already in use (another syslog receiver may be running): choose another port."),
+        _ => tf!("Écoute impossible sur le port {proto} {port} : {e}", "Cannot listen on {proto} port {port}: {e}"),
     }
 }
 
@@ -485,7 +498,7 @@ impl Receiver {
         let store = Arc::new(Store::new(options));
         let running = Arc::new(AtomicBool::new(true));
         let addrs = lan_addresses();
-        let hint = if addrs.is_empty() { String::new() } else { format!(" · à indiquer sur vos équipements : {}", addrs.join(" ou ")) };
+        let hint = if addrs.is_empty() { String::new() } else { tf!(" · à indiquer sur vos équipements : {}", " · to give to your devices: {}", addrs.join(" ou ")) };
         let mut workers = Vec::new();
         {
             let (store, running) = (Arc::clone(&store), Arc::clone(&running));
@@ -624,27 +637,27 @@ fn csv_field(s: &str) -> String {
 impl LiveSession for Receiver {
     fn features(&self) -> LiveFeatures {
         LiveFeatures {
-            filter_hint: Some("texte libre, gravite:erreur (erreur et plus grave), hote:nom, programme:nom, source:192.168.1.1".into()),
-            exports: vec![LiveExport::new("csv", "Exporter .csv", "csv"), LiveExport::new("log", "Exporter .log", "log")],
+            filter_hint: Some(tr("texte libre, gravite:erreur (erreur et plus grave), hote:nom, programme:nom, source:192.168.1.1", "free text, severity:error (error and worse), host:name, program:name, source:192.168.1.1").into()),
+            exports: vec![LiveExport::new("csv", tr("Exporter .csv", "Export .csv"), "csv"), LiveExport::new("log", tr("Exporter .log", "Export .log"), "log")],
             summary: true,
             clear: true,
             follow: true,
             detail: true,
-            empty: "En attente de messages syslog : configurez vos équipements pour envoyer leurs journaux à cette machine.".into(),
+            empty: tr("En attente de messages syslog : configurez vos équipements pour envoyer leurs journaux à cette machine.", "Waiting for syslog messages: configure your devices to send their logs to this machine.").into(),
         }
     }
 
     fn columns(&self) -> Vec<String> {
-        ["N°", "Reçu (UTC)", "Source", "Gravité", "Facilité", "Hôte", "Programme", "Message"].iter().map(|s| s.to_string()).collect()
+        [tr("N°", "No."), tr("Reçu (UTC)", "Received (UTC)"), tr("Source", "Source"), tr("Gravité", "Severity"), tr("Facilité", "Facility"), tr("Hôte", "Host"), tr("Programme", "Program"), tr("Message", "Message")].iter().map(|s| s.to_string()).collect()
     }
 
     fn poll(&self, cursor: u64, filter: &str) -> Result<LivePoll, String> {
         let filter = Filter::parse(filter)?;
         let mut poll = self.store.poll(cursor, &filter);
         poll.running = self.running.load(Ordering::Relaxed);
-        poll.status = if self.udp_port == self.tcp_port { format!("Écoute sur le port {} (UDP et TCP){} · {} message(s)", self.udp_port, self.hint, poll.total) } else { format!("Écoute UDP {} et TCP {}{} · {} message(s)", self.udp_port, self.tcp_port, self.hint, poll.total) };
+        poll.status = if self.udp_port == self.tcp_port { tf!("Écoute sur le port {} (UDP et TCP){} · {} message(s)", "Listening on port {} (UDP and TCP){} · {} message(s)", self.udp_port, self.hint, poll.total) } else { tf!("Écoute UDP {} et TCP {}{} · {} message(s)", "Listening on UDP {} and TCP {}{} · {} message(s)", self.udp_port, self.tcp_port, self.hint, poll.total) };
         if !poll.running {
-            poll.status = format!("Arrêté · {} message(s) conservés", poll.total);
+            poll.status = tf!("Arrêté · {} message(s) conservés", "Stopped · {} message(s) kept", poll.total);
         }
         poll.status.push_str(&self.store.status_extras());
         Ok(poll)
@@ -656,16 +669,16 @@ impl LiveSession for Receiver {
         let p = &m.parsed;
         let rows = |v: Vec<(&str, String)>| v.into_iter().filter(|(_, x)| !x.is_empty()).map(|(k, x)| (k.to_string(), x)).collect::<Vec<_>>();
         Some(LiveDetail {
-            title: format!("Message syslog n° {id}"),
+            title: tf!("Message syslog n° {id}", "Syslog message no. {id}"),
             explain: if m.alerts.is_empty() {
                 explain(p, &m.source)
             } else {
-                format!("{} ⚠ Règle d'alerte déclenchée : {}.", explain(p, &m.source), m.alerts.iter().map(|i| format!("« {} »", self.store.rules[*i].text)).collect::<Vec<_>>().join(", "))
+                tf!("{} ⚠ Règle d'alerte déclenchée : {}.", "{} ⚠ Alert rule triggered: {}.", explain(p, &m.source), m.alerts.iter().map(|i| tf!("« {} »", "“{}”", self.store.rules[*i].text)).collect::<Vec<_>>().join(", "))
             },
             sections: vec![
-                LiveSection { title: "Étiquette (PRI)".into(), rows: rows(vec![("Gravité", match p.severity() { Some(s) => format!("{s} : {}", p.severity_name()), None => String::new() }), ("Facilité", match p.facility() { Some(f) => format!("{f} : {}", p.facility_name()), None => String::new() }), ("Format", p.format.to_string())]) },
-                LiveSection { title: "Origine".into(), rows: rows(vec![("Adresse source", m.source.clone()), ("Hôte déclaré", p.host.clone()), ("Programme", p.program.clone()), ("Identifiant de processus", p.pid.clone()), ("Horodatage du message", p.timestamp.clone())]) },
-                LiveSection { title: "Contenu".into(), rows: rows(vec![("Message", p.text.clone())]) },
+                LiveSection { title: tr("Étiquette (PRI)", "Label (PRI)").into(), rows: rows(vec![(tr("Gravité", "Severity"), match p.severity() { Some(s) => format!("{s} : {}", p.severity_name()), None => String::new() }), (tr("Facilité", "Facility"), match p.facility() { Some(f) => format!("{f} : {}", p.facility_name()), None => String::new() }), (tr("Format", "Format"), format_label(p.format).to_string())]) },
+                LiveSection { title: tr("Origine", "Origin").into(), rows: rows(vec![(tr("Adresse source", "Source address"), m.source.clone()), (tr("Hôte déclaré", "Declared host"), p.host.clone()), (tr("Programme", "Program"), p.program.clone()), (tr("Identifiant de processus", "Process ID"), p.pid.clone()), (tr("Horodatage du message", "Message timestamp"), p.timestamp.clone())]) },
+                LiveSection { title: tr("Contenu", "Content").into(), rows: rows(vec![(tr("Message", "Message"), p.text.clone())]) },
             ],
             hex: hexdump(m.raw.as_bytes()),
             chart: None,
@@ -699,26 +712,26 @@ impl LiveSession for Receiver {
                 rule_hits[*i] += 1;
             }
         }
-        let mut rows = vec![("Messages".to_string(), msgs.len().to_string())];
+        let mut rows = vec![(tr("Messages", "Messages").to_string(), msgs.len().to_string())];
         if !rule_hits.is_empty() {
-            rows.push(("Alertes déclenchées".to_string(), rule_hits.iter().sum::<usize>().to_string()));
+            rows.push((tr("Alertes déclenchées", "Alerts triggered").to_string(), rule_hits.iter().sum::<usize>().to_string()));
             for (rule, n) in self.store.rules.iter().zip(&rule_hits) {
-                rows.push((format!("Alerte : {}", rule.text), n.to_string()));
+                rows.push((tf!("Alerte : {}", "Alert: {}", rule.text), n.to_string()));
             }
         }
         for (i, n) in by_severity.iter().enumerate() {
             if *n > 0 {
-                rows.push((format!("Gravité : {}", SEVERITIES[i]), n.to_string()));
+                rows.push((tf!("Gravité : {}", "Severity: {}", severities()[i]), n.to_string()));
             }
         }
         if unknown > 0 {
-            rows.push(("Sans gravité".into(), unknown.to_string()));
+            rows.push((tr("Sans gravité", "No severity").into(), unknown.to_string()));
         }
-        let mut grid = Grid::new(&["Source", "Hôte", "Messages", "Dernière gravité"]);
+        let mut grid = Grid::new(&[tr("Source", "Source"), tr("Hôte", "Host"), tr("Messages", "Messages"), tr("Dernière gravité", "Last severity")]);
         let mut list: Vec<_> = sources.into_iter().collect();
         list.sort_by(|a, b| b.1 .1.cmp(&a.1 .1).then(a.0.cmp(&b.0)));
         for (src, (host, n, sev)) in list.into_iter().take(50) {
-            grid.push(vec![src, host, n.to_string(), sev.map(|s| SEVERITIES[s as usize].to_string()).unwrap_or_else(|| "—".into())]);
+            grid.push(vec![src, host, n.to_string(), sev.map(|s| severities()[s as usize].to_string()).unwrap_or_else(|| "—".into())]);
         }
         Output::table(rows).with_grid(grid).with_text(cited_addresses(&msgs))
     }
@@ -727,7 +740,7 @@ impl LiveSession for Receiver {
         let msgs = self.store.selected(&Filter::parse(filter)?);
         let text = match format {
             "csv" => {
-                let mut t = ["Numéro", "Reçu (UTC)", "Source", "Gravité", "Facilité", "Hôte", "Programme", "Message", "Alertes"].join(",") + "\n";
+                let mut t = [tr("Numéro", "Number"), tr("Reçu (UTC)", "Received (UTC)"), tr("Source", "Source"), tr("Gravité", "Severity"), tr("Facilité", "Facility"), tr("Hôte", "Host"), tr("Programme", "Program"), tr("Message", "Message"), tr("Alertes", "Alerts")].join(",") + "\n";
                 for m in &msgs {
                     let mut cells = Store::row(m);
                     if let Some(last) = cells.last_mut() {
@@ -740,9 +753,9 @@ impl LiveSession for Receiver {
                 t
             }
             "log" => msgs.iter().map(|m| format!("{}\n", m.raw)).collect(),
-            other => return Err(format!("Format inconnu : {other}")),
+            other => return Err(tf!("Format inconnu : {other}", "Unknown format: {other}")),
         };
-        fs::write(path, text).map_err(|e| format!("Écriture impossible : {e}"))?;
+        fs::write(path, text).map_err(|e| tf!("Écriture impossible : {e}", "Cannot write: {e}"))?;
         Ok(path.to_string())
     }
 
@@ -846,6 +859,23 @@ mod tests {
         assert!(f("source:10.0.0.7").matches(&plain));
         assert!(Filter::parse("gravite:bizarre").unwrap_err().contains("Gravité inconnue"));
         assert!(!f("hote:").matches(&err), "« hote: » sans valeur est du texte libre, pas un filtre");
+    }
+
+    #[test]
+    fn english_filters_labels_and_explanations_work() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let err = msg("<27>Oct 11 22:14:15 sw1 sshd[9]: Failed password for root", "10.0.0.5");
+        let info = msg("<30>Oct 11 22:14:16 sw2 dhcpd: DHCPACK on 10.0.0.9", "10.0.0.6");
+        let f = |s: &str| Filter::parse(s).unwrap();
+        assert!(f("severity:error").matches(&err) && !f("severity:error").matches(&info));
+        assert!(f("host:sw2").matches(&info) && f("program:sshd").matches(&err));
+        with_lang(Lang::En, || {
+            assert_eq!(err.parsed.severity_name(), "Error");
+            assert!(explain(&err.parsed, "10.0.0.5").starts_with("Message from the program “sshd” on sw1 (Error): an error occurred"));
+            assert!(Filter::parse("severity:odd").unwrap_err().contains("Unknown severity"));
+            assert_eq!(format_label("texte brut"), "plain text");
+        });
+        assert_eq!(err.parsed.severity_name(), "Erreur");
     }
 
     fn wait_messages(r: &Receiver, n: u64) {

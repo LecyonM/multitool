@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{format_size, LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSession, Output};
 
 use super::filter::Filter;
@@ -57,7 +59,7 @@ impl CaptureSession {
                     Next::End => break,
                     Next::Failed(message) => {
                         if let Ok(mut e) = error.lock() {
-                            *e = Some(format!("La capture s'est interrompue : {message}"));
+                            *e = Some(tf!("La capture s'est interrompue : {message}", "The capture stopped: {message}"));
                         }
                         break;
                     }
@@ -80,14 +82,14 @@ impl CaptureSession {
     /// mémoire et éventuelle erreur.
     fn status(&self) -> String {
         let (total, bytes, kept) = self.store.counters();
-        let state = if self.running.load(Ordering::Relaxed) { "Capture en cours" } else { "Capture arrêtée" };
+        let state = if self.running.load(Ordering::Relaxed) { tr("Capture en cours", "Capture running") } else { tr("Capture arrêtée", "Capture stopped") };
         let drops = self.drops.load(Ordering::Relaxed);
-        let mut text = format!("{state} sur {} : {total} paquet(s), {}", self.interface, format_size(bytes));
+        let mut text = tf!("{state} sur {} : {total} paquet(s), {}", "{state} on {}: {total} packet(s), {}", self.interface, format_size(bytes));
         if drops > 0 {
-            text.push_str(&format!(", {drops} perdu(s) par le système (trafic trop rapide)"));
+            text.push_str(&tf!(", {drops} perdu(s) par le système (trafic trop rapide)", ", {drops} dropped by the system (traffic too fast)"));
         }
         if kept < total as usize {
-            text.push_str(&format!(" · seuls les {kept} derniers sont conservés"));
+            text.push_str(&tf!(" · seuls les {kept} derniers sont conservés", " · only the last {kept} are kept"));
         }
         if let Some(e) = self.error.lock().ok().and_then(|e| e.clone()) {
             text.push_str(&format!(" · {e}"));
@@ -100,19 +102,19 @@ impl LiveSession for CaptureSession {
     /// Filtre d'affichage, exports pcap/CSV et bouton de synthèse.
     fn features(&self) -> LiveFeatures {
         LiveFeatures {
-            filter_hint: Some("ex. dns, tcp.port == 443, ip.addr == 192.168.1.0/24, contient \"google\"".into()),
+            filter_hint: Some(tr("ex. dns, tcp.port == 443, ip.addr == 192.168.1.0/24, contient \"google\"", "e.g. dns, tcp.port == 443, ip.addr == 192.168.1.0/24, contains \"google\"").into()),
             exports: vec![
-                LiveExport::new("pcap", "Capture réseau (.pcap)", "pcap"),
-                LiveExport::new("csv", "Tableau CSV (.csv)", "csv"),
+                LiveExport::new("pcap", tr("Capture réseau (.pcap)", "Network capture (.pcap)"), "pcap"),
+                LiveExport::new("csv", tr("Tableau CSV (.csv)", "CSV table (.csv)"), "csv"),
             ],
             summary: true,
-            empty: "En attente de paquets…".into(),
+            empty: tr("En attente de paquets…", "Waiting for packets…").into(),
             ..LiveFeatures::default()
         }
     }
 
     fn columns(&self) -> Vec<String> {
-        ["N°", "Temps (s)", "Source", "Destination", "Protocole", "Longueur", "Info"].map(String::from).to_vec()
+        [tr("N°", "No."), tr("Temps (s)", "Time (s)"), tr("Source", "Source"), tr("Destination", "Destination"), tr("Protocole", "Protocol"), tr("Longueur", "Length"), tr("Info", "Info")].map(String::from).to_vec()
     }
 
     fn poll(&self, cursor: u64, filter: &str) -> Result<LivePoll, String> {

@@ -8,6 +8,9 @@ use std::net::{IpAddr, Ipv4Addr};
 use super::flow::{arp_packet, tcp_segment};
 use super::model::mac_text;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Nombre de ports différents d'une même machine à partir duquel une série de demandes de connexion ressemble à un balayage.
 pub const SCAN_PORTS: usize = 15;
 /// Nombre de machines privées différentes visées sur un même port à partir duquel on parle de balayage du réseau.
@@ -46,11 +49,11 @@ pub fn detect<'a>(link: i32, packets: impl Iterator<Item = &'a [u8]>) -> Vec<Ano
                 probes.entry(seg.src).or_default().entry(seg.dst).or_default().insert(seg.dport);
             } else if !seg.payload.is_empty() {
                 if seg.dport == 21 && seg.payload.len() >= 5 && seg.payload[..5].eq_ignore_ascii_case(b"PASS ") {
-                    *clear_logins.entry((seg.src, seg.dst, seg.dport, "FTP (commande PASS)")).or_default() += 1;
+                    *clear_logins.entry((seg.src, seg.dst, seg.dport, tr("FTP (commande PASS)", "FTP (PASS command)"))).or_default() += 1;
                 } else if seg.payload.len() >= 14 && [&b"GET "[..], b"POST ", b"PUT "].iter().any(|verb| seg.payload.starts_with(verb)) {
                     let lower = seg.payload.to_ascii_lowercase();
                     if lower.windows(23).any(|w| w == b"\r\nauthorization: basic ") {
-                        *clear_logins.entry((seg.src, seg.dst, seg.dport, "HTTP (en-tête Authorization: Basic)")).or_default() += 1;
+                        *clear_logins.entry((seg.src, seg.dst, seg.dport, tr("HTTP (en-tête Authorization: Basic)", "HTTP (Authorization: Basic header)"))).or_default() += 1;
                     }
                 }
             }
@@ -67,9 +70,9 @@ pub fn detect<'a>(link: i32, packets: impl Iterator<Item = &'a [u8]>) -> Vec<Ano
             if ports.len() >= SCAN_PORTS {
                 out.push(Anomaly {
                     level: "Élevé",
-                    title: format!("Balayage de ports : {src} → {dst}"),
-                    detail: format!(
-                        "{src} a demandé à ouvrir une connexion sur {} ports différents de {dst} ({}). C'est ce que fait un scanner (Nmap…). Si c'est vous ou votre outil de supervision, c'est normal.",
+                    title: tf!("Balayage de ports : {src} → {dst}", "Port sweep: {src} → {dst}"),
+                    detail: tf!(
+                        "{src} a demandé à ouvrir une connexion sur {} ports différents de {dst} ({}). C'est ce que fait un scanner (Nmap…). Si c'est vous ou votre outil de supervision, c'est normal.", "{src} asked to open a connection on {} different ports of {dst} ({}). This is what a scanner (Nmap…) does. If it is you or your monitoring tool, it is normal.",
                         ports.len(),
                         some_ports(ports)
                     ),
@@ -88,9 +91,9 @@ pub fn detect<'a>(link: i32, packets: impl Iterator<Item = &'a [u8]>) -> Vec<Ano
             if hosts.len() >= SWEEP_HOSTS {
                 out.push(Anomaly {
                     level: "Moyen",
-                    title: format!("Balayage du réseau : {src}, port {port}"),
-                    detail: format!(
-                        "{src} a sondé le port {port} de {} machines du réseau local. C'est la façon de chercher les machines d'un service (découverte, ver, scanner). Une application de découverte réseau légitime fait la même chose.",
+                    title: tf!("Balayage du réseau : {src}, port {port}", "Network sweep: {src}, port {port}"),
+                    detail: tf!(
+                        "{src} a sondé le port {port} de {} machines du réseau local. C'est la façon de chercher les machines d'un service (découverte, ver, scanner). Une application de découverte réseau légitime fait la même chose.", "{src} probed port {port} of {} machines on the local network. This is how machines offering a service are searched for (discovery, worm, scanner). A legitimate network discovery application does the same.",
                         hosts.len()
                     ),
                 });
@@ -101,9 +104,9 @@ pub fn detect<'a>(link: i32, packets: impl Iterator<Item = &'a [u8]>) -> Vec<Ano
         if macs.len() >= 2 {
             out.push(Anomaly {
                 level: "Élevé",
-                title: format!("Adresse {ip} annoncée par {} adresses MAC", macs.len()),
-                detail: format!(
-                    "Cartes ARP vues pour {ip} : {}. Deux machines se disputent la même adresse : doublon d'adresse IP, passerelle redondante (VRRP/HSRP), carte réseau double, ou usurpation ARP qui détourne le trafic. Comparez avec la vraie adresse MAC de cette machine.",
+                title: tf!("Adresse {ip} annoncée par {} adresses MAC", "Address {ip} announced by {} MAC addresses", macs.len()),
+                detail: tf!(
+                    "Cartes ARP vues pour {ip} : {}. Deux machines se disputent la même adresse : doublon d'adresse IP, passerelle redondante (VRRP/HSRP), carte réseau double, ou usurpation ARP qui détourne le trafic. Comparez avec la vraie adresse MAC de cette machine.", "ARP cards seen for {ip}: {}. Two machines are fighting over the same address: duplicate IP address, redundant gateway (VRRP/HSRP), dual network card, or ARP spoofing that diverts traffic. Compare with the real MAC address of this machine.",
                     macs.iter().map(|m| mac_text(m)).collect::<Vec<_>>().join(", ")
                 ),
             });
@@ -112,9 +115,9 @@ pub fn detect<'a>(link: i32, packets: impl Iterator<Item = &'a [u8]>) -> Vec<Ano
     for ((src, dst, port, how), count) in clear_logins {
         out.push(Anomaly {
             level: "Élevé",
-            title: format!("Identifiants en clair : {src} → {dst}:{port}"),
-            detail: format!(
-                "{count} envoi(s) d'identifiants non chiffrés vers {dst} ({how}). N'importe qui sur le chemin peut les lire : préférez la version chiffrée du service (SFTP/FTPS, HTTPS). Le contenu n'est pas affiché ici."
+            title: tf!("Identifiants en clair : {src} → {dst}:{port}", "Clear-text credentials: {src} → {dst}:{port}"),
+            detail: tf!(
+                "{count} envoi(s) d'identifiants non chiffrés vers {dst} ({how}). N'importe qui sur le chemin peut les lire : préférez la version chiffrée du service (SFTP/FTPS, HTTPS). Le contenu n'est pas affiché ici.", "{count} unencrypted credential submission(s) to {dst} ({how}). Anyone on the path can read them: prefer the encrypted version of the service (SFTP/FTPS, HTTPS). The content is not shown here."
             ),
         });
     }

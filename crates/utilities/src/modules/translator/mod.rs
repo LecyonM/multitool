@@ -23,13 +23,15 @@ mod session;
 
 use std::path::{Path, PathBuf};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{
     Field, Grid, Input, Output, ProgressUpdate, Registry, Utility, UtilityError, UtilityInfo,
 };
 use serde_json::json;
 
 use batch::Status;
-use languages::{name_of, AUTO, LANGUAGES};
+use languages::{name_of, AUTO};
 use memory::Memory;
 use session::Session;
 
@@ -74,41 +76,41 @@ impl Utility for Translator {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "translator",
-            "Traducteur",
-            "Traduit un texte, ou des fichiers entiers (.txt, .md, sous-titres .srt et .vtt), entre plus de 60 langues, avec une mémoire de traduction locale. Nécessite internet.",
+            tr("Traducteur", "Translator"),
+            tr("Traduit un texte, ou des fichiers entiers (.txt, .md, sous-titres .srt et .vtt), entre plus de 60 langues, avec une mémoire de traduction locale. Nécessite internet.", "Translates a text, or whole files (.txt, .md, .srt and .vtt subtitles), between more than 60 languages, with a local translation memory. Requires internet."),
             "Texte",
         ).order(10)
     }
 
     fn fields(&self) -> Vec<Field> {
-        let mut source: Vec<(&str, &str)> = vec![(AUTO, "Détecter la langue")];
-        source.extend(LANGUAGES.iter().copied());
+        let mut source: Vec<(&str, &str)> = vec![(AUTO, tr("Détecter la langue", "Detect the language"))];
+        source.extend(languages::options());
         vec![
-            Field::textarea("text", "Texte à traduire (ou un fichier ou un dossier ci-dessous)")
-                .placeholder("Saisissez ou collez votre texte ici")
+            Field::textarea("text", tr("Texte à traduire (ou un fichier ou un dossier ci-dessous)", "Text to translate (or a file or folder below)"))
+                .placeholder(tr("Saisissez ou collez votre texte ici", "Type or paste your text here"))
                 .optional(),
-            Field::file("file", "…ou un fichier à traduire (.txt, .md, .srt ou .vtt)").optional(),
-            Field::folder("folder", "…ou un dossier de fichiers à traduire d'un coup (traduction par lot)")
+            Field::file("file", tr("…ou un fichier à traduire (.txt, .md, .srt ou .vtt)", "…or a file to translate (.txt, .md, .srt or .vtt)")).optional(),
+            Field::folder("folder", tr("…ou un dossier de fichiers à traduire d'un coup (traduction par lot)", "…or a folder of files to translate in one go (batch translation)"))
                 .default_value(json!(""))
                 .optional(),
-            Field::folder("output", "Dossier où enregistrer les traductions (vide = à côté des originaux)")
+            Field::folder("output", tr("Dossier où enregistrer les traductions (vide = à côté des originaux)", "Folder where to save the translations (empty = next to the originals)"))
                 .default_value(json!(""))
                 .optional(),
-            Field::select("from", "Langue d'origine", &source).default_value(json!(AUTO)),
-            Field::select("to", "Traduire en", LANGUAGES).default_value(json!("fr")),
-            Field::text("email", "Adresse e-mail (facultatif : relève la limite quotidienne gratuite)")
+            Field::select("from", tr("Langue d'origine", "Source language"), &source).default_value(json!(AUTO)),
+            Field::select("to", tr("Traduire en", "Translate into"), &languages::options()).default_value(json!("fr")),
+            Field::text("email", tr("Adresse e-mail (facultatif : relève la limite quotidienne gratuite)", "Email address (optional: raises the free daily limit)"))
                 .optional(),
             Field::select(
                 "memory",
-                "Mémoire de traduction locale (reprend les phrases déjà traduites)",
+                tr("Mémoire de traduction locale (reprend les phrases déjà traduites)", "Local translation memory (reuses sentences already translated)"),
                 &[
-                    ("use", "Utiliser et enrichir"),
-                    ("off", "Ne pas l'utiliser"),
-                    ("clear", "La vider, puis l'utiliser"),
+                    ("use", tr("Utiliser et enrichir", "Use and grow it")),
+                    ("off", tr("Ne pas l'utiliser", "Do not use it")),
+                    ("clear", tr("La vider, puis l'utiliser", "Empty it, then use it")),
                 ],
             )
             .default_value(json!("use")),
-            Field::checkbox("overwrite", "Fichiers : écraser les traductions déjà enregistrées"),
+            Field::checkbox("overwrite", tr("Fichiers : écraser les traductions déjà enregistrées", "Files: overwrite translations already saved")),
         ]
     }
 
@@ -131,7 +133,7 @@ impl Utility for Translator {
         let service_from = if from == AUTO { "Autodetect" } else { from.as_str() };
         let mut session = Session::new(&client, self.open_memory(input), &from, service_from, &to);
         let origin = if from == AUTO {
-            "langue détectée automatiquement".to_string()
+            tr("langue détectée automatiquement", "language detected automatically").to_string()
         } else {
             name_of(&from).to_string()
         };
@@ -143,7 +145,7 @@ impl Utility for Translator {
                 let out_dir = (!output.is_empty()).then(|| Path::new(output));
                 let results = batch::run(&mut session, &files.paths, out_dir, &to, input.bool("overwrite"), progress);
                 session.save();
-                progress(ProgressUpdate::new(1.0, "Traduction terminée"));
+                progress(ProgressUpdate::new(1.0, tr("Traduction terminée", "Translation complete")));
                 let counts = Counts { extra: files.extra, translations: files.translations };
                 Ok(batch_report(&session, &results, counts, &origin, &to, out_dir))
             }
@@ -169,21 +171,21 @@ fn given_source(input: &Input) -> Result<Given, UtilityError> {
     match given.iter().filter(|g| **g).count() {
         0 => {
             return Err(UtilityError::InvalidInput(
-                "Saisissez le texte à traduire, ou choisissez un fichier ou un dossier.".into(),
+                tr("Saisissez le texte à traduire, ou choisissez un fichier ou un dossier.", "Enter the text to translate, or choose a file or a folder.").into(),
             ))
         }
         1 => {}
         _ => {
             return Err(UtilityError::InvalidInput(
-                "Remplissez un seul des trois champs : le texte, le fichier ou le dossier.".into(),
+                tr("Remplissez un seul des trois champs : le texte, le fichier ou le dossier.", "Fill in only one of the three fields: the text, the file or the folder.").into(),
             ))
         }
     }
     if given[0] {
         let length = text.chars().count();
         if length > MAX_CHARS {
-            return Err(UtilityError::InvalidInput(format!(
-                "Texte trop long ({length} caractères) : le maximum est {MAX_CHARS}. Traduisez-le en plusieurs fois, ou enregistrez-le dans un fichier."
+            return Err(UtilityError::InvalidInput(tf!(
+                "Texte trop long ({length} caractères) : le maximum est {MAX_CHARS}. Traduisez-le en plusieurs fois, ou enregistrez-le dans un fichier.", "Text too long ({length} characters): the maximum is {MAX_CHARS}. Translate it in several goes, or save it in a file."
             )));
         }
         Ok(Given::Text(text))
@@ -200,16 +202,16 @@ fn languages_of(input: &Input) -> Result<(String, String), UtilityError> {
     let from = if from.is_empty() { AUTO.to_string() } else { from };
     let to = input.string("to");
     if from != AUTO && !languages::is_known(&from) {
-        return Err(UtilityError::InvalidInput(format!("Langue d'origine inconnue : « {from} »."))); 
+        return Err(UtilityError::InvalidInput(tf!("Langue d'origine inconnue : « {from} ».", "Unknown source language: “{from}”."))); 
     }
     if !languages::is_known(&to) {
         return Err(UtilityError::InvalidInput(
-            "Choisissez la langue dans laquelle traduire.".into(),
+            tr("Choisissez la langue dans laquelle traduire.", "Choose the language to translate into.").into(),
         ));
     }
     if from == to {
         return Err(UtilityError::InvalidInput(
-            "La langue d'origine et la langue de traduction sont identiques.".into(),
+            tr("La langue d'origine et la langue de traduction sont identiques.", "The source language and the target language are the same.").into(),
         ));
     }
     Ok((from, to))
@@ -221,7 +223,7 @@ fn email_of(input: &Input) -> Result<Option<String>, UtilityError> {
     let email = email.trim();
     if !email.is_empty() && !email.contains('@') {
         return Err(UtilityError::InvalidInput(
-            "L'adresse e-mail n'est pas valide (il manque le « @ »).".into(),
+            tr("L'adresse e-mail n'est pas valide (il manque le « @ »).", "The email address is not valid (the “@” is missing).").into(),
         ));
     }
     Ok((!email.is_empty()).then(|| email.to_string()))
@@ -245,26 +247,26 @@ fn load_source(given: Given, to: &str) -> Result<Source, UtilityError> {
         Given::Text(text) => Ok(Source::Text(text)),
         Given::File(file) => {
             let path = Path::new(&file);
-            let meta = std::fs::metadata(path).map_err(|_| UtilityError::InvalidInput("Fichier introuvable : vérifiez le chemin.".into()))?;
+            let meta = std::fs::metadata(path).map_err(|_| UtilityError::InvalidInput(tr("Fichier introuvable : vérifiez le chemin.", "File not found: check the path.").into()))?;
             if !meta.is_file() {
-                return Err(UtilityError::InvalidInput("Ce chemin est un dossier : utilisez le champ « dossier ».".into()));
+                return Err(UtilityError::InvalidInput(tr("Ce chemin est un dossier : utilisez le champ « dossier ».", "This path is a folder: use the “folder” field.").into()));
             }
             if batch::kind_of(path).is_none() {
-                return Err(UtilityError::InvalidInput("Format non géré : seuls les fichiers .txt, .md, .srt et .vtt se traduisent.".into()));
+                return Err(UtilityError::InvalidInput(tr("Format non géré : seuls les fichiers .txt, .md, .srt et .vtt se traduisent.", "Unsupported format: only .txt, .md, .srt and .vtt files can be translated.").into()));
             }
             Ok(Source::Files(Files { paths: vec![path.to_path_buf()], extra: 0, translations: 0 }))
         }
         Given::Folder(folder) => {
             let path = Path::new(&folder);
             if !path.is_dir() {
-                return Err(UtilityError::InvalidInput("Dossier introuvable : vérifiez le chemin.".into()));
+                return Err(UtilityError::InvalidInput(tr("Dossier introuvable : vérifiez le chemin.", "Folder not found: check the path.").into()));
             }
             let listing = batch::list_folder(path, to);
             if listing.files.is_empty() {
                 return Err(UtilityError::InvalidInput(if listing.translations > 0 {
-                    format!("Ce dossier ne contient que des traductions « {to} » déjà faites : aucun fichier à traduire.")
+                    tf!("Ce dossier ne contient que des traductions « {to} » déjà faites : aucun fichier à traduire.", "This folder only contains “{to}” translations already done: no file to translate.")
                 } else {
-                    "Aucun fichier .txt, .md, .srt ou .vtt dans ce dossier.".into()
+                    tr("Aucun fichier .txt, .md, .srt ou .vtt dans ce dossier.", "No .txt, .md, .srt or .vtt file in this folder.").into()
                 }));
             }
             Ok(Source::Files(Files { paths: listing.files, extra: listing.extra, translations: listing.translations }))
@@ -288,22 +290,22 @@ fn translate_text(session: &mut Session, text: &str, languages: &Languages, prog
 
     let guess = if languages.from == AUTO { detect::detect(text) } else { None };
     let mut rows = vec![
-        ("Traduction".to_string(), format!("{} → {}", languages.origin, name_of(languages.to))),
-        ("Caractères traduits".to_string(), text.chars().count().to_string()),
-        ("Parties envoyées".to_string(), session.sent.to_string()),
+        (tr("Traduction", "Translation").to_string(), format!("{} → {}", languages.origin, name_of(languages.to))),
+        (tr("Caractères traduits", "Characters translated").to_string(), text.chars().count().to_string()),
+        (tr("Parties envoyées", "Parts sent").to_string(), session.sent.to_string()),
     ];
     if session.has_memory() {
-        rows.push(("Mémoire de traduction".to_string(), memory_line(session)));
+        rows.push((tr("Mémoire de traduction", "Translation memory").to_string(), memory_line(session)));
     }
     if let Some((code, confidence)) = guess {
-        let mut line = format!("{} (confiance estimée {confidence} %)", name_of(code));
+        let mut line = tf!("{} (confiance estimée {confidence} %)", "{} (estimated confidence {confidence}%)", name_of(code));
         if code == languages.to {
-            line.push_str(" : le texte semble déjà être dans la langue demandée");
+            line.push_str(tr(" : le texte semble déjà être dans la langue demandée", ": the text already seems to be in the requested language"));
         }
-        rows.push(("Langue du texte (estimation locale)".to_string(), line));
+        rows.push((tr("Langue du texte (estimation locale)", "Text language (local estimate)").to_string(), line));
     }
     if let Some(warning) = &session.memory_warning {
-        rows.push(("Mémoire de traduction : avertissement".to_string(), warning.clone()));
+        rows.push((tr("Mémoire de traduction : avertissement", "Translation memory: warning").to_string(), warning.clone()));
     }
     Ok(Output::table(rows).with_text(translated))
 }
@@ -311,7 +313,7 @@ fn translate_text(session: &mut Session, text: &str, languages: &Languages, prog
 /// « 3 reprise(s), 2 envoyée(s) au service ; 15 phrase(s) en mémoire (chemin) ».
 fn memory_line(session: &Session) -> String {
     let place = session.memory_path().map(|p| format!(" ({p})")).unwrap_or_default();
-    format!("{} phrase(s) reprise(s), {} envoyée(s) au service ; {} en mémoire{place}", session.reused, session.sent, session.memory_len())
+    tf!("{} phrase(s) reprise(s), {} envoyée(s) au service ; {} en mémoire{place}", "{} sentence(s) reused, {} sent to the service; {} in memory{place}", session.reused, session.sent, session.memory_len())
 }
 
 /// Fichiers du dossier laissés de côté avant la traduction.
@@ -329,48 +331,48 @@ fn batch_report(session: &Session, results: &[batch::FileResult], counts: Counts
     let skipped = count(|s| matches!(s, Status::Skipped(_)));
     let failed = count(|s| matches!(s, Status::Failed(_)));
     let mut rows = vec![
-        ("Traduction".to_string(), format!("{origin} → {}", name_of(to))),
-        ("Fichiers traduits".to_string(), format!("{done} sur {}", results.len())),
+        (tr("Traduction", "Translation").to_string(), tf!("{origin} → {}", "{origin} → {}", name_of(to))),
+        (tr("Fichiers traduits", "Files translated").to_string(), tf!("{done} sur {}", "{done} of {}", results.len())),
     ];
     if skipped > 0 {
-        rows.push(("Fichiers ignorés".to_string(), skipped.to_string()));
+        rows.push((tr("Fichiers ignorés", "Files skipped").to_string(), skipped.to_string()));
     }
     if failed > 0 {
-        rows.push(("Fichiers en erreur".to_string(), failed.to_string()));
+        rows.push((tr("Fichiers en erreur", "Files in error").to_string(), failed.to_string()));
     }
     if let Some(reason) = results.iter().find_map(|r| if let Status::Interrupted(why) = &r.status { Some(why.clone()) } else { None }) {
-        rows.push(("Traduction interrompue".to_string(), reason));
+        rows.push((tr("Traduction interrompue", "Translation interrupted").to_string(), reason));
         if session.has_memory() {
-            rows.push(("Pour reprendre".to_string(), "relancez la même traduction : les lignes déjà traduites viennent de la mémoire, seul le reste est envoyé au service".to_string()));
+            rows.push((tr("Pour reprendre", "To resume").to_string(), tr("relancez la même traduction : les lignes déjà traduites viennent de la mémoire, seul le reste est envoyé au service", "run the same translation again: the lines already translated come from the memory, only the rest is sent to the service").to_string()));
         } else {
-            rows.push(("Pour reprendre".to_string(), "la mémoire de traduction est désactivée : rien n'a été gardé. Activez-la pour pouvoir reprendre sans tout renvoyer".to_string()));
+            rows.push((tr("Pour reprendre", "To resume").to_string(), tr("la mémoire de traduction est désactivée : rien n'a été gardé. Activez-la pour pouvoir reprendre sans tout renvoyer", "the translation memory is disabled: nothing was kept. Enable it to be able to resume without resending everything").to_string()));
         }
     }
     if counts.translations > 0 {
-        rows.push(("Traductions déjà présentes".to_string(), format!("{} fichier(s) déjà nommé(s) « .{to} » laissé(s) de côté", counts.translations)));
+        rows.push((tr("Traductions déjà présentes", "Translations already present").to_string(), tf!("{} fichier(s) déjà nommé(s) « .{to} » laissé(s) de côté", "{} file(s) already named “.{to}” set aside", counts.translations)));
     }
     if counts.extra > 0 {
-        rows.push(("Fichiers non traités".to_string(), format!("{} de plus : {} fichiers au plus par traduction, relancez pour les suivants", counts.extra, batch::MAX_FILES)));
+        rows.push((tr("Fichiers non traités", "Files not processed").to_string(), tf!("{} de plus : {} fichiers au plus par traduction, relancez pour les suivants", "{} more: {} files at most per translation, run again for the next ones", counts.extra, batch::MAX_FILES)));
     }
-    rows.push(("Lignes reprises de la mémoire".to_string(), session.reused.to_string()));
-    rows.push(("Lignes envoyées au service".to_string(), session.sent.to_string()));
+    rows.push((tr("Lignes reprises de la mémoire", "Lines reused from the memory").to_string(), session.reused.to_string()));
+    rows.push((tr("Lignes envoyées au service", "Lines sent to the service").to_string(), session.sent.to_string()));
     if session.has_memory() {
-        rows.push(("Mémoire de traduction".to_string(), format!("{} phrase(s)", session.memory_len())));
+        rows.push((tr("Mémoire de traduction", "Translation memory").to_string(), tf!("{} phrase(s)", "{} sentence(s)", session.memory_len())));
     }
     if let Some(dir) = out_dir {
-        rows.push(("Dossier d'enregistrement".to_string(), dir.display().to_string()));
+        rows.push((tr("Dossier d'enregistrement", "Output folder").to_string(), dir.display().to_string()));
     }
     if let Some(warning) = &session.memory_warning {
-        rows.push(("Mémoire de traduction : avertissement".to_string(), warning.clone()));
+        rows.push((tr("Mémoire de traduction : avertissement", "Translation memory: warning").to_string(), warning.clone()));
     }
-    let mut grid = Grid::new(&["Fichier", "Format", "Lignes", "Mémoire", "Service", "État", "Enregistré sous"]);
+    let mut grid = Grid::new(&[tr("Fichier", "File"), tr("Format", "Format"), tr("Lignes", "Lines"), tr("Mémoire", "Memory"), tr("Service", "Service"), tr("État", "Status"), tr("Enregistré sous", "Saved as")]);
     for result in results {
         let state = match &result.status {
-            Status::Done if result.note.is_empty() => "Traduit".to_string(),
-            Status::Done => format!("Traduit ({})", result.note),
-            Status::Skipped(why) => format!("Ignoré : {why}"),
-            Status::Interrupted(why) => format!("Interrompu : {why}"),
-            Status::Failed(why) => format!("Erreur : {why}"),
+            Status::Done if result.note.is_empty() => tr("Traduit", "Translated").to_string(),
+            Status::Done => tf!("Traduit ({})", "Translated ({})", result.note),
+            Status::Skipped(why) => tf!("Ignoré : {why}", "Skipped: {why}"),
+            Status::Interrupted(why) => tf!("Interrompu : {why}", "Interrupted: {why}"),
+            Status::Failed(why) => tf!("Erreur : {why}", "Error: {why}"),
         };
         grid.push(vec![
             result.name.clone(),
@@ -382,8 +384,8 @@ fn batch_report(session: &Session, results: &[batch::FileResult], counts: Counts
             result.output.as_ref().filter(|_| matches!(result.status, Status::Done)).map_or_else(|| "—".to_string(), |p| p.display().to_string()),
         ]);
     }
-    let note = "Les fichiers originaux ne sont jamais modifiés. Les numéros, horaires et balises des sous-titres, le code et la mise en forme du Markdown sont conservés ; seules les lignes de texte sont envoyées au service MyMemory. \
-La mémoire de traduction (fichier translation_memory.json, sur cet ordinateur seulement) contient en clair les phrases que vous avez traduites ; choisissez « La vider » pour l'effacer.";
+    let note = tr("Les fichiers originaux ne sont jamais modifiés. Les numéros, horaires et balises des sous-titres, le code et la mise en forme du Markdown sont conservés ; seules les lignes de texte sont envoyées au service MyMemory. \
+La mémoire de traduction (fichier translation_memory.json, sur cet ordinateur seulement) contient en clair les phrases que vous avez traduites ; choisissez « La vider » pour l'effacer.", "The original files are never modified. Subtitle numbers, timings and tags, code and Markdown formatting are kept; only the text lines are sent to the MyMemory service. The translation memory (translation_memory.json file, on this computer only) contains in clear the sentences you translated; choose “Empty it” to erase it.");
     Output::table(rows).with_grid(grid).with_text(note)
 }
 
@@ -584,8 +586,8 @@ mod tests {
             multitool_core::FieldKind::Select { options } => options.len(),
             _ => 0,
         };
-        assert_eq!(count(4), LANGUAGES.len() + 1, "« détecter » + toutes les langues");
-        assert_eq!(count(5), LANGUAGES.len());
+        assert_eq!(count(4), languages::LANGUAGES.len() + 1, "« détecter » + toutes les langues");
+        assert_eq!(count(5), languages::LANGUAGES.len());
         assert_eq!(count(7), 3);
         assert_eq!(fields[4].default, Some(json!("auto")));
         assert_eq!(fields[5].default, Some(json!("fr")));
@@ -843,5 +845,31 @@ mod tests {
         assert!(message(base().with("folder", dir.to_string_lossy().to_string())).contains("que des traductions « en »"));
         assert!(seen.lock().unwrap().is_empty());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn english_labels_languages_and_errors() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let (url, _) = mock_server();
+        let output = with_lang(Lang::En, || translator(&url).run(&input("Bonjour le monde", AUTO, "en")).unwrap());
+        assert_eq!(output.table[0].label, "Translation");
+        assert_eq!(output.table[0].value, "language detected automatically → English");
+        let quota = with_lang(Lang::En, || translator(&url).run(&input("QUOTA", "fr", "en")).unwrap_err());
+        assert!(quota.to_string().contains("The free translation limit has been reached for today"), "{quota}");
+        assert!(api::is_quota_error(&quota), "an English quota message is still recognised");
+        let down = with_lang(Lang::En, || translator(&url).run(&input("FAIL500", "fr", "en")).unwrap_err().to_string());
+        assert!(down.contains("unavailable"), "{down}");
+        let same = with_lang(Lang::En, || translator(&url).run(&input("Hello", "en", "en")).unwrap_err().to_string());
+        assert!(same.contains("are the same"), "{same}");
+        let fields = with_lang(Lang::En, || translator(&url).fields());
+        let from = fields.iter().find(|f| f.id == "from").unwrap();
+        let to = fields.iter().find(|f| f.id == "to").unwrap();
+        let options = |field: &Field| match &field.kind {
+            multitool_core::FieldKind::Select { options } => options.iter().map(|o| (o.value.clone(), o.label.clone())).collect::<Vec<_>>(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(options(from)[0], ("auto".to_string(), "Detect the language".to_string()));
+        assert!(options(to).contains(&("fr".to_string(), "French".to_string())));
+        assert_eq!(from.label, "Source language");
     }
 }

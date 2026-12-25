@@ -7,6 +7,9 @@ use std::net::IpAddr;
 
 use super::model::Summary;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expr {
     Or(Box<Expr>, Box<Expr>),
@@ -101,7 +104,7 @@ fn tokenize(text: &str) -> Result<Vec<Token>, String> {
                 i += 1;
             }
             '"' | '\'' => {
-                let end = chars[i + 1..].iter().position(|x| *x == c).ok_or("guillemet non fermé")?;
+                let end = chars[i + 1..].iter().position(|x| *x == c).ok_or(tr("guillemet non fermé", "unclosed quote"))?;
                 tokens.push(Token::Quoted(chars[i + 1..i + 1 + end].iter().collect()));
                 i += end + 2;
             }
@@ -209,13 +212,13 @@ impl Parser {
 
     /// Terme simple : expression entre parenthèses, nom de protocole, texte à chercher ou comparaison `champ opérateur valeur`.
     fn primary(&mut self) -> Result<Expr, String> {
-        let token = self.peek().cloned().ok_or("filtre incomplet")?;
+        let token = self.peek().cloned().ok_or(tr("filtre incomplet", "incomplete filter"))?;
         self.pos += 1;
         match token {
             Token::Open => {
                 let inner = self.or()?;
                 if self.peek() != Some(&Token::Close) {
-                    return Err("parenthèse non fermée".into());
+                    return Err(tr("parenthèse non fermée", "unclosed parenthesis").into());
                 }
                 self.pos += 1;
                 Ok(inner)
@@ -223,11 +226,11 @@ impl Parser {
             Token::Quoted(text) => Ok(Expr::Text(text)),
             Token::Word(word) => {
                 if let Some(Token::Op(op)) = self.peek().cloned() {
-                    let field = field_of(&word).ok_or_else(|| format!("champ « {word} » inconnu (essayez ip.addr, port, len, name, info, proto)"))?;
+                    let field = field_of(&word).ok_or_else(|| tf!("champ « {word} » inconnu (essayez ip.addr, port, len, name, info, proto)", "unknown field “{word}” (try ip.addr, port, len, name, info, proto)"))?;
                     self.pos += 1;
                     let value = match self.peek().cloned() {
                         Some(Token::Word(v) | Token::Quoted(v)) => v,
-                        _ => return Err(format!("valeur manquante après « {word} »")),
+                        _ => return Err(tf!("valeur manquante après « {word} »", "missing value after “{word}”")),
                     };
                     self.pos += 1;
                     validate(field, op, &value)?;
@@ -240,10 +243,10 @@ impl Parser {
                     Ok(Expr::Text(word))
                 }
             }
-            other => Err(format!("{} inattendu", match other {
+            other => Err(tf!("{} inattendu", "unexpected {}", match other {
                 Token::Close => "« ) »",
-                Token::Op(_) => "opérateur",
-                _ => "élément",
+                Token::Op(_) => tr("opérateur", "operator"),
+                _ => tr("élément", "item"),
             })),
         }
     }
@@ -253,13 +256,13 @@ impl Parser {
 fn validate(field: Field, op: Op, value: &str) -> Result<(), String> {
     match field {
         Field::Port | Field::SrcPort | Field::DstPort | Field::Len if op != Op::Contains => {
-            value.parse::<u64>().map(|_| ()).map_err(|_| format!("« {value} » n'est pas un nombre"))
+            value.parse::<u64>().map(|_| ()).map_err(|_| tf!("« {value} » n'est pas un nombre", "“{value}” is not a number"))
         }
         Field::IpAddr | Field::IpSrc | Field::IpDst if op != Op::Contains => {
             if cidr(value).is_some() || value.parse::<IpAddr>().is_ok() {
                 Ok(())
             } else {
-                Err(format!("« {value} » n'est pas une adresse IP (ex. 192.168.1.10 ou 10.0.0.0/8)"))
+                Err(tf!("« {value} » n'est pas une adresse IP (ex. 192.168.1.10 ou 10.0.0.0/8)", "“{value}” is not an IP address (e.g. 192.168.1.10 or 10.0.0.0/8)"))
             }
         }
         _ => Ok(()),
@@ -319,11 +322,11 @@ impl Filter {
         if text.trim().is_empty() {
             return Ok(Filter(Expr::All));
         }
-        let tokens = tokenize(text).map_err(|e| format!("Filtre invalide : {e}"))?;
+        let tokens = tokenize(text).map_err(|e| tf!("Filtre invalide : {e}", "Invalid filter: {e}"))?;
         let mut parser = Parser { tokens, pos: 0 };
-        let expr = parser.or().map_err(|e| format!("Filtre invalide : {e}"))?;
+        let expr = parser.or().map_err(|e| tf!("Filtre invalide : {e}", "Invalid filter: {e}"))?;
         if parser.pos < parser.tokens.len() {
-            return Err("Filtre invalide : élément inattendu à la fin".into());
+            return Err(tr("Filtre invalide : élément inattendu à la fin", "Invalid filter: unexpected item at the end").into());
         }
         Ok(Filter(expr))
     }

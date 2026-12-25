@@ -496,7 +496,7 @@ impl LiveSession for Monitor {
 
     fn columns(&self) -> Vec<String> {
         // Chaque ligne commence par son numéro : il faut un titre de plus que dans l'export CSV.
-        std::iter::once("N°").chain(column_names()).map(str::to_string).collect()
+        std::iter::once(tr("N°", "No.")).chain(column_names()).map(str::to_string).collect()
     }
 
     fn poll(&self, cursor: u64, _filter: &str) -> Result<LivePoll, String> {

@@ -10,6 +10,7 @@ use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use multitool_core::tf;
 use serde::{Deserialize, Serialize};
 
 pub const FILE_NAME: &str = "translation_memory.json";
@@ -151,12 +152,12 @@ impl Memory {
             .collect();
         let body = serde_json::to_string(&FileFormat { version: 1, entries }).map_err(|e| e.to_string())?;
         if let Some(parent) = file.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("dossier de la mémoire de traduction : {e}"))?;
+            fs::create_dir_all(parent).map_err(|e| tf!("dossier de la mémoire de traduction : {e}", "translation memory folder: {e}"))?;
         }
         let mut temp = file.clone().into_os_string();
         temp.push(".tmp");
         let temp = PathBuf::from(temp);
-        fs::write(&temp, body).and_then(|_| fs::rename(&temp, &file)).map_err(|e| format!("mémoire de traduction : {e}"))?;
+        fs::write(&temp, body).and_then(|_| fs::rename(&temp, &file)).map_err(|e| tf!("mémoire de traduction : {e}", "translation memory: {e}"))?;
         self.unsaved = 0;
         Ok(())
     }

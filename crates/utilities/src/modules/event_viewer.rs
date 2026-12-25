@@ -7,6 +7,8 @@
 use std::collections::HashMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{hidden_command, Field, Grid, Input, Output, ProgressUpdate, Registry, Utility, UtilityError, UtilityInfo};
 use serde_json::{json, Value};
 
@@ -26,8 +28,8 @@ impl Utility for EventViewer {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "event_viewer",
-            "Journaux d'événements",
-            "Relit les journaux du système (Observateur d'événements sous Windows, journal systemd sous Linux) : erreurs et avertissements récents, regroupés, avec les sources les plus bavardes.",
+            tr("Journaux d'événements", "Event logs"),
+            tr("Relit les journaux du système (Observateur d'événements sous Windows, journal systemd sous Linux) : erreurs et avertissements récents, regroupés, avec les sources les plus bavardes.", "Rereads the system logs (Event Viewer on Windows, systemd journal on Linux): recent errors and warnings, grouped, with the noisiest sources."),
             "Système",
         ).watchable()
         .order(50)
@@ -35,21 +37,21 @@ impl Utility for EventViewer {
 
     fn fields(&self) -> Vec<Field> {
         let logs: &[(&str, &str)] = if cfg!(windows) {
-            &[("system", "Système"), ("application", "Application"), ("security", "Sécurité (droits administrateur)")]
+            &[("system", tr("Système", "System")), ("application", "Application"), ("security", tr("Sécurité (droits administrateur)", "Security (administrator rights)"))]
         } else {
-            &[("system", "Tout le journal"), ("kernel", "Noyau (matériel, pilotes)"), ("auth", "Connexions et authentification")]
+            &[("system", tr("Tout le journal", "Whole log")), ("kernel", tr("Noyau (matériel, pilotes)", "Kernel (hardware, drivers)")), ("auth", tr("Connexions et authentification", "Logins and authentication"))]
         };
         vec![
-            Field::select("log", "Journal", logs).default_value(json!("system")),
+            Field::select("log", tr("Journal", "Log"), logs).default_value(json!("system")),
             Field::select(
                 "level",
-                "Gravité minimale",
-                &[("errors", "Erreurs et critiques"), ("warnings", "Avertissements et plus graves"), ("all", "Tout, même les informations")],
+                tr("Gravité minimale", "Minimum severity"),
+                &[("errors", tr("Erreurs et critiques", "Errors and critical")), ("warnings", tr("Avertissements et plus graves", "Warnings and more serious")), ("all", tr("Tout, même les informations", "Everything, even information"))],
             )
             .default_value(json!("warnings")),
-            Field::number("hours", "Période (heures en arrière)").default_value(json!(24)).range(1.0, 720.0),
-            Field::text("contains", "Contient (source ou message)").placeholder("ex. disk, nvidia, échec").optional(),
-            Field::checkbox("group", "Regrouper les messages identiques").default_value(json!(true)),
+            Field::number("hours", tr("Période (heures en arrière)", "Period (hours back)")).default_value(json!(24)).range(1.0, 720.0),
+            Field::text("contains", tr("Contient (source ou message)", "Contains (source or message)")).placeholder(tr("ex. disk, nvidia, échec", "e.g. disk, nvidia, failure")).optional(),
+            Field::checkbox("group", tr("Regrouper les messages identiques", "Group identical messages")).default_value(json!(true)),
         ]
     }
 
@@ -59,13 +61,13 @@ impl Utility for EventViewer {
 
     fn run_with_progress(&self, input: &Input, progress: &dyn Fn(ProgressUpdate)) -> Result<Output, UtilityError> {
         let log = input.string("log");
-        let level = Filter::from_id(&input.string("level")).ok_or_else(|| UtilityError::InvalidInput("Gravité inconnue.".into()))?;
+        let level = Filter::from_id(&input.string("level")).ok_or_else(|| UtilityError::InvalidInput(tr("Gravité inconnue.", "Unknown severity.").into()))?;
         let hours = input.number("hours").unwrap_or(24.0);
         if !(1.0..=720.0).contains(&hours) {
-            return Err(UtilityError::InvalidInput("La période va de 1 à 720 heures (30 jours).".into()));
+            return Err(UtilityError::InvalidInput(tr("La période va de 1 à 720 heures (30 jours).", "The period goes from 1 to 720 hours (30 days).").into()));
         }
         let hours = hours as u32;
-        progress(ProgressUpdate::indeterminate("Lecture du journal…"));
+        progress(ProgressUpdate::indeterminate(tr("Lecture du journal…", "Reading the log…")));
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let mut events = read_events(&log, level, hours)?;
         let read = events.len();
@@ -91,10 +93,10 @@ impl Level {
     /// Libellé français du niveau (Critique, Erreur, Avertissement, Information).
     fn label(self) -> &'static str {
         match self {
-            Self::Critical => "Critique",
-            Self::Error => "Erreur",
-            Self::Warning => "Avertissement",
-            Self::Info => "Information",
+            Self::Critical => tr("Critique", "Critical"),
+            Self::Error => tr("Erreur", "Error"),
+            Self::Warning => tr("Avertissement", "Warning"),
+            Self::Info => tr("Information", "Information"),
         }
     }
 }
@@ -142,18 +144,18 @@ pub struct Event {
 /// sinon PowerShell sous Windows, `journalctl` ailleurs.
 fn read_events(log: &str, level: Filter, hours: u32) -> Result<Vec<Event>, UtilityError> {
     if let Some(path) = std::env::var_os("MULTITOOL_EVENTS_JOURNAL").filter(|p| !p.is_empty()) {
-        let text = std::fs::read_to_string(&path).map_err(|e| UtilityError::Failed(format!("Fichier d'essai illisible : {e}")))?;
+        let text = std::fs::read_to_string(&path).map_err(|e| UtilityError::Failed(tf!("Fichier d'essai illisible : {e}", "Test file unreadable: {e}")))?;
         return Ok(parse_journal(&text));
     }
     if cfg!(windows) {
         let output = hidden_command("powershell")
             .args(["-NoProfile", "-NonInteractive", "-Command", &powershell_script(log, level, hours)])
             .output()
-            .map_err(|e| UtilityError::Failed(format!("PowerShell est introuvable : {e}")))?;
+            .map_err(|e| UtilityError::Failed(tf!("PowerShell est introuvable : {e}", "PowerShell cannot be found: {e}")))?;
         let text = String::from_utf8_lossy(&output.stdout).into_owned();
         let stderr = String::from_utf8_lossy(&output.stderr).to_lowercase();
         if stderr.contains("unauthorized") || stderr.contains("accès") || stderr.contains("access") {
-            return Err(UtilityError::Failed("Accès refusé à ce journal : lancez Multitool en tant qu'administrateur (nécessaire pour le journal Sécurité).".into()));
+            return Err(UtilityError::Failed(tr("Accès refusé à ce journal : lancez Multitool en tant qu'administrateur (nécessaire pour le journal Sécurité).", "Access to this log denied: start Multitool as administrator (needed for the Security log).").into()));
         }
         parse_powershell(&text).map_err(UtilityError::Failed)
     } else {
@@ -171,12 +173,12 @@ fn read_events(log: &str, level: Filter, hours: u32) -> Result<Vec<Event>, Utili
         let output = hidden_command("journalctl")
             .args(&args)
             .output()
-            .map_err(|_| UtilityError::Failed("journalctl est introuvable : ce système n'utilise pas systemd, ou il n'est pas installé.".into()))?;
+            .map_err(|_| UtilityError::Failed(tr("journalctl est introuvable : ce système n'utilise pas systemd, ou il n'est pas installé.", "journalctl cannot be found: this system does not use systemd, or it is not installed.").into()))?;
         let text = String::from_utf8_lossy(&output.stdout).into_owned();
         if !output.status.success() && text.trim().is_empty() {
             let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(UtilityError::Failed(format!(
-                "journalctl a échoué : {}. Pour lire tous les journaux, il faut être dans le groupe « systemd-journal » (ou « adm »), ou utiliser sudo.",
+            return Err(UtilityError::Failed(tf!(
+                "journalctl a échoué : {}. Pour lire tous les journaux, il faut être dans le groupe « systemd-journal » (ou « adm »), ou utiliser sudo.", "journalctl failed: {}. To read all the logs, you must be in the “systemd-journal” (or “adm”) group, or use sudo.",
                 stderr.trim()
             )));
         }
@@ -240,11 +242,11 @@ pub fn parse_powershell(text: &str) -> Result<Vec<Event>, String> {
     if text.is_empty() {
         return Ok(Vec::new());
     }
-    let value: Value = serde_json::from_str(text).map_err(|e| format!("Réponse de PowerShell illisible : {e}"))?;
+    let value: Value = serde_json::from_str(text).map_err(|e| tf!("Réponse de PowerShell illisible : {e}", "Unreadable PowerShell answer: {e}"))?;
     let items = match value {
         Value::Array(items) => items,
         single @ Value::Object(_) => vec![single],
-        _ => return Err("Réponse de PowerShell inattendue.".into()),
+        _ => return Err(tr("Réponse de PowerShell inattendue.", "Unexpected PowerShell answer.").into()),
     };
     Ok(items
         .iter()
@@ -322,32 +324,32 @@ fn render(events: &[Event], group: bool, hours: u32, read: usize) -> Output {
     let count = |level: Level| events.iter().filter(|e| e.level == level).count();
     let mut by_source: HashMap<&str, usize> = HashMap::new();
     for event in events {
-        *by_source.entry(if event.source.is_empty() { "(sans nom)" } else { &event.source }).or_default() += 1;
+        *by_source.entry(if event.source.is_empty() { tr("(sans nom)", "(no name)") } else { &event.source }).or_default() += 1;
     }
     let mut sources: Vec<(&str, usize)> = by_source.into_iter().collect();
     sources.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
     let mut table = vec![
-        ("Période".to_string(), format!("{hours} dernière(s) heure(s)")),
-        ("Événements".to_string(), events.len().to_string()),
-        ("Critiques".to_string(), count(Level::Critical).to_string()),
-        ("Erreurs".to_string(), count(Level::Error).to_string()),
-        ("Avertissements".to_string(), count(Level::Warning).to_string()),
+        (tr("Période", "Period").to_string(), tf!("{hours} dernière(s) heure(s)", "last {hours} hour(s)")),
+        (tr("Événements", "Events").to_string(), events.len().to_string()),
+        (tr("Critiques", "Critical").to_string(), count(Level::Critical).to_string()),
+        (tr("Erreurs", "Errors").to_string(), count(Level::Error).to_string()),
+        (tr("Avertissements", "Warnings").to_string(), count(Level::Warning).to_string()),
     ];
     if let Some((name, n)) = sources.first() {
-        table.push(("Source la plus bavarde".to_string(), format!("{name} ({n})")));
+        table.push((tr("Source la plus bavarde", "Noisiest source").to_string(), format!("{name} ({n})")));
     }
     let mut output = Output::table(table);
     if events.is_empty() {
-        let mut text = String::from("Aucun événement à ce niveau sur la période : rien d'anormal signalé.");
+        let mut text = String::from(tr("Aucun événement à ce niveau sur la période : rien d'anormal signalé.", "No event at this level over the period: nothing unusual reported."));
         if read >= MAX_READ {
-            text.push_str(" (Le journal est très volumineux : seuls les plus récents ont été lus.)");
+            text.push_str(tr(" (Le journal est très volumineux : seuls les plus récents ont été lus.)", " (The log is very large: only the most recent events were read.)"));
         }
         return output.with_text(text);
     }
     let mut grid;
     let shown;
     if group {
-        grid = Grid::new(&["Dernière occurrence (UTC)", "Niveau", "Occurrences", "Source", "Message", "Id"]);
+        grid = Grid::new(&[tr("Dernière occurrence (UTC)", "Last occurrence (UTC)"), tr("Niveau", "Level"), tr("Occurrences", "Occurrences"), tr("Source", "Source"), tr("Message", "Message"), "Id"]);
         let mut groups: Vec<(&Event, usize)> = Vec::new();
         let mut index: HashMap<(Level, &str, &str, &str), usize> = HashMap::new();
         for event in events {
@@ -366,21 +368,21 @@ fn render(events: &[Event], group: bool, hours: u32, read: usize) -> Output {
             grid.push(vec![format_utc(event.time), event.level.label().into(), n.to_string(), event.source.clone(), one_line(&event.message), event.id.clone()]);
         }
     } else {
-        grid = Grid::new(&["Heure (UTC)", "Niveau", "Source", "Message", "Id"]);
+        grid = Grid::new(&[tr("Heure (UTC)", "Time (UTC)"), tr("Niveau", "Level"), tr("Source", "Source"), tr("Message", "Message"), "Id"]);
         shown = events.len();
         for event in events.iter().take(MAX_SHOWN) {
             grid.push(vec![format_utc(event.time), event.level.label().into(), event.source.clone(), one_line(&event.message), event.id.clone()]);
         }
     }
     let top: Vec<String> = sources.iter().take(5).map(|(name, n)| format!("{name} ({n})")).collect();
-    let mut text = format!("Sources les plus fréquentes : {}.", top.join(", "));
+    let mut text = tf!("Sources les plus fréquentes : {}.", "Most frequent sources: {}.", top.join(", "));
     if shown > MAX_SHOWN {
-        text.push_str(&format!("\nAffichage limité aux {MAX_SHOWN} premières lignes sur {shown}."));
+        text.push_str(&tf!("\nAffichage limité aux {MAX_SHOWN} premières lignes sur {shown}.", "\nDisplay limited to the first {MAX_SHOWN} lines out of {shown}."));
     }
     if read >= MAX_READ {
-        text.push_str(&format!("\nLe journal est très volumineux : seuls les {MAX_READ} événements les plus récents ont été lus ; réduisez la période ou relevez la gravité."));
+        text.push_str(&tf!("\nLe journal est très volumineux : seuls les {MAX_READ} événements les plus récents ont été lus ; réduisez la période ou relevez la gravité.", "\nThe log is very large: only the {MAX_READ} most recent events were read; shorten the period or raise the severity."));
     }
-    text.push_str("\nUne erreur isolée n'est pas forcément grave : regardez surtout celles qui se répètent. Les heures sont en UTC.");
+    text.push_str(tr("\nUne erreur isolée n'est pas forcément grave : regardez surtout celles qui se répètent. Les heures sont en UTC.", "\nAn isolated error is not necessarily serious: look mostly at those that repeat. Times are in UTC."));
     output = output.with_grid(grid);
     output.with_text(text)
 }
@@ -531,5 +533,17 @@ mod tests {
         assert!(EventViewer.run(&Input::new().with("level", "all").with("hours", 721)).is_err());
         std::env::remove_var("MULTITOOL_EVENTS_JOURNAL");
         let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn the_english_report_has_english_labels() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let events = parse_journal(&[journal_line(-10, "3", "kernel", "", "I/O error, dev sda"), journal_line(-20, "4", "sshd", "ssh.service", "Failed password")].join("\n"));
+        let output = with_lang(Lang::En, || render(&events, true, 24, events.len()));
+        assert_eq!(output.table[0].label, "Period");
+        assert_eq!(output.table[0].value, "last 24 hour(s)");
+        let grid = output.grid.expect("grid");
+        assert_eq!(grid.columns[1], "Level");
+        assert!(grid.rows.iter().any(|row| row[1] == "Error") && grid.rows.iter().any(|row| row[1] == "Warning"), "{:?}", grid.rows);
     }
 }

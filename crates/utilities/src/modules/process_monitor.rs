@@ -4,6 +4,8 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::i18n::LocalDecimal;
 use multitool_core::{format_size, Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
@@ -33,8 +35,8 @@ impl Utility for ProcessMonitor {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "process_monitor",
-            "Moniteur de processus",
-            "Liste les programmes qui consomment le plus de processeur ou de mémoire, regroupés par nom, pour comprendre pourquoi la machine ralentit.",
+            tr("Moniteur de processus", "Process monitor"),
+            tr("Liste les programmes qui consomment le plus de processeur ou de mémoire, regroupés par nom, pour comprendre pourquoi la machine ralentit.", "Lists the programs that use the most processor or memory, grouped by name, to understand why the machine slows down."),
             "Système",
         )
         .order(40)
@@ -42,9 +44,9 @@ impl Utility for ProcessMonitor {
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::select("sort", "Classer par", &[("memory", "Mémoire utilisée"), ("cpu", "Processeur (sur 1 seconde)")]).default_value(json!("memory")),
-            Field::number("count", "Nombre de programmes à afficher").range(5.0, 200.0).default_value(json!(25)),
-            Field::text("filter", "Nom contenant").placeholder("ex. chrome").optional(),
+            Field::select("sort", tr("Classer par", "Sort by"), &[("memory", tr("Mémoire utilisée", "Memory used")), ("cpu", tr("Processeur (sur 1 seconde)", "Processor (over 1 second)"))]).default_value(json!("memory")),
+            Field::number("count", tr("Nombre de programmes à afficher", "Number of programs to show")).range(5.0, 200.0).default_value(json!(25)),
+            Field::text("filter", tr("Nom contenant", "Name containing")).placeholder(tr("ex. chrome", "e.g. chrome")).optional(),
         ]
     }
 
@@ -53,7 +55,7 @@ impl Utility for ProcessMonitor {
     }
 
     fn run_with_progress(&self, input: &Input, progress: &dyn Fn(ProgressUpdate)) -> Result<Output, UtilityError> {
-        progress(ProgressUpdate::indeterminate("Mesure du processeur pendant 1 seconde…"));
+        progress(ProgressUpdate::indeterminate(tr("Mesure du processeur pendant 1 seconde…", "Measuring the processor for 1 second…")));
         let mut system = System::new();
         system.refresh_memory();
         system.refresh_cpu_all();
@@ -131,7 +133,7 @@ pub fn report(rows: Vec<Row>, totals: &Totals, sort: &str, filter: &str, count: 
     }
     let matched = groups.len();
     groups.truncate(count);
-    let mut grid = Grid::new(&["Programme", "Processus", "Processeur", "Mémoire", "Part de la mémoire", "Actif depuis", "N° (PID)"]);
+    let mut grid = Grid::new(&[tr("Programme", "Program"), tr("Processus", "Processes"), tr("Processeur", "Processor"), tr("Mémoire", "Memory"), tr("Part de la mémoire", "Share of memory"), tr("Actif depuis", "Running for"), tr("N° (PID)", "No. (PID)")]);
     for g in &groups {
         let share = if totals.memory_total == 0 { 0.0 } else { g.memory as f64 * 100.0 / totals.memory_total as f64 };
         grid.push(vec![
@@ -142,23 +144,23 @@ pub fn report(rows: Vec<Row>, totals: &Totals, sort: &str, filter: &str, count: 
             format_size(g.memory),
             format!("{share:.1} %").local_decimal(),
             duration(g.run_secs),
-            if g.processes == 1 { g.first_pid.to_string() } else { format!("{} et autres", g.first_pid) },
+            if g.processes == 1 { g.first_pid.to_string() } else { tf!("{} et autres", "{} and others", g.first_pid) },
         ]);
     }
     let memory_percent = if totals.memory_total == 0 { 0.0 } else { totals.memory_used as f64 * 100.0 / totals.memory_total as f64 };
     let mut rows = vec![
-        ("Processeur (toute la machine)".to_string(), format!("{:.0} % sur {} cœurs", totals.cpu, totals.cores)),
-        ("Mémoire".into(), format!("{} utilisés sur {} ({memory_percent:.0} %)", format_size(totals.memory_used), format_size(totals.memory_total))),
-        ("Processus en cours".into(), total_processes.to_string()),
+        (tr("Processeur (toute la machine)", "Processor (whole machine)").to_string(), tf!("{:.0} % sur {} cœurs", "{:.0} % over {} cores", totals.cpu, totals.cores)),
+        (tr("Mémoire", "Memory").into(), tf!("{} utilisés sur {} ({memory_percent:.0} %)", "{} used out of {} ({memory_percent:.0} %)", format_size(totals.memory_used), format_size(totals.memory_total))),
+        (tr("Processus en cours", "Running processes").into(), total_processes.to_string()),
     ];
     if !filter.is_empty() {
-        rows.push(("Programmes correspondant au filtre".into(), matched.to_string()));
+        rows.push((tr("Programmes correspondant au filtre", "Programs matching the filter").into(), matched.to_string()));
     }
     let hint = if groups.is_empty() {
-        "Aucun programme ne correspond à ce nom.".to_string()
+        tr("Aucun programme ne correspond à ce nom.", "No program matches this name.").to_string()
     } else {
-        format!(
-            "Les processus de même nom sont regroupés. Le processeur est mesuré sur 1 seconde et rapporté à toute la machine (100 % = tous les cœurs saturés). Lecture seule : pour arrêter un programme, utilisez le gestionnaire des tâches du système. {matched} programme(s) distinct(s) au total."
+        tf!(
+            "Les processus de même nom sont regroupés. Le processeur est mesuré sur 1 seconde et rapporté à toute la machine (100 % = tous les cœurs saturés). Lecture seule : pour arrêter un programme, utilisez le gestionnaire des tâches du système. {matched} programme(s) distinct(s) au total.", "Processes with the same name are grouped. The processor is measured over 1 second and scaled to the whole machine (100 % = all cores saturated). Read-only: to stop a program, use the system's task manager. {matched} distinct program(s) in total."
         )
     };
     let output = Output::table(rows);
@@ -173,7 +175,7 @@ pub fn report(rows: Vec<Row>, totals: &Totals, sort: &str, filter: &str, count: 
 pub fn duration(secs: u64) -> String {
     let (days, hours, minutes) = (secs / 86_400, secs % 86_400 / 3_600, secs % 3_600 / 60);
     if days > 0 {
-        format!("{days} j {hours} h")
+        tf!("{days} j {hours} h", "{days} d {hours} h")
     } else if hours > 0 {
         format!("{hours} h {minutes:02} min")
     } else if minutes > 0 {
@@ -240,5 +242,19 @@ mod tests {
         let grid = output.grid.unwrap();
         assert!(grid.rows.len() <= 10 && !grid.rows.is_empty());
         assert_eq!(grid.rows[0].len(), grid.columns.len());
+    }
+
+    #[test]
+    fn the_english_report_has_english_labels_and_units() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let output = with_lang(Lang::En, || report(vec![row(1, "a", 90.0, 1 << 20, 3 * 86_400 + 4 * 3600)], &totals(), "cpu", "", 5));
+        assert_eq!(output.table[0].label, "Processor (whole machine)");
+        assert_eq!(output.table[0].value, "40 % over 4 cores");
+        let grid = output.grid.unwrap();
+        assert_eq!(grid.columns[0], "Program");
+        assert_eq!(grid.rows[0][2], "22.5 %");
+        assert_eq!(grid.rows[0][5], "3 d 4 h");
+        let none = with_lang(Lang::En, || report(vec![row(1, "a", 1.0, 1, 1)], &totals(), "memory", "zzz", 10));
+        assert!(none.text.starts_with("No program matches"), "{}", none.text);
     }
 }

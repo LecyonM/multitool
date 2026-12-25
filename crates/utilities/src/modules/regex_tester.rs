@@ -2,6 +2,8 @@
 //! peut tester un remplacement. Utilise le moteur `regex` de Rust (syntaxe proche de PCRE, sans références arrière ni
 //! « lookaround », en échange d'un temps d'exécution garanti : pas de motif qui « explose »).
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use regex::RegexBuilder;
 use serde_json::json;
@@ -21,31 +23,31 @@ impl Utility for RegexTester {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "regex_tester",
-            "Testeur d'expressions régulières",
-            "Teste un motif (regex) sur un texte : liste chaque correspondance avec ses groupes et sa position, et montre le résultat d'un remplacement.",
-            "Texte",
+            tr("Testeur d'expressions régulières", "Regular expression tester"),
+            tr("Teste un motif (regex) sur un texte : liste chaque correspondance avec ses groupes et sa position, et montre le résultat d'un remplacement.", "Tests a pattern (regex) on a text: lists each match with its groups and position, and shows the result of a replacement."),
+            tr("Texte", "Text"),
         )
         .order(20)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("pattern", "Motif (expression régulière)").default_value(json!(r"(\w+)@(\w+)\.fr")).placeholder(r"ex. \d{4}-\d{2}-\d{2}"),
-            Field::textarea("text", "Texte à analyser").default_value(json!("contact: marie@exemple.fr, paul@test.fr\nautre: jean@site.com")),
-            Field::text("replace", "Remplacement").placeholder("ex. $2 : $1  (utilisez $1, $2… pour les groupes)").optional(),
-            Field::checkbox("ignore_case", "Ignorer les majuscules"),
-            Field::checkbox("multiline", "Plusieurs lignes : ^ et $ valent pour chaque ligne").default_value(json!(true)),
+            Field::text("pattern", tr("Motif (expression régulière)", "Pattern (regular expression)")).default_value(json!(tr(r"(\w+)@(\w+)\.fr", r"(\w+)@(\w+)\.com"))).placeholder(tr(r"ex. \d{4}-\d{2}-\d{2}", r"e.g. \d{4}-\d{2}-\d{2}")),
+            Field::textarea("text", tr("Texte à analyser", "Text to analyse")).default_value(json!(tr("contact: marie@exemple.fr, paul@test.fr\nautre: jean@site.com", "contact: mary@example.com, paul@test.com\nother: john@site.com"))),
+            Field::text("replace", tr("Remplacement", "Replacement")).placeholder(tr("ex. $2 : $1  (utilisez $1, $2… pour les groupes)", "e.g. $2 : $1  (use $1, $2… for the groups)")).optional(),
+            Field::checkbox("ignore_case", tr("Ignorer les majuscules", "Ignore case")),
+            Field::checkbox("multiline", tr("Plusieurs lignes : ^ et $ valent pour chaque ligne", "Multiple lines: ^ and $ apply to each line")).default_value(json!(true)),
         ]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
         let pattern = input.string("pattern");
         if pattern.is_empty() {
-            return Err(UtilityError::InvalidInput("Saisissez un motif.".into()));
+            return Err(UtilityError::InvalidInput(tr("Saisissez un motif.", "Enter a pattern.").into()));
         }
         let text = input.string("text");
         if text.len() > MAX_TEXT {
-            return Err(UtilityError::InvalidInput("Texte trop long (2 Mo au plus).".into()));
+            return Err(UtilityError::InvalidInput(tr("Texte trop long (2 Mo au plus).", "Text too long (2 MB at most).").into()));
         }
         let regex = RegexBuilder::new(&pattern)
             .case_insensitive(input.bool("ignore_case"))
@@ -55,9 +57,9 @@ impl Utility for RegexTester {
             .map_err(|e| UtilityError::InvalidInput(explain_error(&e)))?;
 
         let names: Vec<Option<&str>> = regex.capture_names().collect();
-        let mut columns = vec!["N°".to_string(), "Ligne".into(), "Position".into(), "Correspondance".into()];
+        let mut columns = vec![tr("N°", "No.").to_string(), tr("Ligne", "Line").into(), tr("Position", "Position").into(), tr("Correspondance", "Match").into()];
         for (i, name) in names.iter().enumerate().skip(1) {
-            columns.push(name.map_or_else(|| format!("Groupe {i}"), |n| format!("Groupe {i} ({n})")));
+            columns.push(name.map_or_else(|| tf!("Groupe {i}", "Group {i}"), |n| tf!("Groupe {i} ({n})", "Group {i} ({n})")));
         }
         let column_refs: Vec<&str> = columns.iter().map(String::as_str).collect();
         let mut grid = Grid::new(&column_refs);
@@ -76,23 +78,23 @@ impl Utility for RegexTester {
             grid.push(row);
         }
 
-        let mut rows = vec![("Correspondances".to_string(), count.to_string()), ("Groupes de capture".into(), (names.len() - 1).to_string())];
+        let mut rows = vec![(tr("Correspondances", "Matches").to_string(), count.to_string()), (tr("Groupes de capture", "Capture groups").into(), (names.len() - 1).to_string())];
         if count > MAX_ROWS {
-            rows.push(("Affichage".into(), format!("les {MAX_ROWS} premières correspondances sur {count}")));
+            rows.push((tr("Affichage", "Display").into(), tf!("les {MAX_ROWS} premières correspondances sur {count}", "the first {MAX_ROWS} matches out of {count}")));
         }
         let replacement = input.string("replace");
         if !replacement.is_empty() {
             let replaced = regex.replace_all(&text, replacement.as_str());
-            rows.push(("Texte après remplacement".into(), replaced.into_owned()));
+            rows.push((tr("Texte après remplacement", "Text after replacement").into(), replaced.into_owned()));
         }
         let mut output = Output::table(rows);
         if count > 0 {
             output = output.with_grid(grid);
         }
         Ok(output.with_text(if count == 0 {
-            "Aucune correspondance. Vérifiez les majuscules (option « Ignorer les majuscules ») et les caractères spéciaux à protéger par une barre oblique inverse (\\.  \\(  \\[)."
+            tr("Aucune correspondance. Vérifiez les majuscules (option « Ignorer les majuscules ») et les caractères spéciaux à protéger par une barre oblique inverse (\\.  \\(  \\[).", "No match. Check the case (“Ignore case” option) and the special characters that must be protected with a backslash (\\.  \\(  \\[).")
         } else {
-            "Positions en octets depuis le début du texte. Un groupe « — » n'a pas participé à la correspondance. Le moteur ne gère pas les références arrière (\\1) ni les « lookaround » (?=…) : en échange, il ne peut pas se bloquer."
+            tr("Positions en octets depuis le début du texte. Un groupe « — » n'a pas participé à la correspondance. Le moteur ne gère pas les références arrière (\\1) ni les « lookaround » (?=…) : en échange, il ne peut pas se bloquer.", "Positions in bytes from the start of the text. A group “—” did not take part in the match. The engine does not handle back-references (\\1) or “lookaround” (?=…): in exchange, it cannot hang.")
         }))
     }
 }
@@ -108,11 +110,11 @@ fn show(text: &str) -> String {
 /// Message d'erreur du moteur, ramené à sa dernière ligne utile (la première répète tout le motif).
 fn explain_error(error: &regex::Error) -> String {
     match error {
-        regex::Error::CompiledTooBig(_) => "Motif trop complexe (trop de répétitions imbriquées).".into(),
+        regex::Error::CompiledTooBig(_) => tr("Motif trop complexe (trop de répétitions imbriquées).", "Pattern too complex (too many nested repetitions).").into(),
         other => {
             let text = other.to_string();
-            let detail = text.lines().filter(|l| l.starts_with("error:")).map(|l| l.trim_start_matches("error:").trim()).next().unwrap_or("syntaxe incorrecte");
-            format!("Motif invalide : {detail}.")
+            let detail = text.lines().filter(|l| l.starts_with("error:")).map(|l| l.trim_start_matches("error:").trim()).next().unwrap_or(tr("syntaxe incorrecte", "incorrect syntax"));
+            tf!("Motif invalide : {detail}.", "Invalid pattern: {detail}.")
         }
     }
 }
@@ -178,5 +180,18 @@ mod tests {
     #[test]
     fn line_breaks_in_matches_stay_on_one_row() {
         assert_eq!(show("a\nb\tc"), "a↵b⇥c");
+    }
+
+    #[test]
+    fn the_english_result_has_english_labels() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let output = with_lang(Lang::En, || run(r"(\w+)@(\w+)\.com", "a: mary@example.com").unwrap());
+        assert_eq!(output.table[0].label, "Matches");
+        let grid = output.grid.unwrap();
+        assert_eq!(grid.columns, ["No.", "Line", "Position", "Match", "Group 1", "Group 2"]);
+        let none = with_lang(Lang::En, || run("zzz", "abc").unwrap());
+        assert!(none.text.starts_with("No match."), "{}", none.text);
+        let bad = with_lang(Lang::En, || run("(", "abc").unwrap_err().to_string());
+        assert!(bad.starts_with("Invalid pattern"), "{bad}");
     }
 }

@@ -5,6 +5,9 @@
 //! Une bannière ne dit rien des correctifs que votre distribution a pu rapporter sur une ancienne version : un
 //! avertissement veut dire « à vérifier », jamais « vulnérable à coup sûr ».
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
+
 /// Logiciel et version reconnus dans une bannière.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Product {
@@ -41,7 +44,7 @@ pub fn parse_banner(banner: &str) -> Option<Product> {
         if !extra_text.is_empty() {
             extra_text.push_str("; ");
         }
-        extra_text.push_str(&format!("protocole {protocol}"));
+        extra_text.push_str(&tf!("protocole {protocol}", "protocol {protocol}"));
         return Some(Product { name: name.to_string(), version: version.to_string(), extra: extra_text });
     }
     if let Some(server) = banner.strip_prefix("Server: ") {
@@ -107,26 +110,26 @@ pub fn check(product: &Product) -> Option<Alert> {
     match product.name.as_str() {
         "OpenSSH" => {
             if from_to("8.5", "9.8") {
-                alert("Moyen", "OpenSSH 8.5 à 9.7 : faille « regreSSHion » (CVE-2024-6387), corrigée dans la 9.8. Vérifiez que votre distribution a bien installé le correctif.")
+                alert("Moyen", tr("OpenSSH 8.5 à 9.7 : faille « regreSSHion » (CVE-2024-6387), corrigée dans la 9.8. Vérifiez que votre distribution a bien installé le correctif.", "OpenSSH 8.5 to 9.7: “regreSSHion” flaw (CVE-2024-6387), fixed in 9.8. Check that your distribution has actually installed the fix."))
             } else if before("7.4") {
-                alert("Moyen", "OpenSSH avant 7.4 : version très ancienne, plus maintenue ; mettez à jour.")
+                alert("Moyen", tr("OpenSSH avant 7.4 : version très ancienne, plus maintenue ; mettez à jour.", "OpenSSH before 7.4: very old version, no longer maintained; update."))
             } else {
                 None
             }
         }
         "Apache httpd" => {
             if compare(v, "2.4.49") == Equal || compare(v, "2.4.50") == Equal {
-                alert("Élevé", "Apache 2.4.49 et 2.4.50 : failles de traversée de chemin exploitées activement (CVE-2021-41773, CVE-2021-42013). Passez à la 2.4.51 ou plus récente.")
+                alert("Élevé", tr("Apache 2.4.49 et 2.4.50 : failles de traversée de chemin exploitées activement (CVE-2021-41773, CVE-2021-42013). Passez à la 2.4.51 ou plus récente.", "Apache 2.4.49 and 2.4.50: path traversal flaws that are actively exploited (CVE-2021-41773, CVE-2021-42013). Move to 2.4.51 or newer."))
             } else if before("2.4") {
-                alert("Moyen", "Apache 2.2 et antérieur : fin de vie depuis décembre 2017, plus aucun correctif de sécurité.")
+                alert("Moyen", tr("Apache 2.2 et antérieur : fin de vie depuis décembre 2017, plus aucun correctif de sécurité.", "Apache 2.2 and earlier: end of life since December 2017, no more security fixes."))
             } else {
                 None
             }
         }
-        "nginx" => before("1.20.1").then(|| Alert { level: "Moyen", text: "nginx avant 1.20.1 : faille CVE-2021-23017 dans le résolveur DNS ; version plus maintenue, mettez à jour.".into() }),
-        "Microsoft IIS" => before("10.0").then(|| Alert { level: "Moyen", text: "IIS avant 10.0 : fonctionne sur une version de Windows qui n'est plus prise en charge, sans correctifs de sécurité.".into() }),
-        "vsftpd" => (compare(v, "2.3.4") == Equal).then(|| Alert { level: "Élevé", text: "vsftpd 2.3.4 : version piégée par une porte dérobée (CVE-2011-2523). Réinstallez une version saine.".into() }),
-        "ProFTPD" => (compare(v, "1.3.5") != Greater).then(|| Alert { level: "Moyen", text: "ProFTPD 1.3.5 et antérieur : faille du module mod_copy (CVE-2015-3306) si ce module est activé ; mettez à jour.".into() }),
+        "nginx" => before("1.20.1").then(|| Alert { level: "Moyen", text: tr("nginx avant 1.20.1 : faille CVE-2021-23017 dans le résolveur DNS ; version plus maintenue, mettez à jour.", "nginx before 1.20.1: flaw CVE-2021-23017 in the DNS resolver; version no longer maintained, update.").into() }),
+        "Microsoft IIS" => before("10.0").then(|| Alert { level: "Moyen", text: tr("IIS avant 10.0 : fonctionne sur une version de Windows qui n'est plus prise en charge, sans correctifs de sécurité.", "IIS before 10.0: runs on a Windows version that is no longer supported, with no security fixes.").into() }),
+        "vsftpd" => (compare(v, "2.3.4") == Equal).then(|| Alert { level: "Élevé", text: tr("vsftpd 2.3.4 : version piégée par une porte dérobée (CVE-2011-2523). Réinstallez une version saine.", "vsftpd 2.3.4: version booby-trapped with a backdoor (CVE-2011-2523). Reinstall a clean version.").into() }),
+        "ProFTPD" => (compare(v, "1.3.5") != Greater).then(|| Alert { level: "Moyen", text: tr("ProFTPD 1.3.5 et antérieur : faille du module mod_copy (CVE-2015-3306) si ce module est activé ; mettez à jour.", "ProFTPD 1.3.5 and earlier: flaw in the mod_copy module (CVE-2015-3306) if this module is enabled; update.").into() }),
         _ => None,
     }
 }

@@ -11,6 +11,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{
     Field, Grid, Input, Output, ProgressUpdate, Utility, UtilityError, UtilityInfo,
 };
@@ -38,24 +40,24 @@ impl Utility for PortScanner {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "port_scanner",
-            "Scanner de ports",
-            "Teste les ports TCP d'une machine (de quelques-uns aux 65 535) et liste ceux qui sont ouverts.",
+            tr("Scanner de ports", "Port scanner"),
+            tr("Teste les ports TCP d'une machine (de quelques-uns aux 65 535) et liste ceux qui sont ouverts.", "Tests the TCP ports of a machine (from a few to all 65,535) and lists the open ones."),
             "Réseau",
         ).watchable().order(100)
     }
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("host", "Adresse IP ou nom de la machine")
-                .placeholder("192.168.1.10 ou 127.0.0.1"),
-            Field::text("ports", "Ports à tester (1-1024, 22,80,443, « tous », ou un profil : courants, web, bases, admin)")
+            Field::text("host", tr("Adresse IP ou nom de la machine", "IP address or machine name"))
+                .placeholder(tr("192.168.1.10 ou 127.0.0.1", "192.168.1.10 or 127.0.0.1")),
+            Field::text("ports", tr("Ports à tester (1-1024, 22,80,443, « tous », ou un profil : courants, web, bases, admin)", "Ports to test (1-1024, 22,80,443, “all”, or a profile: common, web, databases, admin)"))
                 .default_value(json!("1-1024")),
-            Field::number("timeout", "Délai d'attente par port (millisecondes)")
+            Field::number("timeout", tr("Délai d'attente par port (millisecondes)", "Wait time per port (milliseconds)"))
                 .range(50.0, 10_000.0)
                 .default_value(json!(600)),
             Field::checkbox(
                 "confirm_public",
-                "J'ai l'autorisation de scanner cette machine (obligatoire hors réseau local)",
+                tr("J'ai l'autorisation de scanner cette machine (obligatoire hors réseau local)", "I am authorised to scan this machine (required outside the local network)"),
             ),
         ]
     }
@@ -76,18 +78,18 @@ impl Utility for PortScanner {
         let elapsed = started.elapsed().as_secs_f64();
 
         let mut output = Output::table(vec![
-            ("Machine".to_string(), request.address.to_string()),
-            ("Ports testés".to_string(), request.ports.len().to_string()),
-            ("Ports ouverts".to_string(), tally.open.len().to_string()),
-            ("Ports fermés".to_string(), tally.closed.to_string()),
-            ("Sans réponse".to_string(), tally.no_answer.to_string()),
-            ("Durée".to_string(), format_duration(elapsed)),
+            (tr("Machine", "Machine").to_string(), request.address.to_string()),
+            (tr("Ports testés", "Ports tested").to_string(), request.ports.len().to_string()),
+            (tr("Ports ouverts", "Open ports").to_string(), tally.open.len().to_string()),
+            (tr("Ports fermés", "Closed ports").to_string(), tally.closed.to_string()),
+            (tr("Sans réponse", "No answer").to_string(), tally.no_answer.to_string()),
+            (tr("Durée", "Duration").to_string(), format_duration(elapsed)),
         ]);
         if tally.open.is_empty() {
             let reason = if tally.no_answer == request.ports.len() {
-                "Aucune réponse : la machine est éteinte, injoignable ou protégée par un pare-feu."
+                tr("Aucune réponse : la machine est éteinte, injoignable ou protégée par un pare-feu.", "No answer: the machine is off, unreachable or protected by a firewall.")
             } else {
-                "Aucun port ouvert parmi ceux testés."
+                tr("Aucun port ouvert parmi ceux testés.", "No open port among those tested.")
             };
             output = output.with_text(reason);
         } else {
@@ -96,8 +98,8 @@ impl Utility for PortScanner {
             output = output.with_grid(findings.grid).with_text(notes.join("\n\n"));
         }
         let xml = nmap_xml::render(&request.nmap_scan(&tally, started_at, elapsed), &jiff::tz::TimeZone::system());
-        output = output.with_download("Exporter en XML Nmap", "xml", "Fichier XML au format Nmap", xml);
-        progress(ProgressUpdate::new(1.0, "Scan terminé"));
+        output = output.with_download(tr("Exporter en XML Nmap", "Export as Nmap XML"), "xml", tr("Fichier XML au format Nmap", "XML file in Nmap format"), xml);
+        progress(ProgressUpdate::new(1.0, tr("Scan terminé", "Scan finished")));
         Ok(output)
     }
 }
@@ -118,7 +120,7 @@ impl Request {
         let host = input.string("host").trim().to_string();
         if host.is_empty() {
             return Err(UtilityError::InvalidInput(
-                "Indiquez l'adresse IP ou le nom de la machine à scanner.".into(),
+                tr("Indiquez l'adresse IP ou le nom de la machine à scanner.", "Enter the IP address or name of the machine to scan.").into(),
             ));
         }
         let address = host
@@ -126,13 +128,13 @@ impl Request {
             .ok()
             .or_else(|| resolve(&host))
             .ok_or_else(|| {
-                UtilityError::InvalidInput(format!(
-                    "« {host} » n'est ni une adresse IP ni un nom de machine connu."
+                UtilityError::InvalidInput(tf!(
+                    "« {host} » n'est ni une adresse IP ni un nom de machine connu.", "“{host}” is neither an IP address nor a known machine name."
                 ))
             })?;
         if !is_private(address) && !input.bool("confirm_public") {
-            return Err(UtilityError::InvalidInput(format!(
-                "{address} n'est pas dans un réseau privé. Scannez uniquement une machine qui vous appartient ou dont vous avez l'autorisation, puis cochez la case d'autorisation."
+            return Err(UtilityError::InvalidInput(tf!(
+                "{address} n'est pas dans un réseau privé. Scannez uniquement une machine qui vous appartient ou dont vous avez l'autorisation, puis cochez la case d'autorisation.", "{address} is not in a private network. Only scan a machine that belongs to you or that you are authorised to scan, then tick the authorisation box."
             )));
         }
         let spec = input.string("ports").trim().to_string();
@@ -177,7 +179,7 @@ fn scan(request: &Request, progress: &dyn Fn(ProgressUpdate)) -> Tally {
     let closed = AtomicUsize::new(0);
     let no_answer = AtomicUsize::new(0);
 
-    progress(ProgressUpdate::new(0.0, format!("0 port testé sur {total}")));
+    progress(ProgressUpdate::new(0.0, tf!("0 port testé sur {total}", "0 ports tested out of {total}")));
     run_parallel(
         total,
         WORKERS,
@@ -197,7 +199,7 @@ fn scan(request: &Request, progress: &dyn Fn(ProgressUpdate)) -> Tally {
             let count = open.lock().unwrap().len();
             progress(ProgressUpdate::new(
                 done as f64 / total as f64,
-                format!("{done} ports testés sur {total} : {count} ouvert(s)"),
+                tf!("{done} ports testés sur {total} : {count} ouvert(s)", "{done} ports tested out of {total}: {count} open"),
             ));
         },
     );
@@ -215,7 +217,7 @@ struct Findings {
 }
 
 fn findings(open: &[(u16, String)]) -> Findings {
-    let mut grid = Grid::new(&["Port", "Service", "Aperçu", "Risque", "Conseil"]);
+    let mut grid = Grid::new(&[tr("Port", "Port"), tr("Service", "Service"), tr("Aperçu", "Preview"), tr("Risque", "Risk"), tr("Conseil", "Advice")]);
     let (mut risky, mut outdated) = (0, 0);
     for (port, banner) in open {
         let (level, advice) = risk(*port).unwrap_or(("—", ""));
@@ -231,7 +233,7 @@ fn findings(open: &[(u16, String)]) -> Findings {
             format!("{port}/tcp"),
             service_name(*port).to_string(),
             describe_banner(banner),
-            level.to_string(),
+            if level == "—" { level.to_string() } else { super::services::level_label(level).to_string() },
             advice,
         ]);
     }
@@ -242,19 +244,19 @@ fn findings(open: &[(u16, String)]) -> Findings {
 fn notes(findings: &Findings, no_answer: usize) -> Vec<String> {
     let mut notes = Vec::new();
     if findings.risky > 0 {
-        notes.push(format!(
-            "{} port(s) ouvert(s) méritent attention (risque moyen ou élevé) : voir la colonne « Conseil ». Un service utile reste acceptable sur un réseau local fermé ; il ne doit pas être joignable depuis internet.",
+        notes.push(tf!(
+            "{} port(s) ouvert(s) méritent attention (risque moyen ou élevé) : voir la colonne « Conseil ». Un service utile reste acceptable sur un réseau local fermé ; il ne doit pas être joignable depuis internet.", "{} open port(s) deserve attention (medium or high risk): see the “Advice” column. A useful service is acceptable on a closed local network; it must not be reachable from the internet.",
             findings.risky
         ));
     }
     if findings.outdated > 0 {
-        notes.push(format!(
-            "{} service(s) annoncent une version connue pour une faille ou qui n'est plus maintenue. Une bannière ne montre pas les correctifs que votre distribution a pu rapporter : vérifiez la version réellement installée avant de conclure.",
+        notes.push(tf!(
+            "{} service(s) annoncent une version connue pour une faille ou qui n'est plus maintenue. Une bannière ne montre pas les correctifs que votre distribution a pu rapporter : vérifiez la version réellement installée avant de conclure.", "{} service(s) announce a version known for a flaw or no longer maintained. A banner does not show the fixes your distribution may have backported: check the version actually installed before concluding.",
             findings.outdated
         ));
     }
     if no_answer > 0 {
-        notes.push("Les ports « sans réponse » sont probablement filtrés par un pare-feu : ils ne sont pas forcément fermés.".to_string());
+        notes.push(tr("Les ports « sans réponse » sont probablement filtrés par un pare-feu : ils ne sont pas forcément fermés.", "Ports with “no answer” are probably filtered by a firewall: they are not necessarily closed.").to_string());
     }
     notes
 }
@@ -275,7 +277,7 @@ fn merge_risk(level: &'static str, advice: &str, alert: Option<&versions::Alert>
         None => (level, advice.to_string()),
         Some(alert) => {
             let kept = if rank(alert.level) > rank(level) { alert.level } else { level };
-            let version = format!("Version : {}", alert.text);
+            let version = tf!("Version : {}", "Version: {}", alert.text);
             let text = if advice.is_empty() { version } else { format!("{advice}. {version}") };
             (kept, text)
         }
@@ -297,7 +299,7 @@ pub fn describe_banner(banner: &str) -> String {
         return server.to_string();
     }
     if banner.starts_with("220") && banner.to_lowercase().contains("ftp") {
-        return format!("Serveur FTP : {}", banner.trim_start_matches("220").trim_start_matches([' ', '-']));
+        return tf!("Serveur FTP : {}", "FTP server: {}", banner.trim_start_matches("220").trim_start_matches([' ', '-']));
     }
     banner.to_string()
 }
@@ -474,6 +476,27 @@ mod tests {
         assert_eq!(grid.rows[0][3], "Élevé");
         assert!(grid.rows[0][4].contains("Version : vsftpd 2.3.4") && grid.rows[0][4].contains("CVE-2011-2523"));
         assert!(output.text.contains("1 service(s) annoncent une version connue"), "{}", output.text);
+    }
+
+    #[test]
+    fn the_english_report_translates_risks_advice_and_remarks() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let open = vec![(23u16, String::new()), (21u16, "220 (vsFTPd 2.3.4)\r\n".to_string())];
+        with_lang(Lang::En, || {
+            let found = findings(&open);
+            assert_eq!(found.grid.rows[0][3], "High");
+            assert!(found.grid.rows[0][4].contains("Telnet is not encrypted"), "{:?}", found.grid.rows[0]);
+            assert!(found.grid.rows[1][4].contains("Version: vsftpd 2.3.4") && found.grid.rows[1][4].contains("backdoor"));
+            let all = notes(&found, 4);
+            assert!(all[0].starts_with("2 open port(s) deserve attention"), "{all:?}");
+            assert!(all[2].starts_with("Ports with “no answer”"));
+            assert_eq!(found.grid.columns[3], "Risk");
+            assert!(parse_ports_error_is_english());
+        });
+    }
+
+    fn parse_ports_error_is_english() -> bool {
+        super::super::targets::parse_ports("80-20").unwrap_err().to_string().contains("ends before it starts")
     }
 
     #[test]

@@ -1,5 +1,7 @@
 //! CSV (RFC 4180) lu et écrit à la main : guillemets, séparateurs, retours à la ligne dans les cellules, BOM, séparateur deviné.
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use serde_norway::{Mapping, Value};
 
 use super::{infer, key, scalar_text};
@@ -72,7 +74,7 @@ pub fn parse_rows(text: &str, delimiter: char) -> Result<Vec<Vec<String>>, Strin
         }
     }
     if quoted {
-        return Err("un guillemet n'est jamais refermé : le CSV est incomplet".into());
+        return Err(tr("un guillemet n'est jamais refermé : le CSV est incomplet", "a quote is never closed: the CSV is incomplete").into());
     }
     if !cell.is_empty() || !row.is_empty() {
         row.push(cell);
@@ -86,11 +88,11 @@ pub fn parse_rows(text: &str, delimiter: char) -> Result<Vec<Vec<String>>, Strin
 pub fn to_value(text: &str, delimiter: char, types: bool) -> Result<Value, String> {
     let rows = parse_rows(text, delimiter)?;
     let Some((header, body)) = rows.split_first() else {
-        return Err("le CSV est vide".into());
+        return Err(tr("le CSV est vide", "the CSV is empty").into());
     };
     let mut names: Vec<String> = Vec::new();
     for (i, raw) in header.iter().enumerate() {
-        let base = if raw.trim().is_empty() { format!("colonne_{}", i + 1) } else { raw.trim().to_string() };
+        let base = if raw.trim().is_empty() { tf!("colonne_{}", "column_{}", i + 1) } else { raw.trim().to_string() };
         let mut name = base.clone();
         let mut n = 2;
         while names.contains(&name) {
@@ -104,7 +106,7 @@ pub fn to_value(text: &str, delimiter: char, types: bool) -> Result<Value, Strin
     for row in body {
         let mut object = Mapping::new();
         for (i, cell) in row.iter().enumerate() {
-            let name = names.get(i).cloned().unwrap_or_else(|| format!("colonne_{}", i + 1));
+            let name = names.get(i).cloned().unwrap_or_else(|| tf!("colonne_{}", "column_{}", i + 1));
             object.insert(key(&name), cell_value(cell));
         }
         for name in names.iter().skip(row.len()) {
@@ -150,7 +152,7 @@ pub fn from_value(value: &Value, delimiter: char) -> Result<CsvReport, String> {
     let items: Vec<&Value> = match value {
         Value::Sequence(items) => items.iter().collect(),
         Value::Mapping(_) => vec![value],
-        _ => return Err("pour obtenir un CSV, le contenu doit être une liste d'éléments ou un objet".into()),
+        _ => return Err(tr("pour obtenir un CSV, le contenu doit être une liste d'éléments ou un objet", "to get a CSV, the content must be a list of items or an object").into()),
     };
     let mut report = CsvReport::default();
     let mut table: Vec<Vec<String>> = Vec::new();
@@ -164,7 +166,7 @@ pub fn from_value(value: &Value, delimiter: char) -> Result<CsvReport, String> {
         let mut columns: Vec<String> = Vec::new();
         for item in &items {
             let Value::Mapping(object) = item else {
-                return Err("pour obtenir un CSV, chaque élément de la liste doit être un objet (« colonne : valeur »)".into());
+                return Err(tr("pour obtenir un CSV, chaque élément de la liste doit être un objet (« colonne : valeur »)", "to get a CSV, each item of the list must be an object (“column: value”)").into());
             };
             for name in object.keys() {
                 let name = scalar_text(name);

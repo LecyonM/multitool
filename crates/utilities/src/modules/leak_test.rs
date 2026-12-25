@@ -14,6 +14,8 @@
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
+use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 
 use super::ip_geolocation::{fetch_geo, Geo};
@@ -76,7 +78,7 @@ pub fn network_label(geo: &Geo) -> String {
     let asn = geo.asn.map(|a| format!("AS{a}")).unwrap_or_default();
     let country = if geo.country.is_empty() { String::new() } else { format!(", {}", geo.country) };
     match (name.is_empty(), asn.is_empty()) {
-        (true, true) => "réseau inconnu".to_string(),
+        (true, true) => tr("réseau inconnu", "unknown network").to_string(),
         (false, true) => format!("{name}{country}"),
         (true, false) => format!("{asn}{country}"),
         (false, false) => format!("{name} ({asn}{country})"),
@@ -95,50 +97,50 @@ fn same_network(a: &Geo, b: &Geo) -> bool {
 pub fn assess(vpn: bool, public: Option<&Geo>, public_v6: Option<&Geo>, resolvers: &[Resolver]) -> Vec<Finding> {
     let mut out = Vec::new();
     let Some(public) = public else {
-        out.push(Finding::new(Level::Info, "Adresse publique inconnue", "Impossible de joindre le service de localisation (pas d'accès à internet ?) : le test ne peut pas conclure."));
+        out.push(Finding::new(Level::Info, tr("Adresse publique inconnue", "Public address unknown"), tr("Impossible de joindre le service de localisation (pas d'accès à internet ?) : le test ne peut pas conclure.", "Cannot reach the location service (no internet access?): the test cannot conclude.")));
         return out;
     };
     out.push(Finding::new(
         Level::Info,
-        "Adresse publique IPv4",
+        tr("Adresse publique IPv4", "Public IPv4 address"),
         format!("{} — {}", public.ip, network_label(public)),
     ));
     if vpn {
-        out.push(Finding::new(Level::Info, "VPN", "Une carte de type tunnel est présente : le test compare les réseaux vus par internet à celui de votre adresse publique."));
+        out.push(Finding::new(Level::Info, "VPN", tr("Une carte de type tunnel est présente : le test compare les réseaux vus par internet à celui de votre adresse publique.", "A tunnel-type adapter is present: the test compares the networks seen by the internet with that of your public address.")));
     }
 
     match public_v6 {
         Some(v6) if !same_network(v6, public) && vpn => out.push(Finding::new(
             Level::Leak,
-            "Fuite IPv6 probable",
-            format!(
-                "Votre IPv6 ({}) sort par {} alors que votre IPv4 sort par {} : le VPN ne protège que l'IPv4. Désactivez l'IPv6 ou utilisez un VPN qui le gère.",
+            tr("Fuite IPv6 probable", "Probable IPv6 leak"),
+            tf!(
+                "Votre IPv6 ({}) sort par {} alors que votre IPv4 sort par {} : le VPN ne protège que l'IPv4. Désactivez l'IPv6 ou utilisez un VPN qui le gère.", "Your IPv6 ({}) leaves through {} while your IPv4 leaves through {}: the VPN only protects IPv4. Disable IPv6 or use a VPN that handles it.",
                 v6.ip,
                 network_label(v6),
                 network_label(public)
             ),
         )),
-        Some(v6) => out.push(Finding::new(Level::Ok, "IPv6", format!("{} — {} (même réseau que l'IPv4, ou pas de VPN).", v6.ip, network_label(v6)))),
-        None => out.push(Finding::new(Level::Ok, "IPv6", "Pas d'adresse IPv6 publique : aucune fuite possible de ce côté.")),
+        Some(v6) => out.push(Finding::new(Level::Ok, "IPv6", tf!("{} — {} (même réseau que l'IPv4, ou pas de VPN).", "{} — {} (same network as IPv4, or no VPN).", v6.ip, network_label(v6)))),
+        None => out.push(Finding::new(Level::Ok, "IPv6", tr("Pas d'adresse IPv6 publique : aucune fuite possible de ce côté.", "No public IPv6 address: no leak possible on that side."))),
     }
 
     let answered: Vec<&Resolver> = resolvers.iter().filter(|r| r.geo.is_some()).collect();
     if resolvers.is_empty() {
-        out.push(Finding::new(Level::Info, "Serveurs DNS", "Aucun serveur DNS configuré n'a été trouvé."));
+        out.push(Finding::new(Level::Info, tr("Serveurs DNS", "DNS servers"), tr("Aucun serveur DNS configuré n'a été trouvé.", "No configured DNS server was found.")));
     } else if answered.is_empty() {
-        out.push(Finding::new(Level::Info, "Serveurs DNS", "Aucun serveur DNS n'a permis d'identifier le résolveur vu d'internet (réponses bloquées ou filtrées)."));
+        out.push(Finding::new(Level::Info, tr("Serveurs DNS", "DNS servers"), tr("Aucun serveur DNS n'a permis d'identifier le résolveur vu d'internet (réponses bloquées ou filtrées).", "No DNS server made it possible to identify the resolver as seen from the internet (answers blocked or filtered).")));
     }
     for resolver in answered {
         let geo = resolver.geo.as_ref().expect("filtré ci-dessus");
-        let label = format!("{} (vu comme {})", resolver.server, geo.ip);
+        let label = tf!("{} (vu comme {})", "{} (seen as {})", resolver.server, geo.ip);
         if same_network(geo, public) {
-            out.push(Finding::new(Level::Ok, "Résolveur DNS", format!("{label} — {} : même réseau que votre adresse publique.", network_label(geo))));
+            out.push(Finding::new(Level::Ok, tr("Résolveur DNS", "DNS resolver"), tf!("{label} — {} : même réseau que votre adresse publique.", "{label} — {}: same network as your public address.", network_label(geo))));
         } else if vpn {
             out.push(Finding::new(
                 Level::Leak,
-                "Fuite DNS probable",
-                format!(
-                    "Le serveur {label} appartient à {} alors que votre trafic sort par {} : vos requêtes DNS ne passent pas par le tunnel. Réglez le DNS du VPN, ou activez l'option « bloquer les fuites DNS ».",
+                tr("Fuite DNS probable", "Probable DNS leak"),
+                tf!(
+                    "Le serveur {label} appartient à {} alors que votre trafic sort par {} : vos requêtes DNS ne passent pas par le tunnel. Réglez le DNS du VPN, ou activez l'option « bloquer les fuites DNS ».", "The server {label} belongs to {} while your traffic leaves through {}: your DNS queries do not go through the tunnel. Set the VPN's DNS, or enable the “block DNS leaks” option.",
                     network_label(geo),
                     network_label(public)
                 ),
@@ -146,8 +148,8 @@ pub fn assess(vpn: bool, public: Option<&Geo>, public_v6: Option<&Geo>, resolver
         } else {
             out.push(Finding::new(
                 Level::Info,
-                "Résolveur DNS tiers",
-                format!("{label} — {} : ce réseau voit les noms de sites que vous visitez (normal avec un DNS public comme Google ou Cloudflare).", network_label(geo)),
+                tr("Résolveur DNS tiers", "Third-party DNS resolver"),
+                tf!("{label} — {} : ce réseau voit les noms de sites que vous visitez (normal avec un DNS public comme Google ou Cloudflare).", "{label} — {}: this network sees the names of the sites you visit (normal with a public DNS such as Google or Cloudflare).", network_label(geo)),
             ));
         }
     }
@@ -179,8 +181,8 @@ impl Utility for LeakTest {
     fn info(&self) -> UtilityInfo {
         UtilityInfo::new(
             "leak_test",
-            "Test de fuite DNS et IP",
-            "Vérifie, avec ou sans VPN, qui voit votre adresse IPv4, votre IPv6 et vos requêtes DNS, et détecte les fuites qui contournent le tunnel.",
+            tr("Test de fuite DNS et IP", "DNS and IP leak test"),
+            tr("Vérifie, avec ou sans VPN, qui voit votre adresse IPv4, votre IPv6 et vos requêtes DNS, et détecte les fuites qui contournent le tunnel.", "Checks, with or without a VPN, who sees your IPv4 address, your IPv6 and your DNS queries, and detects the leaks that bypass the tunnel."),
             "Internet",
         ).watchable()
         .order(30)
@@ -207,27 +209,27 @@ pub fn report(vpn: bool, public: Option<&Geo>, public_v6: Option<&Geo>, resolver
     let findings = assess(vpn, public, public_v6, resolvers);
     let leaks = findings.iter().filter(|f| f.level == Level::Leak).count();
     let verdict = match (public.is_some(), leaks) {
-        (false, _) => "Test impossible sans accès à internet.".to_string(),
-        (true, 0) => "Aucune fuite détectée.".to_string(),
-        (true, n) => format!("{n} fuite(s) probable(s) détectée(s) : voir le détail."),
+        (false, _) => tr("Test impossible sans accès à internet.", "Test impossible without internet access.").to_string(),
+        (true, 0) => tr("Aucune fuite détectée.", "No leak detected.").to_string(),
+        (true, n) => tf!("{n} fuite(s) probable(s) détectée(s) : voir le détail.", "{n} probable leak(s) detected: see the details."),
     };
-    let mut grid = Grid::new(&["Résultat", "Contrôle", "Constat"]);
+    let mut grid = Grid::new(&[tr("Résultat", "Result"), tr("Contrôle", "Check"), tr("Constat", "Finding")]);
     for f in &findings {
         let label = match f.level {
             Level::Ok => "OK",
-            Level::Info => "Info",
-            Level::Leak => "FUITE",
+            Level::Info => tr("Info", "Info"),
+            Level::Leak => tr("FUITE", "LEAK"),
         };
         grid.push(vec![label.into(), f.title.clone(), f.detail.clone()]);
     }
-    let mut table = vec![("Verdict".to_string(), verdict), ("VPN détecté".to_string(), if vpn { "oui" } else { "non" }.to_string())];
+    let mut table = vec![(tr("Verdict", "Verdict").to_string(), verdict), (tr("VPN détecté", "VPN detected").to_string(), if vpn { tr("oui", "yes") } else { tr("non", "no") }.to_string())];
     if let Some(p) = public {
-        table.push(("Adresse publique".to_string(), p.ip.clone()));
+        table.push((tr("Adresse publique", "Public address").to_string(), p.ip.clone()));
     }
     Output::table(table).with_grid(grid).with_text(
-        "Principe : l'adresse du résolveur DNS est obtenue en interrogeant « whoami.akamai.net ». Un VPN actif doit faire passer à la fois votre trafic et vos requêtes DNS par le tunnel ; \
+        tr("Principe : l'adresse du résolveur DNS est obtenue en interrogeant « whoami.akamai.net ». Un VPN actif doit faire passer à la fois votre trafic et vos requêtes DNS par le tunnel ; \
          si l'un des deux sort par votre opérateur réel, il y a fuite. Sans VPN, le test indique simplement qui voit vos requêtes. \
-         Les adresses interrogées (la vôtre, celles des résolveurs) sont transmises au service ipwho.is pour être localisées.",
+         Les adresses interrogées (la vôtre, celles des résolveurs) sont transmises au service ipwho.is pour être localisées.", "Principle: the DNS resolver's address is obtained by querying “whoami.akamai.net”. An active VPN must route both your traffic and your DNS queries through the tunnel; if either one leaves through your real operator, there is a leak. Without a VPN, the test simply tells you who sees your queries. The addresses queried (yours, those of the resolvers) are sent to the ipwho.is service to be located."),
     )
 }
 
@@ -311,5 +313,19 @@ mod tests {
         assert_eq!(network_label(&geo("a", 3215, "Orange", "France")), "Orange (AS3215, France)");
         assert_eq!(network_label(&Geo::default()), "réseau inconnu");
         assert_eq!(network_label(&Geo { isp: "Free".into(), ..Geo::default() }), "Free");
+    }
+
+    #[test]
+    fn the_english_report_has_english_findings() {
+        use multitool_core::i18n::{with_lang, Lang};
+        let v4 = geo("185.1.1.1", 9009, "M247", "Switzerland");
+        let dns = Resolver { server: "192.168.1.1".into(), seen_as: Some("80.12.0.1".into()), geo: Some(geo("80.12.0.1", 3215, "Orange", "France")) };
+        let out = with_lang(Lang::En, || report(true, Some(&v4), None, &[dns]));
+        assert_eq!(out.table[0].value, "1 probable leak(s) detected: see the details.");
+        let grid = out.grid.unwrap();
+        assert!(grid.rows.iter().any(|r| r[0] == "LEAK" && r[1] == "Probable DNS leak"), "{:?}", grid.rows);
+        assert_eq!(grid.columns, ["Result", "Check", "Finding"]);
+        let out = with_lang(Lang::En, || report(false, None, None, &[]));
+        assert_eq!(out.table[0].value, "Test impossible without internet access.");
     }
 }
