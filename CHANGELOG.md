@@ -2,6 +2,15 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-25 (v0.70.0)
+
+- **Nouvel outil : « Bande passante par application »** (idée C3, famille Réseau, juste après la capture de paquets). Il écoute une carte réseau pendant 3 à 120 secondes (15 par défaut) et dit **quel programme a envoyé et reçu combien** : octets, débit moyen, paquets, connexions et correspondant principal (avec le bouton « ↗ » vers les autres outils), une **carte proportionnelle** (surface = octets, couleur = surtout reçu ou surtout envoyé) et la **part du trafic rattachée à un programme**.
+  - **Rattachement** des paquets aux programmes par la table des connexions du système, la même que « Ports en écoute » (`/proc`, `netstat -ano` + `tasklist`, `lsof`) : connexion établie reconnue par ses deux extrémités (deux connexions du même programme vers un même serveur restent distinctes), port en écoute ou socket UDP par son port local. Table relue toutes les 2 secondes **et dès qu'une connexion inconnue apparaît**, relevés cumulés, dernier relevé à la fin qui rattache après coup les octets déjà comptés « non attribués » (une connexion brève n'est plus perdue).
+  - Capture **sans mode espion** (seul le trafic de cette machine, filtre `tcp or udp`) ; les échanges entre deux programmes de la machine (boucle locale) sont laissés de côté, ou comptés si la case est cochée. Octets de la couche IP. Programmes à plusieurs processus regroupés par nom. Paquets perdus par le système signalés. Barre de progression pendant la mesure.
+  - Même moteur et mêmes droits que la capture de paquets (libpcap / Npcap, administrateur ou `setcap`), message explicite sinon. Code : dossier `bandwidth_by_app/` (`mod.rs`, `attribution.rs`) ; `packet_capture::flow::datagram` (lecture légère d'un paquet IPv4 / IPv6 : adresses, protocole, ports, longueur IP) et `listening_ports::read_sockets` rendus accessibles aux autres modules.
+  - Aide « ? » et capture réelle fournies ; README (nombre d'outils corrigé : 53) et `docs/` mis à jour.
+- Vérifications : 15 tests (attribution, boucle locale, rattachement tardif, lecture de la table pendant la mesure, erreurs, unités) ; **vraies captures** avec `libpcap` : sur `lo` avec un client et un serveur Python de noms distincts (octets et paquets identiques des deux côtés, 100 % rattaché) et sur `eth0` avec cinq téléchargements `curl` de 2,4 Mo (11,8 Mo reçus, 5 connexions attribuées à `curl`) ; essai dans la vraie fenêtre (interface, durée, case, progression, tableau, carte, durée hors bornes refusée). **Non vérifié** : Windows (Npcap, `netstat`), macOS (`lsof`), Wi-Fi, très hauts débits (le tampon du système peut déborder : signalé dans le résultat).
+
 ## 2026-12-25 (v0.69.0)
 
 - **Surveillances en arrière-plan** (idée B2). Multitool relance un outil à intervalle régulier et **prévient quand quelque chose change** : nouvel appareil sur le réseau, port qui s'ouvre, programme installé, certificat qui approche de sa fin, serveur qui ne répond plus.

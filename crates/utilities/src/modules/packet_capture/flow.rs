@@ -50,8 +50,9 @@ pub struct Arp {
     pub sender_ip: Ipv4Addr,
 }
 
-/// Adresses et charge utile de la couche IP d'un paquet (IPv4 ou IPv6) ; `None` pour un fragment ou une trame inconnue.
-fn ip_payload(link: i32, data: &[u8]) -> Option<(IpAddr, IpAddr, u8, &[u8])> {
+/// Adresses, protocole, charge utile et longueur totale (en-têtes IP compris, sans le bourrage de la trame) de la couche IP
+/// d'un paquet (IPv4 ou IPv6) ; `None` pour un fragment ou une trame inconnue.
+fn ip_payload(link: i32, data: &[u8]) -> Option<(IpAddr, IpAddr, u8, &[u8], usize)> {
     let (ethertype, offset) = link_layer(&mut Dissected::default(), link, data)?;
     let b = data.get(offset..)?;
     match ethertype {
@@ -68,7 +69,7 @@ fn ip_payload(link: i32, data: &[u8]) -> Option<(IpAddr, IpAddr, u8, &[u8])> {
             }
             let src = Ipv4Addr::new(b[12], b[13], b[14], b[15]);
             let dst = Ipv4Addr::new(b[16], b[17], b[18], b[19]);
-            Some((src.into(), dst.into(), b[9], b.get(ihl..end)?))
+            Some((src.into(), dst.into(), b[9], b.get(ihl..end)?, end))
         }
         0x86dd => {
             if b.len() < 40 || b[0] >> 4 != 6 {
@@ -88,7 +89,7 @@ fn ip_payload(link: i32, data: &[u8]) -> Option<(IpAddr, IpAddr, u8, &[u8])> {
                 at += length;
             }
             let end = if payload_len > 0 && 40 + payload_len <= b.len() { 40 + payload_len } else { b.len() };
-            Some((addr(8).into(), addr(24).into(), next, b.get(at..end)?))
+            Some((addr(8).into(), addr(24).into(), next, b.get(at..end)?, end))
         }
         _ => None,
     }
@@ -96,7 +97,7 @@ fn ip_payload(link: i32, data: &[u8]) -> Option<(IpAddr, IpAddr, u8, &[u8])> {
 
 /// Segment TCP d'un paquet brut, ou `None` si ce n'est pas du TCP lisible.
 pub fn tcp_segment(link: i32, data: &[u8]) -> Option<Segment<'_>> {
-    let (src, dst, proto, b) = ip_payload(link, data)?;
+    let (src, dst, proto, b, _) = ip_payload(link, data)?;
     if proto != 6 || b.len() < 20 {
         return None;
     }
@@ -105,6 +106,27 @@ pub fn tcp_segment(link: i32, data: &[u8]) -> Option<Segment<'_>> {
         return None;
     }
     Some(Segment { src, dst, sport: be16(b, 0)?, dport: be16(b, 2)?, seq: be32(b, 4)?, flags: b[13], payload: &b[header..] })
+}
+
+/// Un paquet IP réduit à ce qu'il faut pour compter les octets par connexion (outil « Bande passante par application »).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Datagram {
+    pub src: IpAddr,
+    pub dst: IpAddr,
+    /// Numéro de protocole IP : 6 = TCP, 17 = UDP, 1 / 58 = ICMP…
+    pub proto: u8,
+    /// Ports (0 pour un protocole qui n'en a pas).
+    pub sport: u16,
+    pub dport: u16,
+    /// Longueur de la couche IP : en-têtes IP compris, trame (Ethernet…) et bourrage exclus.
+    pub ip_len: usize,
+}
+
+/// Lit un paquet brut IPv4 ou IPv6 (TCP, UDP ou autre protocole), ou `None` si ce n'est pas de l'IP lisible.
+pub fn datagram(link: i32, data: &[u8]) -> Option<Datagram> {
+    let (src, dst, proto, b, ip_len) = ip_payload(link, data)?;
+    let (sport, dport) = if matches!(proto, 6 | 17) && b.len() >= 4 { (be16(b, 0)?, be16(b, 2)?) } else { (0, 0) };
+    Some(Datagram { src, dst, proto, sport, dport, ip_len })
 }
 
 /// Message ARP d'un paquet brut (IPv4 sur Ethernet), ou `None`.

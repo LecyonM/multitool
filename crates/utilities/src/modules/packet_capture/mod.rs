@@ -10,10 +10,10 @@ mod anomalies;
 mod apps;
 mod dissect;
 mod filter;
-mod flow;
+pub(crate) mod flow;
 mod ifnames;
 mod model;
-mod pcap;
+pub(crate) mod pcap;
 mod session;
 mod store;
 

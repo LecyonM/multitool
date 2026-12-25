@@ -1,0 +1,23 @@
+{
+ "intro": "Écoute le réseau quelques secondes et indique quel programme envoie et reçoit combien : octets, débit, nombre de connexions et correspondant principal.",
+ "steps": [
+  "Laissez l'interface proposée (celle qui sort vers Internet) et la durée de 15 secondes, ou réglez-les.",
+  "Cliquez sur « Exécuter », puis utilisez le réseau normalement pendant la mesure : téléchargement, vidéo, mise à jour.",
+  "Lisez le tableau trié du programme le plus gourmand au plus discret ; la carte en dessous montre la part de chacun."
+ ],
+ "example": {
+  "title": "Exemple : 8 secondes de mesure, deux programmes qui s'échangent des données sur cette machine.",
+  "values": {
+   "seconds": 8,
+   "internal": true
+  },
+  "caption": "Chaque ligne est un programme : ce qu'il a envoyé et reçu, son débit moyen, ses connexions et l'adresse avec laquelle il a le plus échangé.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : 8 secondes de mesure, deux programmes qui s'échangent des données sur cette machine."
+ },
+ "tips": [
+  "La capture demande des droits : lancez Multitool en administrateur (ou avec sudo), ou installez Npcap sous Windows. Sans eux, l'outil l'explique et dit quoi faire.",
+  "Les connexions très brèves, ouvertes et fermées entre deux relevés de la table du système, restent « Non attribuées ».",
+  "Un VPN regroupe tout le trafic sous son propre nom : l'outil voit le tunnel, pas ce qu'il contient.",
+  "Pour savoir ce qui reste connecté en permanence, complétez avec « Ports en écoute » (connexions en cours)."
+ ]
+}

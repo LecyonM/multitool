@@ -66,6 +66,7 @@ multitool/
 │           ├── video_downloader/   Exemple d'utilitaire en plusieurs fichiers
 │           ├── disk_tools/         Empreintes, espace disque, fichiers temporaires, doublons (parcours sûr commun)
 │           ├── startup_manager/    Programmes lancés au démarrage (Linux : .desktop ; Windows : registre)
+│           ├── bandwidth_by_app/   Bande passante par application : mod.rs (capture bornée, relevés de la table, rapport, carte), attribution.rs (paquet → programme, comptage, rattachement tardif)
 │           ├── packet_capture/     Capture de paquets en direct : libpcap/Npcap (chargé à l'exécution), décodage, traduction, filtre, mémoire, session, flux TCP (`flow.rs`), anomalies (`anomalies.rs`)
 │           ├── security_audit/     Audit de sécurité (lecture seule) : windows / linux (bases), windows_deep / linux_deep (avancés), secrets, network, ports, faux système de test
 │           ├── file_scanner/       Vérificateur de fichiers : kinds (vrai type, nom), binary (PE/ELF), content (scripts, SQL, PDF, OLE…), archive (ZIP, Office), folder (dossier entier), rules (règles YARA simplifiées, empreintes connues)
@@ -168,6 +169,7 @@ multitool/
 | `ping_monitor` | Ping continu et route (MTR) | Réseau | En direct, tableau remplacé en bloc ; TCP, `ping` ou traceroute + ping ; alertes, courbe de latence, SLA mensuel |
 | `syslog_receiver` | Récepteur syslog | Réseau | En direct, UDP + TCP, RFC 3164 / 5424 |
 | `packet_capture` | Capture de paquets en direct | Réseau | Écoute une interface comme Wireshark, traduit chaque paquet en français, filtre, synthèse, export .pcap / .csv (voir ci-dessous) |
+| `bandwidth_by_app` | Bande passante par application | Réseau | Capture de quelques secondes (réutilise `packet_capture::pcap` et `flow::datagram`), paquets rattachés aux programmes par la table des connexions de « Ports en écoute » |
 | `security_audit` | Audit de sécurité | Sécurité | Contrôle pare-feu, antivirus, chiffrement, persistance, durcissement, comptes et secrets, exposition réseau… et explique comment corriger (lecture seule) |
 | `file_scanner` | Vérificateur de fichiers | Sécurité | Analyse locale d'un fichier ou d'un dossier entier avant ouverture : vrai type, double extension, macros, scripts, injections SQL, archives, signature, règles personnalisées au format YARA simplifié, empreintes connues (jamais exécuté) |
 | `file_hash` | Vérificateur d'intégrité de fichier | Fichiers | SHA-256, SHA-1, MD5 d'un fichier, comparés à l'empreinte publiée |

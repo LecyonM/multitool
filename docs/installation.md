@@ -142,7 +142,7 @@ Les données sont dans le dossier **`Multitool-data`** créé à côté du progr
 
 ## Capture de paquets : Npcap, libpcap et droits
 
-Seul l'outil [Capture de paquets en direct](outils.md#capture-de-paquets-en-direct) a besoin de ce qui suit ; tous les autres fonctionnent sans.
+Seuls les outils [Capture de paquets en direct](outils.md#capture-de-paquets-en-direct) et [Bande passante par application](outils.md#bande-passante-par-application) ont besoin de ce qui suit ; tous les autres fonctionnent sans.
 Multitool ne contient pas de pilote de capture : il utilise celui du système, et l'indique clairement s'il manque.
 
 - **Windows** : installer [Npcap](https://npcap.com) (gratuit pour un usage personnel ; sa licence interdit de l'inclure dans un autre logiciel, c'est pourquoi

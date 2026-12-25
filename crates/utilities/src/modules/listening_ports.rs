@@ -304,7 +304,7 @@ pub fn parse_lsof(text: &str) -> Vec<Socket> {
 }
 
 /// Relève les ports ouverts avec leur processus, selon le système (`/proc`, `netstat` ou `lsof`).
-fn read_sockets() -> Result<Vec<Socket>, String> {
+pub(crate) fn read_sockets() -> Result<Vec<Socket>, String> {
     #[cfg(target_os = "linux")]
     {
         let owners = inode_owners();

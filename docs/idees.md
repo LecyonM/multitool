@@ -35,7 +35,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | B10 | Accessibilité (lecteur d'écran, clavier dans les tableaux) | fait (v0.38.0) : légendes de tableaux, flèches entre cases, libellés ; non essayé avec un vrai lecteur d'écran |
 | C1 | Test de fuite DNS/IP (VPN) | fait (v0.20.0) |
 | C2 | Analyseur Wi-Fi | fait (v0.19.0) |
-| C3 | Bande passante par application | à faire |
+| C3 | Bande passante par application | fait (v0.70.0) : outil « Bande passante par application » (capture de 3 à 120 s, paquets rattachés aux programmes, carte proportionnelle, tableau des débits) |
 | C4 | Test de port ouvert depuis Internet | à faire |
 | C5 | Suivi d'expiration de domaines | fait (v0.15.0) : champ « Surveiller plusieurs domaines » de Whois / RDAP, tableau d'échéances trié |
 | C6 | Testeur d'e-mail (SMTP, SPF/DKIM/DMARC) | fait (v0.63.0) : `mail_tester`, DNS du domaine (MX, SPF, DKIM, DMARC, MTA-STS, TLS-RPT) puis dialogue SMTP avec chaque MX (STARTTLS, certificat, AUTH, DNS inverse) ; n'envoie aucun message ; non essayé sur un vrai serveur public |
