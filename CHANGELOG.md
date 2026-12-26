@@ -2,6 +2,15 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-26 (v0.81.1)
+
+- **Idée D2 abandonnée : aucune signature de code payante.** Décision d'Eliot : « hors de question de payer pour quelque service que ce soit ». Le comparatif des options (recherche du 25 décembre 2026) montrait environ 148 € par an au minimum (abonnement Apple Developer Program individuel, environ 99 € ; certificat Windows Certum « Open Source », 49 €) et un nom légal public comme éditeur. Les installateurs restent donc non signés par Microsoft et non notarisés par Apple.
+- **Ce qui est fait à la place, gratuitement :**
+  - **Sommes de contrôle SHA-256** : la compilation (`.github/workflows/build.yml`, étape « Sommes de contrôle SHA-256 ») écrit un fichier `SHA256SUMS-windows.txt`, `SHA256SUMS-linux.txt` ou `SHA256SUMS-macos.txt` à côté des installateurs, dans l'artefact et dans la version GitHub (`sha256sum` sous Linux et Windows, `shasum -a 256` sous macOS). L'étape a été essayée en local sur un dossier d'essai, et ses fichiers sont acceptés par le Vérificateur d'intégrité de fichier de Multitool (verdict « IDENTIQUE », en français et en anglais), par `sha256sum -c` et par la sortie de `shasum`.
+  - **Signature « ad hoc » sous macOS** : `bundle.macOS.signingIdentity` vaut `"-"` dans `src-tauri/tauri.conf.json` (gratuit, sans compte Apple). Elle vise à éviter, sur les Mac Apple, le message « endommagé » des applications sans aucune signature ; l'application reste non notarisée et demande toujours l'autorisation du premier lancement.
+  - **Documentation** : `docs/installation.md` explique SmartScreen, Smart App Control (qui bloque sans contournement les programmes non signés inconnus) et Gatekeeper, et contient une nouvelle section « Vérifier un téléchargement » (outil de Multitool, PowerShell, `sha256sum`, `shasum`) ; `docs/developpement.md` décrit ce qui remplace la signature et ce qu'il faudrait changer pour signer un jour ; le README et `docs/idees.md` sont à jour.
+- **Non vérifié** : aucun Mac n'est disponible, donc ni l'effet de la signature « ad hoc » ni l'ouverture du `.dmg` n'ont été essayés ; la CI vérifie seulement que la compilation macOS réussit avec ce réglage. La branche `shasum` de l'étape de somme de contrôle s'exécute pour la première fois sur le Mac de GitHub (le format a été comparé en local avec `shasum` et `sha256sum`).
+
 ## 2026-12-25 (v0.81.0)
 
 - **Interface en anglais, étape 6 : les 55 fiches d'aide** (idée B9, dernière étape). Les fiches du bouton « ? » existent maintenant en anglais (`ui/help/en/<id>.json`, 55 fichiers, dont `program_uninstaller` pour Windows) : introduction, étapes, titre et légende de l'exemple, conseils et valeurs de l'exemple. Les noms de boutons et de champs cités dans les fiches sont ceux de l'interface anglaise (« Run », « Browse », « Copy the result », « Export as PDF », « Likeness »…), vérifiés par un script contre les textes du programme.

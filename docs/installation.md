@@ -8,6 +8,7 @@ Guide complet pour Windows, Linux et macOS. Retour à l'[accueil](../README.md).
 - [Installer sur Windows](#installer-sur-windows)
 - [Installer sur Linux](#installer-sur-linux)
 - [Installer sur macOS](#installer-sur-macos)
+- [Vérifier un téléchargement (installateurs non signés)](#vérifier-un-téléchargement-installateurs-non-signés)
 - [Capture de paquets : Npcap, libpcap et droits](#capture-de-paquets-npcap-libpcap-et-droits)
 - [Mises à jour](#mises-à-jour)
 
@@ -21,7 +22,9 @@ Les installeurs sont produits automatiquement par GitHub à chaque modification 
 
 ## Installer sur Windows
 
-Lancer `Multitool_<version>_x64-setup.exe` et suivre l'assistant, en français. Aucun droit administrateur n'est demandé : le programme s'installe pour l'utilisateur courant. Tant que l'installateur n'est pas signé, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » : cliquer sur **Informations complémentaires**, puis **Exécuter quand même**. Pour désinstaller : Paramètres > Applications > Multitool.
+Lancer `Multitool_<version>_x64-setup.exe` et suivre l'assistant, en français. Aucun droit administrateur n'est demandé : le programme s'installe pour l'utilisateur courant. L'installateur n'est **pas signé** (une signature de code est un service payant, que ce projet n'utilise pas) : Windows SmartScreen peut donc afficher « Windows a protégé votre ordinateur » avec un éditeur inconnu, et cela peut se reproduire à chaque nouvelle version. Cliquer sur **Informations complémentaires**, puis **Exécuter quand même**. Pour désinstaller : Paramètres > Applications > Multitool.
+
+Sur un PC où **Smart App Control** est activé (Windows 11, Sécurité Windows > Contrôle des applications et du navigateur), ce contournement n'existe pas : Windows refuse tout programme non signé qu'il ne connaît pas, sans permettre d'en autoriser un seul. Il faut alors désactiver complètement Smart App Control (selon la version de Windows, le réactiver peut ensuite être impossible sans réinitialiser Windows), ou compiler soi-même (voir le [guide du développeur](developpement.md)). Avant d'exécuter un installateur non signé, [vérifier sa somme de contrôle](#vérifier-un-téléchargement-installateurs-non-signés).
 
 Les réglages de l'installateur et sa compilation sont décrits dans le [guide du développeur](developpement.md#installateur-windows).
 
@@ -101,7 +104,8 @@ Le fichier est **`Multitool_<version>_universal.dmg`**, dans l'artefact `multito
 Il fonctionne sur les Mac à processeur Intel **et** sur les Mac Apple (M1 et suivants) : une seule version pour les deux.
 
 1. Ouvrir le `.dmg` (double-clic), puis **glisser Multitool dans le dossier Applications**. Éjecter ensuite le disque virtuel.
-2. **Premier lancement** : l'application n'est pas signée par Apple (la signature est payante), macOS la bloque donc au premier
+2. **Premier lancement** : l'application n'est pas notarisée par Apple (la notarisation exige un abonnement payant, que ce projet n'utilise pas ;
+   elle porte seulement une signature « ad hoc », gratuite), macOS la bloque donc au premier
    essai avec un message du type « Multitool ne peut pas être ouvert ». C'est attendu. Selon la version de macOS :
    - *macOS 14 (Sonoma) et plus ancien* : dans Applications, **clic droit sur Multitool, « Ouvrir »**, puis confirmer « Ouvrir ».
    - *macOS 15 (Sequoia) et plus récent* : le clic droit ne suffit plus. Essayer d'ouvrir l'application une fois, puis
@@ -122,6 +126,26 @@ Il fonctionne sur les Mac à processeur Intel **et** sur les Mac Apple (M1 et su
 
 **Non vérifié ici** : aucun Mac n'était disponible. Le `.dmg` est compilé par la CI sur un Mac de GitHub, mais il n'a jamais été
 ouvert ni lancé, et les étapes d'autorisation ci-dessus suivent le comportement documenté de macOS. Dites-moi ce qui diffère.
+La signature « ad hoc » (v0.81.1) vise à éviter, sur les Mac Apple, le message « Multitool est endommagé et ne peut pas être ouvert » qui
+touche les applications Tauri sans aucune signature ; cet effet n'a pas pu être contrôlé non plus. Si ce message apparaît quand même,
+`xattr -dr com.apple.quarantine /Applications/Multitool.app` règle le problème.
+
+## Vérifier un téléchargement (installateurs non signés)
+
+Comme les installateurs ne sont signés ni par Microsoft ni par Apple, chaque système de la compilation publie un fichier de
+**sommes de contrôle SHA-256** à côté des installateurs : `SHA256SUMS-windows.txt`, `SHA256SUMS-linux.txt`, `SHA256SUMS-macos.txt` (dans l'artefact
+et dans la version GitHub). Elles permettent de vérifier que le fichier reçu est bien celui que GitHub a fabriqué, sans modification ni
+téléchargement tronqué.
+
+- **Avec Multitool** (une version déjà installée) : outil **Vérificateur d'intégrité de fichier**, champ « fichier » = l'installateur, champ
+  « fichier de sommes » = le fichier `SHA256SUMS-….txt` ; le verdict doit être « IDENTIQUE ».
+- **Windows** (PowerShell) : `Get-FileHash .\Multitool_<version>_x64-setup.exe` puis comparer avec la ligne du fichier de sommes.
+- **Linux** : `sha256sum -c SHA256SUMS-linux.txt` dans le dossier des fichiers téléchargés.
+- **macOS** : `shasum -a 256 -c SHA256SUMS-macos.txt` dans le dossier des fichiers téléchargés.
+
+La somme de contrôle prouve l'intégrité du téléchargement, pas l'identité de l'éditeur : elle ne remplace pas une signature de code, et le
+fichier de sommes vient du même endroit que l'installateur. Les installateurs ne sont signés que si le dépôt le décide un jour (voir
+l'idée D2 dans [idees.md](idees.md), abandonnée tant qu'aucun service payant n'est accepté).
 
 ## Mode portable (clé USB, sans installation)
 

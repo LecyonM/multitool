@@ -478,8 +478,11 @@ Les tests Windows et macOS sont « en observation » (un échec y est signalé s
 Pour ne compiler que Windows pour l'instant, supprimer les blocs `linux` et `macos` de la matrice
 dans `.github/workflows/build.yml`.
 
-Les versions macOS ne sont pas signées : voir [Installer sur macOS](installation.md#installer-sur-macos) pour l'ouvrir la première fois.
-De même, Windows peut afficher un avertissement SmartScreen tant que l'exécutable n'est pas signé.
+**Pas de signature de code payante** (décision du 26 décembre 2026, idée D2 abandonnée) : ni certificat Windows, ni abonnement Apple. Ce que fait la compilation à la place :
+- macOS : `bundle.macOS.signingIdentity` vaut `"-"` (signature « ad hoc » gratuite, sans notarisation) ; voir [Installer sur macOS](installation.md#installer-sur-macos) pour l'ouvrir la première fois.
+- Windows : l'installateur reste non signé, SmartScreen peut afficher un avertissement et Smart App Control peut bloquer l'installation.
+- Toutes les plateformes : l'étape « Sommes de contrôle SHA-256 » de `build.yml` écrit `SHA256SUMS-<système>.txt` à côté des fichiers produits (voir [Vérifier un téléchargement](installation.md#vérifier-un-téléchargement-installateurs-non-signés)).
+Pour signer un jour : un certificat Windows en nuage et la variable `bundle.windows.signCommand`, ou les variables `APPLE_*` de Tauri pour macOS ; rien d'autre n'est à changer dans le code.
 
 ## Installateur Windows
 

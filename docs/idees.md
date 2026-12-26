@@ -51,7 +51,7 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | C16 | Visionneuse de journaux d'événements | fait (v0.35.0) |
 | C17 | Convertisseur de formats, comparateur de textes, testeur de regex, générateur de QR codes | fait : testeur de regex (v0.26.0), comparateur de textes (v0.27.0), générateur de QR codes (v0.40.0), convertisseur de formats (v0.43.0) |
 | D1 | Tests CI sur Windows et macOS | fait (en observation, v0.17.3) |
-| D2 | Signature Windows et notarisation macOS | à faire |
+| D2 | Signature Windows et notarisation macOS | **abandonné** (26 décembre 2026) : tout est payant (abonnement Apple, certificat Windows, voir le comparatif du journal) et aucun service payant n'est accepté. À la place (v0.81.1) : signature « ad hoc » gratuite sous macOS, sommes de contrôle SHA-256 publiées avec chaque version, explications SmartScreen, Smart App Control et Gatekeeper dans `docs/installation.md` |
 | D3 | Découper les 4 dernières fonctions longues | fait (v0.62.0) : sept fonctions de 115 à 229 lignes découpées ; reste `security_audit/windows.rs::evaluate` (propre à Windows, non essayable ici) |
 
 ## Annexe : détail des idées (revue de code, décembre 2026)

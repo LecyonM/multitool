@@ -115,6 +115,18 @@ jobs:
           Compress-Archive -Path $folder -DestinationPath "dist/$folder.zip"
           Get-ChildItem dist
 
+      # Sommes de contrôle SHA-256 de tous les fichiers produits (un fichier par système) : elles permettent de vérifier un
+      # téléchargement tant que les installateurs ne sont pas signés (outil « Empreinte de fichier » de Multitool, ou
+      # `sha256sum -c`). `sha256sum` existe sous Linux et dans le Git Bash de Windows, `shasum` sous macOS.
+      - name: Sommes de contrôle SHA-256
+        shell: bash
+        run: |
+          cd dist
+          if command -v sha256sum >/dev/null 2>&1; then SUM="sha256sum"; else SUM="shasum -a 256"; fi
+          $SUM * > "../SHA256SUMS-${{ matrix.name }}.txt"
+          mv "../SHA256SUMS-${{ matrix.name }}.txt" .
+          cat "SHA256SUMS-${{ matrix.name }}.txt"
+
       - name: Archivage des fichiers produits
         uses: actions/upload-artifact@v4
         with:
