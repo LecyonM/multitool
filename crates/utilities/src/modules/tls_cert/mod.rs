@@ -41,8 +41,8 @@ impl Utility for TlsCert {
             Field::text("host", tr("Serveur", "Server")).default_value(json!("www.wikipedia.org")).placeholder(tr("exemple.com, exemple.com:8443 ou https://exemple.com", "example.com, example.com:8443 or https://example.com")),
             Field::textarea("more", tr("Surveiller plusieurs serveurs (un par ligne, ajoutés au serveur ci-dessus)", "Watch several servers (one per line, added to the server above)"))
                 .placeholder("exemple.com\nmail.exemple.com:993")
-                .optional(),
-            Field::number("port", "Port").default_value(json!(443)).range(1.0, 65535.0).optional(),
+                .optional().advanced(),
+            Field::number("port", "Port").default_value(json!(443)).range(1.0, 65535.0).optional().advanced(),
             Field::checkbox("probe", tr("Tester aussi les versions de TLS et les suites de chiffrement acceptées (une soixantaine de connexions courtes, quelques secondes ; un seul serveur)", "Also test the accepted TLS versions and cipher suites (about sixty short connections, a few seconds; a single server)")),
         ]
     }

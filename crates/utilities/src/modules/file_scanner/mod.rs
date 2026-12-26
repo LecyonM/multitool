@@ -64,9 +64,9 @@ impl Utility for FileScanner {
                 .default_value(json!(folder::DEFAULT_FILES)),
             Field::textarea("rules", tr("Règles personnalisées, au format YARA simplifié (facultatif)", "Custom rules, in simplified YARA format (optional)"))
                 .placeholder(tr("rule Outil_interdit {\n  strings:\n    $a = \"PsExec\" nocase\n  condition:\n    $a\n}", "rule Forbidden_tool {\n  strings:\n    $a = \"PsExec\" nocase\n  condition:\n    $a\n}"))
-                .optional(),
+                .optional().advanced(),
             Field::textarea("known_hashes", tr("Empreintes connues à signaler : SHA-256, SHA-1 ou MD5, une par ligne, nom facultatif ensuite (facultatif)", "Known fingerprints to flag: SHA-256, SHA-1 or MD5, one per line, optional name after it (optional)"))
-                .optional(),
+                .optional().advanced(),
             Field::checkbox("reputation", tr("Un seul fichier : demander à CIRCL hashlookup si son empreinte est connue (envoie l'empreinte SHA-256, jamais le fichier)", "Single file: ask CIRCL hashlookup whether its fingerprint is known (sends the SHA-256 fingerprint, never the file)"))
                 .default_value(json!(false)),
         ]

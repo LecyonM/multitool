@@ -20,10 +20,17 @@
   /** Minuscules sans accents : « systeme » trouve « Système ». */
   const fold = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+  /** Bouton utilisable : visible et actif. Ceux du menu « Exporter » comptent aussi quand le menu est replié. */
+  function usable(button) {
+    if (!button || button.hidden || button.disabled) return false;
+    const menu = button.closest('.pop-menu');
+    return !(menu ? menu.parentElement.querySelector('[aria-haspopup]') : button).closest('[hidden]');
+  }
+
   /** Appuie sur un bouton de la page s'il est présent, visible et actif ; renvoie vrai si c'est fait. */
   function press(id) {
     const button = document.getElementById(id);
-    if (!button || button.hidden || button.disabled || button.closest('[hidden]')) return false;
+    if (!usable(button)) return false;
     button.click();
     return true;
   }
@@ -48,7 +55,7 @@
     ];
     for (const [id, label, hint] of here) {
       const button = document.getElementById(id);
-      if (button && !button.hidden && !button.disabled && !button.closest('[hidden]')) {
+      if (usable(button)) {
         const text = id === 'favorite-button' ? button.title || label : label;
         add(text, hint ? t(`Action · ${hint}`, `Action · ${hint}`) : t('Action', 'Action'), () => press(id), id === 'favorite-button' ? t('favori etoile', 'favorite star favori etoile') : '');
       }

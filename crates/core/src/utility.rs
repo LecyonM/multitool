@@ -141,6 +141,9 @@ pub struct Field {
     /// Bouton affiché à côté du champ (ex. « Ajouter mes réseaux »).
     #[serde(default)]
     pub action: Option<FieldAction>,
+    /// Réglage secondaire : l'interface le range dans le bloc repliable « options facultatives ».
+    #[serde(default)]
+    pub advanced: bool,
 }
 
 /// Bouton attaché à un champ : l'utilitaire calcule la nouvelle valeur du champ
@@ -173,6 +176,7 @@ impl Field {
             default: None,
             required: true,
             action: None,
+            advanced: false,
         }
     }
 
@@ -252,6 +256,13 @@ impl Field {
             id: id.into(),
             label: label.into(),
         });
+        self
+    }
+
+    /// Range le champ dans le bloc repliable « options facultatives ». À réserver aux réglages dont on se passe le plus
+    /// souvent : jamais un champ obligatoire, un fichier ou un dossier, ni un champ exigé par un choix du formulaire.
+    pub fn advanced(mut self) -> Self {
+        self.advanced = true;
         self
     }
 

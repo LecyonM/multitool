@@ -70,8 +70,8 @@ impl Utility for CertTools {
             Field::textarea("names", tr("Créer : noms du certificat, domaines ou adresses IP (un par ligne ou séparés par des virgules ; le premier sert de nom commun ; « *.exemple.fr » pour tout un domaine)", "Create: names of the certificate, domains or IP addresses (one per line or comma-separated; the first one is the common name; “*.example.com” for a whole domain)"))
                 .placeholder("serveur.exemple.fr\n192.168.1.10")
                 .optional(),
-            Field::text("organization", tr("Créer : organisation (facultatif)", "Create: organisation (optional)")).optional(),
-            Field::text("country", tr("Créer : pays en deux lettres, par exemple FR (facultatif)", "Create: two-letter country, for example FR (optional)")).optional(),
+            Field::text("organization", tr("Créer : organisation (facultatif)", "Create: organisation (optional)")).optional().advanced(),
+            Field::text("country", tr("Créer : pays en deux lettres, par exemple FR (facultatif)", "Create: two-letter country, for example FR (optional)")).optional().advanced(),
             Field::number("days", tr("Créer un certificat auto-signé : durée de validité en jours (1 à 3650)", "Create a self-signed certificate: validity in days (1 to 3650)")).range(1.0, f64::from(MAX_DAYS)).default_value(json!(DEFAULT_DAYS)).optional(),
             Field::select(
                 "key_type",
@@ -84,7 +84,7 @@ impl Utility for CertTools {
             )
             .default_value(json!("p256")),
             Field::folder("folder", tr("Créer : dossier où écrire le certificat (ou la demande) et la clé privée", "Create: folder where to write the certificate (or the request) and the private key")).default_value(json!("")).optional(),
-            Field::text("file_name", tr("Créer : nom des fichiers, sans extension (facultatif ; sinon le premier nom)", "Create: file name, without extension (optional; otherwise the first name)")).optional(),
+            Field::text("file_name", tr("Créer : nom des fichiers, sans extension (facultatif ; sinon le premier nom)", "Create: file name, without extension (optional; otherwise the first name)")).optional().advanced(),
         ]
     }
 

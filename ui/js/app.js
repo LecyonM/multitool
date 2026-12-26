@@ -14,11 +14,11 @@
   const $ = (selector) => document.querySelector(selector);
   const els = {
     nav: $('#utility-nav'),
+    families: $('#rail-families'),
     search: $('#search'),
     banner: $('#banner'),
     empty: $('#empty-state'),
     panel: $('#utility-panel'),
-    category: $('#utility-category'),
     main: $('#main'),
     homeLink: $('#home-link'),
     watchLink: $('#watch-link'),
@@ -28,10 +28,14 @@
     form: $('#utility-form'),
     fields: $('#utility-fields'),
     run: $('#run-button'),
+    summary: $('#run-summary'),
+    edit: $('#edit-settings'),
     readout: $('#readout'),
     readoutBody: $('#readout-body'),
     readoutTitle: $('#readout-title'),
     copy: $('#copy-result'),
+    exportToggle: $('#export-toggle'),
+    exportMenu: $('#export-menu'),
     pdf: $('#export-pdf'),
     csv: $('#export-csv'),
     json: $('#export-json'),
@@ -65,9 +69,10 @@
   };
 
   const COPY_LABEL = t('Copier le résultat', 'Copy the result');
-  const PDF_LABEL = t('Exporter en PDF', 'Export as PDF');
+  const EXPORT_LABEL = t('Exporter', 'Export');
   const FOLDERS_KEY = 'multitool.folders';
   const RUN_LABEL = t('Exécuter', 'Run');
+  const RERUN_LABEL = t('Relancer', 'Run again');
   const LIVE_LABEL = t('Démarrer l’écoute', 'Start listening');
   const HISTORY_LIMIT = 10;
   const state = {
@@ -80,7 +85,7 @@
     lastText: '',
     lastRun: null,
     lastOutput: null,
-    pdfTimer: null,
+    exportTimer: null,
     copyTimer: null,
     runId: 0, // identifie l'exécution en cours : ignore les messages d'une exécution terminée
     elevationSkipped: new Set(), // utilitaires pour lesquels l’utilisateur a choisi « Continuer sans » droits administrateur
@@ -153,6 +158,7 @@
         shown: null, // entrée de l'historique affichée
         error: null, // dernier échec (affiché tant qu'on n'a pas relancé)
         progress: null, // avancement de l'exécution en cours
+        collapsed: false, // réglages repliés sur une ligne (après une exécution réussie)
       });
     }
     return state.sessions.get(id);
@@ -166,65 +172,114 @@
 
   /* ---------- Liste des utilitaires ---------- */
 
-  function renderNav() {
+  const FAMILY_KEY = 'multitool.nav-family';
+  const FAVORITES = '*favorites'; // famille à part : les outils marqués d'une étoile
+
+  // Titres des familles : affichés en anglais (volontaire), les données restent en français. Icônes en traits (24 × 24).
+  const NAV_TITLES = { Réseau: 'Network', Fichiers: 'Files', Internet: 'Internet', Sécurité: 'Security', Système: 'System', Texte: 'Text', [FAVORITES]: 'Favorites' };
+  const navTitle = (category) => NAV_TITLES[category] || category;
+  const FAMILY_ICONS = {
+    Réseau: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
+    Internet: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18',
+    Sécurité: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
+    Système: 'M3 4h18v12H3zM8 20h8M12 16v4',
+    Fichiers: 'M3 6h6l2 2h10v11H3z',
+    Texte: 'M5 6h14M5 10h14M5 14h9M5 18h11',
+    [FAVORITES]: 'M12 3.3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z',
+  };
+  const OTHER_ICON = 'M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z';
+
+  function familyIcon(category) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const icon = document.createElementNS(NS, 'svg');
+    for (const [key, value] of Object.entries({ viewBox: '0 0 24 24', width: 20, height: 20, 'aria-hidden': 'true', focusable: 'false' })) icon.setAttribute(key, value);
+    const path = document.createElementNS(NS, 'path');
+    for (const [key, value] of Object.entries({ d: FAMILY_ICONS[category] || OTHER_ICON, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) path.setAttribute(key, value);
+    icon.append(path);
+    return icon;
+  }
+
+  /** Outils regroupés par famille, dans l'ordre de la liste ; les favoris d'abord, s'il y en a. */
+  function familiesOf(utilities, withFavorites) {
+    const groups = new Map();
+    if (withFavorites) {
+      const favorites = window.MultitoolProfiles.favorites().map((id) => utilities.find((u) => u.id === id)).filter(Boolean);
+      if (favorites.length) groups.set(FAVORITES, favorites);
+    }
+    for (const utility of utilities) {
+      if (!groups.has(utility.category)) groups.set(utility.category, []);
+      groups.get(utility.category).push(utility);
+    }
+    return groups;
+  }
+
+  /** Famille montrée dans la liste : la dernière choisie, sinon la première. */
+  function shownFamily(groups) {
+    const wanted = state.family || store.get(FAMILY_KEY);
+    return groups.has(wanted) ? wanted : [...groups.keys()].find((name) => name !== FAVORITES);
+  }
+
+  function chooseFamily(category) {
+    state.family = category;
+    store.set(FAMILY_KEY, category);
+  }
+
+  /** Rail : une icône par famille. Choisir une famille change la liste, pas la page affichée. */
+  function renderRail(groups, shown) {
+    const focused = document.activeElement?.dataset?.family;
+    const selected = current();
+    els.families.replaceChildren(
+      ...[...groups].map(([category, items]) => {
+        const button = h('button', {
+          type: 'button',
+          class: 'rail-item',
+          'data-family': category,
+          'aria-pressed': String(category === shown),
+          // La famille de l'outil ouvert reste repérable quand on en parcourt une autre.
+          'data-current': selected && selected.category === category ? 'true' : null,
+          title: t(`${navTitle(category)} : ${items.length} outil${items.length > 1 ? 's' : ''}`, `${navTitle(category)}: ${items.length} tool${items.length > 1 ? 's' : ''}`),
+          onclick: () => {
+            chooseFamily(category);
+            els.search.value = '';
+            els.nav.scrollTop = 0;
+            renderNav({ follow: false });
+          },
+        });
+        button.append(familyIcon(category), h('span', { text: navTitle(category), lang: 'en' }));
+        return button;
+      }),
+    );
+    if (focused) [...els.families.children].find((b) => b.dataset.family === focused)?.focus();
+  }
+
+  /** Liste des outils de la famille choisie ; pendant une recherche, ceux de toutes les familles. */
+  function renderNav({ follow = true } = {}) {
     const raw = els.search.value.trim();
     const query = normalize(raw);
     els.nav.replaceChildren();
 
     if (!state.utilities.length) {
+      els.families.replaceChildren();
       els.nav.append(h('p', { class: 'nav-empty', text: t('Aucun utilitaire disponible.', 'No utility available.') }));
       return;
     }
 
-    const matches = state.utilities.filter(
-      (u) => !query || normalize(`${u.name} ${u.description} ${u.category}`).includes(query),
-    );
-    if (!matches.length) {
+    const all = familiesOf(state.utilities, true);
+    const family = shownFamily(all);
+    renderRail(all, query ? null : family);
+
+    const matches = state.utilities.filter((u) => normalize(`${u.name} ${u.description} ${u.category}`).includes(query));
+    if (query && !matches.length) {
       els.nav.append(h('p', { class: 'nav-empty', text: t(`Aucun utilitaire ne correspond à « ${raw} ».`, `No utility matches “${raw}”.`) }));
       return;
     }
 
-    const groups = new Map();
-    for (const utility of matches) {
-      if (!groups.has(utility.category)) groups.set(utility.category, []);
-      groups.get(utility.category).push(utility);
-    }
-
-    // Chaque catégorie est un menu déroulant indépendant. Pendant une recherche, tout ce qui correspond est
-    // déplié (sans toucher au choix mémorisé) ; sinon on respecte les catégories ouvertes par l'utilisateur.
-    const remembered = readNavOpen();
-    const selected = state.utilities.find((u) => u.id === state.selectedId);
-    const firstOpen = selected ? selected.category : [...groups.keys()][0];
-    const isOpen = (category) => Boolean(query) || (remembered ? remembered.has(category) : category === firstOpen);
-
-    // Favoris : un groupe fixe en tête, hors recherche (les outils y figurent aussi dans leur famille).
-    const favoriteIds = window.MultitoolProfiles.favorites();
-    const favoriteTools = query ? [] : favoriteIds.map((id) => state.utilities.find((u) => u.id === id)).filter(Boolean);
-    if (favoriteTools.length) {
-      const list = h('ul', { class: 'nav-list', role: 'list', 'aria-labelledby': 'nav-favorites-title' });
-      for (const utility of favoriteTools) {
-        list.append(
-          h('li', {}, h('button', {
-            type: 'button',
-            class: 'nav-item',
-            title: utility.description,
-            'aria-current': utility.id === state.selectedId ? 'true' : null,
-            onclick: () => selectUtility(utility.id),
-            text: utility.name,
-          })),
-        );
-      }
-      els.nav.append(
-        h('section', { class: 'nav-group nav-favorites' }, h('h2', { class: 'nav-group-title', id: 'nav-favorites-title', text: 'Favorites', lang: 'en' }), list),
-      );
-    }
-
+    const groups = query ? familiesOf(matches, false) : new Map([[family, all.get(family)]]);
     let index = 0;
     for (const [category, items] of groups) {
       index += 1;
-      const listId = `nav-list-${index}`;
-      const open = isOpen(category);
-      const list = h('ul', { class: 'nav-list', role: 'list', id: listId, hidden: !open });
+      const titleId = `nav-title-${index}`;
+      const list = h('ul', { class: 'nav-list', role: 'list', 'aria-labelledby': titleId });
       for (const utility of items) {
         const button = h('button', {
           type: 'button',
@@ -236,49 +291,23 @@
         });
         list.append(h('li', {}, button));
       }
-      const toggle = h(
-        'button',
-        {
-          type: 'button',
-          class: 'nav-group-toggle',
-          'aria-expanded': String(open),
-          'aria-controls': listId,
-          'data-category': category,
-          onclick: () => toggleNavGroup(toggle, list, Boolean(query)),
-        },
-        h('span', { class: 'nav-chevron', 'aria-hidden': 'true' }),
-        h('span', { class: 'nav-group-name', text: navTitle(category), lang: 'en' }),
-        h('span', { class: 'nav-count', text: String(items.length), title: `${items.length} utilitaire(s)` }),
+      els.nav.append(
+        h(
+          'section',
+          { class: 'nav-group' },
+          h(
+            'h2',
+            { class: 'nav-group-title', id: titleId, 'data-category': category },
+            h('span', { class: 'nav-group-name', text: navTitle(category), lang: 'en' }),
+            h('span', { class: 'nav-count', text: String(items.length), title: t(`${items.length} utilitaire(s)`, `${items.length} utility(ies)`) }),
+          ),
+          list,
+        ),
       );
-      els.nav.append(h('section', { class: 'nav-group' }, h('h2', { class: 'nav-group-title' }, toggle), list));
     }
+    if (follow) els.nav.querySelector('.nav-item[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
   }
 
-  const NAV_OPEN_KEY = 'multitool.nav-open';
-
-  /** Catégories ouvertes par l'utilisateur ; `null` tant qu'il n'a rien choisi. */
-  function readNavOpen() {
-    try {
-      const value = JSON.parse(store.get(NAV_OPEN_KEY));
-      return Array.isArray(value) ? new Set(value) : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function saveNavOpen() {
-    const open = [...els.nav.querySelectorAll('.nav-group-toggle[aria-expanded="true"]')].map((b) => b.dataset.category);
-    store.set(NAV_OPEN_KEY, JSON.stringify(open));
-  }
-
-  function toggleNavGroup(toggle, list, searching) {
-    const open = toggle.getAttribute('aria-expanded') !== 'true';
-    toggle.setAttribute('aria-expanded', String(open));
-    list.hidden = !open;
-    if (!searching) saveNavOpen();
-  }
-
-  /** Déplie la catégorie d'un utilitaire choisi (par exemple depuis Ctrl+K) et mémorise ce choix. */
   // ---------- Aide de l'outil : fenêtre modale avec fondu ----------
   const helpCache = new Map();
 
@@ -373,18 +402,11 @@
     else setTimeout(finish, 280);
   }
 
-  // Titres des familles du menu de gauche : affichés en anglais (volontaire), les données restent en français.
-  const NAV_TITLES = { Réseau: 'Network', Fichiers: 'Files', Internet: 'Internet', Sécurité: 'Security', Système: 'System', Texte: 'Text' };
-  const navTitle = (category) => NAV_TITLES[category] || category;
-
-  function revealCategory(category) {
-    const open =
-      readNavOpen() ||
-      new Set([...els.nav.querySelectorAll('.nav-group-toggle[aria-expanded="true"]')].map((b) => b.dataset.category));
-    if (!open.has(category)) {
-      open.add(category);
-      store.set(NAV_OPEN_KEY, JSON.stringify([...open]));
-    }
+  /** Montre la famille d'un outil choisi (par exemple depuis Ctrl+K), sauf si la liste affichée le contient déjà. */
+  function revealFamily(utility) {
+    const shown = shownFamily(familiesOf(state.utilities, true));
+    const listed = shown === FAVORITES ? window.MultitoolProfiles.isFavorite(utility.id) : shown === utility.category;
+    if (!listed) chooseFamily(utility.category);
   }
 
   /* ---------- Formulaire ---------- */
@@ -490,7 +512,7 @@
       case 'text_area':
         control = h('textarea', {
           ...common,
-          rows: 8,
+          rows: 4,
           placeholder: field.placeholder,
           required: field.required,
         });
@@ -535,7 +557,7 @@
     }
 
     const label = h('label', { for: id, text: field.label });
-    if (!field.required) label.append(' ', h('span', { class: 'field-hint', text: t('facultatif', 'optional') }));
+    if (!field.required && !/facultatif|optional/i.test(field.label)) label.append(' ', h('span', { class: 'field-hint', text: t('facultatif', 'optional') }));
     if (field.action) {
       // Bouton propre à l'utilitaire (ex. « Ajouter mes réseaux ») : il remplit le champ.
       const note = h('p', { class: 'field-note', id: `${id}-note`, role: 'status' });
@@ -571,6 +593,133 @@
     }
     button.disabled = false;
     control.focus();
+  }
+
+  /* Mise en page des réglages : une grille de six colonnes. Chaque champ demande une largeur selon ce qu'on y saisit, puis
+     chaque ligne est complétée pour ne pas laisser de trou. Cases à cocher ensemble, options secondaires repliées. */
+  function fieldSpan(field) {
+    const kind = field.kind.type;
+    if (kind === 'text_area' || field.action) return 6;
+    if (kind === 'number' || kind === 'select') return field.label.length > 34 ? 3 : 2;
+    return 3;
+  }
+
+  function fillRows(items) {
+    let row = [];
+    let used = 0;
+    const flush = () => {
+      if (row.length > 1) for (const item of row) item.span = 6 / row.length;
+      // Seul sur sa ligne, un champ de texte la remplit ; un nombre ou une liste garde une largeur raisonnable.
+      else if (row.length && !['number', 'select'].includes(row[0].field.kind.type)) row[0].span = 6;
+      else if (row.length) row[0].span = Math.max(row[0].span, 3);
+      row = [];
+      used = 0;
+    };
+    for (const item of items) {
+      item.span = fieldSpan(item.field);
+      if (used + item.span > 6) flush();
+      row.push(item);
+      used += item.span;
+      if (used === 6) flush();
+    }
+    flush();
+    for (const item of items) item.node.classList.add(`span-${item.span}`);
+    return items.map((item) => item.node);
+  }
+
+  function buildFields(utility) {
+    const inputs = [];
+    const checks = [];
+    const extras = [];
+    for (const field of utility.fields) {
+      const node = buildField(utility, field);
+      if (field.advanced) extras.push({ field, node });
+      else if (field.kind.type === 'checkbox') {
+        if (field.label.length > 60) node.classList.add('is-long');
+        checks.push(node);
+      } else inputs.push({ field, node });
+    }
+    const nodes = fillRows(inputs);
+    if (checks.length) nodes.push(h('div', { class: 'field-checks' }, ...checks));
+    if (extras.length) {
+      const count = extras.length;
+      nodes.push(
+        h(
+          'details',
+          { class: 'field-extras' },
+          h('summary', { text: count > 1 ? t(`${count} options facultatives`, `${count} optional settings`) : t('1 option facultative', '1 optional setting') }),
+          h('div', { class: 'field-grid' }, ...fillRows(extras)),
+        ),
+      );
+    }
+    return nodes;
+  }
+
+  /** Une option repliée qui porte une valeur choisie ne doit pas rester cachée : le bloc s'ouvre. */
+  function openUsedExtras(utility) {
+    const block = els.fields.querySelector('.field-extras');
+    if (!block) return;
+    const values = readValues(utility);
+    if (utility.fields.some((f) => f.advanced && !isDefault(f, values[f.id]))) block.open = true;
+  }
+
+  function isDefault(field, value) {
+    const blank = (v) => (v === null || v === undefined ? '' : v);
+    if (field.kind.type === 'checkbox') return Boolean(value) === Boolean(field.default);
+    if (field.kind.type === 'select') return String(value) === String(field.default ?? field.kind.options[0]?.value ?? '');
+    return String(blank(value)) === String(blank(field.default));
+  }
+
+  /** Résumé des réglages en une ligne : les champs obligatoires et ce qui diffère des valeurs par défaut. */
+  function summarize(utility) {
+    const values = readValues(utility);
+    const parts = [];
+    for (const field of utility.fields) {
+      const value = values[field.id];
+      const kind = field.kind.type;
+      if (kind !== 'checkbox' && (value === '' || value === null)) continue;
+      if (isDefault(field, value) && !(field.required && !['number', 'select'].includes(kind))) continue;
+      const name = field.label.split(/ \(| : |: /)[0];
+      if (kind === 'secret') parts.push(`${name} : ••••`);
+      else if (kind === 'checkbox') parts.push(value ? name : t(`${name} : non`, `${name}: no`));
+      else if (kind === 'select') parts.push(field.kind.options.find((o) => o.value === value)?.label || value);
+      else if (kind === 'text_area') {
+        const lines = value.split('\n').filter((line) => line.trim());
+        parts.push(lines.length > 1 ? `${lines[0].slice(0, 60)}… (${lines.length} ${t('lignes', 'lines')})` : value.trim().slice(0, 80));
+      } else parts.push(kind === 'number' ? `${name} : ${value}` : value);
+    }
+    return parts.join(' · ') || t('Réglages par défaut', 'Default settings');
+  }
+
+  /** Réglages dépliés, ou repliés sur une ligne une fois l'outil lancé. */
+  function syncForm() {
+    const utility = current();
+    if (!utility) return;
+    const collapsed = sessionOf(utility.id).collapsed && utility.fields.length > 0;
+    els.form.classList.toggle('is-collapsed', collapsed);
+    els.fields.hidden = collapsed;
+    els.summary.hidden = !collapsed;
+    els.edit.hidden = !collapsed;
+    if (collapsed) els.summary.textContent = summarize(utility);
+    syncRunButton();
+  }
+
+  function collapseForm(utility) {
+    sessionOf(utility.id).collapsed = true;
+    if (state.selectedId !== utility.id) return;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || els.form.contains(active);
+    syncForm();
+    els.main.scrollTop = 0;
+    if (lost) els.run.focus({ preventScroll: true });
+  }
+
+  function expandForm({ focus = false } = {}) {
+    const utility = current();
+    if (!utility) return;
+    sessionOf(utility.id).collapsed = false;
+    syncForm();
+    if (focus) els.fields.querySelector('input, textarea, select')?.focus();
   }
 
   function readValues(utility) {
@@ -660,7 +809,9 @@
     els.profileDelete.hidden = !profile;
     if (!profile) return;
     applyValues(utility, profile.values);
+    openUsedExtras(utility);
     saveValues();
+    syncForm();
     announce(t(`Profil « ${profile.name} » appliqué.`, `Profile “${profile.name}” applied.`));
   }
 
@@ -1097,25 +1248,28 @@
     const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
     if (leaving && state.selectedId !== id) leaving.detach();
     state.selectedId = id;
-    revealCategory(utility.category);
+    revealFamily(utility);
     renderNav();
 
     els.empty.hidden = true;
     els.panel.hidden = false;
-    els.category.textContent = utility.category;
     els.title.textContent = utility.name;
     els.description.textContent = utility.description;
-    els.fields.replaceChildren(...utility.fields.map((field) => buildField(utility, field)));
+    els.fields.replaceChildren(...buildFields(utility));
     restoreValues(utility);
+    openUsedExtras(utility);
+    // Un champ confidentiel n'est pas gardé d'une page à l'autre : il faut pouvoir le ressaisir tout de suite.
+    if (utility.fields.some((field) => field.kind.type === 'secret')) sessionOf(utility.id).collapsed = false;
     renderProfileBar(utility);
     syncFavorite(utility);
     renderSession(utility);
-    syncRunButton();
+    syncForm();
     els.watchAdd.hidden = !utility.watchable || !invoke;
 
     if (focus) {
-      const first = els.form.querySelector('input, textarea, select');
-      (first || els.run).focus();
+      const first = els.fields.hidden ? null : els.fields.querySelector('input, textarea, select');
+      (first || els.run).focus({ preventScroll: true });
+      els.main.scrollTop = 0;
     }
   }
 
@@ -1123,8 +1277,11 @@
 
   function setCopyVisible(visible) {
     window.clearTimeout(state.copyTimer);
-    window.clearTimeout(state.pdfTimer);
-    els.pdf.textContent = PDF_LABEL;
+    window.clearTimeout(state.exportTimer);
+    els.exportToggle.textContent = EXPORT_LABEL;
+    els.exportToggle.hidden = !visible;
+    els.exportMenu.hidden = true;
+    els.exportToggle.setAttribute('aria-expanded', 'false');
     els.copy.hidden = !visible;
     els.pdf.hidden = !visible;
     els.csv.hidden = !visible;
@@ -1142,7 +1299,6 @@
     state.lastText = '';
     els.readoutTitle.textContent = t('Résultat', 'Result');
     els.readout.classList.remove('is-error');
-    els.readout.closest('.workspace')?.classList.remove('has-grid');
     els.readoutBody.replaceChildren(h('p', { class: 'readout-idle', text: t('Le résultat s’affichera ici.', 'The result will appear here.') }));
     setCopyVisible(false);
   }
@@ -1204,6 +1360,12 @@
     return steps;
   }
 
+  /** Valeur courte : en face de son libellé. Longue : dessous. Très longue ou sur plusieurs lignes : toute la largeur. */
+  function rowClass(label, value) {
+    if (value.length > 60 || value.includes('\n')) return 'row is-long is-wide';
+    return value.length > 24 || label.length + value.length > 40 ? 'row is-long' : 'row';
+  }
+
   /** Construit les éléments d'un résultat (et son texte copiable) sans toucher à l'écran. */
   function buildOutput(output) {
     const parts = [];
@@ -1237,7 +1399,7 @@
             h(
               'div',
               // Une valeur longue (chemin, titre) passe sous son libellé au lieu de le recouvrir.
-              { class: entry.value.length > 14 ? 'row is-long' : 'row' },
+              { class: rowClass(entry.label, entry.value) },
               h('dt', { text: entry.label }),
               h('dd', {}, ...linkable(entry.value)),
             ),
@@ -1300,6 +1462,9 @@
     selectUtility(target.tool, { focus: false });
     const input = document.getElementById(`field-${target.field}`);
     if (input) {
+      expandForm();
+      const extras = input.closest('.field-extras');
+      if (extras) extras.open = true;
       input.value = target.value;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.focus();
@@ -1370,9 +1535,6 @@
     state.lastRun = entry || state.lastRun;
     els.readoutTitle.textContent = t('Résultat', 'Result');
     els.readout.classList.remove('is-error');
-    // Un tableau à colonnes passe sous le formulaire pour disposer de toute la largeur.
-    const workspace = els.readout.closest('.workspace');
-    if (workspace) workspace.classList.toggle('has-grid', nodes.some((n) => n.matches('.readout-grid, .readout-selection')));
     const previous = comparisonTarget(entry);
     els.compare.hidden = !previous;
     els.compare.setAttribute('aria-pressed', String(Boolean(previous && sessionOf(state.selectedId).compare)));
@@ -1638,7 +1800,6 @@
     state.lastText = '';
     els.readoutTitle.textContent = t('Résultat', 'Result');
     els.readout.classList.add('is-error');
-    els.readout.closest('.workspace')?.classList.remove('has-grid');
     els.readoutBody.replaceChildren(
       h(
         'div',
@@ -1727,15 +1888,20 @@
       return;
     }
     renderHistoryMenu(session);
-    if (outcome.error) showError(outcome.error);
-    else showOutput(outcome.output, entry);
+    if (outcome.error) {
+      showError(outcome.error);
+      expandForm();
+    } else {
+      showOutput(outcome.output, entry);
+      collapseForm(utility);
+    }
   }
 
   /** Le bouton reflète l'exécution en cours (une seule à la fois). */
   function syncRunButton() {
     els.run.disabled = state.running;
     const utility = current();
-    if (!state.running) els.run.textContent = utility && utility.live ? LIVE_LABEL : RUN_LABEL;
+    if (!state.running) els.run.textContent = !els.edit.hidden ? RERUN_LABEL : utility && utility.live ? LIVE_LABEL : RUN_LABEL;
     else if (state.runningId === state.selectedId) els.run.textContent = t('En cours…', 'Running…');
     else els.run.textContent = t('Un autre utilitaire est en cours…', 'Another utility is running…');
   }
@@ -1824,10 +1990,11 @@
     window.print();
   }
 
-  function flashPdfLabel(text) {
-    els.pdf.textContent = text;
-    window.clearTimeout(state.pdfTimer);
-    state.pdfTimer = window.setTimeout(() => (els.pdf.textContent = PDF_LABEL), 3000);
+  /** Confirmation brève sur le bouton « Exporter » (le menu est refermé à ce moment-là). */
+  function flashExport(text) {
+    els.exportToggle.textContent = text;
+    window.clearTimeout(state.exportTimer);
+    state.exportTimer = window.setTimeout(() => (els.exportToggle.textContent = EXPORT_LABEL), 3000);
   }
 
   /** Nom de fichier proposé, sans caractère interdit sous Windows. */
@@ -1859,7 +2026,7 @@
           });
           if (!path) return; // annulé par l'utilisateur
           const saved = await invoke('export_pdf', { title, generatedAt, output: state.lastOutput, path });
-          flashPdfLabel(t('PDF enregistré', 'PDF saved'));
+          flashExport(t('PDF enregistré', 'PDF saved'));
           announce(t(`PDF enregistré : ${saved}`, `PDF saved: ${saved}`));
           return;
         }
@@ -1872,7 +2039,7 @@
   }
 
   /** Boutons « Exporter en CSV / JSON » et « Enregistrer l'image (SVG) » : même principe que le PDF, sans solution de repli (aucune impression). */
-  async function onExportData(format, button) {
+  async function onExportData(format) {
     if (!state.lastText || !state.lastRun || !state.lastOutput) return;
     const dialog = tauri && tauri.dialog;
     if (!(invoke && dialog && dialog.save)) {
@@ -1880,7 +2047,6 @@
       return;
     }
     const { name, at } = state.lastRun;
-    const label = button.textContent;
     // CSV, JSON et SVG ont leur extension ; « download » prend celle que l'outil a choisie.
     const file = format === 'download' ? state.lastOutput.download : null;
     if (format === 'download' && !file) return;
@@ -1895,9 +2061,8 @@
       if (!path) return;
       const generatedAt = at.toLocaleString(I18N.locale, { dateStyle: 'long', timeStyle: 'short' });
       const saved = await invoke('export_data', { format, title: name, generatedAt, output: state.lastOutput, path });
-      button.textContent = t('Fichier enregistré', 'File saved');
+      flashExport(t('Fichier enregistré', 'File saved'));
       announce(t(`Fichier enregistré : ${saved}`, `File saved: ${saved}`));
-      window.setTimeout(() => (button.textContent = label), 3000);
     } catch (error) {
       announce(t(`Export impossible : ${error}`, `Export failed: ${error}`));
     }
@@ -1918,7 +2083,6 @@
     els.readoutTitle.textContent = t('Flux en direct', 'Live stream');
     els.readout.classList.remove('is-error');
     els.history.hidden = true;
-    els.readout.closest('.workspace')?.classList.add('has-grid');
     setCopyVisible(false);
     view.attach(els.readoutBody);
   }
@@ -1943,9 +2107,13 @@
       Live.create(utility.id, started, liveHooks);
       announce(t('Écoute démarrée.', 'Listening started.'));
       if (state.selectedId === utility.id) showLive(utility);
+      collapseForm(utility);
     } catch (error) {
       session.error = String(error);
-      if (state.selectedId === utility.id) showError(session.error);
+      if (state.selectedId === utility.id) {
+        showError(session.error);
+        expandForm();
+      }
     } finally {
       syncRunButton();
     }
@@ -1957,8 +2125,12 @@
     if (!view) return;
     await view.dispose();
     Live.forget(id);
+    sessionOf(id).collapsed = false;
     const utility = state.utilities.find((u) => u.id === id);
-    if (utility && state.selectedId === id) renderSession(utility);
+    if (utility && state.selectedId === id) {
+      renderSession(utility);
+      syncForm();
+    }
     announce(t('Capture fermée.', 'Capture closed.'));
   }
 
@@ -2089,7 +2261,6 @@
     els.homeLink.addEventListener('click', () => showHome());
     els.watchLink.addEventListener('click', () => showWatches());
     els.watchAdd.addEventListener('click', onWatchAdd);
-    $('#back-home').addEventListener('click', () => showHome());
     $('.brand').addEventListener('click', () => showHome());
 
     els.search.addEventListener('input', renderNav);
@@ -2104,6 +2275,9 @@
     els.profileSelect.addEventListener('change', onProfileChange);
     els.profileSave.addEventListener('click', onProfileSave);
     els.profileDelete.addEventListener('click', onProfileDelete);
+    els.edit.addEventListener('click', () => expandForm({ focus: true }));
+    els.summary.addEventListener('click', () => expandForm({ focus: true }));
+    window.MultitoolMenu.attach(els.exportToggle, els.exportMenu);
     els.copy.addEventListener('click', onCopy);
     els.pdf.addEventListener('click', onExportPdf);
     els.compare.addEventListener('click', onCompare);
@@ -2121,10 +2295,10 @@
         items[(at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
       }
     });
-    els.csv.addEventListener('click', () => onExportData('csv', els.csv));
-    els.json.addEventListener('click', () => onExportData('json', els.json));
-    els.svg.addEventListener('click', () => onExportData('svg', els.svg));
-    els.download.addEventListener('click', () => onExportData('download', els.download));
+    els.csv.addEventListener('click', () => onExportData('csv'));
+    els.json.addEventListener('click', () => onExportData('json'));
+    els.svg.addEventListener('click', () => onExportData('svg'));
+    els.download.addEventListener('click', () => onExportData('download'));
     els.history.addEventListener('change', onHistoryChange);
 
     document.addEventListener('keydown', (event) => {

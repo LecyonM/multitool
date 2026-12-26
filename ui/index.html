@@ -16,17 +16,27 @@
   <a class="skip-link" href="#main" data-en="Skip to content">Aller au contenu</a>
 
   <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <img class="brand-mark" src="img/logo.svg" alt="" width="32" height="32">
-        <span class="brand-name">Multitool</span>
-        <span class="brand-version" id="app-version"></span>
-        <span class="portable-badge" id="portable-badge" hidden data-en="portable">portable</span>
+    <!-- Rail : accueil, suivi, une icône par famille d'outils, réglages. La liste voisine montre la famille choisie. -->
+    <nav class="rail" aria-label="Navigation principale" data-en-aria-label="Main navigation">
+      <div class="brand" title="Multitool">
+        <img class="brand-mark" src="img/logo.svg" alt="Multitool" width="32" height="32">
       </div>
-
+      <div class="rail-main">
+      <button type="button" id="home-link" class="rail-item" title="Tableau de bord" data-en-title="Dashboard" aria-current="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 5h7v6H4zM13 5h7v3h-7zM13 10h7v9h-7zM4 13h7v6H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span data-en="Home">Accueil</span>
+      </button>
+      <button type="button" id="watch-link" class="rail-item" title="Surveillances" data-en-title="Watches">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        <span data-en="Watches">Suivi</span>
+        <span class="rail-count" id="watch-count" hidden></span>
+      </button>
+        <div id="rail-families" class="rail-families" role="group" aria-label="Familles d'outils" data-en-aria-label="Tool families"></div>
+      </div>
       <div class="settings">
-        <button type="button" id="settings-toggle" class="settings-button" aria-haspopup="true" aria-expanded="false" aria-controls="settings-menu" aria-label="Apparence et historique" title="Apparence et historique" data-en-aria-label="Appearance and history" data-en-title="Appearance and history">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        <button type="button" id="settings-toggle" class="rail-item" aria-haspopup="true" aria-expanded="false" aria-controls="settings-menu" aria-label="Apparence et historique" title="Apparence et historique" data-en-aria-label="Appearance and history" data-en-title="Appearance and history">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          <span data-en="Settings">Réglages</span>
         </button>
         <div id="settings-menu" class="settings-menu" role="group" aria-label="Apparence et historique" data-en-aria-label="Appearance and history" hidden>
           <label class="control" for="theme-select">
@@ -104,22 +114,17 @@
           </div>
         </div>
       </div>
-    </header>
+      <p class="rail-version">
+        <span id="app-version"></span>
+        <span class="portable-badge" id="portable-badge" hidden data-en="portable">portable</span>
+      </p>
+    </nav>
 
     <aside class="sidebar" aria-label="Utilitaires" data-en-aria-label="Utilities">
       <div class="search">
         <label class="sr-only" for="search" data-en="Search for a utility">Rechercher un utilitaire</label>
         <input type="search" id="search" placeholder="Rechercher (Ctrl+K)" data-en-placeholder="Search (Ctrl+K)" autocomplete="off" spellcheck="false">
       </div>
-      <button type="button" id="home-link" class="home-link" aria-current="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 5h7v6H4zM13 5h7v3h-7zM13 10h7v9h-7zM4 13h7v6H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-        <span data-en="Dashboard">Tableau de bord</span>
-      </button>
-      <button type="button" id="watch-link" class="home-link watch-link">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-        <span data-en="Watches">Surveillances</span>
-        <span class="count" id="watch-count" hidden></span>
-      </button>
       <nav id="utility-nav" aria-label="Liste des utilitaires" data-en-aria-label="List of utilities"></nav>
     </aside>
 
@@ -145,7 +150,6 @@
 
       <section id="utility-panel" hidden>
         <header class="panel-head">
-          <p class="panel-category"><button type="button" id="back-home" class="crumb" data-en="Dashboard">Tableau de bord</button> <span aria-hidden="true">/</span> <span id="utility-category"></span></p>
           <div class="panel-title-row">
             <h1 id="utility-title" class="panel-title"></h1>
             <button type="button" id="help-button" class="help-button" aria-haspopup="dialog" aria-controls="help-dialog" aria-label="Aide : comment utiliser cet outil" title="Aide : comment utiliser cet outil" data-en-aria-label="Help: how to use this tool" data-en-title="Help: how to use this tool">
@@ -161,19 +165,21 @@
               </svg>
             </button>
           </div>
+          <div id="profile-bar" class="profile-bar" hidden>
+            <label for="profile-select" class="sr-only" data-en="Profile">Profil</label>
+            <select id="profile-select" class="profile-select"></select>
+            <button type="button" id="profile-save" class="btn btn-ghost" title="Enregistrer ces réglages dans un profil" aria-label="Enregistrer ces réglages dans un profil" data-en="Save…" data-en-title="Save these settings in a profile" data-en-aria-label="Save these settings in a profile">Enregistrer…</button>
+            <button type="button" id="profile-delete" class="btn btn-ghost btn-danger" title="Supprimer ce profil" aria-label="Supprimer ce profil" hidden data-en="Delete" data-en-title="Delete this profile" data-en-aria-label="Delete this profile">Supprimer</button>
+          </div>
           <p id="utility-description" class="panel-description"></p>
         </header>
 
         <div class="workspace">
           <form id="utility-form" class="form" autocomplete="off" novalidate>
-            <div id="profile-bar" class="profile-bar" hidden>
-              <label for="profile-select" class="profile-label" data-en="Profile">Profil</label>
-              <select id="profile-select" class="profile-select"></select>
-              <button type="button" id="profile-save" class="btn btn-ghost" title="Enregistrer ces réglages dans un profil" aria-label="Enregistrer ces réglages dans un profil" data-en="Save…" data-en-title="Save these settings in a profile" data-en-aria-label="Save these settings in a profile">Enregistrer…</button>
-              <button type="button" id="profile-delete" class="btn btn-ghost btn-danger" title="Supprimer ce profil" aria-label="Supprimer ce profil" hidden data-en="Delete" data-en-title="Delete this profile" data-en-aria-label="Delete this profile">Supprimer</button>
-            </div>
             <div id="utility-fields"></div>
             <div class="form-actions">
+              <button type="button" id="run-summary" class="run-summary" title="Modifier les réglages" data-en-title="Change the settings" hidden></button>
+              <button type="button" id="edit-settings" class="btn btn-ghost" hidden data-en="Edit">Modifier</button>
               <button type="submit" id="run-button" class="btn btn-primary" data-en="Run">Exécuter</button>
               <button type="button" id="watch-add" class="btn btn-ghost" title="Relancer cet outil à intervalle régulier et être prévenu des changements" hidden data-en="Watch…" data-en-title="Rerun this tool at regular intervals and be told about changes">Surveiller…</button>
             </div>
@@ -189,11 +195,16 @@
                 <select id="history" class="history-select" hidden></select>
                 <button type="button" id="compare-result" class="btn btn-ghost" aria-pressed="false" hidden data-en="Compare with the previous reading">Comparer avec le relevé précédent</button>
                 <button type="button" id="copy-result" class="btn btn-ghost" hidden data-en="Copy the result">Copier le résultat</button>
-                <button type="button" id="export-pdf" class="btn btn-ghost" hidden data-en="Export as PDF">Exporter en PDF</button>
-                <button type="button" id="export-csv" class="btn btn-ghost" hidden data-en="Export as CSV">Exporter en CSV</button>
-                <button type="button" id="export-json" class="btn btn-ghost" hidden data-en="Export as JSON">Exporter en JSON</button>
-                <button type="button" id="export-svg" class="btn btn-ghost" hidden data-en="Save the image (SVG)">Enregistrer l'image (SVG)</button>
-                <button type="button" id="export-download" class="btn btn-ghost" hidden data-en="Save the file">Enregistrer le fichier</button>
+                <div class="menu-wrap">
+                  <button type="button" id="export-toggle" class="btn btn-ghost has-caret" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu" hidden data-en="Export">Exporter</button>
+                  <div id="export-menu" class="pop-menu" role="menu" aria-labelledby="export-toggle" hidden>
+                    <button type="button" id="export-pdf" class="pop-item" role="menuitem" hidden data-en="Export as PDF">Exporter en PDF</button>
+                    <button type="button" id="export-csv" class="pop-item" role="menuitem" hidden data-en="Export as CSV">Exporter en CSV</button>
+                    <button type="button" id="export-json" class="pop-item" role="menuitem" hidden data-en="Export as JSON">Exporter en JSON</button>
+                    <button type="button" id="export-svg" class="pop-item" role="menuitem" hidden data-en="Save the image (SVG)">Enregistrer l'image (SVG)</button>
+                    <button type="button" id="export-download" class="pop-item" role="menuitem" hidden data-en="Save the file">Enregistrer le fichier</button>
+                  </div>
+                </div>
               </div>
             </div>
             <div id="readout-body" class="readout-body"></div>
@@ -217,6 +228,7 @@
 
   <p id="announce" class="sr-only" role="status" aria-live="polite"></p>
 
+  <script src="js/menu.js" defer></script>
   <script src="js/live.js" defer></script>
   <script src="js/history.js" defer></script>
   <script src="js/watch.js" defer></script>

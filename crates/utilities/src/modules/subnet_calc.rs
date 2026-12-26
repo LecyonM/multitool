@@ -35,13 +35,13 @@ impl Utility for SubnetCalc {
             Field::number("split", tr("Découper en sous-réseaux de longueur /", "Split into subnets of length /"))
                 .placeholder(tr("ex. 26 pour des /26", "e.g. 26 for /26s"))
                 .range(1.0, 128.0)
-                .optional(),
+                .optional().advanced(),
             Field::textarea("vlsm", tr("Ou découper selon des besoins (IPv4) : nombre de machines, un par ligne", "Or split by needs (IPv4): number of hosts, one per line"))
                 .placeholder("100\n50\n20\n2")
-                .optional(),
+                .optional().advanced(),
             Field::text("other", tr("Comparer avec un autre réseau (inclusion, chevauchement)", "Compare with another network (containment, overlap)"))
                 .placeholder(tr("10.0.0.0/16 ou 192.168.1.128/25", "10.0.0.0/16 or 192.168.1.128/25"))
-                .optional(),
+                .optional().advanced(),
         ]
     }
 

@@ -107,7 +107,7 @@ multitool/
 │   ├── css/designs.css         Les 18 styles (généré, ne pas modifier à la main)
 │   ├── css/fonts.css, fonts/   Polices libres (OFL) fournies avec l'application
 │   ├── img/logo.svg            Logo affiché en haut à gauche
-│   └── js/                     app.js (interface), live.js (vue en direct), theme.js (thèmes)
+│   └── js/                     app.js (interface), live.js (vue en direct), menu.js (menu « Exporter »), theme.js (thèmes)
 ├── docs/                       Documentation détaillée (installation, utilisation, outils, développement)
 ├── logos/                      12 propositions de logo (SVG et PNG) ; le n° 9 est utilisé
 ├── scripts/                    set-logo.mjs (changer de logo), installer-images.py (bandeaux), build-geomap-data.py (données de la carte)
@@ -257,7 +257,7 @@ Un utilitaire plus gros peut vivre dans un dossier `modules/mon_utilitaire/mod.r
 | `Field::folder(id, libellé)` | Dossier : saisie + bouton « Parcourir… » (Téléchargements par défaut) | `input.string("id")` |
 | `Field::file(id, libellé)` | Fichier : saisie + bouton « Parcourir… » (choix d'un fichier) | `input.string("id")` |
 
-Options chaînables : `.placeholder("…")`, `.default_value(json!(…))`, `.optional()`.
+Options chaînables : `.placeholder("…")`, `.default_value(json!(…))`, `.optional()`, `.advanced()` (range un réglage secondaire dans le bloc repliable « options facultatives » ; un test refuse qu'un champ obligatoire, un fichier ou un dossier le soit).
 
 ### Bouton à côté d'un champ
 

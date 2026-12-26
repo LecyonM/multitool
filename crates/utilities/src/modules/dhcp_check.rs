@@ -41,8 +41,8 @@ impl Utility for DhcpCheck {
     fn fields(&self) -> Vec<Field> {
         vec![
             Field::number("wait", tr("Durée d'écoute (secondes)", "Listening time (seconds)")).default_value(json!(5)).range(2.0, 30.0),
-            Field::text("known", tr("Serveurs DHCP autorisés (facultatif)", "Authorized DHCP servers (optional)")).placeholder(tr("192.168.1.1, 192.168.1.2 : les autres seront signalés", "192.168.1.1, 192.168.1.2: any others will be flagged")).optional(),
-            Field::text("local", tr("Adresse IPv4 de cette machine sur le réseau à tester (facultatif)", "IPv4 address of this machine on the network to test (optional)")).placeholder(tr("vide = interface par défaut", "empty = default interface")).optional(),
+            Field::text("known", tr("Serveurs DHCP autorisés (facultatif)", "Authorized DHCP servers (optional)")).placeholder(tr("192.168.1.1, 192.168.1.2 : les autres seront signalés", "192.168.1.1, 192.168.1.2: any others will be flagged")).optional().advanced(),
+            Field::text("local", tr("Adresse IPv4 de cette machine sur le réseau à tester (facultatif)", "IPv4 address of this machine on the network to test (optional)")).placeholder(tr("vide = interface par défaut", "empty = default interface")).optional().advanced(),
         ]
     }
 

@@ -144,6 +144,18 @@
         text: features.exports.filter((x) => x.extension === e.extension).length > 1 ? e.label : t(`Exporter .${e.extension}`, `Export .${e.extension}`),
       }),
     );
+    // Plusieurs formats : un seul bouton « Exporter » et son menu, comme pour les résultats.
+    let exportTools = exportButtons;
+    if (exportButtons.length > 1) {
+      const toggle = h('button', { type: 'button', class: 'btn btn-ghost has-caret', 'aria-haspopup': 'menu', 'aria-expanded': 'false', text: t('Exporter', 'Export') });
+      const menu = h('div', { class: 'pop-menu', role: 'menu', 'aria-label': t('Exporter', 'Export'), hidden: true }, ...exportButtons);
+      for (const button of exportButtons) {
+        button.className = 'pop-item';
+        button.setAttribute('role', 'menuitem');
+      }
+      window.MultitoolMenu.attach(toggle, menu);
+      exportTools = [h('div', { class: 'menu-wrap' }, toggle, menu)];
+    }
     const closeButton = h('button', { type: 'button', class: 'btn btn-ghost', text: t('Fermer la capture', 'Close the capture') });
 
     const head = h('tr', {}, ...view.columns.map((c) => h('th', { scope: 'col', text: c })));
@@ -171,7 +183,7 @@
         features.clear ? clearButton : null,
         features.follow ? h('label', { class: 'live-follow' }, followBox, h('span', { text: t('Suivre le direct', 'Follow the live feed') })) : null,
         features.summary ? summaryButton : null,
-        ...exportButtons,
+        ...exportTools,
         closeButton,
       ),
       status,
@@ -233,7 +245,7 @@
               'dl',
               { class: 'readout-table' },
               ...s.rows.map(([k, v]) =>
-                h('div', { class: v.length > 14 ? 'row is-long' : 'row' }, h('dt', { text: k }), h('dd', { text: v })),
+                h('div', { class: v.length > 60 || v.includes('\n') ? 'row is-long is-wide' : v.length > 24 || k.length + v.length > 40 ? 'row is-long' : 'row' }, h('dt', { text: k }), h('dd', { text: v })),
               ),
             ),
           ),

@@ -48,9 +48,9 @@ impl Utility for SyslogReceiver {
             Field::number("port", tr("Port d'écoute (UDP et TCP)", "Listening port (UDP and TCP)")).default_value(json!(514)).range(1.0, 65535.0).placeholder(tr("514 est le port standard (droits administrateur) ; 5514 sans droits", "514 is the standard port (administrator rights); 5514 without rights")),
             Field::textarea("alerts", tr("Règles d'alerte (une par ligne, mêmes critères que le filtre : gravite:erreur, programme:sshd, Failed password…)", "Alert rules (one per line, same criteria as the filter: severity:error, program:sshd, Failed password…)"))
                 .placeholder(tr("gravite:erreur\nFailed password\nprogramme:sshd hote:routeur", "severity:error\nFailed password\nprogram:sshd host:router"))
-                .optional(),
+                .optional().advanced(),
             Field::folder("folder", tr("Enregistrer aussi chaque message dans un dossier (journal « syslog.log » qui tourne ; vide = pas d'enregistrement)", "Also save every message in a folder (rotating “syslog.log” log; empty = no saving)")).default_value(json!("")).optional(),
-            Field::number("max_mb", tr("Taille d'un fichier journal avant rotation (Mo, 5 fichiers conservés)", "Size of a log file before rotation (MB, 5 files kept)")).default_value(json!(10)).range(1.0, 1000.0).optional(),
+            Field::number("max_mb", tr("Taille d'un fichier journal avant rotation (Mo, 5 fichiers conservés)", "Size of a log file before rotation (MB, 5 files kept)")).default_value(json!(10)).range(1.0, 1000.0).optional().advanced(),
         ]
     }
 

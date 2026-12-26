@@ -258,6 +258,16 @@ mod tests {
                     "{id} : champ « {} » déclaré deux fois",
                     field.id
                 );
+                // Une option rangée dans le bloc replié ne doit jamais être indispensable.
+                let path = matches!(
+                    field.kind,
+                    multitool_core::FieldKind::File | multitool_core::FieldKind::Folder
+                );
+                assert!(
+                    !field.advanced || (!field.required && !path),
+                    "{id} : « {} » ne peut pas être replié",
+                    field.id
+                );
             }
         }
     }

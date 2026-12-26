@@ -67,8 +67,8 @@ impl Utility for PingMonitor {
                 .placeholder("192.168.1.1\nwww.exemple.com"),
             Field::number("port", tr("Port TCP (méthode TCP)", "TCP port (TCP method)")).default_value(json!(443)).range(1.0, 65535.0).optional(),
             Field::number("interval", tr("Intervalle entre deux mesures (secondes)", "Interval between two measurements (seconds)")).default_value(json!(1)).range(0.2, 10.0),
-            Field::number("alert_latency", tr("Alerte si la latence dépasse (ms, trois mesures de suite ; vide = pas d'alerte)", "Alert if the latency exceeds (ms, three measurements in a row; empty = no alert)")).range(1.0, 10000.0).placeholder("150").optional(),
-            Field::number("alert_loss", tr("Alerte si la perte dépasse (%, sur les 20 dernières mesures ; vide = pas d'alerte)", "Alert if the loss exceeds (%, over the last 20 measurements; empty = no alert)")).range(1.0, 100.0).placeholder("10").optional(),
+            Field::number("alert_latency", tr("Alerte si la latence dépasse (ms, trois mesures de suite ; vide = pas d'alerte)", "Alert if the latency exceeds (ms, three measurements in a row; empty = no alert)")).range(1.0, 10000.0).placeholder("150").optional().advanced(),
+            Field::number("alert_loss", tr("Alerte si la perte dépasse (%, sur les 20 dernières mesures ; vide = pas d'alerte)", "Alert if the loss exceeds (%, over the last 20 measurements; empty = no alert)")).range(1.0, 100.0).placeholder("10").optional().advanced(),
             Field::folder("sla_folder", tr("Dossier du SLA mensuel (fichier ping_sla.json repris à chaque session ; vide = en mémoire seulement)", "Folder of the monthly SLA (ping_sla.json file picked up again at each session; empty = in memory only)")).default_value(json!("")).optional(),
         ]
     }

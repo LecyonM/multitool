@@ -2,17 +2,20 @@
 
 Retour à l'[accueil](../README.md).
 
-Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer sur « Exécuter » (ou `Ctrl+Entrée`). Le résultat s'affiche à droite.
+Choisir une famille dans la barre d'icônes, un outil dans la liste, remplir ses réglages, puis cliquer sur « Exécuter » (ou `Ctrl+Entrée`). Le résultat s'affiche sous les réglages.
 
 ## Interface et modes d'affichage
 
-- **Tableau de bord** (écran d'accueil, aussi via « Tableau de bord » en haut du menu, le logo ou le fil d'Ariane d'un outil) : tuiles processeur, mémoire, réseau, activité et disques mises à jour toutes les 2 secondes ; **Alertes** (disque ou mémoire presque pleins, audit avec points graves, certificat non fiable, fichier suspect, mise à jour) ; **Derniers résultats** des outils lancés depuis l'ouverture ; raccourcis. Les résultats et alertes d'outils sont gardés pour la session en cours seulement.
+- **Tableau de bord** (écran d'accueil, aussi via « Accueil » ou le logo, en haut de la barre d'icônes) : tuiles processeur, mémoire, réseau, activité et disques mises à jour toutes les 2 secondes ; **Alertes** (disque ou mémoire presque pleins, audit avec points graves, certificat non fiable, fichier suspect, mise à jour) ; **Derniers résultats** des outils lancés depuis l'ouverture ; raccourcis. Les résultats et alertes d'outils sont gardés pour la session en cours seulement.
   **Personnaliser** : le bouton en haut à droite ouvre un panneau où l'on coche les tuiles à afficher et où l'on change leur ordre avec « Monter » et « Descendre » (clavier compris) ; le choix est gardé sur l'ordinateur, « Rétablir l'affichage par défaut » revient à l'origine.
-- **Liste à gauche**, regroupée par catégorie, avec recherche (`Ctrl+K`, `Échap` pour vider).
+- **Barre d'icônes** (à gauche) : Accueil, Suivi (les surveillances), une icône par famille d'outils, puis Réglages en bas. Choisir une famille change la liste voisine, pas la page ouverte ; la famille de l'outil ouvert garde un fond et un trait.
+- **Liste des outils** : ceux de la famille choisie, avec une recherche dans toutes les familles (`Ctrl+K`, `Échap` pour vider). Les outils marqués d'une étoile forment une famille « Favorites », en tête.
 - **Langue** : le sélecteur « Langue » du menu des réglages (ou la commande « Passer l'interface en anglais » de la palette) bascule entre le **français** (par défaut) et l'**anglais**. La fenêtre se recharge : le résultat affiché est perdu, mais les réglages, favoris, profils et surveillances sont conservés. L'interface, tous les outils et toutes les fiches d'aide (« ? ») sont disponibles en anglais ; seules les captures d'écran de l'aide montrent l'interface française, et cette documentation reste en français. Une surveillance garde la langue de sa création.
 - **Palette de commandes** (`Ctrl+Maj+P`) : tapez quelques lettres (sans accents) pour ouvrir un outil, changer de thème, de style ou de taille, activer le contraste élevé, ou agir sur l'outil affiché
   (exécuter, copier, exporter en PDF/CSV/JSON, aide, comparer). Flèches pour choisir, `Entrée` pour valider, `Échap` pour fermer.
-- **Formulaire à gauche du contenu, afficheur de résultat à droite**, avec un bouton « Copier le résultat » (il copie tout le résultat ; pour « Convertisseur de formats », seulement le contenu converti ; pour « Lecteur de QR codes », seulement le texte lu dans le code, sauf s'il renferme un secret masqué).
+- **Réglages en haut, résultat dessous**, toujours dans cet ordre et sur toute la largeur. Les réglages secondaires de certains outils sont rangés dans un bloc « options facultatives » à déplier (il s'ouvre tout seul si l'une d'elles est utilisée).
+  Après une exécution réussie, les réglages se replient sur une ligne qui les résume, avec « Modifier » et « Relancer » ; en cas d'erreur, ils restent dépliés.
+- **Résultat** : un bouton « Copier le résultat » (il copie tout le résultat ; pour « Convertisseur de formats », seulement le contenu converti ; pour « Lecteur de QR codes », seulement le texte lu dans le code, sauf s'il renferme un secret masqué).
   `Ctrl+Entrée` lance l'utilitaire depuis n'importe quel champ.
 - **Barre d'avancement** : pendant l'exécution d'un utilitaire qui signale sa progression, l'afficheur montre le
   pourcentage, une barre et un message (taille, vitesse, temps restant). Elle reste lisible dans les quatre
@@ -28,15 +31,14 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
   (tableau qui se remplit tout seul, traduction du paquet choisi, filtre, synthèse, exports). Détail dans
   [Capture de paquets en direct](outils.md#capture-de-paquets-en-direct). Naviguer au clavier : Tab jusqu'au tableau, flèches pour changer de ligne.
 - **Mise à jour** : au lancement, un bandeau en bas de la fenêtre signale qu'une version plus récente est publiée sur GitHub et propose de la
-  télécharger ou de repousser. Voir [Mises à jour](installation.md#mises-à-jour). La version installée est affichée à côté du nom en haut à gauche.
+  télécharger ou de repousser. Voir [Mises à jour](installation.md#mises-à-jour). La version installée est affichée en bas de la barre d'icônes.
 - **Champ dossier** : bouton « Parcourir… » (boîte de dialogue du système) ; le dernier dossier choisi est mémorisé
   pour chaque utilitaire.
-- **Menu des utilitaires** : une liste déroulante par catégorie (affichées en anglais, volontairement : Files, Internet, Network, System, Security, Text), chacune s'ouvre
-  et se ferme indépendamment des autres ; l'état est mémorisé. La recherche ouvre les catégories qui contiennent des résultats.
+- **Familles** : affichées en anglais, volontairement (Network, Internet, Security, System, Files, Text) ; la dernière choisie est mémorisée.
 - **Aide « ? »** : à droite du titre de chaque outil, l'icône « ? » ouvre une fenêtre avec le mode d'emploi, un exemple et une capture réelle.
   Elle se ferme avec la croix, `Échap` ou un clic en dehors.
 - **Ordre des outils** : dans chaque catégorie, ils suivent un ordre de travail (ex. Réseau : « Informations sur ma connexion » d'abord, car ses résultats servent aux autres outils).
-- **Menu Apparence** : une seule icône discrète en haut à droite regroupe les réglages ci-dessous (Échap ou un clic ailleurs referme le menu).
+- **Réglages** : le bouton en bas de la barre d'icônes regroupe les réglages ci-dessous (Échap ou un clic ailleurs referme le menu).
   - **Taille du texte et des tableaux** : 75 à 125 % par pas de 5 %. La fenêtre garde sa taille, le contenu grossit ou rétrécit à l'intérieur. Raccourcis `Ctrl` + `+` / `-`, `Ctrl` + `0` pour revenir à 100 %.
   - **Mode** : Sombre (par défaut), Clair ou Automatique (suit le système).
   - **Style** : 18 styles au choix (couleurs, police et décor) : Terminal (par défaut), Multitool (ancien style par défaut), Ambre, Nord, Blueprint, Solarisé, Gruvbox,
@@ -58,7 +60,7 @@ Choisir un outil dans la liste de gauche, remplir son formulaire, puis cliquer s
   Ils apparaissent dans la liste d'historique de l'outil, avec la date quand ils ne sont pas d'aujourd'hui, et dans « Derniers résultats » du tableau de bord.
   Un résultat de plus de 250 000 caractères (capture de paquets, très gros inventaire) n'est pas conservé. Effacer les données du site dans le navigateur de
   l'application les supprime.
-- **Régler l'historique** : bouton « Apparence et historique » (en haut à droite), rubrique « Historique des résultats ». Trois choix pour la conservation d'un lancement à l'autre :
+- **Régler l'historique** : bouton « Réglages » (en bas de la barre d'icônes), rubrique « Historique des résultats ». Trois choix pour la conservation d'un lancement à l'autre :
   - **Conservé** (par défaut) : 5 résultats par outil, lisibles dans le stockage local de l'application ;
   - **Conservé et chiffré** : les résultats d'un scan réseau, d'un audit ou d'un journal en disent long sur une machine ; chiffrés, ils ne sont lisibles qu'avec un **mot de passe** (8 caractères au moins) demandé à chaque lancement. Chiffrement AES-GCM 256 bits, clé dérivée du mot de passe par PBKDF2-SHA-256 (600 000 itérations, sel aléatoire), chaque résultat lié à son outil. Le mot de passe n'est enregistré nulle part : **s'il est oublié, les résultats chiffrés ne se récupèrent pas**, ils s'effacent (« Mot de passe oublié… » dans la boîte de saisie, puis l'historique repart de zéro, en clair). « Continuer sans l'historique » ouvre l'application sans déchiffrer : rien n'est lu ni écrit tant qu'on ne déverrouille pas (bouton « Déverrouiller… » du menu). « Changer le mot de passe… » rechiffre les résultats. Revenir à « Conservé » demande confirmation et réécrit les résultats en clair ;
   - **Non conservé** : rien n'est écrit sur le disque, les résultats ne durent que jusqu'à la fermeture (les résultats déjà conservés sont effacés, après confirmation).
@@ -135,17 +137,17 @@ plutôt que sur la ligne de commande (qui reste dans l'historique du terminal). 
 
 ## Exporter un résultat (PDF, CSV, JSON)
 
-Trois boutons « Exporter en PDF », « Exporter en CSV » et « Exporter en JSON » fonctionnent pour tous les utilitaires.
+Le bouton « Exporter », à côté de « Copier le résultat », ouvre un menu : « Exporter en PDF », « Exporter en CSV » et « Exporter en JSON » fonctionnent pour tous les utilitaires.
 
 - **CSV** : séparateur « ; » et BOM UTF-8 (s'ouvre directement dans Excel en français). Un résultat à plusieurs parties (récapitulatif, tableau) donne plusieurs
   blocs séparés par une ligne vide. Les cellules qui commenceraient par `=`, `+`, `-` ou `@` reçoivent une apostrophe pour qu'un tableur ne les exécute pas comme une formule.
 - **JSON** : outil, date, version de Multitool et résultat ; chaque ligne d'un tableau est un objet « colonne : valeur », prêt pour un script.
-- **Fichier propre à l'outil** : quelques outils proposent un quatrième bouton pour enregistrer un fichier dans un format d'échange (« Exporter en XML Nmap » pour le scanner de ports). Le bouton n'apparaît que pour ces outils, et ne sert que dans l'application.
-- **Image (SVG)** : les outils qui produisent une image (« Générateur de QR codes ») ajoutent un bouton « Enregistrer l'image (SVG) » ; l'image est vectorielle, donc nette à toute taille. Le PDF d'un tel résultat passe par la fenêtre d'impression (le PDF direct ne dessine pas les images).
+- **Fichier propre à l'outil** : quelques outils ajoutent une ligne à ce menu pour enregistrer un fichier dans un format d'échange (« Exporter en XML Nmap » pour le scanner de ports). Elle n'apparaît que pour ces outils, et ne sert que dans l'application.
+- **Image (SVG)** : les outils qui produisent une image (« Générateur de QR codes ») ajoutent au menu « Enregistrer l'image (SVG) » ; l'image est vectorielle, donc nette à toute taille. Le PDF d'un tel résultat passe par la fenêtre d'impression (le PDF direct ne dessine pas les images).
 
 ## Exporter un résultat en PDF
 
-Le bouton **Exporter en PDF**, à côté de « Copier le résultat », fonctionne pour tous les utilitaires. Il produit un rapport A4 :
+Le choix **Exporter en PDF** du menu « Exporter » fonctionne pour tous les utilitaires. Il produit un rapport A4 :
 titre (nom de l'utilitaire), date et heure, puis le résultat (récapitulatif, tableau à colonnes, texte).
 
 **Voie directe (cas normal)** : une boîte « Enregistrer sous » du système s'ouvre (nom proposé : `Multitool - <outil> - <date et heure>.pdf`,

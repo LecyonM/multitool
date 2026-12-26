@@ -63,15 +63,15 @@ impl Utility for MailTester {
             Field::text("domain", tr("Domaine à tester (ou une adresse e-mail)", "Domain to test (or an email address)")).placeholder("exemple.com").optional(),
             Field::text("server", tr("Serveur de messagerie précis à tester (facultatif : sinon, les serveurs MX du domaine)", "Specific mail server to test (optional: otherwise, the domain's MX servers)"))
                 .placeholder(tr("mail.exemple.com, mail.exemple.com:587 ou 192.168.1.5", "mail.example.com, mail.example.com:587 or 192.168.1.5"))
-                .optional(),
+                .optional().advanced(),
             Field::select(
                 "port",
                 tr("Port à tester", "Port to test"),
                 &[("25", tr("25 : réception de courrier entre serveurs", "25: mail reception between servers")), ("587", tr("587 : envoi par les utilisateurs (STARTTLS)", "587: sending by users (STARTTLS)")), ("465", tr("465 : envoi par les utilisateurs (TLS direct)", "465: sending by users (direct TLS)"))],
             )
             .default_value(json!("25")),
-            Field::text("selector", tr("Sélecteur DKIM (facultatif)", "DKIM selector (optional)")).placeholder(tr("ex. default, google, selector1", "e.g. default, google, selector1")).optional(),
-            Field::text("dns", tr("Serveur DNS à interroger (facultatif)", "DNS server to query (optional)")).placeholder(tr("vide = serveur de cette machine ; ex. 192.168.1.20", "empty = this machine's server; e.g. 192.168.1.20")).optional(),
+            Field::text("selector", tr("Sélecteur DKIM (facultatif)", "DKIM selector (optional)")).placeholder(tr("ex. default, google, selector1", "e.g. default, google, selector1")).optional().advanced(),
+            Field::text("dns", tr("Serveur DNS à interroger (facultatif)", "DNS server to query (optional)")).placeholder(tr("vide = serveur de cette machine ; ex. 192.168.1.20", "empty = this machine's server; e.g. 192.168.1.20")).optional().advanced(),
         ]
     }
 

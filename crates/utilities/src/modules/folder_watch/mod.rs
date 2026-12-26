@@ -56,8 +56,8 @@ impl Utility for FolderWatch {
             Field::folder("folder", tr("Dossier à surveiller", "Folder to monitor")),
             Field::select("method", tr("Méthode de comparaison", "Comparison method"), &methods()).default_value(json!("content")),
             Field::checkbox("hidden", tr("Référence : inclure les fichiers et dossiers cachés (nom commençant par un point)", "Reference: include hidden files and folders (name starting with a dot)")).default_value(json!(true)),
-            Field::text("exclude", tr("Référence : noms à ignorer (séparés par des virgules)", "Reference: names to ignore (separated by commas)")).placeholder(tr("ex. : .git, node_modules, *.tmp", "e.g. .git, node_modules, *.tmp")).optional(),
-            Field::text("reference", tr("Fichier de référence", "Reference file")).placeholder(tr("par défaut : rangé dans les données de l'application", "default: kept in the application data")).optional(),
+            Field::text("exclude", tr("Référence : noms à ignorer (séparés par des virgules)", "Reference: names to ignore (separated by commas)")).placeholder(tr("ex. : .git, node_modules, *.tmp", "e.g. .git, node_modules, *.tmp")).optional().advanced(),
+            Field::text("reference", tr("Fichier de référence", "Reference file")).placeholder(tr("par défaut : rangé dans les données de l'application", "default: kept in the application data")).optional().advanced(),
         ]
     }
 

@@ -54,8 +54,8 @@ impl Utility for DnsLookup {
                 tr("Type d'enregistrement", "Record type"),
                 &[("ALL", tr("Tous les types courants", "All common types")), ("MAIL", tr("Sécurité du courrier (SPF, DMARC, DKIM, MX)", "Mail security (SPF, DMARC, DKIM, MX)")), ("A", tr("A (adresse IPv4)", "A (IPv4 address)")), ("AAAA", tr("AAAA (adresse IPv6)", "AAAA (IPv6 address)")), ("MX", tr("MX (serveurs de messagerie)", "MX (mail servers)")), ("TXT", tr("TXT (SPF, DKIM, vérifications…)", "TXT (SPF, DKIM, verifications…)")), ("NS", tr("NS (serveurs de noms)", "NS (name servers)")), ("CNAME", tr("CNAME (alias)", "CNAME (alias)")), ("SOA", tr("SOA (autorité de la zone)", "SOA (zone authority)")), ("CAA", tr("CAA (autorités de certification autorisées)", "CAA (authorized certificate authorities)"))],
             ),
-            Field::text("selector", tr("Sélecteur DKIM (mode courrier, facultatif)", "DKIM selector (mail mode, optional)")).placeholder(tr("ex. default, google, selector1", "e.g. default, google, selector1")).optional(),
-            Field::text("server", tr("Serveur DNS à interroger", "DNS server to query")).placeholder(tr("vide = serveur de cette machine ; ex. 192.168.1.20", "empty = this machine's server; e.g. 192.168.1.20")).optional(),
+            Field::text("selector", tr("Sélecteur DKIM (mode courrier, facultatif)", "DKIM selector (mail mode, optional)")).placeholder(tr("ex. default, google, selector1", "e.g. default, google, selector1")).optional().advanced(),
+            Field::text("server", tr("Serveur DNS à interroger", "DNS server to query")).placeholder(tr("vide = serveur de cette machine ; ex. 192.168.1.20", "empty = this machine's server; e.g. 192.168.1.20")).optional().advanced(),
             Field::checkbox("compare", tr("Comparer plusieurs serveurs publics (propagation)", "Compare several public servers (propagation)")).default_value(json!(false)),
         ]
     }

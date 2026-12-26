@@ -204,34 +204,140 @@ textarea {
 }
 
 /* ==========================================================================
-   Structure : barre du haut, liste, zone de travail
+   Structure : rail des familles, liste des outils, zone de travail
    ========================================================================== */
 
 .app {
+  --rail: calc(76px * (1 + (var(--ui-zoom, 1) - 1) * 0.6));
   display: grid;
-  /* Le menu s'élargit à moitié moins vite que le texte : les noms d'outils restent lisibles sans voler la place du contenu. */
-  grid-template-columns: calc(272px * (1 + (var(--ui-zoom, 1) - 1) * 0.5)) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  /* La liste s'élargit moitié moins vite que le texte : les noms restent lisibles sans voler la place du contenu. */
+  grid-template-columns: var(--rail) calc(236px * (1 + (var(--ui-zoom, 1) - 1) * 0.5)) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100vh;
 }
 
-.topbar {
-  grid-column: 1 / -1;
+.rail {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 20px;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 10px 6px 8px;
   background: var(--surface);
   background-image: var(--decor-top);
-  border-bottom: var(--bw) solid var(--line);
+  border-right: var(--bw) solid var(--line);
+}
+
+/* Fenêtre basse : seules les familles défilent, le logo et les réglages restent en place. */
+.rail-main,
+.rail-families {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.rail-families {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: var(--bw) solid var(--line);
+}
+
+.rail-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  flex: none;
+  width: 100%;
+  padding: 7px 0 6px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: calc(11px * var(--ui-zoom, 1));
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.rail-item:hover {
+  background: var(--accent-wash);
+  color: var(--ink);
+}
+
+.rail-item:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Page ouverte (accueil, suivi, famille de l'outil) : fond et trait à gauche. Famille montrée dans la liste : contour. */
+.rail-item[data-current="true"],
+.rail-item[aria-expanded="true"],
+.rail-item[aria-current="true"] {
+  background: var(--accent-wash);
+  color: var(--ink);
+}
+
+.rail-item[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--field-line);
+  color: var(--ink);
+}
+
+.rail-item[data-current="true"]::before,
+.rail-item[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 3px;
+  background: var(--accent);
+}
+
+:root[data-contrast="more"] .rail-item {
+  color: var(--ink);
+}
+
+:root[data-contrast="more"] .rail-item[data-current="true"],
+:root[data-contrast="more"] .rail-item[aria-current="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.rail-count {
+  position: absolute;
+  top: 3px;
+  right: 8px;
+  min-width: 16px;
+  padding: 0 4px;
+  background: var(--accent);
+  border-radius: 999px;
+  color: var(--on-accent);
+  font-size: 10.5px;
+  line-height: 16px;
+}
+
+.rail-count[hidden] {
+  display: none;
+}
+
+.rail-version {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: var(--ink-soft);
+  font-size: 11px;
 }
 
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--accent);
+  display: grid;
+  place-items: center;
+  padding-bottom: 4px;
+  cursor: pointer;
 }
 
 .brand-mark {
@@ -239,57 +345,30 @@ textarea {
   flex: none;
 }
 
-.brand-name {
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: var(--display-weight);
-  letter-spacing: var(--display-spacing);
-  text-shadow: var(--glow);
-}
 
 .settings {
   position: relative;
 }
 
-/* Bouton discret : une simple icône, sans cadre tant qu'on ne la survole pas. */
-.settings-button {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  background: transparent;
-  border: var(--bw) solid transparent;
-  border-radius: var(--radius);
-  color: var(--ink-soft);
-  cursor: pointer;
-}
 
-.settings-button:hover,
-.settings-button[aria-expanded="true"] {
-  background: var(--surface-2, var(--surface));
-  border-color: var(--line);
-  color: var(--ink);
-}
 
 .settings-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  position: fixed;
   z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 12px;
   width: 280px;
   max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 72px);
+  max-height: calc(100vh - 24px);
   overflow-y: auto;
   padding: 14px;
   background: var(--surface);
   border: calc(var(--bw) + 1px) solid var(--line);
   border-radius: var(--radius);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  left: calc(var(--rail) + 8px);
+  bottom: 12px;
 }
 
 .settings-menu[hidden] {
@@ -349,20 +428,20 @@ textarea {
 }
 
 .search {
-  padding: 14px 14px 10px;
+  padding: 12px 10px 8px;
 }
 
 #utility-nav {
   flex: 1;
   overflow-y: auto;
-  padding-bottom: 16px;
+  padding-bottom: 12px;
 }
 
 .main {
   background-image: var(--decor-main);
   background-size: var(--decor-main-size);
   overflow-y: auto;
-  padding: 28px 32px 40px;
+  padding: 20px 24px 28px;
 }
 
 .main:focus {
@@ -373,43 +452,18 @@ textarea {
    Liste des utilitaires
    ========================================================================== */
 
-.nav-group {
-  margin-top: 8px;
+.nav-group + .nav-group {
+  margin-top: 12px;
 }
 
 .nav-group-title {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-/* Titre de catégorie : un bouton qui déplie ou replie sa liste, indépendamment des autres. */
-.nav-group-toggle {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 9px 16px 9px 14px;
-  background: transparent;
-  border: 0;
-  border-left: 4px solid transparent;
+  justify-content: space-between;
+  padding: 6px 12px 6px 14px;
   color: var(--ink-soft);
-  font: inherit;
+  font-size: 13px;
   font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-
-.nav-group-toggle:hover {
-  background: var(--accent-wash);
-  color: var(--ink);
-}
-
-.nav-group-toggle:focus-visible {
-  outline-offset: -3px;
-}
-
-.nav-group-name {
-  flex: 1;
 }
 
 .nav-count {
@@ -423,40 +477,6 @@ textarea {
   text-align: center;
 }
 
-/* Chevron dessiné en CSS : il pivote quand le menu est ouvert (le sens est aussi porté par aria-expanded). */
-.nav-chevron {
-  width: 7px;
-  height: 7px;
-  margin: 0 2px 2px 1px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(-45deg);
-  transition: transform 0.15s ease;
-}
-
-.nav-group-toggle[aria-expanded="true"] .nav-chevron {
-  transform: rotate(45deg);
-  margin-bottom: 4px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .nav-chevron {
-    transition: none;
-  }
-}
-
-:root[data-contrast="more"] .nav-group-toggle {
-  color: var(--ink);
-}
-
-:root[data-contrast="more"] .nav-group-toggle:hover {
-  text-decoration: underline;
-}
-
-.nav-item {
-  padding-left: 32px !important;
-}
-
 .nav-list {
   list-style: none;
   margin: 0;
@@ -466,10 +486,12 @@ textarea {
 .nav-item {
   display: block;
   width: 100%;
-  padding: 8px 16px 8px 14px;
+  padding: 6px 10px;
   background: transparent;
   border: 0;
   border-left: 4px solid transparent;
+  font-size: 13.5px;
+  line-height: 1.35;
   text-align: left;
   cursor: pointer;
 }
@@ -533,66 +555,146 @@ textarea {
   color: var(--ink-soft);
 }
 
-.panel-category {
-  color: var(--ink-soft);
-  font-size: 13px;
-}
 
 .panel-title {
-  margin-top: 2px;
+  margin-top: 0;
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: 20px;
   font-weight: var(--display-weight);
   letter-spacing: var(--display-spacing);
-  text-shadow: var(--glow);
   line-height: 1.2;
 }
 
 .panel-description {
-  max-width: 62ch;
-  margin-top: 8px;
+  margin-top: 0;
   color: var(--ink-soft);
+  flex: 1 0 100%;
+  font-size: 13.5px;
+  line-height: 1.45;
 }
 
+/* Toujours le même ordre : réglages en haut, résultat dessous, sur toute la largeur. */
 .workspace {
   display: grid;
-  gap: 28px;
-  margin-top: 28px;
-}
-
-@media (min-width: 1000px) {
-  .workspace {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .readout {
-    position: sticky;
-    top: 0;
-  }
-
-  /* Résultat en tableau : pleine largeur sous le formulaire, sans défilement horizontal. */
-  .workspace.has-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .workspace.has-grid .readout {
-    position: static;
-  }
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 14px;
 }
 
 /* ==========================================================================
    Formulaire
    ========================================================================== */
 
+/* Réglages : grille de six colonnes ; la largeur de chaque champ est choisie par app.js (span-2, span-3, span-6). */
+#utility-fields,
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px 16px;
+}
+
+#utility-fields[hidden] {
+  display: none;
+}
+
 .field {
   display: grid;
-  gap: 6px;
-  margin-bottom: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+
+.span-2 {
+  grid-column: span 2;
+}
+
+.span-3 {
+  grid-column: span 3;
+}
+
+.span-6,
+.field-checks,
+.field-extras {
+  grid-column: 1 / -1;
+}
+
+.field-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+}
+
+.field-checks .is-long,
+.field-checks .field-check:only-child {
+  grid-column: 1 / -1;
+}
+
+.field-extras {
+  padding-top: 10px;
+  border-top: var(--bw) solid var(--line);
+}
+
+.field-extras > summary {
+  width: fit-content;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.field-extras > summary:hover {
+  color: var(--ink);
+}
+
+.field-extras > .field-grid {
+  margin-top: 12px;
+}
+
+@media (max-width: 900px) {
+  .span-2 {
+    grid-column: span 3;
+  }
+
+  .field-checks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Réglages repliés après l'exécution : une ligne, avec de quoi les modifier ou relancer. */
+.workspace > .form.is-collapsed {
+  padding: 8px 8px 8px 16px;
+}
+
+.is-collapsed .form-actions {
+  flex-wrap: nowrap;
+  margin-top: 0;
+}
+
+.run-summary {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  overflow: hidden;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.run-summary[hidden] {
+  display: none;
 }
 
 .field > label {
   font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1.35;
 }
 
 .field-hint {
@@ -605,12 +707,15 @@ textarea {
   display: flex;
   align-items: center;
   gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.35;
 }
 
 .field-check input {
   width: 18px;
   height: 18px;
   accent-color: var(--accent);
+  flex: none;
 }
 
 input[type="text"],
@@ -620,14 +725,33 @@ input[type="password"],
 select,
 textarea {
   width: 100%;
-  padding: 9px 11px;
+  padding: 6px 10px;
   background: var(--surface);
   border: var(--bw) solid var(--field-line);
   border-radius: var(--radius);
 }
 
+/* Listes : même hauteur et même fond que les autres champs (sans cela, certains systèmes imposent les leurs). */
+select {
+  min-width: 0;
+  overflow: hidden; /* un choix au libellé très long ne doit pas élargir la page */
+  padding-right: 30px;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+
+select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
 textarea {
-  min-height: 170px;
+  min-height: 92px;
   resize: vertical;
   line-height: 1.45;
 }
@@ -641,7 +765,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 16px;
+  padding: 6px 14px;
   background: transparent;
   border: var(--bw) solid var(--field-line);
   border-radius: var(--radius);
@@ -659,11 +783,10 @@ textarea {
 }
 
 .btn-primary {
-  padding: 10px 22px;
+  padding: 7px 20px;
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
-  box-shadow: var(--glow);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -718,13 +841,12 @@ textarea {
 .readout {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  min-height: 200px;
-  padding: 18px 22px 22px;
+  gap: 10px;
+  padding: 12px 16px 16px;
   background: var(--read-bg);
   color: var(--read-ink);
   border: var(--bw) solid var(--read-border);
-  border-radius: 14px;
+  border-radius: calc(var(--radius) * 1.5);
 }
 
 .readout-head {
@@ -732,7 +854,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 36px;
+  min-height: 32px;
 }
 
 .readout-title {
@@ -760,46 +882,53 @@ textarea {
   color: var(--read-soft);
 }
 
+/* Fiche : deux colonnes dès que la place le permet. */
 .readout-table {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  column-gap: 32px;
   margin: 0;
 }
 
 .readout-table .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
+  align-items: center;
   gap: 16px;
-  padding: 11px 0;
+  padding: 7px 0;
   border-bottom: 1px dashed var(--read-line);
 }
 
-.readout-table .row:last-child {
-  border-bottom: 0;
-}
 
 .readout-table dt {
   color: var(--read-soft);
+  font-size: 13.5px;
 }
 
 .readout-table dd {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 24px;
+  font-size: 15.5px;
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  line-height: 1.3;
   text-align: right;
 }
 
 /* Valeur longue : libellé au-dessus, valeur dessous, à gauche et sur plusieurs lignes si besoin. */
 .readout-table .row.is-long {
   grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
+  gap: 2px;
+  align-content: start;
 }
 
 .readout-table .row.is-long dd {
-  font-size: 16px;
+  font-size: 14.5px;
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+.readout-table .row.is-wide {
+  grid-column: 1 / -1;
 }
 
 /* Détail d'un paquet : le texte d'un flux TCP ou d'un échange HTTP garde ses retours à la ligne et défile s'il est long. */
@@ -943,24 +1072,42 @@ textarea {
 
 @media (max-width: 720px) {
   .app {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
-    height: auto;
-    min-height: 100vh;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .topbar {
-    flex-wrap: wrap;
+  .rail {
+    grid-row: 1 / -1;
   }
 
   .sidebar {
-    max-height: 40vh;
+    max-height: 34vh;
     border-right: 0;
     border-bottom: var(--bw) solid var(--line);
   }
 
   .main {
-    padding: 20px 16px 32px;
+    padding: 14px 14px 24px;
+  }
+}
+
+@media (max-width: 900px) and (min-width: 721px) {
+  .app {
+    grid-template-columns: var(--rail) 200px minmax(0, 1fr);
+  }
+
+  .main {
+    padding: 16px 16px 24px;
+  }
+}
+
+@media (max-height: 640px) {
+  .rail-item {
+    padding: 4px 0;
+  }
+
+  .brand {
+    padding-bottom: 0;
   }
 }
 
@@ -976,7 +1123,9 @@ textarea {
     border: 2px solid ButtonText;
   }
 
-  .nav-item[aria-current="true"] {
+  .nav-item[aria-current="true"],
+  .rail-item[aria-pressed="true"],
+  .rail-item[aria-current="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
@@ -1020,7 +1169,7 @@ textarea {
 }
 
 .readout-grid th {
-  padding: 6px 18px 8px 0;
+  padding: 5px 16px 6px 0;
   border-bottom: var(--bw) solid var(--read-line);
   color: var(--read-soft);
   font-family: var(--font-ui);
@@ -1031,7 +1180,7 @@ textarea {
 }
 
 .readout-grid td {
-  padding: 8px 18px 8px 0;
+  padding: 5px 16px 5px 0;
   white-space: nowrap;
 }
 
@@ -1206,7 +1355,65 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
+}
+
+/* ---------- Menu « Exporter » ---------- */
+
+.menu-wrap {
+  position: relative;
+}
+
+.has-caret::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.pop-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 210px;
+  padding: 4px;
+  background: var(--read-bg);
+  border: var(--bw) solid var(--read-soft);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+}
+
+.pop-menu[hidden],
+.pop-item[hidden] {
+  display: none;
+}
+
+.live-tools .pop-menu {
+  right: auto;
+  left: 0;
+}
+
+.pop-item {
+  padding: 7px 10px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--read-ink);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pop-item:hover,
+.pop-item:focus-visible {
+  background: var(--read-line);
 }
 
 .field-note {
@@ -1226,8 +1433,7 @@ textarea {
 .history-select {
   width: auto;
   max-width: 240px;
-  min-height: 34px;
-  padding: 4px 28px 4px 10px;
+  padding: 5px 28px 5px 10px;
   font-size: 13px;
   appearance: none;
   -webkit-appearance: none;
@@ -1401,11 +1607,6 @@ textarea {
 
 /* ---------- Mise à jour disponible ---------- */
 
-.brand-version {
-  margin-left: 8px;
-  color: var(--ink-soft);
-  font-size: 0.8125rem;
-}
 
 .portable-badge {
   margin-left: 8px;
@@ -1548,7 +1749,7 @@ textarea {
 
 .live-table.is-snapshot th:last-child,
 .live-table.is-snapshot td:last-child {
-  min-width: 26em;
+  min-width: 20em;
   max-width: none;
   overflow: hidden;
   text-overflow: clip;
@@ -1766,15 +1967,17 @@ textarea {
 .panel-title-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
+  flex: 1 1 320px;
+  min-width: 0;
 }
 
 .help-button {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   background: transparent;
   color: var(--accent, var(--ink));
@@ -1941,75 +2144,30 @@ textarea {
    Tout passe par les variables des styles : les 18 styles et le contraste élevé s'appliquent sans règle à part.
    ========================================================================== */
 
-.home-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 14px 4px;
-  padding: 9px 12px;
-  background: transparent;
-  border: var(--bw) solid transparent;
-  border-radius: var(--radius);
-  color: var(--ink);
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-
-.home-link:hover {
-  background: var(--accent-wash);
-}
-
-.home-link[aria-current="true"] {
-  background: var(--accent-wash);
-  border-color: var(--accent);
-  color: var(--ink);
-}
-
-:root[data-contrast="more"] .home-link[aria-current="true"] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.crumb {
-  padding: 0;
-  background: none;
-  border: 0;
-  border-bottom: var(--bw) solid var(--line);
-  color: var(--ink-soft);
-  font: inherit;
-  cursor: pointer;
-}
-
-.crumb:hover {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-
 .dashboard[hidden] {
   display: none;
 }
 
 .dash-head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 22px;
+  margin-bottom: 14px;
 }
 
 .dash-title {
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: 20px;
   font-weight: var(--display-weight);
   letter-spacing: var(--display-spacing);
-  text-shadow: var(--glow);
   line-height: 1.2;
 }
 
 .dash-subtitle {
-  margin-top: 4px;
+  margin-top: 0;
   color: var(--ink-soft);
+  font-size: 13.5px;
 }
 
 .dash-live {
@@ -2042,10 +2200,10 @@ textarea {
 
 .dash-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   /* Les tuiles que l'on a rangées autrement laissent des trous : les suivantes viennent les combler. */
   grid-auto-flow: row dense;
-  gap: 16px;
+  gap: 12px;
 }
 
 .dash-tools {
@@ -2095,11 +2253,15 @@ textarea {
   margin-top: 4px;
 }
 
-@media (min-width: 1180px) {
-  .dash-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+/* Quatre mesures sur une ligne ; en dessous, alertes, résultats et disques. */
+.tile-alerts,
+.tile-results,
+.tile-wide,
+.tile-shortcuts {
+  grid-column: 1 / -1;
+}
 
+@media (min-width: 1320px) {
   .tile-alerts,
   .tile-results {
     grid-column: span 2;
@@ -2108,33 +2270,24 @@ textarea {
   .tile-wide {
     grid-column: span 3;
   }
-}
 
-@media (max-width: 1179px) {
-  .tile-alerts,
-  .tile-results,
-  .tile-wide,
   .tile-shortcuts {
-    grid-column: 1 / -1;
+    grid-column: auto;
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 1000px) {
   .dash-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .main {
-    padding: 20px 16px 32px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 .tile {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding: 16px 18px 18px;
+  padding: 12px 14px 14px;
   background: var(--surface);
   border: var(--bw) solid var(--line);
   border-radius: calc(var(--radius) * 1.5);
@@ -2155,7 +2308,7 @@ textarea {
 
 .metric-value {
   font-family: var(--font-display);
-  font-size: 34px;
+  font-size: 26px;
   font-weight: var(--display-weight);
   letter-spacing: var(--display-spacing);
   line-height: 1.1;
@@ -2165,7 +2318,7 @@ textarea {
 
 .metric-unit {
   color: var(--ink-soft);
-  font-size: 16px;
+  font-size: 14px;
 }
 
 .tile-note {
@@ -2257,7 +2410,7 @@ textarea {
 
 .rate-value {
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 16px;
   font-weight: var(--display-weight);
 }
 
@@ -2418,15 +2571,21 @@ textarea {
 
 /* Écran d'un outil : le formulaire devient une carte, comme les tuiles de l'accueil. */
 .workspace > .form {
-  padding: 18px 20px 20px;
+  padding: 14px 16px;
   background: var(--surface);
   border: var(--bw) solid var(--line);
   border-radius: calc(var(--radius) * 1.5);
 }
 
 .panel-head {
-  padding-bottom: 14px;
-  border-bottom: var(--bw) solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.panel-title {
+  margin-right: 6px;
 }
 
 /* ==========================================================================
@@ -2441,7 +2600,7 @@ textarea {
 }
 
 .help-card {
-  max-height: calc((100vh - 54px) / var(--ui-zoom, 1));
+  max-height: calc((100vh - 48px) / var(--ui-zoom, 1));
 }
 
 /* Comparaison avec le relevé précédent */
@@ -2877,45 +3036,33 @@ textarea {
   fill: currentColor;
 }
 
-.nav-favorites .nav-group-title {
-  padding: 9px 16px 9px 18px;
-  color: var(--ink-soft);
-}
-
-.nav-favorites .nav-group-title::before {
-  content: "★ ";
-  color: var(--accent, var(--ink));
-}
-
 .profile-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 16px;
+  gap: 6px;
+  margin: 0;
+  flex: none;
 }
 
 .profile-bar[hidden] {
   display: none;
 }
 
-.profile-label {
-  font-weight: 600;
-}
 
 .profile-select {
-  width: auto;
-  min-width: 140px;
+  width: 150px;
+  min-width: 0;
   max-width: 100%;
-  flex: 1 1 160px;
-  min-height: 38px;
+  flex: none;
+  font-size: 13.5px;
 }
 
 .profile-bar .btn-ghost {
-  min-height: 38px;
   color: var(--ink);
   background: transparent;
   border: var(--bw) solid var(--field-line);
+  font-size: 13.5px;
 }
 
 .profile-bar .btn-ghost:hover:not(:disabled) {
@@ -3118,21 +3265,6 @@ button.treemap-tile:hover,
 
 /* ---------- Surveillances ---------- */
 
-.watch-link {
-  display: flex;
-  align-items: center;
-}
-
-.watch-link .count {
-  margin-left: auto;
-  min-width: 1.5em;
-  padding: 0 6px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--ink-soft);
-  border: var(--bw) solid var(--line);
-  border-radius: 999px;
-}
 
 .watch-view {
   display: flex;
@@ -3228,6 +3360,7 @@ button.treemap-tile:hover,
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
+  margin-top: 14px;
 }
 
 .watch-dialog {

@@ -39,7 +39,7 @@ impl Utility for IpGeolocation {
             .optional(),
         Field::textarea("batch", tr("Plusieurs adresses, ou un journal à analyser (pare-feu, serveur…) : les adresses IP sont extraites du texte, les 40 plus fréquentes sont localisées (remplace le champ ci-dessus ; envoyées à ipwho.is)", "Several addresses, or a log to analyse (firewall, server…): IP addresses are extracted from the text, the 40 most frequent are located (replaces the field above; sent to ipwho.is)"))
             .placeholder(tr("8.8.8.8\n1.1.1.1:443\nou collez des lignes de journal", "8.8.8.8\n1.1.1.1:443\nor paste log lines"))
-            .optional(),
+            .optional().advanced(),
         Field::checkbox("deep", tr("Analyse approfondie : sortie Tor, listes de réputation et deuxième source de position (contacte check.torproject.org, ipinfo.io et des listes noires DNS ; une seule adresse)", "Deep analysis: Tor exit, reputation lists and a second position source (contacts check.torproject.org, ipinfo.io and DNS blocklists; a single address)"))
             .default_value(serde_json::json!(false))]
     }
