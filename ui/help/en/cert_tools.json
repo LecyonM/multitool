@@ -1,0 +1,34 @@
+{
+ "intro": "Three things you can do with digital certificates (the ones behind https websites, internal servers and network devices): read a certificate file to see what it contains and whether it is still valid, create a self-signed certificate for a test server or an internal network, or create a certificate request (CSR) to send to a certificate authority. Everything happens on this computer: nothing is sent anywhere. The private key that gets created is written to its own file and is never displayed.",
+ "steps": [
+  "Choose “What to do?”: read a file, create a self-signed certificate, or create a certificate request (CSR).",
+  "To read: choose the file (.pem, .crt, .cer, .der or .csr). To create: write the names of the certificate (domains or IP addresses, one per line; the first one is also used as the common name) and choose the folder where the files are written; adjust the organisation, the country, the validity (self-signed certificate) and the key type if needed.",
+  "Click “Run”: the table describes the certificate or the request (names, dates, key, signature, fingerprints). For a creation, it gives the two files written: the certificate (or the request) and the private key."
+ ],
+ "example": {
+  "title": "Example: a test certificate valid for one year, for an internal server and its IP address.",
+  "values": {
+   "mode": "selfsigned",
+   "names": "serveur.exemple.fr\n192.0.2.10",
+   "organization": "Exemple SARL",
+   "country": "FR",
+   "days": 365,
+   "key_type": "p256",
+   "folder": "/tmp/demo/certificats"
+  },
+  "caption": "Two files are written: serveur.exemple.fr.crt, the certificate that can be handed out, and serveur.exemple.fr.key, the private key to keep secret. Before concluding, the tool reads back the certificate it has just created and checks its signature; the private key does not appear in the result.",
+  "alt": "Real screenshot of the tool after the example: the self-signed certificate that was created, with its names, validity dates, key, fingerprints and the paths of the two files written."
+ },
+ "tips": [
+  "Current browsers ignore the common name of a website certificate and only look at the “subject alternative names” (SAN): the tool therefore always puts all your names there. The first name is also used as the common name (64 characters at most).",
+  "“*.exemple.fr” covers a single level of subdomain (www.exemple.fr, mail.exemple.fr) but neither “exemple.fr” itself nor “a.b.exemple.fr”: add “exemple.fr” to the list if you need it. Names with accents or other non-ASCII letters are converted to their ASCII form (xn-- …) and the tool says so.",
+  "A self-signed certificate is not recognised by any browser or system until it has been added to their trusted certificates: without that, the security warning is shown. Only add it on your own machines, and keep the private key safe.",
+  "A request (CSR) only holds the public key and your details, never the private key: this file, and only this one, is what you send to the certificate authority, which sends back the certificate. Keep the .key file: it goes with the certificate you receive.",
+  "Key type: ECDSA P-256 by default, ECDSA P-384 is longer. Ed25519 is more recent and often refused by browsers in a website certificate: keep it for software that supports it. The tool does not create RSA keys, but it also reads existing RSA certificates.",
+  "The certificate starts one hour before its creation, so that a slightly slow clock does not get it refused. Its serial number is drawn at random. It is valid for a server only (not for a certificate authority).",
+  "Nothing is ever replaced: if the name is already taken, the files are called “… (2).crt” and “… (2).key”. On Linux and macOS, the private key can only be read by you; on Windows, store it in a folder with restricted access. The “Copy the result” button only copies the public part.",
+  "When reading, a file can hold several blocks (the server certificate followed by its intermediate certificates): each one is described, and its signature is checked with the next certificate when that one carries the name of its issuer. Private keys found in a file are only reported: their content is neither read nor shown. .pfx and .p12 files are not read: export the certificate as PEM.",
+  "The remarks point out: an expired or not yet valid certificate, a SHA-1 or MD5 signature (obsolete), an RSA key under 2048 bits, no alternative names, an invalid signature.",
+  "On the command line: “multitool-cli run cert_tools --mode selfsigned --names serveur.exemple.fr --folder .”. To read: “multitool-cli run cert_tools --file certificate.pem”."
+ ]
+}

@@ -262,7 +262,7 @@ pub struct CertInfo {
 }
 
 /// Nom lisible d'un algorithme de signature d'après son identifiant (OID).
-fn signature_name(oid: &str) -> String {
+pub(crate) fn signature_name(oid: &str) -> String {
     match oid {
         "1.2.840.113549.1.1.11" => tr("RSA avec SHA-256", "RSA with SHA-256"),
         "1.2.840.113549.1.1.12" => tr("RSA avec SHA-384", "RSA with SHA-384"),
@@ -277,6 +277,27 @@ fn signature_name(oid: &str) -> String {
         other => return format!("OID {other}"),
     }
     .to_string()
+}
+
+/// Nom lisible de la clé publique d'un certificat : « RSA 2048 bits », « ECDSA P-256 », « Ed25519 ».
+pub(crate) fn key_description(spki: &SubjectPublicKeyInfo) -> String {
+    match spki.algorithm.algorithm.to_id_string().as_str() {
+        "1.2.840.113549.1.1.1" => match spki.parsed() {
+            Ok(x509_parser::public_key::PublicKey::RSA(r)) => format!("RSA {} bits", r.key_size()),
+            _ => "RSA".into(),
+        },
+        "1.2.840.10045.2.1" => {
+            let curve = spki.algorithm.parameters.as_ref().and_then(|p| p.as_oid().ok()).map(|o| o.to_id_string()).unwrap_or_default();
+            match curve.as_str() {
+                "1.2.840.10045.3.1.7" => "ECDSA P-256".into(),
+                "1.3.132.0.34" => "ECDSA P-384".into(),
+                "1.3.132.0.35" => "ECDSA P-521".into(),
+                _ => "ECDSA".into(),
+            }
+        }
+        "1.3.101.112" => "Ed25519".into(),
+        other => format!("OID {other}"),
+    }
 }
 
 /// Décode un certificat X.509 : sujet, émetteur, validité, noms alternatifs, clé, signature et empreinte.
@@ -297,24 +318,7 @@ pub fn parse_cert(der: &[u8]) -> Result<CertInfo, String> {
             }
         }
     }
-    let spki = cert.public_key();
-    let key = match spki.algorithm.algorithm.to_id_string().as_str() {
-        "1.2.840.113549.1.1.1" => match spki.parsed() {
-            Ok(x509_parser::public_key::PublicKey::RSA(r)) => format!("RSA {} bits", r.key_size()),
-            _ => "RSA".into(),
-        },
-        "1.2.840.10045.2.1" => {
-            let curve = spki.algorithm.parameters.as_ref().and_then(|p| p.as_oid().ok()).map(|o| o.to_id_string()).unwrap_or_default();
-            match curve.as_str() {
-                "1.2.840.10045.3.1.7" => "ECDSA P-256".into(),
-                "1.3.132.0.34" => "ECDSA P-384".into(),
-                "1.3.132.0.35" => "ECDSA P-521".into(),
-                _ => "ECDSA".into(),
-            }
-        }
-        "1.3.101.112" => "Ed25519".into(),
-        other => format!("OID {other}"),
-    };
+    let key = key_description(cert.public_key());
     let digest = Sha256::digest(der);
     let sha256 = digest.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":");
     Ok(CertInfo {

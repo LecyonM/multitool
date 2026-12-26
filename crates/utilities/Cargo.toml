@@ -18,7 +18,8 @@ md-5 = "0.10"
 sysinfo = "0.33"
 libloading = "0.8"
 oui-data = "0.2.4"
-x509-parser = "0.18.1"
+# `verify` : vérification des signatures (Outils de certificats) avec `ring`, déjà présent
+x509-parser = { version = "0.18.1", features = ["verify"] }
 socket2 = "0.6.5"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "1.0.12"
@@ -41,6 +42,10 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 crc32fast = "1"
 # Écriture des JPEG (Images en lot) : seul l'encodeur manquait à `jpeg-decoder`
 jpeg-encoder = "0.6"
+# Création de certificats auto-signés et de demandes CSR (Outils de certificats) ; auparavant utilisé par les tests seulement
+rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
+# Dates des certificats créés : `rcgen` les attend en `OffsetDateTime`
+time = { version = "0.3", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png", "gif", "bmp", "webp"] }
 
 [target."cfg(windows)".dependencies]
@@ -53,4 +58,3 @@ uninstaller-fixture = []
 
 [dev-dependencies]
 filetime = "0.2"
-rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
