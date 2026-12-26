@@ -1,0 +1,26 @@
+{
+ "intro": "Montre ce que vos fichiers racontent sans que vous le sachiez : une photo révèle l'endroit exact où elle a été prise (position GPS), l'appareil, la date et parfois son auteur ; un PDF ou un document Word, Excel, PowerPoint, LibreOffice garde le nom de qui l'a écrit, le logiciel, les dates, une miniature. Multitool lit ces informations, puis crée une copie nettoyée et vérifiée. L'original n'est jamais modifié et rien n'est jamais remplacé.",
+ "steps": [
+  "Choisissez un fichier, ou un dossier entier (photos JPEG, PNG, WebP, PDF, documents Office et LibreOffice). Un verdict dit tout de suite si un lieu est révélé ; le tableau détaille chaque information.",
+  "Cochez les fichiers à nettoyer, puis cliquez sur « Créer des copies nettoyées ». Les copies sont écrites à côté des originaux (« nom (nettoyé).jpg ») ou dans le dossier de destination choisi, qui garde l'arborescence.",
+  "Chaque copie est relue avant d'être annoncée : aucune information ne doit rester, et l'image (ou le reste du document) doit être identique à l'original. Sinon la copie est supprimée et signalée comme un échec. Vous pouvez alors envoyer la copie nettoyée."
+ ],
+ "example": {
+  "title": "Exemple : une photo de vacances prise avec un téléphone, avant de la publier.",
+  "values": {
+   "file": "/tmp/demo/vacances.jpg",
+   "keep_orientation": true
+  },
+  "caption": "Le verdict prévient que la photo révèle un lieu : la position GPS (avec l'altitude), le modèle du téléphone, son numéro de série, l'auteur et la date exacte. Seule l'orientation sera gardée dans la copie.",
+  "alt": "Capture réelle de l'outil après l'exemple : un verdict d'attention pour une photo qui révèle sa position GPS, la liste des informations trouvées (appareil, logiciel, dates, auteur, position) et le bouton pour créer une copie nettoyée."
+ },
+ "tips": [
+  "Ce que l'outil retire : dans une photo, les blocs EXIF (position, appareil, dates, numéros de série), XMP et IPTC (auteur, légende, lieu, mots-clés), les commentaires, la miniature intégrée et les données cachées après la fin de l'image (souvent le reste d'une photo avant recadrage). Dans un PDF, les informations du document (titre, auteur, logiciel, dates) et le paquet XMP. Dans un document Office ou LibreOffice, les propriétés (auteur, société, dates, propriétés personnalisées) et la miniature, ainsi que les informations des photos collées dans le document.",
+  "Ce que l'outil garde : les pixels de l'image (jamais recodée), le profil de couleur, et l'orientation de la photo (case à cocher : sans elle, une photo prise en portrait peut s'afficher couchée).",
+  "Ce que l'outil ne touche pas : le contenu visible (texte, images, annotations et commentaires d'un PDF), les noms d'auteurs des commentaires et des révisions suivies d'un document Word ou LibreOffice (ils sont signalés mais restent), les pièces jointes. Relisez le document avant de l'envoyer et acceptez ou supprimez les révisions.",
+  "Un PDF n'est jamais réécrit : ses informations sont effacées sur place, y compris les anciennes versions laissées par des enregistrements successifs. Un PDF chiffré, ou dont les informations sont rangées dans un flux compressé, est refusé avec la raison, plutôt que d'être annoncé propre à tort.",
+  "Un PDF signé numériquement n'est plus signé une fois nettoyé : la modification invalide la signature. L'outil le signale avant le nettoyage.",
+  "Formats non pris en charge : HEIC, TIFF, GIF, anciens formats Office (.doc, .xls, .ppt). Convertissez-les en JPEG, PNG ou .docx/.xlsx/.pptx. Le format est reconnu d'après le contenu et non l'extension.",
+  "En ligne de commande, « multitool-cli run file_metadata --file photo.jpg » ou « --folder dossier » affiche les informations ; les copies nettoyées se créent dans l'application."
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "intro": "Shows what your files tell without you knowing: a photo reveals the exact place where it was taken (GPS position), the device, the date and sometimes its author; a PDF or a Word, Excel, PowerPoint or LibreOffice document keeps the name of who wrote it, the software, the dates, a thumbnail. Multitool reads this information, then creates a cleaned and verified copy. The original is never modified and nothing is ever replaced.",
+ "steps": [
+  "Choose a file, or a whole folder (JPEG, PNG, WebP photos, PDFs, Office and LibreOffice documents). A verdict tells right away whether a place is revealed; the table details each piece of information.",
+  "Tick the files to clean, then click “Create cleaned copies”. The copies are written next to the originals (“name (cleaned).jpg”) or in the destination folder you chose, which keeps the folder tree.",
+  "Each copy is re-read before it is announced: no information may remain, and the image (or the rest of the document) must be identical to the original. Otherwise the copy is deleted and reported as a failure. You can then send the cleaned copy."
+ ],
+ "example": {
+  "title": "Example: a holiday photo taken with a phone, before posting it.",
+  "values": {
+   "file": "/tmp/demo/vacances.jpg",
+   "keep_orientation": true
+  },
+  "caption": "The verdict warns that the photo reveals a place: the GPS position (with altitude), the phone model, its serial number, the author and the exact date. Only the orientation will be kept in the copy.",
+  "alt": "Screenshot of the tool after the example (French interface): a warning verdict for a photo that reveals its GPS position, the list of information found (device, software, dates, author, position) and the button to create a cleaned copy."
+ },
+ "tips": [
+  "What the tool removes: in a photo, the EXIF blocks (position, device, dates, serial numbers), XMP and IPTC (author, caption, place, keywords), comments, the embedded thumbnail and the data hidden after the end of the image (often the leftover of a photo before it was cropped). In a PDF, the document information (title, author, software, dates) and the XMP packet. In an Office or LibreOffice document, the properties (author, company, dates, custom properties) and the thumbnail, as well as the information of photos pasted into the document.",
+  "What the tool keeps: the pixels of the image (never re-encoded), the colour profile, and the orientation of the photo (tick box: without it, a portrait photo may show up sideways).",
+  "What the tool does not touch: the visible content (text, images, annotations and comments of a PDF), the names of the authors of comments and tracked changes in a Word or LibreOffice document (they are pointed out but stay), attachments. Read the document again before sending it and accept or delete the tracked changes.",
+  "A PDF is never rewritten: its information is erased in place, including the older versions left by successive saves. An encrypted PDF, or one whose information is stored in a compressed stream, is refused with the reason, rather than wrongly announced as clean.",
+  "A digitally signed PDF is no longer signed once cleaned: changing the file invalidates the signature. The tool warns you before cleaning.",
+  "Unsupported formats: HEIC, TIFF, GIF, old Office formats (.doc, .xls, .ppt). Convert them to JPEG, PNG or .docx/.xlsx/.pptx. The format is recognised from the content and not from the extension.",
+  "On the command line, “multitool-cli run file_metadata --file photo.jpg” or “--folder folder” shows the information; cleaned copies are created in the app."
+ ]
+}

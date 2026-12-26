@@ -36,6 +36,9 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
 # Images semblables (Détecteur de doublons) : JPEG lu à taille réduite, autres formats par `image` (sans son décodeur JPEG)
 jpeg-decoder = { version = "0.3", default-features = false }
+# Blocs de texte compressés des PNG, flux compressés des PDF (Métadonnées des fichiers) ; CRC des blocs PNG réécrits
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+crc32fast = "1"
 image = { version = "0.25", default-features = false, features = ["png", "gif", "bmp", "webp"] }
 
 [target."cfg(windows)".dependencies]
