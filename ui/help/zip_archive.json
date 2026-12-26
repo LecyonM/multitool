@@ -1,0 +1,29 @@
+{
+ "intro": "Voit le contenu d'une archive .zip sans rien décompresser, l'extrait en sécurité, ou crée une archive à partir d'un dossier. Avant toute écriture, un aperçu montre ce qui sera fait. À l'extraction, les chemins piégés (« ../ » ou chemin absolu, qui écriraient hors du dossier choisi), les liens symboliques et les fichiers dont la taille est truquée sont refusés ; rien n'est remplacé sans que vous l'ayez demandé.",
+ "steps": [
+  "Choisissez ce que vous voulez faire : voir le contenu d'une archive, l'extraire, ou créer une archive.",
+  "Pour voir ou extraire : choisissez l'archive .zip ; pour extraire, choisissez aussi le dossier de destination. Pour créer : choisissez le dossier à compresser et le dossier où écrire l'archive.",
+  "Cliquez sur « Exécuter » : un verdict et la liste des éléments s'affichent. Décochez ce que vous ne voulez pas, puis cliquez sur « Extraire les éléments cochés » (ou « Créer l'archive avec les éléments cochés »)."
+ ],
+ "example": {
+  "title": "Exemple : une archive reçue par courriel, avec deux chemins piégés et un lien.",
+  "values": {
+   "mode": "extract",
+   "archive": "/tmp/demo/dossier-recu.zip",
+   "destination": "/tmp/demo/extrait",
+   "subfolder": true
+  },
+  "caption": "Le verdict signale les trois éléments piégés ; ils sont décochés avec la raison, et seuls les fichiers sains seront extraits dans le sous-dossier « dossier-recu ».",
+  "alt": "Capture réelle de l'outil après l'exemple : un verdict « attention » pour une archive contenant des chemins qui sortent du dossier de destination, avec la liste des éléments à cocher et la raison du refus de chacun des éléments piégés."
+ },
+ "tips": [
+  "Une archive reçue d'un inconnu peut contenir des fichiers qui chercheraient à s'écrire ailleurs que dans le dossier choisi (par exemple dans votre dossier de démarrage). Multitool les repère et ne les extrait jamais ; certains autres logiciels, plus anciens, ne vérifient pas.",
+  "Par défaut, l'extraction se fait dans un sous-dossier au nom de l'archive, ce qui évite de mélanger son contenu avec celui du dossier de destination. Décochez « Extraire dans un sous-dossier » pour extraire directement dans le dossier choisi.",
+  "Les fichiers qui existent déjà ne sont pas remplacés (ils sont décochés dans l'aperçu). Cochez « remplacer les fichiers qui existent déjà » pour les proposer au remplacement : un avertissement vous le rappelle.",
+  "Les liens symboliques d'une archive ne sont jamais recréés, et les droits spéciaux (setuid, setgid) sont écartés. Les fichiers gardent leur date.",
+  "Les archives chiffrées par mot de passe ne sont pas prises en charge : leurs éléments sont signalés et laissés de côté. Seul le format .zip est lu (ni .rar, ni .7z, ni .tar.gz).",
+  "Une archive très petite qui se déploierait en plusieurs gigaoctets (« bombe de décompression ») est signalée ; l'espace libre est vérifié avant d'écrire.",
+  "À la création, les liens ne sont pas suivis, une archive existante n'est jamais remplacée (le nom devient « … (2).zip ») et l'archive est relue à la fin pour vérifier qu'elle s'ouvre.",
+  "En ligne de commande, « multitool-cli run zip_archive --mode list --archive fichier.zip » liste le contenu ; l'extraction et la création se font dans l'application, après l'aperçu."
+ ]
+}

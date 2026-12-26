@@ -1,0 +1,29 @@
+{
+ "intro": "Shows what is inside a .zip archive without unpacking anything, extracts it safely, or creates an archive from a folder. Before anything is written, a preview shows what will be done. When extracting, trapped paths (“../” or an absolute path, which would write outside the folder you chose), symbolic links and files with a falsified size are refused; nothing is replaced unless you asked for it.",
+ "steps": [
+  "Choose what you want to do: see the content of an archive, extract it, or create an archive.",
+  "To see or extract: choose the .zip archive; to extract, also choose the destination folder. To create: choose the folder to compress and the folder where the archive will be written.",
+  "Click “Run”: a verdict and the list of items are shown. Untick what you do not want, then click “Extract the ticked items” (or “Create the archive with the ticked items”)."
+ ],
+ "example": {
+  "title": "Example: an archive received by email, with two trapped paths and a link.",
+  "values": {
+   "mode": "extract",
+   "archive": "/tmp/demo/dossier-recu.zip",
+   "destination": "/tmp/demo/extrait",
+   "subfolder": true
+  },
+  "caption": "The verdict points out the three trapped items; they are unticked with the reason, and only the healthy files will be extracted into the “dossier-recu” subfolder.",
+  "alt": "Screenshot of the tool after the example (French interface): a “warning” verdict for an archive holding paths that leave the destination folder, with the list of items to tick and the reason each trapped item is refused."
+ },
+ "tips": [
+  "An archive received from a stranger can hold files that try to write somewhere other than the folder you chose (for example in your startup folder). Multitool spots them and never extracts them; some other, older programs do not check.",
+  "By default, extraction goes into a subfolder named after the archive, which avoids mixing its content with that of the destination folder. Untick “Extract into a subfolder” to extract straight into the chosen folder.",
+  "Files that already exist are not replaced (they are unticked in the preview). Tick “replace files that already exist” to offer them for replacement: a warning reminds you.",
+  "Symbolic links in an archive are never recreated, and special permissions (setuid, setgid) are dropped. Files keep their date.",
+  "Password-protected archives are not supported: their items are flagged and left aside. Only the .zip format is read (not .rar, .7z or .tar.gz).",
+  "A very small archive that would expand to several gigabytes (a “decompression bomb”) is flagged; free space is checked before writing.",
+  "When creating, links are not followed, an existing archive is never replaced (the name becomes “... (2).zip”) and the archive is read back at the end to check that it opens.",
+  "On the command line, “multitool-cli run zip_archive --mode list --archive file.zip” lists the content; extracting and creating are done in the app, after the preview."
+ ]
+}

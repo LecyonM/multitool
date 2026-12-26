@@ -61,7 +61,7 @@ Neuf outils validés parmi une liste de seize propositions (rien côté réseau)
 | N° | Outil | État |
 |---|---|---|
 | E1 | Lecteur de QR codes (`qr_reader`) | fait (v0.82.0) |
-| E2 | Archives zip (créer, extraire, aperçu, protection zip-slip) | à faire |
+| E2 | Archives zip (`zip_archive` : voir, extraire, créer, aperçu, protection zip-slip) | fait (v0.83.0) |
 | E3 | Surveillance d'un dossier (empreinte de référence, puis fichiers modifiés, ajoutés, supprimés) | à faire |
 | E4 | Métadonnées des fichiers (lire et supprimer : photos, PDF, documents Office) | à faire |
 | E5 | Images en lot (redimensionner, convertir, compresser, avec aperçu) | à faire |
