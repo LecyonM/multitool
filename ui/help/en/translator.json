@@ -14,7 +14,7 @@
    "from": "en",
    "to": "fr"
   },
-  "caption": "Screenshot of the form ready to run. The translation then appears next to the form, with the detected language and the state of the translation memory.",
+  "caption": "Screenshot of the form ready to run. The translation then appears below the form, with the detected language and the state of the translation memory.",
   "alt": "Screenshot of the tool after the example (French interface): from English to French."
  },
  "tips": [

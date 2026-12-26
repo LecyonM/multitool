@@ -2,6 +2,14 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-26 (v0.91.1)
+
+- **Captures des fiches d'aide « ? » refaites avec la nouvelle mise en page** : les 64 images (63 outils et le désinstalleur, propre à Windows). Chacune vient de l'application réelle, avec les valeurs de l'exemple de la fiche et les réglages dépliés pour les montrer.
+  - Les outils qui dépendent d'internet ou d'appareils sont toujours capturés avec des services de démonstration locaux (DNS, SMTP, SNMP, appareils UPnP, géolocalisation, réseaux Wi-Fi…). Whois et Traducteur montrent le formulaire prêt à lancer, faute d'accès à internet ici.
+  - Prises dans un espace isolé (fichiers `hosts` et `sudoers` neutres, montages et processus de l'environnement de travail masqués). Cinq images très longues sont coupées à 1500 pixels de haut. Le récepteur syslog montre maintenant des messages reçus, au lieu d'un tableau vide.
+  - Vérificateur d'intégrité : le fichier d'exemple a été recréé, l'empreinte de la fiche est mise à jour (français et anglais). Traducteur : la légende disait « à côté du formulaire », c'est maintenant « sous ».
+- **Retouches de mise en page repérées en relisant les captures** : espace entre un tableau et le texte qui le suit, plus de vide au-dessus d'« Exécuter » pour les outils sans réglage, zones de texte assez hautes pour montrer leur valeur proposée (4 à 8 lignes).
+
 ## 2026-12-26 (v0.91.0)
 
 - **Mise en page entièrement revue** (demande d'Eliot : « ça fait fouillis » ; maquette « rail + liste » choisie parmi deux). Les couleurs, les polices et les 18 styles ne changent pas ; aucun outil n'est ajouté ni retiré.
@@ -12,7 +20,7 @@ Une entrée par tâche ou modification, la plus récente en premier.
   - **Un seul bouton « Exporter »** avec un menu (PDF, CSV, JSON, image, fichier propre à l'outil), aussi pour les outils en direct qui ont plusieurs formats. Nouveau fichier `ui/js/menu.js`. La palette de commandes propose toujours chaque format.
   - **Tableau de bord** : les quatre mesures tiennent sur une ligne, tuiles plus compactes.
   - **Vérifications dans l'application réelle (Linux)** : les 63 outils ouverts en 760 × 520, 1100 × 720 et 1920 × 1080, aucun débordement ; en 1100 × 720 (taille d'ouverture), « Exécuter » est visible sans défiler pour les 63 outils (47 sur 63 à la taille minimale). 42 contrôles de comportement (navigation, favoris, repli, erreur, export au clavier, palette, profils, envoi vers un autre outil, outils en direct), dont 6 combinaisons de style, contraste et taille de texte.
-  - **Non vérifié** : Windows et macOS à l'écran, lecteur d'écran réel, les 13 autres styles à l'œil. **Les captures des fiches d'aide « ? » montrent encore l'ancienne mise en page.**
+  - **Non vérifié** : Windows et macOS à l'écran, lecteur d'écran réel, les 13 autres styles à l'œil. Les captures des fiches d'aide sont refaites dans la v0.91.1.
 
 ## 2026-12-26 (correctif du récepteur syslog sous macOS)
 

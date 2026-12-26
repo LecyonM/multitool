@@ -512,7 +512,8 @@
       case 'text_area':
         control = h('textarea', {
           ...common,
-          rows: 4,
+          // Assez haut pour montrer la valeur proposée en entier, sans dépasser huit lignes.
+          rows: Math.min(8, Math.max(4, String(field.default || '').split('\n').length + 1)),
           placeholder: field.placeholder,
           required: field.required,
         });

@@ -9,7 +9,7 @@
   "title": "Example: check a downloaded file against its SHA-256 fingerprint.",
   "values": {
    "file": "/tmp/demo/installateur.bin",
-   "expected": "fd069d6705962dd57492d3610fba36013875393dfb2fa18896bb37ac9b5f5500"
+   "expected": "d301d9c3e3e23e843272430c0fd7ec353d8b9027d7e9bdae89a73a6bfa0750ff"
   },
   "caption": "The three fingerprints, and a “matches” or “does not match” verdict.",
   "alt": "Screenshot of the tool after the example (French interface): check a downloaded file against its SHA-256 fingerprint."

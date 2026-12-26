@@ -661,6 +661,17 @@ textarea {
   }
 }
 
+/* Outil sans réglage : seulement le bouton. */
+#utility-fields:empty + .form-actions {
+  margin-top: 0;
+}
+
+/* Les explications sous un tableau ne se collent pas à sa dernière ligne. */
+.readout-body > .readout-grid + .readout-text,
+.readout-body > .readout-table + .readout-text {
+  margin-top: 12px;
+}
+
 /* Réglages repliés après l'exécution : une ligne, avec de quoi les modifier ou relancer. */
 .workspace > .form.is-collapsed {
   padding: 8px 8px 8px 16px;

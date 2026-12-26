@@ -14,7 +14,7 @@
    "from": "fr",
    "to": "en"
   },
-  "caption": "Capture du formulaire prêt à lancer. La traduction apparaît ensuite à côté du formulaire, avec la langue détectée et l'état de la mémoire de traduction.",
+  "caption": "Capture du formulaire prêt à lancer. La traduction apparaît ensuite sous le formulaire, avec la langue détectée et l'état de la mémoire de traduction.",
   "alt": "Capture réelle de l'outil après l'exemple : Exemple : du français vers l'anglais."
  },
  "tips": [
