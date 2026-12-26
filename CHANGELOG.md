@@ -2,6 +2,15 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-26 (v0.87.0)
+
+- **Nouvel outil : « Analyseur de journaux »** (`log_analyzer`, famille Texte, choisi par Eliot le 26 décembre 2026). Lit un journal d'accès web (Apache, nginx : formats « common » et « combined ») ou d'authentification SSH (lignes `sshd` de `auth.log` ou `secure`), brut ou compressé en gzip, et en tire un récapitulatif chiffré suivi d'un tableau unique « Section, Élément, Nombre, Détail ». Le fichier est seulement lu, sur la machine : rien n'est envoyé ni modifié.
+  - **Accès web** : adresses les plus actives, codes de réponse, pages les plus demandées et en erreur, méthodes, types de clients, identifications fréquentes, période avec fuseau, heure la plus chargée, volume envoyé, requêtes qui ne sont pas du HTTP, et **requêtes de sonde** (fichiers de configuration ou de secrets, outils d'administration, remontée de chemin ou injection, y compris sous forme encodée).
+  - **SSH** : échecs d'authentification par adresse et par nom d'utilisateur (noms inexistants signalés), méthodes, connexions réussies, connexions abandonnées avant l'authentification ; une connexion réussie après de nombreux échecs de la même adresse est placée en tête.
+  - **Adresses à surveiller** avec la raison de chaque signalement (réglable : « seuil »), formulée « ressemble à », jamais « est coupable » ; « Copier le résultat » copie la liste, une adresse par ligne.
+  - **Robustesse** : lecture ligne par ligne (247 Mo et 1,5 million de lignes en 2,6 s, 84 Mo de mémoire), lignes énormes coupées, compteurs bornés (la limite atteinte est dite), fichier gzip corrompu signalé, type reconnu d'après le contenu ou choisi à la main, lignes illisibles comptées avec exemples.
+  - **Code** : dossier `crates/utilities/src/modules/log_analyzer/` (`reader`, `counter`, `timefmt`, `web`, `ssh`, `analysis`, `view`, `tests`) ; aucune dépendance nouvelle. 59 tests, 27 sabotages repérés, formats recoupés avec plusieurs sources publiques, chiffres de l'application réelle recalculés par un script indépendant. Aide « ? » en français et en anglais, capture `ui/help/img/log_analyzer.png`. README : soixante outils.
+
 ## 2026-12-26 (v0.86.0)
 
 - **Nouvel outil : « Images en lot »** (`image_batch`, famille Fichiers, choisi par Eliot le 26 décembre 2026). Réduit, convertit (JPEG, PNG, WebP) et allège des photos et images, une par une ou par dossier entier. **Aperçu chiffré avant d'écrire** ; toujours des copies : l'original n'est jamais modifié et rien n'est jamais remplacé.

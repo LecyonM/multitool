@@ -65,7 +65,7 @@ Neuf outils validés parmi une liste de seize propositions (rien côté réseau)
 | E3 | Surveillance d'un dossier (`folder_watch` : référence, puis fichiers modifiés, ajoutés, supprimés, déplacés) | fait (v0.84.0) |
 | E4 | Métadonnées des fichiers (`file_metadata` : lire et supprimer dans les photos, PDF, documents Office et LibreOffice) | fait (v0.85.0) |
 | E5 | Images en lot (`image_batch` : réduire, convertir en JPEG, PNG ou WebP, alléger, avec aperçu chiffré) | fait (v0.86.0) |
-| E6 | Analyseur de journaux (serveur web, SSH) | à faire |
+| E6 | Analyseur de journaux (`log_analyzer` : accès web Apache/nginx, authentification SSH, gzip, adresses à surveiller) | fait (v0.87.0) |
 | E7 | Outils de certificats (auto-signé, demande CSR, lecture d'un fichier) | à faire |
 | E8 | Tâches planifiées (Planificateur Windows, cron, minuteries systemd) | à faire |
 | E9 | Moniteur de performances (courbes en direct) | à faire |

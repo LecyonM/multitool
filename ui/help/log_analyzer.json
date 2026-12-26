@@ -1,0 +1,26 @@
+{
+ "intro": "Lit un journal de serveur et en fait un résumé chiffré : qui a le plus demandé quoi, quelles pages sont en erreur, quelles adresses essaient de se connecter sans y arriver, lesquelles ressemblent à des sondes ou à une attaque. Deux types de journaux sont compris : les accès d'un serveur web (Apache, nginx : formats « common » et « combined ») et l'authentification SSH (lignes « sshd » de auth.log ou de secure). Les fichiers compressés en .gz (anciens journaux archivés) se lisent directement. Le fichier est seulement lu, sur cette machine : rien n'est envoyé, rien n'est modifié.",
+ "steps": [
+  "Choisissez le journal : un fichier texte ou compressé en .gz. Le type (accès web ou SSH) est reconnu d'après les premières lignes ; choisissez-le à la main si le fichier n'est pas reconnu.",
+  "Réglez si besoin « Lignes par palmarès » (longueur de chaque classement) et le seuil de signalement : à partir de combien de refus (401/403), de pages introuvables (404) ou d'échecs de connexion une même adresse est signalée.",
+  "Cliquez sur « Exécuter » : le récapitulatif donne la période, le nombre de requêtes et d'adresses ; le tableau regroupe les adresses à surveiller, les plus actives, les codes de réponse, les pages, les échecs de connexion, etc."
+ ],
+ "example": {
+  "title": "Exemple : trois jours d'accès à un petit site web.",
+  "values": {
+   "file": "/tmp/demo/journaux/acces.log"
+  },
+  "caption": "Deux adresses sont signalées : l'une sonde des fichiers sensibles et enchaîne les pages introuvables, l'autre essaie un mot de passe en boucle (réponses 401). Une requête qui n'est pas du HTTP est comptée à part.",
+  "alt": "Capture réelle de l'outil après l'exemple : le récapitulatif du journal et le tableau des adresses à surveiller, avec la raison de chaque signalement."
+ },
+ "tips": [
+  "« À surveiller » veut dire « ressemble à une sonde ou à une attaque », jamais « est coupable » : un robot d'indexation, un oubli de mot de passe ou un lien cassé laissent les mêmes traces. À vous de juger d'après le détail affiché.",
+  "Une adresse est signalée dans trois cas : au moins une requête de sonde (fichiers de configuration ou de secrets comme /.env ou /.git/, outils d'administration comme /phpmyadmin, remontée de chemin comme ../ ou /etc/passwd, injection comme « union select » ou « ${jndi: »), ou au moins « seuil » refus (401/403), ou au moins « seuil » pages introuvables (404). Pour le SSH : au moins « seuil » échecs d'authentification, ou « seuil » connexions abandonnées avant l'authentification.",
+  "SSH : le tableau montre les noms d'utilisateur essayés (avec la mention « nom inexistant sur la machine »), les méthodes, et les connexions réussies. Une connexion réussie depuis une adresse qui avait échoué « seuil » fois ou plus est placée en tête avec la mention « après N échecs de cette adresse » : c'est la ligne à regarder en premier.",
+  "Le bouton « Copier le résultat » copie la liste des adresses à surveiller, une par ligne, pour la coller dans un pare-feu ou un outil de blocage.",
+  "Derrière un proxy, un répartiteur de charge ou un CDN, l'adresse du journal est en général celle de cet intermédiaire et non celle du visiteur, sauf configuration particulière du serveur.",
+  "Les chemins sont comptés sans leurs paramètres (ce qui suit « ? »). Les heures sont celles du journal, avec son fuseau (Apache et nginx l'écrivent dans chaque ligne). Les journaux SSH classiques n'ont pas d'année : les dates sont affichées comme écrites.",
+  "Les lignes qui ne ressemblent pas au format attendu sont comptées et la première est montrée en exemple, pour repérer un format différent (par exemple un format web qui commence par le nom du site). Les lignes d'autres programmes (sudo, cron…) d'un journal SSH sont ignorées. Au plus 5 000 000 de lignes sont lues par défaut (réglable) et une ligne de plus de 64 Kio est coupée.",
+  "En ligne de commande : « multitool-cli run log_analyzer --file acces.log --top 20 --threshold 5 »."
+ ]
+}

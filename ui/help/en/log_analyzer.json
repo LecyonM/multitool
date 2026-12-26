@@ -1,0 +1,26 @@
+{
+ "intro": "Reads a server log and turns it into a numbered summary: who requested what most, which pages are failing, which addresses keep trying to log in without success, which ones look like probes or an attack. Two kinds of logs are understood: web server access logs (Apache, nginx: “common” and “combined” formats) and SSH authentication (the “sshd” lines of auth.log or secure). Files compressed as .gz (archived old logs) are read directly. The file is only read, on this machine: nothing is sent, nothing is modified.",
+ "steps": [
+  "Choose the log: a text file or a .gz-compressed one. The type (web access or SSH) is recognised from the first lines; pick it by hand if the file is not recognised.",
+  "If needed, set “Rows per ranking” (length of each ranking) and the reporting threshold: from how many denials (401/403), missing pages (404) or login failures one address is reported.",
+  "Click “Run”: the summary gives the period and the number of requests and addresses; the table gathers the addresses to watch, the most active ones, the response codes, the pages, the login failures, and so on."
+ ],
+ "example": {
+  "title": "Example: three days of access to a small website.",
+  "values": {
+   "file": "/tmp/demo/journaux/acces.log"
+  },
+  "caption": "Two addresses are reported: one probes sensitive files and piles up missing pages, the other tries a password in a loop (401 responses). A request that is not HTTP is counted apart.",
+  "alt": "Screenshot of the tool after the example (French interface): the log summary and the table of addresses to watch, with the reason for each one."
+ },
+ "tips": [
+  "“To watch” means “looks like a probe or an attack”, never “is guilty”: a crawler, a forgotten password or a broken link leave the same traces. It is up to you to judge from the detail shown.",
+  "An address is reported in three cases: at least one probe-like request (configuration or secret files such as /.env or /.git/, administration tools such as /phpmyadmin, path traversal such as ../ or /etc/passwd, injection such as “union select” or “${jndi:”), or at least “threshold” denials (401/403), or at least “threshold” missing pages (404). For SSH: at least “threshold” authentication failures, or “threshold” connections dropped before authentication.",
+  "SSH: the table shows the user names tried (with the note “name that does not exist on the machine”), the methods, and the successful logins. A successful login from an address that had failed “threshold” times or more is put first with the note “after N failures from this address”: that is the line to look at first.",
+  "The “Copy result” button copies the list of addresses to watch, one per line, to paste into a firewall or a blocking tool.",
+  "Behind a proxy, a load balancer or a CDN, the address in the log is usually the intermediary's rather than the visitor's, unless the server is configured otherwise.",
+  "Paths are counted without their parameters (what follows “?”). Times are those of the log, with its time zone (Apache and nginx write it on every line). Classic SSH logs have no year: dates are shown as written.",
+  "Lines that do not look like the expected format are counted and the first ones are shown as examples, to spot a different format (for example a web format that starts with the site name). Lines from other programs (sudo, cron…) in an SSH log are ignored. By default at most 5,000,000 lines are read (adjustable) and a line longer than 64 KiB is cut.",
+  "On the command line: “multitool-cli run log_analyzer --file access.log --top 20 --threshold 5”."
+ ]
+}
