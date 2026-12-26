@@ -1,0 +1,25 @@
+{
+ "intro": "Trace en direct l'utilisation du processeur et de la mémoire, ainsi que le débit de chaque disque et de chaque carte réseau. Le tableau se met à jour tout seul ; cliquez sur une ligne pour voir sa courbe.",
+ "steps": [
+  "Choisissez l'intervalle entre deux mesures (1 seconde par défaut, de 0,5 à 10 secondes).",
+  "Cliquez sur « Démarrer l'écoute » : le tableau se remplit et la courbe du processeur s'ouvre toute seule.",
+  "Cliquez sur une ligne (mémoire, disque, carte réseau…) pour voir sa courbe et son détail : modèle du processeur et charge de chaque cœur, espace du disque, volume échangé depuis le début.",
+  "« Arrêter » fige les courbes (elles restent consultables), « Vider » repart de zéro et « Exporter .csv » enregistre toutes les mesures gardées."
+ ],
+ "example": {
+  "title": "Exemple : suivre une machine avec deux mesures par seconde.",
+  "values": {
+   "interval": 0.5
+  },
+  "caption": "Capture prise sur une machine de démonstration (valeurs simulées, une minute de mesures). Chaque ligne a sa courbe ; la colonne « Dernières mesures » résume les 30 dernières.",
+  "alt": "Capture réelle de l'outil après l'exemple : Exemple : suivre une machine avec deux mesures par seconde."
+ },
+ "tips": [
+  "Chaque courbe garde ses 600 dernières mesures : 10 minutes à une mesure par seconde, 100 minutes à une mesure toutes les 10 secondes. La moyenne et le pic portent sur toute la session.",
+  "La mémoire occupée est la mémoire totale moins celle que le système juge disponible. Sous Linux, c'est son estimation « MemAvailable » : une partie du cache qu'il peut libérer y compte comme disponible.",
+  "Les débits des disques et des cartes se calculent entre deux mesures à partir des compteurs du système. Un compteur qui recule (carte réinitialisée) laisse un trou dans la courbe plutôt qu'un chiffre aberrant.",
+  "Un disque ou une carte qui n'a rien lu, écrit ou transporté depuis le démarrage n'est pas listé : il apparaît dès le premier octet. La boucle locale n'est pas comptée, et un volume monté à plusieurs endroits n'apparaît qu'une fois.",
+  "Dans le détail d'un disque, « Occupé (capacité moins libre) » inclut l'espace que le système réserve : seul l'espace libre pour l'utilisateur est retranché. Les volumes « depuis le début de la session » partent du premier relevé, pas du démarrage de l'ordinateur.",
+  "L'outil se lance depuis l'application : la ligne de commande n'a pas de fenêtre où tracer des courbes."
+ ]
+}

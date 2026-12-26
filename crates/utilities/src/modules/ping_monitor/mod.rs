@@ -491,6 +491,7 @@ impl LiveSession for Monitor {
             follow: false,
             detail: true,
             empty: tr("Démarrage des mesures…", "Starting measurements…").into(),
+            select_first: false,
         }
     }
 
@@ -639,7 +640,7 @@ impl Monitor {
             },
             sections,
             hex: String::new(),
-            chart: Some(LiveChart { title: tf!("Latence des {} dernières mesures", "Latency of the last {} measurements", e.trace.len()), unit: "ms".into(), points: e.trace.iter().copied().collect(), threshold: self.thresholds.latency_ms, summary }),
+            chart: Some(LiveChart { title: tf!("Latence des {} dernières mesures", "Latency of the last {} measurements", e.trace.len()), unit: "ms".into(), points: e.trace.iter().copied().collect(), threshold: self.thresholds.latency_ms, ceiling: None, since: None, summary }),
         }
     }
 }

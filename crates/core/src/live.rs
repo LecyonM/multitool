@@ -67,6 +67,9 @@ pub struct LiveFeatures {
     pub detail: bool,
     /// Texte affiché tant que le tableau est vide.
     pub empty: String,
+    /// Ouvre tout de suite le détail de la première ligne (utile quand le détail porte la courbe, comme dans le
+    /// moniteur de performances) ; un clic sur une autre ligne reprend la main.
+    pub select_first: bool,
 }
 
 impl Default for LiveFeatures {
@@ -79,6 +82,7 @@ impl Default for LiveFeatures {
             follow: true,
             detail: true,
             empty: tr("En attente de données…", "Waiting for data…").into(),
+            select_first: false,
         }
     }
 }
@@ -109,6 +113,11 @@ pub struct LiveChart {
     pub points: Vec<Option<f64>>,
     /// Ligne horizontale de référence (ex. seuil d'alerte), si elle existe.
     pub threshold: Option<f64>,
+    /// Sommet fixe de l'axe vertical (ex. 100 pour un pourcentage) ; `None` = l'interface choisit un chiffre rond
+    /// au-dessus de la plus grande valeur.
+    pub ceiling: Option<f64>,
+    /// Texte sous l'extrémité gauche de la courbe (ex. « il y a 10 min ») ; `None` = « il y a N mesures ».
+    pub since: Option<String>,
     /// Phrase qui résume la courbe pour les lecteurs d'écran (le dessin n'est pas lu).
     pub summary: String,
 }

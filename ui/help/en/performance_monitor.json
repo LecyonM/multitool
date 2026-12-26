@@ -1,0 +1,25 @@
+{
+ "intro": "Plots live processor and memory use, and the throughput of each disk and each network adapter. The table updates by itself; click a row to see its curve.",
+ "steps": [
+  "Choose the interval between two measurements (1 second by default, from 0.5 to 10 seconds).",
+  "Click “Start listening”: the table fills in and the processor curve opens by itself.",
+  "Click a row (memory, disk, network adapter…) to see its curve and details: processor model and load of each core, disk space, volume exchanged since the start.",
+  "“Stop” freezes the curves (they stay available), “Clear” starts over and “Export .csv” saves all the measurements kept."
+ ],
+ "example": {
+  "title": "Example: follow a machine with two measurements per second.",
+  "values": {
+   "interval": 0.5
+  },
+  "caption": "Screenshot taken on a demo machine (simulated values, one minute of measurements). Each row has its own curve; the “Latest measurements” column sums up the last 30.",
+  "alt": "Screenshot of the tool after the example (French interface): follow a machine with two measurements per second."
+ },
+ "tips": [
+  "Each curve keeps its last 600 measurements: 10 minutes at one measurement per second, 100 minutes at one every 10 seconds. The average and the peak cover the whole session.",
+  "Memory in use is the total memory minus what the system considers available. On Linux this is its “MemAvailable” estimate: part of the cache it can release counts as available.",
+  "Disk and adapter throughputs are computed between two measurements from the system counters. A counter that goes back (adapter reset) leaves a gap in the curve rather than an absurd number.",
+  "A disk or adapter that has not read, written or carried anything since boot is not listed: it appears with its first byte. The loopback is not counted, and a volume mounted in several places shows once.",
+  "In a disk's details, “Used (capacity minus free)” includes the space the system reserves: only the space free for the user is subtracted. The volumes “since the session began” start from the first reading, not from the computer's boot.",
+  "The tool is launched from the application: the command line has no window to draw curves in."
+ ]
+}

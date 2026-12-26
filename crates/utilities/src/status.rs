@@ -99,18 +99,21 @@ impl StatusMonitor {
     }
 }
 
+/// `true` pour un système de fichiers qui n'est pas un vrai disque (mémoire, images empilées…) ; `fs` est en minuscules.
+pub(crate) fn is_pseudo_fs(fs: &str) -> bool {
+    matches!(
+        fs,
+        "tmpfs" | "devtmpfs" | "overlay" | "squashfs" | "efivarfs" | "ramfs"
+    )
+}
+
 /// Disques réels, sans doublons ni pseudo-systèmes de fichiers (tmpfs, overlay…).
 fn disk_list() -> Vec<DiskStatus> {
     let mut list: Vec<DiskStatus> = Vec::new();
     for disk in Disks::new_with_refreshed_list().list() {
         let total = disk.total_space();
         let fs = disk.file_system().to_string_lossy().to_lowercase();
-        if total == 0
-            || matches!(
-                fs.as_str(),
-                "tmpfs" | "devtmpfs" | "overlay" | "squashfs" | "efivarfs" | "ramfs"
-            )
-        {
+        if total == 0 || is_pseudo_fs(&fs) {
             continue;
         }
         let name = disk.name().to_string_lossy().to_string();

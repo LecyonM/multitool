@@ -41,6 +41,7 @@
       if (text !== undefined) node.textContent = text;
       return node;
     };
+    const number = (v) => new Intl.NumberFormat(I18N.locale, { maximumFractionDigits: 2 }).format(v); // 2,5 en français, 2.5 en anglais
     const figure = h('figure', { class: 'live-chart' }, h('figcaption', { text: chart.title }));
     const count = chart.points.length;
     if (count === 0) {
@@ -54,20 +55,22 @@
     const top = 12;
     const bottom = 26;
     const values = chart.points.filter((v) => v !== null);
-    const ceiling = niceCeil(Math.max(1, ...values, chart.threshold || 0));
+    // Sommet de l'axe : fixé par la session (ex. 100 pour un pourcentage), sinon un chiffre rond au-dessus de la plus grande valeur.
+    const fixed = typeof chart.ceiling === 'number' && chart.ceiling > 0 ? chart.ceiling : null;
+    const ceiling = fixed === null ? niceCeil(Math.max(1, ...values, chart.threshold || 0)) : Math.max(fixed, ...values);
     const x = (i) => left + (count <= 1 ? (W - left - right) / 2 : (i * (W - left - right)) / (count - 1));
     const y = (v) => top + (H - top - bottom) * (1 - v / ceiling);
     const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': chart.summary, class: 'chart-svg' });
     for (const v of [0, ceiling / 2, ceiling]) {
       root.append(svg('line', { x1: left, x2: W - right, y1: y(v), y2: y(v), class: 'chart-grid' }));
-      root.append(svg('text', { x: left - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'chart-text' }, `${v} ${chart.unit}`));
+      root.append(svg('text', { x: left - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'chart-text' }, `${number(v)} ${chart.unit}`));
     }
     chart.points.forEach((v, i) => {
       if (v === null) root.append(svg('line', { x1: x(i), x2: x(i), y1: top, y2: H - bottom, class: 'chart-loss' }));
     });
     if (chart.threshold !== null && chart.threshold !== undefined) {
       root.append(svg('line', { x1: left, x2: W - right, y1: y(chart.threshold), y2: y(chart.threshold), class: 'chart-threshold' }));
-      root.append(svg('text', { x: W - right, y: y(chart.threshold) - 4, 'text-anchor': 'end', class: 'chart-text chart-text-alert' }, `seuil ${chart.threshold} ${chart.unit}`));
+      root.append(svg('text', { x: W - right, y: y(chart.threshold) - 4, 'text-anchor': 'end', class: 'chart-text chart-text-alert' }, `${t('seuil', 'threshold')} ${number(chart.threshold)} ${chart.unit}`));
     }
     let path = '';
     let pen = false;
@@ -85,9 +88,13 @@
         if (v !== null) root.append(svg('circle', { cx: x(i), cy: y(v), r: 2.5, class: 'chart-dot' }));
       });
     }
-    root.append(svg('text', { x: left, y: H - 6, class: 'chart-text' }, t(`il y a ${count} mesure${count > 1 ? 's' : ''}`, `${count} measurement${count > 1 ? 's' : ''} ago`)));
+    root.append(svg('text', { x: left, y: H - 6, class: 'chart-text' }, chart.since || t(`il y a ${count} mesure${count > 1 ? 's' : ''}`, `${count} measurement${count > 1 ? 's' : ''} ago`)));
     root.append(svg('text', { x: W - right, y: H - 6, 'text-anchor': 'end', class: 'chart-text' }, t('maintenant', 'now')));
-    figure.append(root, h('p', { class: 'live-chart-legend', text: t('Trait : valeur mesurée · barre rouge : mesure perdue · pointillés : seuil d’alerte', 'Line: measured value · red bar: lost measurement · dotted lines: alert threshold') }));
+    // La légende ne parle que de ce qui est dessiné : mesures perdues et seuil n'existent pas pour toutes les courbes.
+    const legend = [t('Trait : valeur mesurée', 'Line: measured value')];
+    if (chart.points.some((v) => v === null)) legend.push(t('barre rouge : mesure perdue', 'red bar: lost measurement'));
+    if (chart.threshold !== null && chart.threshold !== undefined) legend.push(t('pointillés : seuil d’alerte', 'dotted lines: alert threshold'));
+    figure.append(root, h('p', { class: 'live-chart-legend', text: legend.join(' · ') }));
     return figure;
   }
 
@@ -212,7 +219,8 @@
       const key = JSON.stringify(info);
       if (key === view.detailKey) return;
       view.detailKey = key;
-      detail.replaceChildren(
+      // `replaceChildren` écrirait « null » à la place d'un bloc absent (pas de courbe, pas d'octets bruts) : on les écarte.
+      const blocks = [
         h('h3', { class: 'live-detail-title', text: info.title }),
         h('p', { class: 'live-explain', text: info.explain }),
         info.chart ? renderChart(info.chart) : null,
@@ -231,7 +239,8 @@
           ),
         ),
         info.hex ? h('details', { class: 'live-hex' }, h('summary', { text: t('Octets bruts (hexadécimal)', 'Raw bytes (hexadecimal)') }), h('pre', { class: 'readout-text', text: info.hex })) : null,
-      );
+      ];
+      detail.replaceChildren(...blocks.filter(Boolean));
     }
 
     /** Signale une alerte au système (fenêtre au second plan seulement : au premier plan, la liste suffit). */
@@ -302,6 +311,8 @@
           body.replaceChildren();
           addRows(result.rows);
           lockColumnWidths();
+          // Détail porteur de la courbe : la première ligne s'ouvre toute seule, tant qu'on n'a rien choisi.
+          if (keep === null && features.select_first && body.firstElementChild) select(body.firstElementChild);
           if (keep !== null) {
             const again = body.querySelector(`tr[data-no="${keep}"]`);
             if (again) {

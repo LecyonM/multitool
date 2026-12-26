@@ -68,7 +68,7 @@ Neuf outils validés parmi une liste de seize propositions (rien côté réseau)
 | E6 | Analyseur de journaux (`log_analyzer` : accès web Apache/nginx, authentification SSH, gzip, adresses à surveiller) | fait (v0.87.0) |
 | E7 | Outils de certificats (`cert_tools` : lecture d'un fichier, certificat auto-signé, demande CSR) | fait (v0.88.0) |
 | E8 | Tâches planifiées (Planificateur Windows, cron, minuteries systemd) | fait (v0.89.0) |
-| E9 | Moniteur de performances (courbes en direct) | à faire |
+| E9 | Moniteur de performances (`performance_monitor` : courbes en direct du processeur, de la mémoire, des disques et des cartes réseau) | fait (v0.90.0) |
 
 ## Annexe : détail des idées (revue de code, décembre 2026)
 

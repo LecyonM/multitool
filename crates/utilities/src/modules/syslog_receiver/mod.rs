@@ -644,6 +644,7 @@ impl LiveSession for Receiver {
             follow: true,
             detail: true,
             empty: tr("En attente de messages syslog : configurez vos équipements pour envoyer leurs journaux à cette machine.", "Waiting for syslog messages: configure your devices to send their logs to this machine.").into(),
+            select_first: false,
         }
     }
 
