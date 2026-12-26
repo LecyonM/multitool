@@ -51,9 +51,7 @@ impl Session {
                 let reading = probe.read();
                 let at = started.elapsed().as_secs_f64();
                 lock(&worker.model).feed(reading, at, &local_time());
-                next += interval;
-                // Un relevé plus long que l'intervalle ne doit pas déclencher une rafale de rattrapage.
-                next = next.max(Instant::now());
+                next = after(next, interval, Instant::now());
             }
         });
         Arc::new(Session { shared, worker: Mutex::new(Some(handle)) })
@@ -65,6 +63,18 @@ impl Session {
 
     fn running(&self) -> bool {
         self.shared.running.load(Ordering::Relaxed)
+    }
+}
+
+/// Instant du relevé suivant : à cadence fixe, mais jamais dans le passé. Une machine qui a pris du retard (veille, forte
+/// charge, relevé trop long) ne rattrape pas ses relevés en rafale, et n'en fait pas non plus un second aussitôt (deux
+/// relevés presque au même instant donneraient un faux pic de débit) : le suivant est à un intervalle d'ici.
+pub(super) fn after(next: Instant, interval: Duration, now: Instant) -> Instant {
+    let planned = next + interval;
+    if planned > now {
+        planned
+    } else {
+        now + interval
     }
 }
 

@@ -990,6 +990,22 @@ fn a_long_pause_does_not_trigger_a_burst_of_catch_up_readings() {
 }
 
 #[test]
+fn the_next_reading_keeps_the_pace_and_never_catches_up_or_repeats() {
+    use super::session::after;
+    let start = Instant::now();
+    let at = |ms: u64| start + Duration::from_millis(ms);
+    let interval = Duration::from_millis(100);
+    // À l'heure, ou un peu en retard : la cadence fixe est gardée (pas de dérive).
+    assert_eq!(after(at(1000), interval, at(1000)), at(1100));
+    assert_eq!(after(at(1000), interval, at(1040)), at(1100));
+    assert_eq!(after(at(1000), interval, at(1099)), at(1100));
+    // En retard de plus d'un intervalle (veille, forte charge) : pas de rattrapage, pas de relevé aussitôt après :
+    // le suivant est à un intervalle d'ici.
+    assert_eq!(after(at(1000), interval, at(1100)), at(1200));
+    assert_eq!(after(at(1000), interval, at(1450)), at(1550));
+}
+
+#[test]
 fn stopping_returns_only_once_the_thread_has_ended() {
     let dropped = Arc::new(AtomicBool::new(false));
     let probe = Flagged { inner: Scripted::new(script(100)), dropped: Arc::clone(&dropped) };
