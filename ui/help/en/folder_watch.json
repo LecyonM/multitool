@@ -1,0 +1,28 @@
+{
+ "intro": "Records the state of a folder (the size, date and SHA-256 fingerprint of each file) as a “reference”, then tells what has changed since: files modified, deleted, added, moved or renamed. Useful to watch a website, a configuration folder, sensitive documents or a USB stick. The comparison changes nothing; the reference is only replaced by a click, after confirmation.",
+ "steps": [
+  "Choose the folder to monitor. If needed, set the names to ignore (for example “.git, node_modules, *.tmp”): these settings are saved with the reference.",
+  "Click “Run”, then “Record the current state as the reference”: each file is read once to compute its fingerprint.",
+  "Later, click “Run” again: the table lists what has changed since the reference. When the changes are expected, “Replace the reference with the current state” makes them the new reference; “Watch…” repeats the comparison at regular intervals and warns you."
+ ],
+ "example": {
+  "title": "Example: a website where a page was modified and an unknown file was added.",
+  "values": {
+   "folder": "/tmp/demo/Projet-site",
+   "method": "content",
+   "reference": "/tmp/demo/Projet-site-reference.json"
+  },
+  "caption": "Four changes since the reference: a modified page (index.html), a deleted file, an unknown file added (upload.php) and a moved file (style.css).",
+  "alt": "Screenshot of the tool after the example (French interface): the verdict “4 changes since the reference”, then the table of the modified, deleted, added and moved files, with their size and date before and after."
+ },
+ "tips": [
+  "“Content” method: the SHA-256 fingerprint sees any change, even of a single byte, even if the date was put back as it was. Slower (every file is read again), it suits folders of a reasonable size.",
+  "“Size and date” method: very fast, it reads nothing, but misses a file that was modified without its size and date moving. A reference recorded by content can be compared by size and date (quick comparison); the opposite is impossible, for lack of fingerprints.",
+  "A file whose date alone changes (same content) is not a change with the “Content” method; it is counted apart in “Unchanged”.",
+  "“Moved”: a deleted file and an added file with exactly the same content are shown as a move or a rename (“Content” method only).",
+  "By default, the reference is kept in the application data, under a name specific to the folder. Give a “Reference file” to keep it elsewhere (a USB stick, for example): a reference kept off the computer is harder to tamper with. A file that is not a Multitool reference is never overwritten.",
+  "Symbolic links and empty folders are not tracked. An unreadable file (permissions, lock) is flagged “Unreadable” rather than “Deleted”. Over 200,000 files, the tool refuses, because it would invent deletions.",
+  "The “Watch…” button repeats the comparison at regular intervals and alerts you when the table changes. On a big folder, choose the “Size and date” method or a long interval: the “Content” method reads everything at each pass.",
+  "On the command line, “multitool-cli run folder_watch --folder folder” does the comparison (useful in a scheduled task); the reference is recorded in the app."
+ ]
+}

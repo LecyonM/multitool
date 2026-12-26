@@ -452,22 +452,13 @@ fn restore_mode(target: &Path, mode: Option<u32>) {
 #[cfg(not(unix))]
 fn restore_mode(_target: &Path, _mode: Option<u32>) {}
 
-/// Retire le préfixe « \\?\ » que Windows ajoute aux chemins canoniques (les points de montage n'en ont pas).
-fn plain(path: PathBuf) -> PathBuf {
-    let text = path.to_string_lossy();
-    match text.strip_prefix(r"\\?\") {
-        Some(rest) => PathBuf::from(rest),
-        None => path,
-    }
-}
-
 /// Espace libre du disque qui porte `path` (ou son premier dossier existant) ; `None` si on ne le sait pas.
 pub fn free_space(path: &Path) -> Option<u64> {
     let mut probe = path;
     while !probe.exists() {
         probe = probe.parent()?;
     }
-    let probe = plain(probe.canonicalize().ok()?);
+    let probe = crate::util::without_verbatim_prefix(probe.canonicalize().ok()?);
     let disks = sysinfo::Disks::new_with_refreshed_list();
     disks.list().iter().filter(|d| probe.starts_with(d.mount_point())).max_by_key(|d| d.mount_point().as_os_str().len()).map(|d| d.available_space())
 }

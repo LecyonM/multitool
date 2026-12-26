@@ -5,6 +5,49 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Dossier des données de l'application (références, mémoires…) : `MULTITOOL_DATA_DIR` (donné par l'application en mode portable)
+/// s'il existe, sinon `%LOCALAPPDATA%\Multitool`, `~/Library/Application Support/Multitool` ou `$XDG_DATA_HOME/multitool`
+/// (`~/.local/share/multitool`) ; à défaut de tout cela, un dossier `Multitool` dans le dossier temporaire.
+pub(crate) fn data_dir() -> std::path::PathBuf {
+    data_dir_from(&|name| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from)
+    })
+}
+
+/// Même choix, avec une fonction qui lit les variables d'environnement (pour l'essayer sans toucher à l'environnement).
+pub(crate) fn data_dir_from(
+    var: &dyn Fn(&str) -> Option<std::path::PathBuf>,
+) -> std::path::PathBuf {
+    if let Some(dir) = var("MULTITOOL_DATA_DIR") {
+        return dir;
+    }
+    let found = if cfg!(windows) {
+        var("LOCALAPPDATA").map(|p| p.join("Multitool"))
+    } else if cfg!(target_os = "macos") {
+        var("HOME").map(|p| {
+            p.join("Library")
+                .join("Application Support")
+                .join("Multitool")
+        })
+    } else {
+        var("XDG_DATA_HOME")
+            .or_else(|| var("HOME").map(|p| p.join(".local").join("share")))
+            .map(|p| p.join("multitool"))
+    };
+    found.unwrap_or_else(|| std::env::temp_dir().join("Multitool"))
+}
+
+/// Retire le préfixe « \\?\ » que Windows ajoute aux chemins canoniques (les points de montage n'en ont pas).
+pub(crate) fn without_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
+    let text = path.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) => std::path::PathBuf::from(rest),
+        None => path,
+    }
+}
+
 /// Décode les séquences `%XX` d'un texte d'adresse (`%20` → espace, `%C3%A9` → « é »). Le « + » reste un « + » (c'est le cas
 /// des adresses `mailto:` et `tel:`), et une séquence incomplète ou invalide est laissée telle quelle.
 pub(crate) fn percent_decode(text: &str) -> String {

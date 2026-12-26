@@ -149,13 +149,13 @@ l'idée D2 dans [idees.md](idees.md), abandonnée tant qu'aucun service payant n
 
 ## Mode portable (clé USB, sans installation)
 
-Le mode portable garde **toutes les données de Multitool à côté du programme** : réglages et apparence, historique des résultats, favoris, profils, tableau de bord, mémoire de traduction. Rien n'est écrit dans le profil de l'utilisateur de la machine, et le dossier se copie d'une clé USB à une autre. C'est pratique pour intervenir chez un tiers.
+Le mode portable garde **toutes les données de Multitool à côté du programme** : réglages et apparence, historique des résultats, favoris, profils, tableau de bord, mémoire de traduction, références de « Surveillance d'un dossier ». Rien n'est écrit dans le profil de l'utilisateur de la machine, et le dossier se copie d'une clé USB à une autre. C'est pratique pour intervenir chez un tiers.
 
 - **Windows** : télécharger `Multitool_<version>_x64-portable.zip` (artefact `multitool-windows` ou page *Releases*), le décompresser où l'on veut (clé USB, dossier de travail) et lancer `Multitool.exe`. Le fichier `portable.txt` du dossier active le mode. Windows 10 et 11 fournissent déjà le composant d'affichage (WebView2) ; sur une machine qui ne l'a pas, il faut l'installer une fois.
 - **Linux** : placer un fichier vide nommé `portable.txt` **à côté du fichier `.AppImage`** (et non dans le dossier monté de l'AppImage), puis lancer l'AppImage normalement.
 - **Soi-même** : le mode s'active dès qu'un fichier `portable.txt` se trouve à côté du programme, quelle que soit sa provenance (l'installation habituelle peut donc aussi être rendue portable en copiant l'exécutable dans un dossier avec ce fichier).
 
-Les données sont dans le dossier **`Multitool-data`** créé à côté du programme (`webview/` pour l'interface, `translation_memory.json` pour la mémoire de traduction). Un badge « portable » s'affiche à côté du numéro de version ; survolé, il donne le chemin exact. Pour revenir au mode habituel, supprimer `portable.txt` : les données du mode portable restent dans leur dossier, sans fuite vers le profil, et elles se retrouvent dès que le fichier revient.
+Les données sont dans le dossier **`Multitool-data`** créé à côté du programme (`webview/` pour l'interface, `translation_memory.json` pour la mémoire de traduction, `folder-references/` pour les références de « Surveillance d'un dossier »). Un badge « portable » s'affiche à côté du numéro de version ; survolé, il donne le chemin exact. Pour revenir au mode habituel, supprimer `portable.txt` : les données du mode portable restent dans leur dossier, sans fuite vers le profil, et elles se retrouvent dès que le fichier revient.
 
 À savoir :
 

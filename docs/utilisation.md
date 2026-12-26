@@ -104,7 +104,7 @@ Dans la même vue **« Surveillances »**, la rubrique **« Nettoyage planifié 
 
 ## Mode portable
 
-Avec un fichier `portable.txt` à côté du programme, Multitool garde tout (réglages, historique, favoris, profils, tableau de bord, mémoire de traduction) dans le dossier `Multitool-data` voisin, au lieu du profil de l'utilisateur. Un badge « portable » à côté du numéro de version le confirme ; en le survolant, on voit le chemin. Mise en place et limites : [Installation](installation.md#mode-portable-clé-usb-sans-installation).
+Avec un fichier `portable.txt` à côté du programme, Multitool garde tout (réglages, historique, favoris, profils, tableau de bord, mémoire de traduction, références de « Surveillance d'un dossier ») dans le dossier `Multitool-data` voisin, au lieu du profil de l'utilisateur. Un badge « portable » à côté du numéro de version le confirme ; en le survolant, on voit le chemin. Mise en place et limites : [Installation](installation.md#mode-portable-clé-usb-sans-installation).
 
 ## Favoris et profils de réglages
 

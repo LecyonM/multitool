@@ -1,0 +1,28 @@
+{
+ "intro": "Enregistre l'état d'un dossier — la taille, la date et l'empreinte SHA-256 de chaque fichier — comme « référence », puis dit ce qui a changé depuis : fichiers modifiés, supprimés, ajoutés, déplacés ou renommés. Utile pour surveiller un site web, un dossier de configuration, des documents sensibles ou une clé USB. La comparaison ne modifie rien ; la référence ne se remplace que par un clic, après confirmation.",
+ "steps": [
+  "Choisissez le dossier à surveiller. Réglez au besoin les noms à ignorer (par exemple « .git, node_modules, *.tmp ») : ces réglages sont enregistrés avec la référence.",
+  "Cliquez sur « Exécuter », puis sur « Enregistrer l'état actuel comme référence » : chaque fichier est lu une fois pour calculer son empreinte.",
+  "Plus tard, cliquez de nouveau sur « Exécuter » : le tableau liste ce qui a changé depuis la référence. Quand les changements sont normaux, « Remplacer la référence par l'état actuel » en fait la nouvelle référence ; « Surveiller… » refait la comparaison à intervalle régulier et vous prévient."
+ ],
+ "example": {
+  "title": "Exemple : un site web dont une page a été modifiée et un fichier inconnu ajouté.",
+  "values": {
+   "folder": "/tmp/demo/Projet-site",
+   "method": "content",
+   "reference": "/tmp/demo/Projet-site-reference.json"
+  },
+  "caption": "Quatre changements depuis la référence : une page modifiée (index.html), un fichier supprimé, un fichier inconnu ajouté (upload.php) et un fichier déplacé (style.css).",
+  "alt": "Capture réelle de l'outil après l'exemple : le verdict « 4 changements depuis la référence », puis le tableau des fichiers modifié, supprimé, ajouté et déplacé, avec leur taille et leur date avant et après."
+ },
+ "tips": [
+  "Méthode « Contenu » : l'empreinte SHA-256 voit tout changement, même d'un seul octet, même si la date a été remise à l'identique. Plus lente (chaque fichier est relu), elle convient aux dossiers de taille raisonnable.",
+  "Méthode « Taille et date » : très rapide, elle ne relit rien, mais ne voit pas un fichier modifié dont la taille et la date n'ont pas bougé. Une référence enregistrée par contenu peut être comparée par taille et date (comparaison rapide) ; l'inverse est impossible, faute d'empreintes.",
+  "Un fichier dont seule la date change (même contenu) n'est pas un changement en méthode « Contenu » ; il est compté à part dans « Inchangés ».",
+  "« Déplacé » : un fichier supprimé et un fichier ajouté qui ont exactement le même contenu sont présentés comme un déplacement ou un renommage (méthode « Contenu » seulement).",
+  "Par défaut, la référence est rangée dans les données de l'application, sous un nom propre au dossier. Donnez un « Fichier de référence » pour la garder ailleurs (une clé USB, par exemple) : une référence hors de l'ordinateur est plus difficile à falsifier. Un fichier qui n'est pas une référence de Multitool n'est jamais écrasé.",
+  "Les liens symboliques et les dossiers vides ne sont pas suivis. Un fichier illisible (droits, verrou) est signalé « Illisible » plutôt que « Supprimé ». Plus de 200 000 fichiers : l'outil refuse, car il inventerait des suppressions.",
+  "Le bouton « Surveiller… » refait la comparaison à intervalle régulier et vous alerte quand le tableau change. Sur un gros dossier, choisissez la méthode « Taille et date » ou un long intervalle : la méthode « Contenu » relit tout à chaque passage.",
+  "En ligne de commande, « multitool-cli run folder_watch --folder dossier » fait la comparaison (utile dans une tâche planifiée) ; la référence s'enregistre dans l'application."
+ ]
+}
