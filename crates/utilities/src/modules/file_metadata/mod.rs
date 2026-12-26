@@ -33,6 +33,11 @@ pub fn register(registry: &mut multitool_core::Registry) {
 
 pub struct FileMetadata;
 
+/// Orientation (1 à 8) enregistrée dans un bloc TIFF/EXIF ; utilisée par « Images en lot » pour redresser les photos.
+pub(crate) fn exif_orientation(tiff_block: &[u8]) -> Option<u16> {
+    tiff::parse(tiff_block).ok()?.orientation
+}
+
 /// Nombre maximal de lignes de détail affichées.
 const MAX_DETAIL_ROWS: usize = 5000;
 

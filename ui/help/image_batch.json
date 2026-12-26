@@ -1,0 +1,31 @@
+{
+ "intro": "Réduit, convertit et allège vos photos et images, une par une ou par dossier entier : par exemple pour les envoyer par courriel, les publier ou libérer de la place. Avant d'écrire quoi que ce soit, l'outil montre ce que chaque image deviendrait, avec des tailles chiffrées. Les originaux ne sont jamais modifiés et rien n'est jamais remplacé : vous obtenez des copies.",
+ "steps": [
+  "Choisissez une image ou un dossier entier (JPEG, PNG, GIF fixe, BMP, WebP), puis les réglages : format des copies, qualité des JPEG, et réduction (taille maximale en pixels ou pourcentage). Lancez : l'aperçu traite vraiment quelques images (jusqu'à 6) pour mesurer leur taille, et estime les autres.",
+  "Décochez les images à laisser de côté, puis cliquez sur « Créer les copies traitées ». Les copies vont dans un dossier « nom (traité) » placé à côté du dossier choisi, avec les mêmes sous-dossiers, ou dans le dossier de destination indiqué. Pour une image seule, la copie est écrite à côté d'elle avec « (traité) » dans le nom.",
+  "Chaque copie est relue avant d'être annoncée : mêmes dimensions que prévu, pixels strictement identiques pour un PNG ou un WebP, image conforme pour un JPEG. Sinon la copie est supprimée et signalée comme un échec."
+ ],
+ "example": {
+  "title": "Exemple : des photos de vacances à réduire à 1600 pixels de large avant de les envoyer.",
+  "values": {
+   "folder": "/tmp/demo/Images/Vacances",
+   "output_format": "keep",
+   "quality": 80,
+   "resize": "fit",
+   "width": 1600
+  },
+  "caption": "Chaque photo est annoncée avec ses dimensions avant et après, sa taille actuelle et la taille mesurée de la copie. La photo « Famille », prise en portrait mais enregistrée couchée par le téléphone, est redressée : la limite de 1600 pixels s'applique à l'image telle qu'on la voit.",
+  "alt": "Capture réelle de l'outil après l'exemple : le résumé des réglages, 4 images à traiter pour 6,2 Mo ramenés à 396 Ko, puis le tableau des images avec leurs dimensions avant et après, leur taille actuelle, la taille mesurée de la copie et la remarque « photo redressée » pour l'une d'elles."
+ },
+ "tips": [
+  "Formats lus : JPEG, PNG, GIF fixe, BMP et WebP, reconnus d'après leur contenu et non leur extension. Formats écrits : JPEG, PNG et WebP. En gardant le format, un GIF ou un BMP devient un PNG.",
+  "Qualité des JPEG : 80 convient à l'écran. À partir de 92, les couleurs gardent leur finesse complète ; en dessous, elles sont enregistrées en résolution réduite, ce qui allège le fichier. Recompresser un JPEG perd un peu de qualité à chaque fois : gardez vos originaux. Le PNG et le WebP sont écrits sans perte, la qualité n'y change rien.",
+  "Réduction : les proportions sont gardées et une image n'est jamais agrandie. Une largeur et une hauteur maximales forment un cadre dans lequel l'image doit tenir ; laissez l'une des deux vide pour ne limiter que l'autre. Les photos prises en portrait sont redressées d'après leur orientation EXIF avant d'être mesurées, et la copie n'a plus besoin de cette indication.",
+  "Ce que contiennent les copies : le profil de couleur est conservé. Les autres informations (position GPS, appareil, date de prise de vue, auteur) ne le sont pas, puisque l'image est réécrite. Pour nettoyer ces informations sans toucher aux pixels, utilisez « Métadonnées des fichiers ».",
+  "Transparence : un PNG ou un WebP la garde ; en JPEG, elle est remplacée par du blanc, car ce format ne la gère pas.",
+  "L'aperçu mesure vraiment la taille sur quelques images (jusqu'à 6, réparties dans la liste) puis estime les autres d'après leur taille par pixel : une valeur précédée de « ≈ » est une estimation, qui peut s'écarter du résultat réel. Les totaux portent sur les images cochées au départ.",
+  "Une image n'est pas cochée, et n'est pas écrite si on la force, quand elle ne gagnerait rien : même format et mêmes dimensions avec un résultat qui ne serait pas plus léger. Une copie qui deviendrait plus lourde que l'original (un GIF passé en PNG, un aplat passé en JPEG) est décochée aussi, mais vous pouvez la cocher.",
+  "Ignorées, avec la raison dans la colonne « Remarque » : les images animées (GIF, WebP ou PNG animés), les JPEG en couleurs CMJN ou à 16 bits, les images de plus de 100 millions de pixels, les fichiers de plus de 256 Mo et les fichiers illisibles (un fichier abîmé qui ne fait pas partie des images mesurées n'est repéré qu'au traitement, où il est listé en échec). Elles ne sont jamais touchées.",
+  "En ligne de commande, « multitool-cli run image_batch --folder photos --output_format webp --resize fit --width 1920 » affiche l'aperçu ; les copies se créent dans l'application."
+ ]
+}

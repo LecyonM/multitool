@@ -5,6 +5,45 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// `fichier.ext` → `fichier.ext.part` : nom du fichier provisoire écrit avant d'être renommé.
+pub(crate) fn part_path(path: &std::path::Path) -> std::path::PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    name.push(".part");
+    path.with_file_name(name)
+}
+
+/// Premier nom libre dans `dir` : `nom<suffixe>.ext`, puis `nom<suffixe> (2).ext`, `(3)`… Ni le fichier ni son
+/// fichier provisoire `.part` ne doivent exister : on ne remplace jamais rien.
+pub(crate) fn free_name(
+    dir: &std::path::Path,
+    stem: &str,
+    ext: &str,
+    suffix: &str,
+) -> std::path::PathBuf {
+    let dotted = if ext.is_empty() {
+        String::new()
+    } else {
+        format!(".{ext}")
+    };
+    let mut n = 1;
+    loop {
+        let name = match n {
+            1 => format!("{stem}{suffix}{dotted}"),
+            _ => format!("{stem}{suffix} ({n}){dotted}"),
+        };
+        let path = dir.join(name);
+        if std::fs::symlink_metadata(&path).is_err()
+            && std::fs::symlink_metadata(part_path(&path)).is_err()
+        {
+            return path;
+        }
+        n += 1;
+    }
+}
+
 /// Dossier des données de l'application (références, mémoires…) : `MULTITOOL_DATA_DIR` (donné par l'application en mode portable)
 /// s'il existe, sinon `%LOCALAPPDATA%\Multitool`, `~/Library/Application Support/Multitool` ou `$XDG_DATA_HOME/multitool`
 /// (`~/.local/share/multitool`) ; à défaut de tout cela, un dossier `Multitool` dans le dossier temporaire.

@@ -1,0 +1,31 @@
+{
+ "intro": "Resizes, converts and lightens your photos and images, one by one or a whole folder: for example to send them by email, post them or free up space. Before writing anything, the tool shows what each image would become, with sizes. The originals are never modified and nothing is ever replaced: you get copies.",
+ "steps": [
+  "Choose an image or a whole folder (JPEG, PNG, still GIF, BMP, WebP), then the settings: format of the copies, JPEG quality, and reduction (maximum size in pixels or percentage). Run: the preview really processes a few images (up to 6) to measure their size, and estimates the others.",
+  "Untick the images to leave out, then click “Create the processed copies”. The copies go to a folder “name (processed)” placed next to the chosen folder, with the same subfolders, or to the destination folder you gave. For a single image, the copy is written next to it with “(processed)” in the name.",
+  "Each copy is re-read before it is announced: same dimensions as planned, strictly identical pixels for a PNG or a WebP, a matching image for a JPEG. Otherwise the copy is deleted and reported as a failure."
+ ],
+ "example": {
+  "title": "Example: holiday photos to reduce to 1600 pixels wide before sending them.",
+  "values": {
+   "folder": "/tmp/demo/Images/Vacances",
+   "output_format": "keep",
+   "quality": 80,
+   "resize": "fit",
+   "width": 1600
+  },
+  "caption": "Each photo is announced with its dimensions before and after, its current size and the measured size of the copy. The “Famille” photo, taken in portrait but stored sideways by the phone, is straightened: the 1600 pixel limit applies to the image as you see it.",
+  "alt": "Screenshot of the tool after the example (French interface): the summary of the settings, 4 images to process going from 6.2 MB to 396 KB, then the table of the images with their dimensions before and after, their current size, the measured size of the copy and the remark “photo redressee” for one of them."
+ },
+ "tips": [
+  "Formats read: JPEG, PNG, still GIF, BMP and WebP, recognised from their content and not their extension. Formats written: JPEG, PNG and WebP. When the format is kept, a GIF or a BMP becomes a PNG.",
+  "JPEG quality: 80 suits the screen. From 92 up, the colours keep their full detail; below that, they are stored at a reduced resolution, which makes the file lighter. Recompressing a JPEG loses a little quality each time: keep your originals. PNG and WebP are written losslessly, quality changes nothing for them.",
+  "Reduction: proportions are kept and an image is never enlarged. A maximum width and height form a frame the image must fit in; leave one of them empty to limit only the other. Photos taken in portrait are straightened according to their EXIF orientation before being measured, and the copy no longer needs that indication.",
+  "What the copies contain: the colour profile is kept. The other information (GPS position, device, shooting date, author) is not, since the image is rewritten. To clean that information without touching the pixels, use “File metadata”.",
+  "Transparency: a PNG or a WebP keeps it; in JPEG it is replaced by white, because that format does not support it.",
+  "The preview really measures the size on a few images (up to 6, spread across the list) then estimates the others from their size per pixel: a value preceded by “≈” is an estimate, which may differ from the real result. The totals cover the images ticked at the start.",
+  "An image is not ticked, and is not written if you force it, when it would gain nothing: same format and same dimensions with a result that would not be lighter. A copy that would become heavier than the original (a GIF turned into a PNG, a flat drawing turned into a JPEG) is unticked too, but you can tick it.",
+  "Skipped, with the reason in the “Remark” column: animated images (animated GIF, WebP or PNG), CMYK or 16-bit JPEGs, images of more than 100 million pixels, files of more than 256 MB and unreadable files (a damaged file that is not among the measured images is only spotted during processing, where it is listed as a failure). They are never touched.",
+  "On the command line, “multitool-cli run image_batch --folder photos --output_format webp --resize fit --width 1920” shows the preview; the copies are created in the app."
+ ]
+}

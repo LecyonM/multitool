@@ -39,6 +39,8 @@ jpeg-decoder = { version = "0.3", default-features = false }
 # Blocs de texte compressés des PNG, flux compressés des PDF (Métadonnées des fichiers) ; CRC des blocs PNG réécrits
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 crc32fast = "1"
+# Écriture des JPEG (Images en lot) : seul l'encodeur manquait à `jpeg-decoder`
+jpeg-encoder = "0.6"
 image = { version = "0.25", default-features = false, features = ["png", "gif", "bmp", "webp"] }
 
 [target."cfg(windows)".dependencies]
@@ -52,4 +54,3 @@ uninstaller-fixture = []
 [dev-dependencies]
 filetime = "0.2"
 rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
-jpeg-encoder = "0.6"

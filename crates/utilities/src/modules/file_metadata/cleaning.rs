@@ -24,28 +24,8 @@ pub struct Cleaned {
     pub verified: String,
 }
 
-/// Premier nom libre : `nom (nettoyé).ext`, puis `nom (nettoyé) (2).ext`… (rien n'est jamais remplacé).
-pub fn free_name(dir: &Path, stem: &str, ext: &str, suffix: &str) -> PathBuf {
-    let dotted = if ext.is_empty() { String::new() } else { format!(".{ext}") };
-    let mut n = 1;
-    loop {
-        let name = match n {
-            1 => format!("{stem}{suffix}{dotted}"),
-            _ => format!("{stem}{suffix} ({n}){dotted}"),
-        };
-        let path = dir.join(name);
-        if fs::symlink_metadata(&path).is_err() && fs::symlink_metadata(part_path(&path)).is_err() {
-            return path;
-        }
-        n += 1;
-    }
-}
-
-fn part_path(path: &Path) -> PathBuf {
-    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
-    name.push(".part");
-    path.with_file_name(name)
-}
+pub(super) use crate::util::free_name;
+use crate::util::part_path;
 
 /// Écrit la copie nettoyée de `src` à l'emplacement `dest` (qui ne doit pas exister).
 pub fn clean_file(src: &Path, dest: &Path, keep_orientation: bool) -> Result<Cleaned, String> {
