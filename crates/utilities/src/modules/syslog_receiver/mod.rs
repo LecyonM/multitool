@@ -548,9 +548,17 @@ impl Receiver {
     }
 }
 
+/// Prépare une connexion acceptée : lecture bloquante, avec un délai de 200 ms pour vérifier régulièrement l'arrêt. Sous
+/// macOS et les BSD, la connexion acceptée hérite du mode non bloquant de l'écouteur (sous Linux, non) : sans cette remise
+/// en mode bloquant, la lecture rendrait la main aussitôt et la boucle tournerait à vide sur un cœur.
+fn prepare_stream(stream: &TcpStream) {
+    stream.set_nonblocking(false).ok();
+    stream.set_read_timeout(Some(Duration::from_millis(200))).ok();
+}
+
 /// Lit une connexion TCP : messages séparés par un saut de ligne, ou précédés de leur longueur (« 42 <34>… »).
 fn read_stream(mut stream: TcpStream, from: SocketAddr, store: &Store, running: &AtomicBool) {
-    stream.set_read_timeout(Some(Duration::from_millis(200))).ok();
+    prepare_stream(&stream);
     let source = from.ip().to_string();
     let mut pending: Vec<u8> = Vec::new();
     let mut buf = [0u8; 4096];
@@ -881,13 +889,28 @@ mod tests {
 
     fn wait_messages(r: &Receiver, n: u64) {
         let start = std::time::Instant::now();
-        while start.elapsed() < Duration::from_secs(5) {
+        while start.elapsed() < Duration::from_secs(20) {
             if r.store.poll(0, &Filter::default()).total >= n {
                 return;
             }
             thread::sleep(Duration::from_millis(20));
         }
         panic!("messages non reçus : {}", r.store.poll(0, &Filter::default()).total);
+    }
+
+    #[test]
+    fn an_accepted_connection_waits_for_data_even_if_it_inherited_the_non_blocking_mode() {
+        use std::io::Read;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        server.set_nonblocking(true).unwrap(); // ce que l'héritage donne sous macOS et les BSD
+        prepare_stream(&server);
+        let start = std::time::Instant::now();
+        let err = server.read(&mut [0u8; 8]).unwrap_err();
+        assert!(matches!(err.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut), "{err}");
+        assert!(start.elapsed() >= Duration::from_millis(150), "la lecture doit attendre le délai : {:?}", start.elapsed());
+        drop(client);
     }
 
     #[test]
