@@ -1269,7 +1269,13 @@ fn the_real_host_reads_lists_and_measures() {
     assert_eq!(host.list(&path("a.txt")), Listing::Missing, "un fichier n'est pas un dossier");
     assert_eq!(host.exists(&path("a.txt")), Some(true));
     assert_eq!(host.exists(&path("absent")), Some(false));
-    assert_eq!(host.exists("C:\\Windows\\x.exe"), None, "un chemin Windows n'a pas de sens ici");
+    // Un chemin n'a de sens que pour le système qui l'écrit : l'autre ne peut pas dire s'il existe.
+    if cfg!(windows) {
+        assert_eq!(host.exists("C:\\Windows\\x.exe"), Some(false), "ce fichier n'existe pas");
+        assert_eq!(host.exists("/etc/crontab"), None, "un chemin Unix n'a pas de sens ici");
+    } else {
+        assert_eq!(host.exists("C:\\Windows\\x.exe"), None, "un chemin Windows n'a pas de sens ici");
+    }
     assert_eq!(host.os() == Os::Windows, cfg!(windows));
 }
 

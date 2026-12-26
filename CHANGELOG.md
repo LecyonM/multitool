@@ -2,6 +2,10 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-26 (correctif de la v0.89.0)
+
+- **Correction d'un test qui échouait sur Windows.** La compilation de la v0.89.0 n'avait qu'un seul échec, sous Windows : le test `the_real_host_reads_lists_and_measures` (Tâches planifiées) supposait que l'hôte répond « inconnu » pour un chemin comme `C:\Windows\x.exe`, ce qui n'est vrai qu'hors de Windows. Sous Windows, l'outil répond à raison que ce fichier n'existe pas (`Some(false)`). **Le code de l'outil n'est pas modifié** : le test attend maintenant la bonne réponse selon le système, et vérifie aussi qu'un chemin Unix reste « inconnu » sous Windows. **Vérifié** : le test corrigé passe sous Linux (dans une copie propre de la v0.89.0) ; Linux et macOS étaient déjà au vert. **Non vérifié ici** : Windows, que seule la compilation de GitHub peut confirmer.
+
 ## 2026-12-26 (v0.89.0)
 
 - **Nouvel outil : « Tâches planifiées »** (`scheduled_tasks`, famille Système, choisi par Eliot le 26 décembre 2026). Liste ce qui se lance tout seul sur la machine (cron, scripts périodiques, minuteries systemd, Planificateur de tâches Windows) et signale les commandes qui ressemblent à des techniques courantes de logiciels malveillants. **Lecture seule**, surveillable en arrière-plan.
