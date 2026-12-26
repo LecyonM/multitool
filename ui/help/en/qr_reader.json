@@ -1,0 +1,24 @@
+{
+ "intro": "Reads the QR codes in an image (photo, screenshot, scanned poster) and tells you what they hold before you open them: web address (checked without being visited), Wi-Fi connection, contact card, email, text message, GPS position, authentication code, SEPA bank transfer. Everything is read on this machine; nothing is opened or sent.",
+ "steps": [
+  "Choose the image that holds the QR code (PNG, JPEG, GIF, BMP or WebP).",
+  "Tick “Show secrets” only if you want to see a Wi-Fi password or an authentication key in clear.",
+  "Click “Run”: the kind of content, what it means and, for a link, a verdict are shown."
+ ],
+ "example": {
+  "title": "Example: the QR code of a “pay for your parking” poster.",
+  "values": {
+   "file": "/tmp/demo/affiche.png"
+  },
+  "caption": "The link hides behind a fake bank address (“www.mabanque.fr@…”): the verdict points it out without ever opening the site.",
+  "alt": "Screenshot of the tool after the example (French interface): a “very suspicious” verdict for a poster link, with the “danger” severity finding."
+ },
+ "tips": [
+  "A QR code stuck on a poster or a parking meter, or received by email, can hide a trapped link: read it here before opening it with a phone. The analysis only looks at how the link is written: “nothing abnormal” does not prove it is safe.",
+  "Wi-Fi passwords and authentication keys are hidden and not copied by default; showing them writes them into the result (and into the history, if you keep one).",
+  "Several codes in the same image: a table lists them with their position (in pixels) and the cautions for each.",
+  "Nothing found? Use a sharper image where the code is whole, with a clear margin around it: a screenshot reads better than a photo. The tool also tries inverted colours, a reduced version and an enlarged version.",
+  "Only classic QR codes are read: neither barcodes nor “Micro QR”.",
+  "On the command line: “multitool-cli run qr_reader --file image.png”."
+ ]
+}

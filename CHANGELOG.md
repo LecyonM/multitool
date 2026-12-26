@@ -2,6 +2,16 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-26 (v0.82.0)
+
+- **Nouvel outil : « Lecteur de QR codes »** (`qr_reader`, famille Texte, choisi par Eliot le 26 décembre 2026 parmi les propositions de nouveaux outils ; le pendant du générateur). Il lit les QR codes d'une image (PNG, JPEG, GIF, BMP, WebP) et explique leur contenu sans rien ouvrir ni envoyer : adresse web (examinée hors connexion par l'analyseur de liens, avec son verdict), Wi-Fi, e-mail, téléphone, SMS, position GPS, carte de contact (vCard, MECARD), événement de calendrier, code d'authentification en deux étapes (`otpauth://`), virement SEPA (code EPC, avec contrôle de l'IBAN), liens dangereux (`javascript:`, `data:`, `file:`, `intent:`), texte libre.
+  - **Lecture robuste** : essais successifs (image telle quelle, couleurs inversées, réduite, agrandie), fond transparent compté pour du blanc, plusieurs codes par image (tableau avec emplacement), octets non UTF-8 lus en ISO-8859-1, erreurs claires (fichier absent, dossier, pas une image, image trop petite ou trop grande, aucun code, code illisible) et plantage éventuel de la bibliothèque `rqrr` capté au lieu de faire tomber l'outil.
+  - **Secrets masqués** : mot de passe Wi-Fi et clé d'authentification sont remplacés par des points, le contenu brut aussi, et « Copier » ne copie rien de secret, sauf si l'on coche « Afficher les secrets ». Aucun secret n'apparaît ailleurs dans le résultat (test qui cherche le mot de passe dans tout le résultat).
+  - **Code** : dossier `crates/utilities/src/modules/qr_reader/` (`mod.rs`, `pixels.rs`, `payload.rs`). `rqrr` passe de dépendance de test à dépendance normale ; `link_analyzer::url_check`, `verdict` et `Severity::label` deviennent visibles dans le crate ; nouvel utilitaire partagé `util::percent_decode` (avec test). Aide « ? » en français et en anglais, capture `ui/help/img/qr_reader.png` (affiche de stationnement dont le lien se cache derrière une fausse adresse de banque).
+  - **Vérifications** : 22 tests propres à l'outil, dont les IBAN d'exemples publiés (Croix-Rouge de Belgique, exemple finlandais de l'EPC, Wikimedia Allemagne) ; formats de contenu recoupés avec la spécification EPC069-12, la documentation du format de clé de Google Authenticator et les descriptions de MECARD (plusieurs sources chacun) ; huit codes fabriqués par une autre bibliothèque (Python `qrcode`) relus avec succès par l'outil réel en ligne de commande, en français et en anglais.
+  - **Non vérifié** : photos réelles prises au téléphone (flou, reflets, perspective forte), très grandes images.
+  - Documentation mise à jour : README (cinquante-cinq outils, tableau), `docs/outils.md`, `docs/developpement.md` (liste des identifiants), `docs/utilisation.md` (bouton « Copier »), `docs/idees.md` (nouvelle section E : les neuf outils choisis).
+
 ## 2026-12-26 (v0.81.1)
 
 - **Idée D2 abandonnée : aucune signature de code payante.** Décision d'Eliot : « hors de question de payer pour quelque service que ce soit ». Le comparatif des options (recherche du 25 décembre 2026) montrait environ 148 € par an au minimum (abonnement Apple Developer Program individuel, environ 99 € ; certificat Windows Certum « Open Source », 49 €) et un nom légal public comme éditeur. Les installateurs restent donc non signés par Microsoft et non notarisés par Apple.

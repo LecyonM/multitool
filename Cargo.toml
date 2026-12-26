@@ -6,7 +6,7 @@ members = ["crates/core", "crates/utilities", "crates/export", "crates/cli", "sr
 default-members = ["crates/core", "crates/utilities", "crates/export", "crates/cli"]
 
 [workspace.package]
-version = "0.81.1"
+version = "0.82.0"
 edition = "2021"
 
 [workspace.dependencies]

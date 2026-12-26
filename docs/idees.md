@@ -54,6 +54,22 @@ Les idées marquées « externe » dépendent d'un service tiers (non testable s
 | D2 | Signature Windows et notarisation macOS | **abandonné** (26 décembre 2026) : tout est payant (abonnement Apple, certificat Windows, voir le comparatif du journal) et aucun service payant n'est accepté. À la place (v0.81.1) : signature « ad hoc » gratuite sous macOS, sommes de contrôle SHA-256 publiées avec chaque version, explications SmartScreen, Smart App Control et Gatekeeper dans `docs/installation.md` |
 | D3 | Découper les 4 dernières fonctions longues | fait (v0.62.0) : sept fonctions de 115 à 229 lignes découpées ; reste `security_audit/windows.rs::evaluate` (propre à Windows, non essayable ici) |
 
+## Nouveaux outils choisis par Eliot (26 décembre 2026)
+
+Neuf outils validés parmi une liste de seize propositions (rien côté réseau). Ils sont faits un par un, une version par outil.
+
+| N° | Outil | État |
+|---|---|---|
+| E1 | Lecteur de QR codes (`qr_reader`) | fait (v0.82.0) |
+| E2 | Archives zip (créer, extraire, aperçu, protection zip-slip) | à faire |
+| E3 | Surveillance d'un dossier (empreinte de référence, puis fichiers modifiés, ajoutés, supprimés) | à faire |
+| E4 | Métadonnées des fichiers (lire et supprimer : photos, PDF, documents Office) | à faire |
+| E5 | Images en lot (redimensionner, convertir, compresser, avec aperçu) | à faire |
+| E6 | Analyseur de journaux (serveur web, SSH) | à faire |
+| E7 | Outils de certificats (auto-signé, demande CSR, lecture d'un fichier) | à faire |
+| E8 | Tâches planifiées (Planificateur Windows, cron, minuteries systemd) | à faire |
+| E9 | Moniteur de performances (courbes en direct) | à faire |
+
 ## Annexe : détail des idées (revue de code, décembre 2026)
 
 Pistes classées par intérêt, issues de la revue complète du code (décembre 2026). **Rien ici n'est implémenté** : chaque nouvel outil

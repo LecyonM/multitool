@@ -4,7 +4,7 @@
 
 mod brands;
 mod mail_check;
-mod url_check;
+pub(crate) mod url_check;
 
 use multitool_core::i18n::tr;
 use multitool_core::tf;
@@ -26,7 +26,7 @@ pub enum Severity {
 
 impl Severity {
     /// Libellé de la gravité (Info, Attention, DANGER).
-    fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Severity::Info => "Info",
             Severity::Attention => tr("Attention", "Warning"),
@@ -85,7 +85,7 @@ impl Utility for LinkAnalyzer {
 }
 
 /// Verdict en une phrase selon les constats.
-fn verdict(findings: &[Finding], subject: &str) -> String {
+pub(crate) fn verdict(findings: &[Finding], subject: &str) -> String {
     let danger = findings.iter().filter(|f| f.severity == Severity::Danger).count();
     let attention = findings.iter().filter(|f| f.severity == Severity::Attention).count();
     if danger > 0 {

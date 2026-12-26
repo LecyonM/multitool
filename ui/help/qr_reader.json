@@ -1,0 +1,24 @@
+{
+ "intro": "Lit les QR codes d'une image (photo, capture d'écran, affiche scannée) et dit ce qu'ils contiennent avant que vous ne les ouvriez : adresse web (examinée sans être visitée), connexion Wi-Fi, carte de contact, e-mail, SMS, position GPS, code d'authentification, virement bancaire SEPA. Tout est lu sur cette machine ; rien n'est ouvert ni envoyé.",
+ "steps": [
+  "Choisissez l'image qui contient le QR code (PNG, JPEG, GIF, BMP ou WebP).",
+  "Cochez « Afficher les secrets » seulement si vous voulez voir en clair un mot de passe Wi-Fi ou une clé d'authentification.",
+  "Cliquez sur « Exécuter » : la nature du contenu, ce qu'il signifie et, pour un lien, un verdict s'affichent."
+ ],
+ "example": {
+  "title": "Exemple : le QR code d'une affiche « payez votre stationnement ».",
+  "values": {
+   "file": "/tmp/demo/affiche.png"
+  },
+  "caption": "Le lien se cache derrière une fausse adresse de banque (« www.mabanque.fr@… ») : le verdict le signale sans jamais ouvrir le site.",
+  "alt": "Capture réelle de l'outil après l'exemple : un verdict « très suspect » pour le lien d'une affiche, avec le constat de gravité « danger »."
+ },
+ "tips": [
+  "Un QR code collé sur une affiche, un horodateur ou reçu par courriel peut cacher un lien piégé : lisez-le ici avant de l'ouvrir avec un téléphone. L'analyse ne regarde que l'écriture du lien : « rien d'anormal » ne prouve pas qu'il soit sûr.",
+  "Les mots de passe Wi-Fi et les clés d'authentification sont masqués et ne sont pas copiés par défaut ; les afficher les écrit dans le résultat (et dans l'historique, si vous en gardez un).",
+  "Plusieurs codes sur la même image : un tableau les liste avec leur emplacement (en pixels) et les remarques de prudence de chacun.",
+  "Rien n'est trouvé ? Prenez une image plus nette où le code est entier, avec une marge claire autour : une capture d'écran se lit mieux qu'une photo. L'outil essaie aussi les couleurs inversées, une version réduite et une version agrandie.",
+  "Seuls les QR codes classiques sont lus : ni les codes-barres, ni les « Micro QR ».",
+  "En ligne de commande : « multitool-cli run qr_reader --file image.png »."
+ ]
+}
