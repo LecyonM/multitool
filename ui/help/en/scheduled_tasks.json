@@ -1,0 +1,29 @@
+{
+ "intro": "Lists what starts by itself on this computer: cron jobs and systemd timers (Linux) or the Task Scheduler (Windows). For each task you see when it runs, what it runs and under which account. The tool also flags commands that look like techniques common in malware, because a scheduled task is a classic way to settle on a machine for good. Read-only: nothing is changed, nothing is sent.",
+ "steps": [
+  "Click “Run”: the tool reads every source available on your system and puts them in a single table. There is nothing to set up for a first look.",
+  "Read the summary at the top first: the number of tasks, how many are to be examined, and what could not be read (“Not read” lines). In the list, the tasks to examine come first and the “Remarks” column says why.",
+  "Narrow it down if needed: keep only the tasks to examine, search for a word (name, command, account), or, on Windows, also show the built-in tasks of the “\\Microsoft” folder, which are hidden by default."
+ ],
+ "example": {
+  "title": "Example: the inventory of a demonstration Linux computer, filtered on the “demo” account.",
+  "values": {
+   "hide_builtin": true,
+   "only_flagged": false,
+   "search": "demo"
+  },
+  "caption": "Four of the sixteen tasks on the computer belong to “demo”. One is to be examined (at the top): its command sends what it downloads straight to a shell, and the “Remarks” column says so. The other three are ordinary: a notes synchronisation every 15 minutes (cron), a photo backup at 03:30 (systemd timer) and a synchronisation started with the session.",
+  "alt": "Real screenshot of the tool on a demonstration computer, after the example: the summary (16 tasks found, 1 to examine, 4 shown), then the table of the four tasks of the demo account with, on the first row, the task to examine and its remark."
+ },
+ "tips": [
+  "What is read. Cron: /etc/crontab, the files in /etc/cron.d, each user's table when your account is allowed to read it (otherwise yours only) and the scripts of the cron.hourly, cron.daily, cron.weekly and cron.monthly folders. Systemd: the system timers and those of your own session, with the service they start. Windows: the Task Scheduler, folders and subfolders included.",
+  "The “When” column puts the trigger in plain words and keeps the original expression in brackets (for example “every day at 03:00 (0 3 * * *)”): when in doubt, the expression is what counts. Expressions too complicated to sum up are copied as they are.",
+  "The account matters. A task started as “root” (Linux) or “SYSTEM” (Windows) runs with extensive rights over the whole machine: start with those. A task that asks for the “highest rights” of the account running it is pointed out in “Remarks”.",
+  "What gets flagged “To examine”: a command that downloads code and runs it right away (curl or wget piped into a shell, “iex” with a download), a base64-encoded command, a “reverse shell” (a shell whose input and output go through a network connection), a Windows tool known to be misused (certutil -urlcache, bitsadmin /transfer, mshta, regsvr32 scrobj, rundll32 javascript:, msiexec with an http address), a program started from a temporary or shared folder (/tmp, /var/tmp, /dev/shm, Temp, Public, Downloads, AppData\\Roaming), or a high-privilege task that runs a file from a user's folder, which that user can modify.",
+  "“To examine” proves nothing. Many legitimate tasks (backups, updates, monitoring) download or run scripts, and malware may use none of these techniques. But scheduled tasks really are used to settle in for good (technique T1053 of the MITRE ATT&CK framework): find out who created the task, and when, before deleting it.",
+  "On Windows, the tasks of the “\\Microsoft” folder that only run programs located in the Windows or Program Files folders are hidden by default and counted on the “Hidden” line. A task of that folder flagged “To examine” is always shown. Untick the option to see everything.",
+  "What your account is not allowed to read is not listed: the summary says so on the “Not read” lines, with the place concerned. Not read: one-off “at” jobs and anacron (Linux), launchd (macOS: only cron is read), and whatever starts at sign-in without being a scheduled task (see “Startup manager”).",
+  "The tool changes nothing. To disable or delete a task: the Task Scheduler (“taskschd.msc”) on Windows, “crontab -e” for your cron table, “systemctl disable --now name.timer” for a systemd timer (add --user for a timer of your own session). A flagged task can be recreated by whatever installed it: find out where it comes from.",
+  "On the command line: “multitool-cli run scheduled_tasks” lists everything; “--only_flagged” keeps only the tasks to examine, “--search backup” filters on a word. The results are the same as in the app."
+ ]
+}

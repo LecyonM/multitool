@@ -30,7 +30,7 @@
 
 ## Fonctionnalités
 
-- **Soixante et un outils** regroupés par famille, avec recherche rapide (`Ctrl+K`), une aide illustrée (« ? ») sur chaque page, et un **tableau de bord** d'accueil (état de la machine en direct, alertes, derniers résultats).
+- **Soixante-deux outils** regroupés par famille, avec recherche rapide (`Ctrl+K`), une aide illustrée (« ? ») sur chaque page, et un **tableau de bord** d'accueil (état de la machine en direct, alertes, derniers résultats).
 - **Capture réseau en direct**, façon Wireshark, avec traduction de chaque paquet en français (qui parle à qui, pour faire quoi).
 - **Mise à jour en un clic** : au lancement, le logiciel compare sa version à la dernière publiée sur GitHub ; « Mettre à jour maintenant » télécharge l'installateur, vérifie son intégrité, l'installe et relance le logiciel (gratuit, rien ne se fait sans votre clic).
 - **Interface accessible** : 18 styles au choix en clair et en sombre, mode contraste élevé, navigation complète au clavier.
@@ -46,7 +46,7 @@
 |---|---|
 | **Réseau** | **Rapport complet de diagnostic · Diagnostic réseau en un clic** · Scanner de réseau · Scanner de ports · Informations sur ma connexion · Analyseur Wi-Fi · Test DNS · Test de latence et de débit · Traceroute · Test de l'heure (NTP) · Wake-on-LAN · Capture de paquets en direct · **Bande passante par application · Calculateur de sous-réseaux · Fabricant d'une adresse MAC · Requêtes DNS détaillées · Ports en écoute · Port ouvert depuis Internet · Voisins réseau (ARP) · Boîte à outils d'encodage · Détecteur de serveurs DHCP · Ping continu et route (MTR) · Récepteur syslog · Éditeur du fichier hosts · Testeur de messagerie · Client SNMP · Découverte d'appareils (mDNS / UPnP)** |
 | **Fichiers** | Vérificateur d'intégrité · Analyseur d'espace disque · Nettoyeur de fichiers temporaires · Détecteur de doublons · Comparateur de dossiers · **Renommage en masse · Rangement de dossier · Effaceur sécurisé de fichiers · Archives zip · Surveillance d'un dossier · Métadonnées des fichiers · Images en lot** |
-| **Système** | Fiche de la machine · **Moniteur de processus** · Gestionnaire de démarrage · Désinstalleur de programmes · **Journaux d'événements** |
+| **Système** | Fiche de la machine · **Moniteur de processus** · Gestionnaire de démarrage · Désinstalleur de programmes · **Journaux d'événements · Tâches planifiées** |
 | **Sécurité** | **Mot de passe compromis** · Audit de sécurité (étendu : persistance, durcissement, comptes et secrets, réseau) · **Vérificateur de fichiers** · Certificat TLS d'un serveur · **Analyseur de liens et de courriels** |
 | **Internet** | Téléchargeur de vidéo (file d'attente, reprise) · **En-têtes HTTP et sécurité · Whois / RDAP · Géolocalisation d'une adresse IP · Test de fuite DNS et IP** |
 | **Texte** | Traducteur (plus de 60 langues, textes, fichiers et sous-titres) · **Testeur d'expressions régulières · Comparateur de textes · Générateur de QR codes · Lecteur de QR codes · Convertisseur de formats (JSON, YAML, CSV, XML) · Analyseur de journaux (accès web, SSH) · Outils de certificats (lecture, auto-signé, CSR)** |

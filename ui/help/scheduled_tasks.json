@@ -1,0 +1,29 @@
+{
+ "intro": "Liste ce qui se lance tout seul sur cette machine : les tâches cron et les minuteries systemd (Linux) ou le Planificateur de tâches (Windows). Pour chaque tâche, vous voyez quand elle se lance, ce qu'elle lance et sous quel compte. L'outil signale aussi les commandes qui ressemblent à des techniques courantes de logiciels malveillants, car une tâche planifiée est un moyen classique de s'installer durablement sur une machine. Lecture seule : rien n'est modifié, rien n'est envoyé.",
+ "steps": [
+  "Cliquez sur « Exécuter » : l'outil lit toutes les sources disponibles sur votre système et les range dans un seul tableau. Il n'y a rien à régler pour un premier coup d'œil.",
+  "Lisez d'abord le résumé du haut : le nombre de tâches, combien sont à examiner, et ce qui n'a pas pu être lu (lignes « Non lu »). Dans la liste, les tâches à examiner viennent en premier et la colonne « Remarques » dit pourquoi.",
+  "Affinez au besoin : ne garder que les tâches à examiner, chercher un mot (nom, commande, compte), ou, sous Windows, afficher aussi les tâches intégrées du dossier « \\Microsoft », masquées par défaut."
+ ],
+ "example": {
+  "title": "Exemple : l'inventaire d'un poste Linux de démonstration, filtré sur le compte « demo ».",
+  "values": {
+   "hide_builtin": true,
+   "only_flagged": false,
+   "search": "demo"
+  },
+  "caption": "Quatre des seize tâches du poste appartiennent à « demo ». L'une est à examiner (en tête) : sa commande envoie ce qu'elle télécharge directement à un shell, et la colonne « Remarques » le dit. Les trois autres sont ordinaires : une synchronisation de notes toutes les 15 minutes (cron), une sauvegarde de photos à 03:30 (minuterie systemd) et une synchronisation lancée avec la session.",
+  "alt": "Capture réelle de l'outil sur un poste de démonstration, après l'exemple : le résumé (16 tâches trouvées, 1 à examiner, 4 affichées), puis le tableau des quatre tâches du compte demo avec, en première ligne, la tâche à examiner et sa remarque."
+ },
+ "tips": [
+  "Ce qui est lu. Cron : /etc/crontab, les fichiers de /etc/cron.d, la table de chaque utilisateur quand votre compte a le droit de la lire (sinon, la vôtre seulement) et les scripts des dossiers cron.hourly, cron.daily, cron.weekly et cron.monthly. Systemd : les minuteries du système et celles de votre session, avec le service qu'elles lancent. Windows : le Planificateur de tâches, dossiers et sous-dossiers compris.",
+  "La colonne « Quand » met le déclenchement en clair et garde l'expression d'origine entre parenthèses (par exemple « tous les jours à 03:00 (0 3 * * *) ») : en cas de doute, c'est elle qui fait foi. Les expressions trop compliquées pour être résumées sont recopiées telles quelles.",
+  "Le compte compte. Une tâche lancée sous « root » (Linux) ou « SYSTEM » (Windows) s'exécute avec des droits étendus sur toute la machine : c'est par elles qu'il faut commencer. Une tâche qui demande « les droits les plus élevés » du compte qui la lance est signalée dans « Remarques ».",
+  "Ce qui est signalé « À examiner » : une commande qui télécharge du code et l'exécute aussitôt (curl ou wget envoyé vers un shell, « iex » avec un téléchargement), une commande encodée en base64, un « shell inversé » (un shell dont les entrées et sorties passent par une connexion réseau), un outil Windows connu pour être détourné (certutil -urlcache, bitsadmin /transfer, mshta, regsvr32 scrobj, rundll32 javascript:, msiexec avec une adresse http), un programme lancé depuis un dossier temporaire ou partagé (/tmp, /var/tmp, /dev/shm, Temp, Public, Downloads, AppData\\Roaming), ou une tâche à droits élevés qui lance un fichier d'un dossier d'utilisateur, que cet utilisateur peut modifier.",
+  "« À examiner » ne prouve rien. Beaucoup de tâches légitimes (sauvegardes, mises à jour, surveillance) téléchargent ou lancent des scripts, et un logiciel malveillant peut n'utiliser aucune de ces techniques. Mais les tâches planifiées servent bel et bien à s'installer durablement (technique T1053 du référentiel MITRE ATT&CK) : cherchez qui a créé la tâche, et quand, avant de la supprimer.",
+  "Sous Windows, les tâches du dossier « \\Microsoft » qui ne lancent que des programmes situés dans les dossiers de Windows ou de Program Files sont masquées par défaut et comptées sur la ligne « Masquées ». Une tâche de ce dossier signalée « À examiner » reste toujours affichée. Décochez l'option pour tout voir.",
+  "Ce que votre compte n'a pas le droit de lire n'est pas listé : le résumé le dit sur les lignes « Non lu », avec l'endroit concerné. Ne sont pas lus : les tâches ponctuelles « at » et anacron (Linux), launchd (macOS : seul cron est lu), et ce qui se lance à l'ouverture de session sans passer par une tâche planifiée (voir « Gestionnaire de démarrage »).",
+  "L'outil ne modifie rien. Pour désactiver ou supprimer une tâche : le Planificateur de tâches (« taskschd.msc ») sous Windows, « crontab -e » pour votre table cron, « systemctl disable --now nom.timer » pour une minuterie systemd (ajoutez --user pour une minuterie de votre session). Une tâche signalée peut être recréée par ce qui l'avait installée : cherchez d'où elle vient.",
+  "En ligne de commande : « multitool-cli run scheduled_tasks » liste tout ; « --only_flagged » ne garde que les tâches à examiner, « --search backup » filtre sur un mot. Les résultats sont les mêmes que dans l'application."
+ ]
+}
