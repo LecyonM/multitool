@@ -148,11 +148,14 @@
   }
 
   function renderOnboarding() {
+    // Une fois l'intention choisie (ou passée), l'écran d'accueil reprend sa forme compacte.
     if (onboardingDone()) {
       onboarding.hidden = true;
       onboarding.replaceChildren();
+      launch.hidden = false;
       return;
     }
+    launch.hidden = true;
     const choices = GOALS.filter((g) => byId(g.first)).map((g) =>
       h(
         'button',
