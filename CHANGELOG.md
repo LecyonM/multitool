@@ -2,6 +2,11 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-27 (v0.91.2)
+
+- **Récepteur syslog** : faute de français corrigée dans la phrase qui explique un message (« Message de le programme » devient « Message du programme », et « Message d'un programme non identifié »), avec un test. Capture d'aide refaite.
+- **README relu et remis à jour** (demande d'Eliot) : l'en-tête annonçait encore trente-six utilitaires au lieu de soixante-trois ; exports CSV et JSON ajoutés à côté du PDF ; téléchargement présenté d'abord par la page *Releases* ; familles dans l'ordre de l'application et noms d'outils identiques à ceux affichés ; fiche d'aide mentionnée pour l'ajout d'un outil ; mise en gras sans signification retirée du tableau ; « installeurs » et « installateurs » unifiés. Orthographe passée au correcteur (dictionnaire français) : aucune faute.
+
 ## 2026-12-26 (v0.91.1)
 
 - **Captures des fiches d'aide « ? » refaites avec la nouvelle mise en page** : les 64 images (63 outils et le désinstalleur, propre à Windows). Chacune vient de l'application réelle, avec les valeurs de l'exemple de la fiche et les réglages dépliés pour les montrer.

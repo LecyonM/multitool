@@ -210,7 +210,7 @@ fn format_label(format: &'static str) -> &'static str {
 
 /// Phrase en français qui résume le message : qui l'envoie, sur quelle machine et ce que sa gravité signifie.
 fn explain(p: &Parsed, source: &str) -> String {
-    let who = if p.program.is_empty() { tr("un programme non identifié", "an unidentified program").to_string() } else { tf!("le programme « {} »", "the program “{}”", p.program) };
+    let who = if p.program.is_empty() { tr("d'un programme non identifié", "an unidentified program").to_string() } else { tf!("du programme « {} »", "the program “{}”", p.program) };
     let host = if p.host.is_empty() { source.to_string() } else { p.host.clone() };
     let meaning = match p.severity() {
         Some(0..=2) => tr("grave : une intervention est probablement nécessaire", "serious: an intervention is probably needed"),
@@ -221,7 +221,7 @@ fn explain(p: &Parsed, source: &str) -> String {
         Some(_) => tr("un message de débogage, utile aux développeurs", "a debugging message, useful to developers"),
         None => tr("sans niveau de gravité indiqué", "no severity level given"),
     };
-    tf!("Message de {who} sur {host} ({}) : {meaning}.", "Message from {who} on {host} ({}): {meaning}.", p.severity_name())
+    tf!("Message {who} sur {host} ({}) : {meaning}.", "Message from {who} on {host} ({}): {meaning}.", p.severity_name())
 }
 
 #[derive(Debug, Clone)]
@@ -911,6 +911,14 @@ mod tests {
         assert!(matches!(err.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut), "{err}");
         assert!(start.elapsed() >= Duration::from_millis(150), "la lecture doit attendre le délai : {:?}", start.elapsed());
         drop(client);
+    }
+
+    #[test]
+    fn the_summary_sentence_reads_correctly_in_french() {
+        let named = parse("<36>Dec 26 08:13:42 nas sshd[415]: Failed password");
+        assert!(explain(&named, "10.0.0.5").starts_with("Message du programme « sshd » sur nas (Avertissement) : "), "{}", explain(&named, "10.0.0.5"));
+        let unknown = Parsed { program: String::new(), ..named };
+        assert!(explain(&unknown, "10.0.0.5").starts_with("Message d'un programme non identifié sur nas"), "{}", explain(&unknown, "10.0.0.5"));
     }
 
     #[test]
