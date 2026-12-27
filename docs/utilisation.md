@@ -4,6 +4,8 @@ Retour à l'[accueil](../README.md).
 
 Décrivez ce que vous voulez faire dans le champ « Que voulez-vous faire ? » (`Ctrl+K`) : les outils correspondants remontent avec une phrase d'usage, sans avoir à connaître leur famille ni leur nom exact. Vous pouvez aussi choisir une famille dans la barre d'icônes, un outil dans la liste, remplir ses réglages, puis cliquer sur « Exécuter » (ou `Ctrl+Entrée`). Le résultat s'affiche sous les réglages.
 
+**Premier lancement** : une question « Avant tout : que voulez-vous accomplir ? » propose trois intentions (comprendre sa machine, résoudre un problème, traiter des fichiers) et ouvre l'outil correspondant ; « Passer cette étape » laisse accéder à tout, et la question ne revient plus. Le style par défaut est « Multitool (actuel) », sobre ; les 18 styles restent au choix dans les réglages.
+
 **Accompagnement** : à vos premiers lancements, une indication courte explique la page d'un outil et le bouton « Remplir cet exemple » de l'aide (`?`) prépare les champs sans lancer l'outil. Elle disparaît dès que vous prenez l'habitude ; tout reste accessible à tout moment. Vos outils récents et vos familles favorites adaptent les suggestions de l'accueil et de la recherche, en local sur la machine (aucune donnée envoyée).
 
 ## Interface et modes d'affichage

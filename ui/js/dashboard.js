@@ -16,6 +16,7 @@
 
   const grid = document.getElementById('dash-grid');
   const launch = document.getElementById('dash-launch');
+  const onboarding = document.getElementById('onboarding');
   const editor = document.getElementById('dash-editor');
   const customizeButton = document.getElementById('dash-customize');
   const subtitle = document.getElementById('dash-subtitle');
@@ -105,6 +106,89 @@
   /* ---------- Point d'entrée unique : une intention, pas 63 outils ---------- */
 
   const USAGE_KEY = 'multitool.usage';
+  const ONBOARD_KEY = 'multitool.onboarding.done';
+  const GOALS = [
+    {
+      id: 'connection',
+      title: t('Comprendre ma machine et mon réseau', 'Understand my machine and network'),
+      note: t('Connexion, adresse IP, appareils connectés, disques', 'Connection, IP address, connected devices, disks'),
+      tools: ['connection_info', 'network_scanner', 'disk_usage'],
+      first: 'connection_info',
+    },
+    {
+      id: 'fix',
+      title: t('Résoudre un problème', 'Fix a problem'),
+      note: t('Test de latence, ports ouverts, audit, processus', 'Latency, open ports, security audit, processes'),
+      tools: ['latency_test', 'port_scanner', 'security_audit'],
+      first: 'latency_test',
+    },
+    {
+      id: 'daily',
+      title: t('Traiter des fichiers ou du texte', 'Work with files or text'),
+      note: t('Renommer, comparer, convertir, QR code, empreinte', 'Rename, compare, convert, QR code, file hash'),
+      tools: ['bulk_rename', 'text_diff', 'format_converter'],
+      first: 'text_diff',
+    },
+  ];
+
+  function onboardingDone() {
+    try {
+      return window.localStorage.getItem(ONBOARD_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function markOnboardingDone() {
+    try {
+      window.localStorage.setItem(ONBOARD_KEY, '1');
+    } catch {
+      /* stockage indisponible : l'écran se referme pour cette session */
+    }
+  }
+
+  function renderOnboarding() {
+    if (onboardingDone()) {
+      onboarding.hidden = true;
+      onboarding.replaceChildren();
+      return;
+    }
+    const choices = GOALS.filter((g) => byId(g.first)).map((g) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'onboarding-choice',
+          onclick: () => {
+            markOnboardingDone();
+            api.open(g.first);
+          },
+        },
+        h('span', { class: 'onboarding-choice-name', text: g.title }),
+        h('span', { class: 'onboarding-choice-note', text: g.note }),
+      ),
+    );
+    const dismiss = () => {
+      markOnboardingDone();
+      onboarding.hidden = true;
+    };
+    onboarding.replaceChildren(
+      h('h2', { class: 'onboarding-title', id: 'onboarding-title', text: t('Avant tout : que voulez-vous accomplir ?', 'First: what do you want to accomplish?') }),
+      h('p', {
+        class: 'onboarding-sub',
+        text: t('Choisissez une intention. Multitool ouvre le bon outil et vous guide pour la suite.', 'Pick an intention. Multitool opens the right tool and guides you from there.'),
+      }),
+      h('div', { class: 'onboarding-choices', role: 'group', 'aria-label': t('Intentions', 'Intentions') }, ...choices),
+      h(
+        'div',
+        { class: 'onboarding-foot' },
+        h('span', { text: t('Vous pourrez toujours explorer les 63 outils ou chercher avec Ctrl+K.', 'You can still explore all 63 tools or search with Ctrl+K.') }),
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: dismiss, text: t('Passer cette étape', 'Skip this step') }),
+      ),
+    );
+    onboarding.hidden = false;
+  }
+
   const STARTERS = [
     { id: 'connection_info', fr: 'Vérifier ma connexion', en: 'Check my connection' },
     { id: 'network_scanner', fr: 'Voir les appareils du réseau', en: 'See devices on the network' },
@@ -462,6 +546,7 @@
   }
 
   function render() {
+    renderOnboarding();
     renderLaunch();
     // Remplacement en bloc : pas de décalage, et le focus est conservé sur le même bouton.
     const focusedKey = document.activeElement && grid.contains(document.activeElement) ? document.activeElement.textContent : null;

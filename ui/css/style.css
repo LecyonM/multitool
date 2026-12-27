@@ -46,48 +46,48 @@
   --decor-top: none;
   --glow: none;
 
-  --bg: #edf0f2;
+  --bg: #f4f6f8;
   --surface: #ffffff;
-  --ink: #12202b;
-  --ink-soft: #46535e;
-  --line: #c9d1d8;           /* séparateurs */
-  --field-line: #6b7782;     /* bord des champs (contraste 3:1 minimum) */
-  --accent: #00706b;
+  --ink: #15222d;
+  --ink-soft: #4a5b68;
+  --line: #d7dfe5;           /* séparateurs */
+  --field-line: #6b7b87;     /* bord des champs (contraste 3:1 minimum) */
+  --accent: #0f5c68;
   --on-accent: #ffffff;
-  --accent-wash: #dcefee;
+  --accent-wash: #e6f1f3;
   --danger: #b3261e;
   --focus: #0b57d0;
 
   /* Afficheur de résultat */
-  --read-bg: #12202b;
-  --read-ink: #d9f4ef;
-  --read-soft: #8fb3ae;
-  --read-line: #2c4150;
+  --read-bg: #142430;
+  --read-ink: #e6f3f1;
+  --read-soft: #9db9ba;
+  --read-line: #2c4352;
   --read-danger: #ff9d94;
-  --read-border: #12202b;
+  --read-border: #142430;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0f1519;
-  --surface: #162026;
-  --ink: #e4ecef;
-  --ink-soft: #a3b2ba;
-  --line: #2c3b44;
-  --field-line: #7e8e98;
-  --accent: #4fd1c5;
-  --on-accent: #06201d;
-  --accent-wash: #173238;
+  --bg: #101820;
+  --surface: #19242e;
+  --ink: #e8eef1;
+  --ink-soft: #a5b6c0;
+  --line: #2e3e49;
+  --field-line: #81939e;
+  --accent: #62c7bc;
+  --on-accent: #08201e;
+  --accent-wash: #1c353b;
   --danger: #ff8b82;
   --focus: #7fb2ff;
 
-  --read-bg: #0a0f12;
-  --read-ink: #bff5ec;
-  --read-soft: #7fa8a2;
-  --read-line: #24353b;
+  --read-bg: #0b1218;
+  --read-ink: #dff0ee;
+  --read-soft: #98b2b2;
+  --read-line: #24363f;
   --read-danger: #ff9d94;
-  --read-border: #24353b;
+  --read-border: #24363f;
 }
 
 /* Contraste élevé, fond blanc : noir sur blanc, bleu profond, traits épais. */
@@ -529,6 +529,86 @@ textarea {
   -webkit-box-orient: vertical;
 }
 
+/* Onboarding : une question, trois intentions, un seul choix avant tout le reste. */
+.onboarding {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+  padding: var(--space-5);
+  background: var(--surface);
+  border: var(--bw) solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.onboarding[hidden] {
+  display: none;
+}
+
+.onboarding-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-spacing);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.onboarding-sub {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.onboarding-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+}
+
+.onboarding-choice {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  min-height: 88px;
+  padding: var(--space-4);
+  background: var(--bg);
+  border: var(--bw) solid var(--field-line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.onboarding-choice:hover,
+.onboarding-choice:focus-visible {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+}
+
+.onboarding-choice-name {
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.onboarding-choice-note {
+  color: var(--ink-soft);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.onboarding-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ink-soft);
+  font-size: var(--text-xs);
+}
+
 /* Accueil : une zone d'intention dominante, puis le résumé. */
 .dash-launch {
   display: grid;
@@ -590,14 +670,16 @@ textarea {
 }
 
 .dash-suggestion.is-primary {
-  background: var(--accent);
+  background: var(--accent-wash);
   border-color: var(--accent);
-  color: var(--on-accent);
+  border-left: 3px solid var(--accent);
+  color: var(--ink);
 }
 
 .dash-suggestion.is-primary:hover {
-  filter: brightness(1.08);
-  background: var(--accent);
+  background: var(--accent-wash);
+  border-color: var(--accent);
+  filter: brightness(0.98);
 }
 
 .dash-suggestion-note {
@@ -607,8 +689,8 @@ textarea {
 }
 
 .dash-suggestion.is-primary .dash-suggestion-note {
-  color: var(--on-accent);
-  opacity: 0.9;
+  color: var(--accent);
+  font-weight: 600;
 }
 
 /* Indication contextuelle unique, sur la page d'un outil, pour un débutant. */

@@ -25,7 +25,8 @@ Multitool réunit 63 outils, des centaines de réglages, des profils, des favori
 ## 2. Architecture de l'expérience
 
 ### 2.1 Accueil : « Prêt à l'emploi »
-- **Un point focal** : une zone d'intention en haut (« Que voulez-vous faire ? ») avec suggestion contextuelle selon l'état de la machine et l'historique réel. Un clic ouvre l'outil adapté.
+- **Premier lancement (onboarding en 1 question)** : « Avant tout : que voulez-vous accomplir ? » avec trois intentions en langage humain (comprendre ma machine, résoudre un problème, traiter des fichiers). Un clic ouvre l'outil correspondant et la question ne revient plus ; « Passer cette étape » laisse accéder à tout. Aucun tutoriel obligatoire, aucun blocage.
+- **Un point focal** : une zone d'intention (« Que voulez-vous faire ? ») avec suggestion contextuelle selon l'état de la machine et l'historique réel. Un clic ouvre l'outil adapté.
 - **Un résumé, pas un tableau de bord usine** : les alertes importantes d'abord (si aucune, une ligne sobre « Tout va bien »), puis 4 mesures clés dans une seule rangée compacte, puis « Reprendre » (derniers outils utilisés) et « Découvrir » (3 parcours guidés).
 - **Personnalisation** reléguée dans un seul bouton discret, avec les mêmes tuiles qu'avant (aucune tuile ni donnée supprimée).
 
@@ -72,6 +73,8 @@ Tout passe par les variables de `ui/css/style.css` et `ui/css/designs.css`. Les 
 | `--danger` | Erreur, suppression | ≥ 4,5:1 |
 | `--focus` | Anneau de focus | ≥ 3:1, distinct de `--accent` |
 | `--read-*` | Afficheur de résultat | `--read-ink` ≥ 4,5:1 sur `--read-bg` |
+
+**Style par défaut** : `classic` (bleu-ardoise calme, `--accent: #0f5c68` en clair, `#62c7bc` en sombre), sans néon ni grille vert fluo. Les 18 styles restent sélectionnables dans les réglages et le choix de l'utilisateur est conservé.
 
 Couleurs d'appoint (protocoles, carte) dérivées de jetons, jamais en dur dans les composants. `--glow` jamais sur le texte de mesure. `data-contrast="more"` neutralise décors et lueurs, `--bw: 2px`, sélection pleine.
 
