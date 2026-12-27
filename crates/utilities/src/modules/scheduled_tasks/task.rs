@@ -3,9 +3,12 @@
 use std::collections::BTreeSet;
 
 use multitool_core::i18n::tr;
+use serde::{Deserialize, Serialize};
+
+use super::change::Handle;
 
 /// D'où vient une tâche. L'ordre sert aussi au tri du tableau.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Source {
     Windows,
     Cron,
@@ -45,11 +48,13 @@ pub struct Task {
     pub privileged: bool,
     /// Remarques sans gravité (programme introuvable, tâche masquée…).
     pub notes: Vec<String>,
+    /// De quoi la retrouver pour la désactiver, la réactiver ou la supprimer (`None` : non modifiable).
+    pub handle: Option<Handle>,
 }
 
 impl Task {
     pub fn new(source: Source, name: impl Into<String>) -> Self {
-        Self { source, name: name.into(), when: String::new(), command: String::new(), commands: Vec::new(), account: String::new(), enabled: Some(true), privileged: false, notes: Vec::new() }
+        Self { source, name: name.into(), when: String::new(), command: String::new(), commands: Vec::new(), account: String::new(), enabled: Some(true), privileged: false, notes: Vec::new(), handle: None }
     }
 }
 

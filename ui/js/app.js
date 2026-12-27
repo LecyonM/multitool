@@ -1678,7 +1678,7 @@
               'tbody',
               {},
               ...boxes.map(({ box, row }) =>
-                h('tr', {}, h('td', { class: 'check-col' }, box), ...row.cells.map((cell) => h('td', { text: cell }))),
+                h('tr', {}, h('td', { class: 'check-col' }, box), ...row.cells.map((cell) => h('td', { class: /^\S{1,14}$/.test(cell) ? 'whole' : null, text: cell }))),
               ),
             ),
           ),
@@ -1722,7 +1722,7 @@
               h(
                 'div',
                 { class: 'confirm-warning', role: 'group', 'aria-label': t('Avertissements', 'Warnings') },
-                h('p', { class: 'confirm-warning-title', text: t('Attention à ces dossiers :', 'Watch out for these folders:') }),
+                h('p', { class: 'confirm-warning-title', text: t('Attention :', 'Warning:') }),
                 h('ul', {}, ...warnings.map((text) => h('li', { text }))),
               ),
             ]

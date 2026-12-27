@@ -1,9 +1,10 @@
 {
- "intro": "Lists what starts by itself on this computer: cron jobs and systemd timers (Linux) or the Task Scheduler (Windows). For each task you see when it runs, what it runs and under which account. The tool also flags commands that look like techniques common in malware, because a scheduled task is a classic way to settle on a machine for good. Read-only: nothing is changed, nothing is sent.",
+ "intro": "Lists what starts by itself on this computer: cron jobs and systemd timers (Linux) or the Task Scheduler (Windows). For each task you see when it runs, what it runs and under which account. The tool also flags commands that look like techniques common in malware, because a scheduled task is a classic way to settle on a machine for good. Nothing is changed until you ask for it: you can then disable, re-enable, delete or restore the tasks you tick. Nothing is sent.",
  "steps": [
   "Click “Run”: the tool reads every source available on your system and puts them in a single table. There is nothing to set up for a first look.",
   "Read the summary at the top first: the number of tasks, how many are to be examined, and what could not be read (“Not read” lines). In the list, the tasks to examine come first and the “Remarks” column says why.",
-  "Narrow it down if needed: keep only the tasks to examine, search for a word (name, command, account), or, on Windows, also show the built-in tasks of the “\\Microsoft” folder, which are hidden by default."
+  "Narrow it down if needed: keep only the tasks to examine, search for a word (name, command, account), or, on Windows, also show the built-in tasks of the “\\Microsoft” folder, which are hidden by default.",
+  "To act, tick one or more tasks then click “Disable”, “Re-enable or restore” or “Delete”. A confirmation is shown, with a warning for the tasks built into Windows and those running with full rights. System tasks require administrator rights."
  ],
  "example": {
   "title": "Example: the inventory of a demonstration Linux computer, filtered on the “demo” account.",
@@ -23,7 +24,9 @@
   "“To examine” proves nothing. Many legitimate tasks (backups, updates, monitoring) download or run scripts, and malware may use none of these techniques. But scheduled tasks really are used to settle in for good (technique T1053 of the MITRE ATT&CK framework): find out who created the task, and when, before deleting it.",
   "On Windows, the tasks of the “\\Microsoft” folder that only run programs located in the Windows or Program Files folders are hidden by default and counted on the “Hidden” line. A task of that folder flagged “To examine” is always shown. Untick the option to see everything.",
   "What your account is not allowed to read is not listed: the summary says so on the “Not read” lines, with the place concerned. Not read: one-off “at” jobs and anacron (Linux), launchd (macOS: only cron is read), and whatever starts at sign-in without being a scheduled task (see “Startup manager”).",
-  "The tool changes nothing. To disable or delete a task: the Task Scheduler (“taskschd.msc”) on Windows, “crontab -e” for your cron table, “systemctl disable --now name.timer” for a systemd timer (add --user for a timer of your own session). A flagged task can be recreated by whatever installed it: find out where it comes from.",
-  "On the command line: “multitool-cli run scheduled_tasks” lists everything; “--only_flagged” keeps only the tasks to examine, “--search backup” filters on a word. The results are the same as in the app."
+  "Disabling leaves the task in place: a cron line is commented out (“#multitool-off” in front), a periodic script loses its execute permission, a systemd timer is stopped and disabled, a Windows task goes to the “Disabled” state. “Re-enable” does the reverse. A flagged task can be recreated by whatever installed it: find out where it comes from.",
+  "Deleting first keeps a complete backup in the data folder of Multitool, readable by your account only. To go back, tick “Also show the tasks deleted here” in the optional settings, run again, then “Re-enable or restore”. If you delete as administrator, the backup belongs to the administrator account: restore it the same way. A Windows task registered with a password may be refused when restored: the exported definition does not contain that password.",
+  "What the tool refuses: deleting a task built into Windows (“\\Microsoft” folder) or a systemd timer provided by a package (disable it instead), following a link to another file, and changing a line that has changed since it was displayed.",
+  "On the command line: “multitool-cli run scheduled_tasks” lists everything; “--only_flagged” keeps only the tasks to examine, “--search backup” filters on a word. The results are the same as in the app, where the buttons to act are."
  ]
 }

@@ -1224,7 +1224,7 @@ textarea {
 }
 
 .readout-grid.selectable {
-  max-height: 340px;
+  max-height: max(340px, 52vh);
   overflow: auto;
 }
 
@@ -1236,6 +1236,11 @@ textarea {
 .readout-grid.selectable td:not(.check-col) {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* Un mot court (état, compte, taille) n'est jamais coupé au milieu ; plus précis que la règle ci-dessus. */
+.readout-grid.selectable td.whole:not(.check-col) {
+  overflow-wrap: normal;
 }
 
 .readout-grid.selectable input[type="checkbox"] {

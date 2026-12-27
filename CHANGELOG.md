@@ -2,6 +2,17 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-27 (v0.94.0)
+
+- **Tâches planifiées : désactiver, réactiver, supprimer, restaurer** (proposition validée par Eliot). On coche, on clique, on confirme ; les tâches intégrées à Windows et celles lancées avec tous les droits ajoutent un avertissement.
+  - **Désactiver** est toujours réversible : ligne cron commentée (`#multitool-off`), script périodique privé du droit d'exécution, minuterie systemd arrêtée et désactivée, tâche Windows désactivée.
+  - **Supprimer** garde d'abord une sauvegarde complète, relue avant toute suppression. L'option « Montrer aussi les tâches supprimées ici » permet de la restaurer à sa place.
+  - **Garde-fous** : tâche relue juste avant d'agir (une ligne changée entre-temps n'est pas touchée), résultat vérifié après, aucun lien suivi, aucun fichier revenu entre-temps écrasé. Une tâche `\Microsoft` ou une minuterie fournie par un paquet se désactive mais ne se supprime pas.
+  - **Droits** : un refus du système est expliqué (« relancez Multitool en administrateur »).
+  - Une minuterie systemd dont la section `[Install]` n'est appliquée par aucun lien est maintenant « Désactivée » au lieu de « Inconnu ».
+- **Tableaux à cocher** : plus hauts sur les grandes fenêtres, et un mot court (« Actif ») n'est plus coupé en deux.
+- **Vérifié** : 19 tests sur un système simulé ; un vrai `crontab` sous Linux (désactivé, réactivé, supprimé, restauré) ; application réelle avec le poste de démonstration. À chaque envoi, GitHub refait le tour complet avec une vraie tâche Windows et un vrai `crontab` sur ses machines jetables. **Non vérifié** : tâche Windows enregistrée avec un mot de passe, macOS, et fichiers protégés par SELinux.
+
 ## 2026-12-27 (v0.93.0)
 
 - **Images en lot : aperçu avant / après** (proposition validée par Eliot). Au-dessus du tableau, l'image entière avant et après, puis une même zone vue de près. Quand plusieurs images sont mesurées (6 au plus), une liste permet de choisir.
