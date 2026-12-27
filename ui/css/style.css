@@ -1207,14 +1207,14 @@ textarea {
 }
 
 .btn-ghost {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
 }
 
 .btn-ghost:hover:not(:disabled) {
   background: var(--accent-wash);
-  border-color: transparent;
+  border-color: var(--field-line);
 }
 
 /* Interrupteur du mode contraste : la position du point indique l'état,
