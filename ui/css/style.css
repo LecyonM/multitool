@@ -14,10 +14,31 @@
   --bw: 1px;                 /* épaisseur des traits */
   --radius: 6px;
 
+  /* Échelles uniques (DESIGN.md) : une seule valeur par palier, hors réglages hérités. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+
+  --radius-card: calc(var(--radius) + 4px);
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.12), 0 2px 4px rgb(0 0 0 / 0.08);
+  --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.22), 0 4px 12px rgb(0 0 0 / 0.10);
+
   /* Style choisi (css/designs.css) : titres, décors, lueur. Valeurs neutres pour le style d'origine. */
   --font-display: var(--font-ui);
   --font-scale: 1;
-  --display-weight: 650;
+  --display-weight: 700;
   --display-spacing: -0.012em;
   --decor-main: none;
   --decor-main-size: auto;
@@ -789,9 +810,10 @@ textarea {
 }
 
 .btn:disabled {
-  opacity: 0.6;
+  opacity: 0.8;
   cursor: progress;
 }
+
 
 .btn-primary {
   padding: 7px 20px;
