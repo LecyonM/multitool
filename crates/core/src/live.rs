@@ -2,7 +2,7 @@
 //! des lignes en continu (ex. capture de paquets). L'interface vient les chercher à intervalles
 //! réguliers avec [`LiveSession::poll`], sans jamais bloquer.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::i18n::tr;
 use crate::Output;
@@ -26,6 +26,54 @@ pub struct LivePoll {
     /// Alertes survenues depuis le curseur donné (l'interface les annonce et, fenêtre au second plan, les
     /// signale au système). Vide pour les sessions sans alertes.
     pub alerts: Vec<String>,
+}
+
+/// Mots propres à un outil en direct : une capture se ferme, un ping se démarre, un récepteur écoute…
+/// Connus avant le démarrage (voir `UtilityInfo::live`), car le premier bouton en dépend.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LiveWords {
+    /// Bouton qui lance la session (ex. « Démarrer la capture »).
+    pub start: String,
+    /// Bouton qui la ferme et rend la place aux réglages (ex. « Fermer la capture »).
+    pub close: String,
+    /// Titre de l'encadré pendant la session (ex. « Capture en direct »).
+    pub title: String,
+    /// Nom du tableau, lu par les lecteurs d'écran (ex. « Paquets capturés »).
+    pub table: String,
+    /// Annonce après « Arrêter ».
+    pub stopped: String,
+    /// Annonce après la fermeture.
+    pub closed: String,
+    /// Message quand la ligne choisie n'est plus en mémoire.
+    pub gone: String,
+    /// Début du nom des fichiers exportés, sans accent ni espace (ex. `capture`).
+    pub file: String,
+}
+
+impl LiveWords {
+    /// Construit les mots d'un outil, dans l'ordre des champs.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        start: &str,
+        close: &str,
+        title: &str,
+        table: &str,
+        stopped: &str,
+        closed: &str,
+        gone: &str,
+        file: &str,
+    ) -> Self {
+        LiveWords {
+            start: start.into(),
+            close: close.into(),
+            title: title.into(),
+            table: table.into(),
+            stopped: stopped.into(),
+            closed: closed.into(),
+            gone: gone.into(),
+            file: file.into(),
+        }
+    }
 }
 
 /// Un format d'export proposé par la session.

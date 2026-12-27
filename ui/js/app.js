@@ -73,7 +73,6 @@
   const FOLDERS_KEY = 'multitool.folders';
   const RUN_LABEL = t('Exécuter', 'Run');
   const RERUN_LABEL = t('Relancer', 'Run again');
-  const LIVE_LABEL = t('Démarrer l’écoute', 'Start listening');
   const HISTORY_LIMIT = 10;
   const state = {
     // Mémoire de session : un dossier par utilitaire (réglages saisis, historique des exécutions,
@@ -1902,7 +1901,7 @@
   function syncRunButton() {
     els.run.disabled = state.running;
     const utility = current();
-    if (!state.running) els.run.textContent = !els.edit.hidden ? RERUN_LABEL : utility && utility.live ? LIVE_LABEL : RUN_LABEL;
+    if (!state.running) els.run.textContent = !els.edit.hidden ? RERUN_LABEL : utility && utility.live ? utility.live_words.start : RUN_LABEL;
     else if (state.runningId === state.selectedId) els.run.textContent = t('En cours…', 'Running…');
     else els.run.textContent = t('Un autre utilitaire est en cours…', 'Another utility is running…');
   }
@@ -2081,7 +2080,7 @@
   function showLive(utility) {
     const view = window.MultitoolLive.get(utility.id);
     state.lastText = '';
-    els.readoutTitle.textContent = t('Flux en direct', 'Live stream');
+    els.readoutTitle.textContent = utility.live_words.title;
     els.readout.classList.remove('is-error');
     els.history.hidden = true;
     setCopyVisible(false);
@@ -2105,7 +2104,7 @@
         Live.forget(utility.id);
       }
       const started = await invoke('live_start', { id: utility.id, input: values });
-      Live.create(utility.id, started, liveHooks);
+      Live.create(utility, started, liveHooks);
       announce(t('Écoute démarrée.', 'Listening started.'));
       if (state.selectedId === utility.id) showLive(utility);
       collapseForm(utility);
@@ -2132,7 +2131,7 @@
       renderSession(utility);
       syncForm();
     }
-    announce(t('Capture fermée.', 'Capture closed.'));
+    if (utility) announce(utility.live_words.closed);
   }
 
   /* ---------- Thème ---------- */

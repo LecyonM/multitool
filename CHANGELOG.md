@@ -2,6 +2,12 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-27 (v0.92.0)
+
+- **Outils en direct : des mots propres à chacun** (proposition validée par Eliot). Tous affichaient « Démarrer l'écoute », « Fermer la capture » et « Capture arrêtée », même le moniteur de performances. Chacun a maintenant ses boutons, son titre d'encadré, ses annonces pour lecteur d'écran, son message de ligne disparue et le début du nom de ses fichiers exportés : capture de paquets (« Démarrer la capture »), ping (« Démarrer le ping »), récepteur syslog (« Démarrer l'écoute »), moniteur de performances (« Démarrer le suivi »). En français et en anglais.
+  - **Code** : `LiveWords`, demandé par `UtilityInfo::live(…)` : un futur outil en direct ne peut pas oublier ses mots. Un test vérifie qu'aucun texte n'est vide ni partagé, et que « capture » ne se dit que de la capture de paquets.
+  - **Vérifié** dans l'application réelle (Linux) : démarrage, arrêt et fermeture des quatre outils en français, de deux en anglais.
+
 ## 2026-12-27 (v0.91.2)
 
 - **Récepteur syslog** : faute de français corrigée dans la phrase qui explique un message (« Message de le programme » devient « Message du programme », et « Message d'un programme non identifié »), avec un test. Capture d'aide refaite.

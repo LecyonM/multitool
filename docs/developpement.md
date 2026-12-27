@@ -299,7 +299,7 @@ Les utilitaires s'exécutent hors du thread de l'interface : un calcul long ne f
 
 ### Utilitaires en direct
 
-Un utilitaire qui produit un flux continu (capture réseau, journal…) déclare `.live()` dans ses informations et implémente
+Un utilitaire qui produit un flux continu (capture réseau, journal…) déclare `.live(LiveWords::new(…))` dans ses informations (les mots de ses boutons et annonces, en français et en anglais) et implémente
 `Utility::start_live`, qui renvoie une `LiveSession` (`crates/core/src/live.rs`). Principe : **interrogation par l'interface** (pas de
 messages poussés), pour que rien ne se perde quand l'écran n'est pas affiché.
 

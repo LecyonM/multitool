@@ -27,7 +27,7 @@ Choisir une famille dans la barre d'icônes, un outil dans la liste, remplir ses
   attend dans son onglet (jamais affiché dans un autre). À partir de deux exécutions, un menu « Dernier : 22:44:33 : … » au-dessus
   du résultat permet de revenir à une exécution précédente ; l'export PDF et la copie portent sur celle qui est affichée.
   Rien n'est écrit sur le disque : tout disparaît à la fermeture complète du logiciel.
-- **Outils en direct** (capture de paquets) : le bouton devient « Démarrer l'écoute » et l'afficheur se transforme en **flux en direct** pleine largeur
+- **Outils en direct** (capture de paquets, ping continu, récepteur syslog, moniteur de performances) : le bouton porte le nom de l'action (« Démarrer la capture », « Démarrer le ping », « Démarrer l'écoute », « Démarrer le suivi ») et l'afficheur se transforme en **flux en direct** pleine largeur
   (tableau qui se remplit tout seul, traduction du paquet choisi, filtre, synthèse, exports). Détail dans
   [Capture de paquets en direct](outils.md#capture-de-paquets-en-direct). Naviguer au clavier : Tab jusqu'au tableau, flèches pour changer de ligne.
 - **Mise à jour** : au lancement, un bandeau en bas de la fenêtre signale qu'une version plus récente est publiée sur GitHub et propose de la

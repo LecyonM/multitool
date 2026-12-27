@@ -15,6 +15,8 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::live::LiveWords;
+
 use crate::i18n::tr;
 use crate::i18n::LocalDecimal;
 use crate::tf;
@@ -35,6 +37,9 @@ pub struct UtilityInfo {
     /// (voir `LiveSession`).
     #[serde(default)]
     pub live: bool,
+    /// Textes des boutons et annonces d'un outil en direct (toujours présents quand `live` est vrai).
+    #[serde(default)]
+    pub live_words: Option<LiveWords>,
     /// L'outil peut être relancé tout seul à intervalle régulier (surveillance) : il ne modifie rien et sa seule exécution
     /// est sans danger. À réserver aux outils de lecture ou de test.
     #[serde(default)]
@@ -51,9 +56,10 @@ fn default_order() -> u16 {
 }
 
 impl UtilityInfo {
-    /// Marque l'utilitaire comme « en direct ».
-    pub fn live(mut self) -> Self {
+    /// Marque l'utilitaire comme « en direct », avec les mots de ses boutons.
+    pub fn live(mut self, words: LiveWords) -> Self {
         self.live = true;
+        self.live_words = Some(words);
         self
     }
 
@@ -77,6 +83,7 @@ impl UtilityInfo {
             description: description.into(),
             category: category.into(),
             live: false,
+            live_words: None,
             watchable: false,
             order: default_order(),
         }

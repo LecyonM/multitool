@@ -15,7 +15,7 @@ pub mod watch;
 pub use elevation::is_elevated;
 pub use i18n::{is_en, lang, set_lang, tr, with_lang, Lang};
 pub use live::{
-    LiveChart, LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSection, LiveSession,
+    LiveChart, LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSection, LiveSession, LiveWords,
 };
 pub use process::{command_text, hidden_command};
 pub use registry::{category_label, Registry, UtilityDescriptor};

@@ -194,6 +194,58 @@ mod tests {
     /// Un outil « surveillable » est relancé tout seul, parfois toutes les minutes : il ne doit rien modifier, ne pas être
     /// un flux en direct, et ne pas dépendre d'un champ confidentiel (jamais enregistré avec la surveillance).
     #[test]
+    fn every_live_utility_has_its_own_button_words() {
+        let mut starts = std::collections::HashSet::new();
+        for (lang, foreign) in [
+            (multitool_core::Lang::Fr, "Start"),
+            (multitool_core::Lang::En, "Démarrer"),
+        ] {
+            multitool_core::with_lang(lang, || {
+                for descriptor in super::registry().descriptors() {
+                    let info = descriptor.info;
+                    assert_eq!(
+                        info.live,
+                        info.live_words.is_some(),
+                        "{} : mots du direct absents ou inutiles",
+                        info.id
+                    );
+                    let Some(w) = info.live_words else { continue };
+                    let all = [
+                        &w.start, &w.close, &w.title, &w.table, &w.stopped, &w.closed, &w.gone,
+                        &w.file,
+                    ];
+                    assert!(
+                        all.iter().all(|x| !x.trim().is_empty()),
+                        "{} : texte vide",
+                        info.id
+                    );
+                    assert!(!w.start.starts_with(foreign), "{} : {}", info.id, w.start);
+                    assert!(
+                        w.file.chars().all(|c| c.is_ascii_lowercase()),
+                        "{} : {}",
+                        info.id,
+                        w.file
+                    );
+                    assert!(
+                        starts.insert(w.start.clone()),
+                        "{} : bouton déjà utilisé ailleurs « {} »",
+                        info.id,
+                        w.start
+                    );
+                    // « capture » ne se dit que de la capture de paquets.
+                    assert!(
+                        info.id == "packet_capture"
+                            || !format!("{all:?}").to_lowercase().contains("captur"),
+                        "{}",
+                        info.id
+                    );
+                }
+            });
+        }
+        assert_eq!(starts.len(), 8, "quatre outils en direct, deux langues");
+    }
+
+    #[test]
     fn watchable_utilities_are_read_only_and_not_live() {
         let mut watchable = Vec::new();
         for descriptor in registry().descriptors() {

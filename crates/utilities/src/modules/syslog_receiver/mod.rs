@@ -40,7 +40,16 @@ impl Utility for SyslogReceiver {
             tr("Reçoit en direct les journaux (syslog) des routeurs, pare-feu, serveurs et NAS du réseau, avec gravité, origine et filtre.", "Receives live the logs (syslog) of the routers, firewalls, servers and NAS of the network, with severity, origin and filter."),
             "Réseau",
         ).order(150)
-        .live()
+        .live(multitool_core::LiveWords::new(
+tr("Démarrer l'écoute", "Start listening"),
+tr("Fermer l'écoute", "Close the listener"),
+tr("Messages en direct", "Live messages"),
+tr("Messages reçus", "Received messages"),
+tr("Écoute arrêtée. Les messages restent consultables.", "Listening stopped. The messages remain available."),
+tr("Écoute fermée.", "Listener closed."),
+tr("Ce message n'est plus en mémoire (trop ancien).", "This message is no longer in memory (too old)."),
+"syslog",
+))
     }
 
     fn fields(&self) -> Vec<Field> {
@@ -55,7 +64,7 @@ impl Utility for SyslogReceiver {
     }
 
     fn run(&self, _input: &Input) -> Result<Output, UtilityError> {
-        Err(UtilityError::Failed(tr("Cet outil fonctionne en direct : utilisez « Démarrer ».", "This tool works live: use “Start”.").into()))
+        Err(UtilityError::Failed(tr("Cet outil fonctionne en direct : utilisez « Démarrer l'écoute ».", "This tool works live: use “Start listening”.").into()))
     }
 
     fn start_live(&self, input: &Input) -> Result<Arc<dyn LiveSession>, UtilityError> {

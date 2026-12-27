@@ -48,7 +48,16 @@ impl Utility for PerformanceMonitor {
             "Système",
         )
         .order(45)
-        .live()
+        .live(multitool_core::LiveWords::new(
+tr("Démarrer le suivi", "Start monitoring"),
+tr("Fermer le suivi", "Close the monitor"),
+tr("Mesures en direct", "Live measurements"),
+tr("Mesures suivies", "Monitored measurements"),
+tr("Suivi arrêté. Les mesures restent consultables.", "Monitoring stopped. The measurements remain available."),
+tr("Suivi fermé.", "Monitor closed."),
+tr("Cette mesure n'est plus suivie.", "This measurement is no longer monitored."),
+"performances",
+))
     }
 
     fn fields(&self) -> Vec<Field> {
@@ -56,7 +65,7 @@ impl Utility for PerformanceMonitor {
     }
 
     fn run(&self, _input: &Input) -> Result<Output, UtilityError> {
-        Err(UtilityError::Failed(tr("Cet outil fonctionne en direct : utilisez « Démarrer ».", "This tool works live: use “Start”.").into()))
+        Err(UtilityError::Failed(tr("Cet outil fonctionne en direct : utilisez « Démarrer le suivi ».", "This tool works live: use “Start monitoring”.").into()))
     }
 
     fn start_live(&self, input: &Input) -> Result<Arc<dyn LiveSession>, UtilityError> {
