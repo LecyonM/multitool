@@ -351,7 +351,7 @@
               {
                 type: 'button',
                 class: 'intent-item',
-                'aria-current': utility.id === u.id ? 'true' : null,
+                'aria-current': state.selectedId === u.id ? 'true' : null,
                 onclick: () => {
                   els.search.value = '';
                   renderNav({ follow: false });
@@ -425,6 +425,54 @@
     if (follow) els.nav.querySelector('.nav-item[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
   }
 
+  /* ---------- Accompagnement contextuel (une seule indication, jamais bloquante) ---------- */
+
+  const TIP_KEY = 'multitool.tips-seen';
+
+  function seenTips() {
+    try {
+      return JSON.parse(store.get(TIP_KEY)) || [];
+    } catch {
+      return [];
+    }
+  }
+
+  function markTipSeen(key) {
+    const seen = seenTips();
+    if (!seen.includes(key)) {
+      seen.push(key);
+      store.set(TIP_KEY, JSON.stringify(seen.slice(-60)));
+    }
+  }
+
+  function renderGuidedTip(utility) {
+    const seen = seenTips();
+    const key = `first:${utility.id}`;
+    if (!beginnerLevel() || seen.includes(key)) {
+      els.guidedTip.hidden = true;
+      els.guidedTip.replaceChildren();
+      return;
+    }
+    const hasFields = utility.fields.length > 0;
+    const text = hasFields
+      ? t('Renseignez les champs utiles puis cliquez sur Exécuter. Le bouton « ? » remplit un exemple prêt à l’emploi.', 'Fill in the fields you need, then click Run. The “?” button fills in a ready-to-use example.')
+      : t('Cet outil s’exécute sans réglage : cliquez sur Exécuter pour voir le résultat.', 'This tool needs no settings: click Run to see the result.');
+    const dismiss = () => {
+      markTipSeen(key);
+      els.guidedTip.hidden = true;
+    };
+    els.guidedTip.replaceChildren(
+      h('p', { text }),
+      h(
+        'div',
+        { class: 'guided-tip-actions' },
+        hasFields ? h('button', { type: 'button', class: 'btn', onclick: () => els.helpButton.click(), text: t('Voir un exemple', 'See an example') }) : null,
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: dismiss, text: t('Compris', 'Got it') }),
+      ),
+    );
+    els.guidedTip.hidden = false;
+  }
+
   // ---------- Aide de l'outil : fenêtre modale avec fondu ----------
   const helpCache = new Map();
 
@@ -451,6 +499,24 @@
     return [h('h3', { text: title }), ...nodes];
   }
 
+  /** Remplit le formulaire avec les valeurs de l'exemple de la fiche, sans lancer l'outil. */
+  function applyHelpExample(utility, doc) {
+    if (!doc || !doc.example || !doc.example.values) return;
+    for (const [fieldId, value] of Object.entries(doc.example.values)) {
+      const control = els.form.elements[fieldId];
+      if (!control) continue;
+      if (control.type === 'checkbox') control.checked = Boolean(value);
+      else control.value = String(value);
+    }
+    openUsedExtras(utility);
+    saveValues();
+    syncForm();
+    announce(t('Exemple rempli. Vérifiez les réglages puis lancez l’outil.', 'Example filled in. Check the settings, then run the tool.'));
+    els.helpDialog.close();
+    const first = els.fields.querySelector('input, textarea, select');
+    (first || els.run).focus({ preventScroll: true });
+  }
+
   function renderHelp(utility, doc) {
     const body = els.helpBody;
     body.replaceChildren();
@@ -466,6 +532,21 @@
       return option ? option.label : String(value);
     };
     body.append(h('p', { text: doc.intro }));
+    if (doc.example && doc.example.values && Object.keys(doc.example.values).length) {
+      body.append(
+        h(
+          'div',
+          { class: 'help-example-action' },
+          h('button', {
+            type: 'button',
+            class: 'btn btn-primary',
+            onclick: () => applyHelpExample(utility, doc),
+            text: t('Remplir cet exemple', 'Fill in this example'),
+          }),
+          h('span', { class: 'help-example-note', text: t('Remplit les champs sans lancer l’outil.', 'Fills the fields without running the tool.') }),
+        ),
+      );
+    }
     if (doc.steps && doc.steps.length) {
       body.append(...section(t("Comment s'en servir", "How to use it"), h('ol', {}, ...doc.steps.map((text) => h('li', { text })))));
     }
@@ -1372,6 +1453,7 @@
 
     els.empty.hidden = true;
     els.panel.hidden = false;
+    renderGuidedTip(utility);
     els.title.textContent = utility.name;
     els.description.textContent = utility.description;
     els.fields.replaceChildren(...buildFields(utility));
