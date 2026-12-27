@@ -58,7 +58,7 @@ pub fn parse(bytes: &[u8]) -> Option<Node> {
     if bytes.starts_with(b"bplist00") {
         Binary::open(bytes)?.root()
     } else {
-        xml(std::str::from_utf8(bytes).ok()?.trim_start_matches('\u{feff}'))
+        xml(String::from_utf8_lossy(bytes).trim_start_matches('\u{feff}'))
     }
 }
 
@@ -68,6 +68,13 @@ pub fn parse(bytes: &[u8]) -> Option<Node> {
 enum Open {
     Array(Vec<Node>),
     Dict(BTreeMap<String, Node>, Option<String>),
+}
+
+/// Entier décimal ou hexadécimal (`0x1F`) ; un nombre hors de portée n'empêche pas de lire le reste du fichier.
+fn integer(text: &str) -> Node {
+    let hexadecimal = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"));
+    let value = hexadecimal.map_or_else(|| text.parse().ok(), |digits| i64::from_str_radix(digits, 16).ok());
+    value.map_or(Node::Other, Node::Int)
 }
 
 fn xml(text: &str) -> Option<Node> {
@@ -117,7 +124,7 @@ fn xml(text: &str) -> Option<Node> {
                 continue;
             }
             "string" => Node::Text(std::mem::take(&mut content)),
-            "integer" => Node::Int(content.trim().parse().ok()?),
+            "integer" => integer(content.trim()),
             "true" => Node::Bool(true),
             "false" => Node::Bool(false),
             "array" | "dict" => match stack.pop()? {

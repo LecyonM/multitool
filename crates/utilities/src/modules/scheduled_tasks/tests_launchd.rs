@@ -67,6 +67,16 @@ fn xml_and_binary_files_read_the_same() {
 }
 
 #[test]
+fn unusual_but_valid_numbers_and_stray_bytes_are_accepted() {
+    let node = parse(wrap("<key>A</key><integer>0x1F</integer><key>B</key><integer>99999999999999999999</integer><key>C</key><true/>").as_bytes()).unwrap();
+    assert_eq!((node.get("A"), node.get("B"), node.get("C")), (Some(&Node::Int(31)), Some(&Node::Other), Some(&Node::Bool(true))));
+    let mut latin = wrap("<key>Label</key><string>caf#</string>").into_bytes();
+    let at = latin.iter().position(|b| *b == b'#').unwrap();
+    latin[at] = 0xe9;
+    assert!(parse(&latin).unwrap().get("Label").unwrap().text().unwrap().starts_with("caf"));
+}
+
+#[test]
 fn a_booby_trapped_file_is_refused_without_harm() {
     let deep = format!("<plist>{}{}</plist>", "<array>".repeat(60_000), "</array>".repeat(60_000));
     assert_eq!(parse(deep.as_bytes()), None);
@@ -241,6 +251,11 @@ fn a_real_mac_is_read_in_full() {
         let ours = parse(&host.read_bytes(&task.name).unwrap()).unwrap();
         assert_eq!(ours.get("Label").and_then(Node::text).map(str::to_string), label(&reference), "{}", task.name);
     }
-    let broken: Vec<_> = inv.unreadable.iter().filter(|(place, why)| place.starts_with("/System/") && why.contains("abîmé")).collect();
-    assert!(broken.is_empty(), "{broken:?}");
+    // Un fichier que nous refusons doit aussi être refusé par la référence ; sinon, son contenu est montré pour corriger.
+    for (place, _) in inv.unreadable.iter().filter(|(place, why)| place.starts_with("/System/") && why.contains("abîmé")) {
+        let bytes = fs::read(place).unwrap();
+        let start = String::from_utf8_lossy(&bytes[..bytes.len().min(1500)]).into_owned();
+        eprintln!("refusé : {place} ({} octets)\n{start}", bytes.len());
+        assert!(::plist::Value::from_file(place).is_err(), "{place} se lit avec la bibliothèque de référence");
+    }
 }
