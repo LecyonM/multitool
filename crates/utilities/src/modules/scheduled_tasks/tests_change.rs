@@ -346,6 +346,15 @@ fn a_windows_deletion_stops_at_the_first_problem() {
     }
 }
 
+/// `-TaskName` prend `[1]`, `*` et `?` pour des jokers : une tâche se cherche toujours par égalité.
+#[test]
+fn windows_scripts_never_look_a_task_up_with_wildcards() {
+    use super::winsched::{DELETE, DISABLE, ENABLE};
+    for script in [DISABLE, ENABLE, DELETE] {
+        assert!(!script.contains("-TaskName"), "{script}");
+    }
+}
+
 #[test]
 fn built_in_windows_tasks_can_only_be_disabled() {
     let dir = Dir::new("change-win-builtin");

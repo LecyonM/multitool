@@ -11,7 +11,8 @@ Une entrée par tâche ou modification, la plus récente en premier.
   - **Droits** : un refus du système est expliqué (« relancez Multitool en administrateur »).
   - Une minuterie systemd dont la section `[Install]` n'est appliquée par aucun lien est maintenant « Désactivée » au lieu de « Inconnu ».
 - **Tableaux à cocher** : plus hauts sur les grandes fenêtres, et un mot court (« Actif ») n'est plus coupé en deux.
-- **Vérifié** : 19 tests sur un système simulé ; un vrai `crontab` sous Linux (désactivé, réactivé, supprimé, restauré) ; application réelle avec le poste de démonstration. À chaque envoi, GitHub refait le tour complet avec une vraie tâche Windows et un vrai `crontab` sur ses machines jetables. **Non vérifié** : tâche Windows enregistrée avec un mot de passe, macOS, et fichiers protégés par SELinux.
+- **Correctif** (même version) : sous Windows, une tâche dont le nom contient des crochets était bien désactivée, mais l'outil annonçait une erreur (les crochets étaient pris pour des jokers). Trouvé par l'essai sur une vraie machine Windows de GitHub.
+- **Vérifié** : 20 tests sur un système simulé ; un vrai `crontab` et une vraie minuterie systemd sous Linux (désactivés, réactivés, supprimés, restaurés) ; application réelle avec le poste de démonstration. À chaque envoi, GitHub refait le tour complet avec une vraie tâche Windows et un vrai `crontab` sur ses machines jetables. **Non vérifié** : tâche Windows enregistrée avec un mot de passe, macOS, et fichiers protégés par SELinux.
 
 ## 2026-12-27 (v0.93.0)
 

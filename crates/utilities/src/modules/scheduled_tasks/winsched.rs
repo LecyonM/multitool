@@ -19,9 +19,9 @@ Get-ScheduledTask | ForEach-Object { '@@TASK ' + $_.TaskPath + $_.TaskName; Expo
 
 /// Début commun aux scripts qui agissent : la tâche, donnée par la variable `MULTITOOL_TASK` (jamais collée dans le script), est
 /// retrouvée par son nom exact, sans jokers. `$t` est la tâche, `$d` son dossier, `$n` son nom. Toute erreur est écrite sur la sortie d'erreur.
-const FIND: &str = "$t = @(Get-ScheduledTask | Where-Object { $_.TaskPath -eq $d -and $_.TaskName -eq $n }); if ($t.Count -ne 1) { throw 'task not found' }; $t = $t[0]; ";
-pub const DISABLE: &str = "Disable-ScheduledTask -InputObject $t | Out-Null; if ((Get-ScheduledTask -TaskPath $d -TaskName $n).State -ne 'Disabled') { throw 'the task is still enabled' }";
-pub const ENABLE: &str = "Enable-ScheduledTask -InputObject $t | Out-Null; if ((Get-ScheduledTask -TaskPath $d -TaskName $n).State -eq 'Disabled') { throw 'the task is still disabled' }";
+const FIND: &str = "function Find { Get-ScheduledTask | Where-Object { $_.TaskPath -eq $d -and $_.TaskName -eq $n } }; $t = @(Find); if ($t.Count -ne 1) { throw 'task not found' }; $t = $t[0]; ";
+pub const DISABLE: &str = "Disable-ScheduledTask -InputObject $t | Out-Null; if ((Find).State -ne 'Disabled') { throw 'the task is still enabled' }";
+pub const ENABLE: &str = "Enable-ScheduledTask -InputObject $t | Out-Null; if ((Find).State -eq 'Disabled') { throw 'the task is still disabled' }";
 pub const DELETE: &str = "Unregister-ScheduledTask -InputObject $t -Confirm:$false";
 const EXPORT: &str = "Export-ScheduledTask -InputObject $t";
 /// La définition arrive en base64 sur l'entrée : ni sa taille ni ses accents ne posent alors de problème. Sans `-Force`, une tâche
