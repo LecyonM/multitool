@@ -63,7 +63,23 @@
 
     add(t('Tableau de bord', 'Dashboard'), t('Aller à', 'Go to'), () => config.home(), t('accueil', 'home'));
     add(t('Surveillances', 'Watches'), t('Aller à', 'Go to'), () => config.watches(), t('alertes arrière-plan notification', 'alerts background notification alertes arrière-plan'));
-    for (const tool of config.tools()) add(tool.name, t(`Outil · ${tool.category}`, `Tool · ${tool.category}`), () => config.open(tool.id), `${tool.id} ${tool.description || ''}`);
+    const INTENT_WORDS = {
+      connection_info: 'ma connexion internet adresse ip wifi',
+      network_scanner: 'appareils sur le réseau qui est connecté',
+      port_scanner: 'ports ouverts d un appareil',
+      disk_usage: 'espace disque plein place occupée',
+      temp_cleaner: 'nettoyer fichiers temporaires libérer place',
+      dns_lookup: 'adresse d un site résolution dns',
+      file_hash: 'empreinte checksum sha256 md5 d un fichier',
+      bulk_rename: 'renommer plusieurs fichiers d un coup',
+      duplicates: 'fichiers en double doublons',
+      qr_generator: 'créer un code qr',
+      text_diff: 'comparer deux textes différences',
+      format_converter: 'convertir json yaml csv xml',
+      security_audit: 'audit de sécurité de la machine',
+      startup_manager: 'programmes qui se lancent au démarrage',
+    };
+    for (const tool of config.tools()) add(tool.name, t(`Outil · ${tool.category}`, `Tool · ${tool.category}`), () => config.open(tool.id), `${tool.id} ${tool.description || ''} ${INTENT_WORDS[tool.id] || ''}`);
 
     if (theme) {
       add(t('Passer l’interface en anglais', 'Switch the interface to French'), t('Langue', 'Language'), () => window.MultitoolI18n.set(window.MultitoolI18n.isEn ? 'fr' : 'en'), 'language langue english anglais francais french');
@@ -154,7 +170,7 @@
     input = document.createElement('input');
     input.type = 'text';
     input.className = 'palette-input';
-    input.placeholder = t('Tapez une commande ou un outil…', 'Type a command or a tool…');
+    input.placeholder = t('Que voulez-vous faire ? (outil, action, réglage)…', 'What do you want to do? (tool, action, setting)…');
     input.autocomplete = 'off';
     input.spellcheck = false;
     input.setAttribute('role', 'combobox');
