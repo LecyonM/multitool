@@ -256,11 +256,124 @@
     if (focused) [...els.families.children].find((b) => b.dataset.family === focused)?.focus();
   }
 
+  /* ---------- Intention et mémoire d'usage (locale, rien n'est envoyé) ---------- */
+
+  const USAGE_KEY = 'multitool.usage';
+  const INTENT_WORDS = {
+    connection_info: 'ma connexion internet adresse ip wifi',
+    network_scanner: 'appareils sur le réseau qui est connecté',
+    port_scanner: 'ports ouverts d un appareil',
+    disk_usage: 'espace disque plein place occupée',
+    temp_cleaner: 'nettoyer fichiers temporaires libérer place',
+    ping_monitor: 'serveur répond régulièrement latence',
+    dns_lookup: 'adresse d un site résolution dns',
+    file_hash: 'empreinte checksum sha256 md5 d un fichier',
+    bulk_rename: 'renommer plusieurs fichiers d un coup',
+    duplicates: 'fichiers en double doublons',
+    qr_generator: 'créer un code qr',
+    text_diff: 'comparer deux textes différences',
+    format_converter: 'convertir json yaml csv xml',
+    password: 'mot de passe compromis sécurité',
+    security_audit: 'audit de sécurité de la machine',
+    startup_manager: 'programmes qui se lancent au démarrage',
+    process_monitor: 'processus qui tournent consomment cpu',
+    scheduled_tasks: 'tâches planifiées automatiques',
+  };
+
+  function readUsage() {
+    try {
+      return JSON.parse(store.get(USAGE_KEY)) || { recent: [], counts: {} };
+    } catch {
+      return { recent: [], counts: {} };
+    }
+  }
+
+  function noteUsage(id) {
+    const usage = readUsage();
+    usage.recent = [id, ...usage.recent.filter((x) => x !== id)].slice(0, 12);
+    usage.counts[id] = (usage.counts[id] || 0) + 1;
+    store.set(USAGE_KEY, JSON.stringify(usage));
+  }
+
+  function beginnerLevel() {
+    const usage = readUsage();
+    return Object.keys(usage.counts).length < 3;
+  }
+
+  /** Recherche par intention : mots-clés naturels + nom + description + famille, avec score. */
+  function matchUtilities(utilities, raw) {
+    const query = normalize(raw.trim());
+    if (!query) return [];
+    const words = query.split(/[\s,;:.!?]+/).filter(Boolean);
+    const usage = readUsage();
+    const scored = [];
+    for (const u of utilities) {
+      const name = normalize(u.name);
+      const desc = normalize(u.description || '');
+      const intent = normalize(INTENT_WORDS[u.id] || '');
+      const category = normalize(navTitle(u.category));
+      const haystack = `${name} ${desc} ${intent} ${category}`;
+      if (!words.every((w) => haystack.includes(w))) continue;
+      let score = 0;
+      if (name === query) score += 100;
+      else if (name.startsWith(query)) score += 60;
+      else if (name.includes(query)) score += 35;
+      for (const w of words) {
+        if (intent.includes(w)) score += 14;
+        if (name.includes(w)) score += 10;
+        if (desc.includes(w)) score += 5;
+      }
+      if (usage.counts[u.id]) score += Math.min(8, usage.counts[u.id] * 2);
+      scored.push({ utility: u, score });
+    }
+    return scored.sort((a, b) => b.score - a.score).map((x) => x.utility);
+  }
+
+  function renderIntent(raw) {
+    const matches = matchUtilities(state.utilities, raw);
+    if (!matches.length || !raw.trim()) {
+      els.intentResults.hidden = true;
+      els.intentResults.replaceChildren();
+      return;
+    }
+    const top = matches.slice(0, 5);
+    els.intentResults.replaceChildren(
+      h('p', { class: 'intent-label', text: t('Résultats suggérés', 'Suggested results') }),
+      h(
+        'ul',
+        { class: 'intent-list', role: 'list' },
+        ...top.map((u) =>
+          h(
+            'li',
+            {},
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'intent-item',
+                'aria-current': utility.id === u.id ? 'true' : null,
+                onclick: () => {
+                  els.search.value = '';
+                  renderNav({ follow: false });
+                  selectUtility(u.id);
+                },
+              },
+              h('span', { class: 'intent-name', text: u.name }),
+              h('span', { class: 'intent-desc', text: u.description || navTitle(u.category) }),
+            ),
+          ),
+        ),
+      ),
+    );
+    els.intentResults.hidden = false;
+  }
+
   /** Liste des outils de la famille choisie ; pendant une recherche, ceux de toutes les familles. */
   function renderNav({ follow = true } = {}) {
     const raw = els.search.value.trim();
     const query = normalize(raw);
     els.nav.replaceChildren();
+    renderIntent(raw);
 
     if (!state.utilities.length) {
       els.families.replaceChildren();
@@ -272,7 +385,7 @@
     const family = shownFamily(all);
     renderRail(all, query ? null : family);
 
-    const matches = state.utilities.filter((u) => normalize(`${u.name} ${u.description} ${u.category}`).includes(query));
+    const matches = query ? matchUtilities(state.utilities, raw) : state.utilities;
     if (query && !matches.length) {
       els.nav.append(h('p', { class: 'nav-empty', text: t(`Aucun utilitaire ne correspond à « ${raw} ».`, `No utility matches “${raw}”.`) }));
       return;
@@ -1253,6 +1366,7 @@
     const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
     if (leaving && state.selectedId !== id) leaving.detach();
     state.selectedId = id;
+    noteUsage(id);
     revealFamily(utility);
     renderNav();
 
@@ -2268,7 +2382,7 @@
     els.watchAdd.addEventListener('click', onWatchAdd);
     els.brandLink.addEventListener('click', () => showHome());
 
-    els.search.addEventListener('input', renderNav);
+    els.search.addEventListener('input', () => renderNav({ follow: false }));
     els.search.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && els.search.value) {
         els.search.value = '';
