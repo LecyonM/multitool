@@ -18,9 +18,13 @@
     search: $('#search'),
     banner: $('#banner'),
     empty: $('#empty-state'),
+    dashLaunch: $('#dash-launch'),
+    intentResults: $('#intent-results'),
+    guidedTip: $('#guided-tip'),
     panel: $('#utility-panel'),
     main: $('#main'),
     homeLink: $('#home-link'),
+    brandLink: $('#brand-link'),
     watchLink: $('#watch-link'),
     watchAdd: $('#watch-add'),
     title: $('#utility-title'),
@@ -2262,7 +2266,7 @@
     els.homeLink.addEventListener('click', () => showHome());
     els.watchLink.addEventListener('click', () => showWatches());
     els.watchAdd.addEventListener('click', onWatchAdd);
-    $('.brand').addEventListener('click', () => showHome());
+    els.brandLink.addEventListener('click', () => showHome());
 
     els.search.addEventListener('input', renderNav);
     els.search.addEventListener('keydown', (event) => {
