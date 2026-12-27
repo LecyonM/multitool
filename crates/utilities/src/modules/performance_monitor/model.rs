@@ -6,10 +6,17 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
+use super::alarm::{Alarm, Limits};
 use super::probe::Reading;
+use super::view;
 
-/// Mesures gardées par courbe (10 minutes à une mesure par seconde).
+/// Mesures gardées au moins par courbe (10 minutes à une mesure par seconde).
 pub const HISTORY: usize = 600;
+
+/// Mesures à garder pour couvrir `minutes` à raison d'une toutes les `interval` secondes, jamais moins de [`HISTORY`].
+pub fn capacity(minutes: f64, interval: f64) -> usize {
+    ((minutes * 60.0 / interval.max(0.1)).ceil() as usize).max(HISTORY)
+}
 
 /// Une courbe est soit un pourcentage (0 à 100), soit un débit en octets par seconde.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,7 +65,7 @@ impl Series {
         Series { part, key: key.to_string(), points: VecDeque::new(), known: 0, sum: 0.0, lowest: f64::MAX, peak: 0.0 }
     }
 
-    fn push(&mut self, value: Option<f64>) {
+    fn push(&mut self, value: Option<f64>, capacity: usize) {
         if let Some(v) = value {
             self.known += 1;
             self.sum += v;
@@ -66,7 +73,7 @@ impl Series {
             self.peak = self.peak.max(v);
         }
         self.points.push_back(value);
-        while self.points.len() > HISTORY {
+        while self.points.len() > capacity {
             self.points.pop_front();
         }
     }
@@ -142,11 +149,22 @@ pub struct Model {
     previous: Option<(f64, Counters)>,
     /// Compteurs au début de la session : le volume échangé pendant la session s'en déduit.
     base: Counters,
+    /// Mesures gardées par courbe.
+    capacity: usize,
+    /// Seuils d'alerte et alertes déclenchées.
+    pub alarm: Alarm,
 }
 
 impl Model {
     pub fn new(interval: f64) -> Self {
-        Model { series: Vec::new(), stamps: VecDeque::new(), samples: 0, interval, last: None, previous: None, base: Counters::default() }
+        Model { series: Vec::new(), stamps: VecDeque::new(), samples: 0, interval, last: None, previous: None, base: Counters::default(), capacity: HISTORY, alarm: Alarm::default() }
+    }
+
+    /// Le même modèle avec un historique plus long et des seuils d'alerte.
+    pub fn with(mut self, minutes: f64, limits: Limits) -> Self {
+        self.capacity = capacity(minutes, self.interval);
+        self.alarm = Alarm::new(limits);
+        self
     }
 
     /// Un relevé de plus, pris à l'instant `at` (secondes depuis le début). Le tout premier ne sert que de point de départ
@@ -193,15 +211,20 @@ impl Model {
         // Une courbe qui n'a rien reçu cette fois (carte débranchée, disque retiré) reçoit un trou : les courbes restent alignées.
         for (index, series) in self.series.iter_mut().enumerate() {
             if !touched.contains(&index) {
-                series.push(None);
+                series.push(None, self.capacity);
             }
         }
         self.stamps.push_back(stamp.to_string());
-        while self.stamps.len() > HISTORY {
+        while self.stamps.len() > self.capacity {
             self.stamps.pop_front();
         }
         self.samples += 1;
         self.last = Some(reading);
+        let mut alarm = std::mem::take(&mut self.alarm);
+        for series in &self.series {
+            alarm.check(series, &view::label(self, series), at, stamp);
+        }
+        self.alarm = alarm;
     }
 
     fn record(&mut self, part: Part, key: &str, value: Option<f64>, touched: &mut HashSet<usize>) {
@@ -213,7 +236,7 @@ impl Model {
             }
         };
         touched.insert(index);
-        self.series[index].push(value);
+        self.series[index].push(value, self.capacity);
     }
 
     /// Remet à zéro les courbes, les statistiques et le volume de la session (les compteurs de référence repartent du dernier relevé).
@@ -222,6 +245,7 @@ impl Model {
             series.reset();
         }
         self.stamps.clear();
+        self.alarm.clear();
         self.samples = 0;
         if let Some((_, counters)) = &self.previous {
             self.base = counters.clone();

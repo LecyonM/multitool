@@ -1,21 +1,24 @@
 {
  "intro": "Trace en direct l'utilisation du processeur et de la mémoire, ainsi que le débit de chaque disque et de chaque carte réseau. Le tableau se met à jour tout seul ; cliquez sur une ligne pour voir sa courbe.",
  "steps": [
-  "Choisissez l'intervalle entre deux mesures (1 seconde par défaut, de 0,5 à 10 secondes).",
-  "Cliquez sur « Démarrer l'écoute » : le tableau se remplit et la courbe du processeur s'ouvre toute seule.",
+  "Choisissez l'intervalle entre deux mesures (1 seconde par défaut, de 0,5 à 10 secondes) et la durée d'historique à garder (de 10 minutes à 12 heures).",
+  "Cliquez sur « Démarrer le suivi » : le tableau se remplit et la courbe du processeur s'ouvre toute seule.",
   "Cliquez sur une ligne (mémoire, disque, carte réseau…) pour voir sa courbe et son détail : modèle du processeur et charge de chaque cœur, espace du disque, volume échangé depuis le début.",
   "« Arrêter » fige les courbes (elles restent consultables), « Vider » repart de zéro et « Exporter .csv » enregistre toutes les mesures gardées."
  ],
  "example": {
-  "title": "Exemple : suivre une machine avec deux mesures par seconde.",
+  "title": "Exemple : deux mesures par seconde, avec une alerte si le processeur dépasse 70 % pendant 3 secondes.",
   "values": {
-   "interval": 0.5
+   "interval": 0.5,
+   "alert_cpu": 70,
+   "alert_hold": 3
   },
-  "caption": "Capture prise sur une machine de démonstration (valeurs simulées, une minute de mesures). Chaque ligne a sa courbe ; la colonne « Dernières mesures » résume les 30 dernières.",
-  "alt": "Capture réelle de l'outil après l'exemple : Exemple : suivre une machine avec deux mesures par seconde."
+  "caption": "Capture prise sur une machine de démonstration (valeurs simulées, une minute de mesures). Chaque ligne a sa courbe ; la colonne « Dernières mesures » résume les 30 dernières. La ligne en pointillés est le seuil de 70 %, et la ligne d'état dit si une alerte est en cours.",
+  "alt": "Capture réelle de l'outil après l'exemple : deux mesures par seconde, le tableau des mesures, puis la courbe du processeur avec son seuil en pointillés."
  },
  "tips": [
-  "Chaque courbe garde ses 600 dernières mesures : 10 minutes à une mesure par seconde, 100 minutes à une mesure toutes les 10 secondes. La moyenne et le pic portent sur toute la session.",
+  "Alertes : dans les options facultatives, donnez un seuil au processeur, à la mémoire, aux disques ou au réseau. L'alerte part quand la mesure reste au-dessus assez longtemps (10 secondes par défaut) et se termine quand elle est restée aussi longtemps au-dessous : un pic isolé ne déclenche rien. Elle s'affiche en message, même si la fenêtre est au second plan, et le bouton « Synthèse », présent dès qu'un seuil est choisi, donne la liste avec les heures.",
+  "Chaque courbe garde la durée choisie, et jamais moins de 600 mesures (100 minutes à une mesure toutes les 10 secondes). Une longue courbe montre le minimum et le maximum de chaque tranche, donc aucun pic ne disparaît ; l'export .csv contient toutes les mesures. La moyenne et le pic portent sur toute la session. L'historique est en mémoire : il est perdu quand vous fermez le suivi.",
   "La mémoire occupée est la mémoire totale moins celle que le système juge disponible. Sous Linux, c'est son estimation « MemAvailable » : une partie du cache qu'il peut libérer y compte comme disponible.",
   "Les débits des disques et des cartes se calculent entre deux mesures à partir des compteurs du système. Un compteur qui recule (carte réinitialisée) laisse un trou dans la courbe plutôt qu'un chiffre aberrant.",
   "Un disque ou une carte qui n'a rien lu, écrit ou transporté depuis le démarrage n'est pas listé : il apparaît dès le premier octet. La boucle locale n'est pas comptée, et un volume monté à plusieurs endroits n'apparaît qu'une fois.",

@@ -5,7 +5,8 @@
 //! Utilise le mode « tableau remplacé en bloc » de l'afficheur en direct.
 //! Alertes (seuils, hors ligne) : `alerts.rs`. Disponibilité mensuelle (SLA) : `sla.rs`.
 
-mod alerts;
+/// Le journal des alertes sert aussi au « Moniteur de performances ».
+pub mod alerts;
 mod sla;
 
 use std::collections::VecDeque;

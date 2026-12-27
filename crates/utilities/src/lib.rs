@@ -61,6 +61,34 @@ mod tests {
     /// Chaque outil a aussi sa fiche d'aide anglaise (`ui/help/en/<id>.json`), au même format que la fiche française
     /// et sans texte français resté dedans. La liste de référence est celle des fiches françaises : `program_uninstaller`
     /// y figure même quand l'outil n'est pas enregistré (Linux, macOS).
+    /// L'aide d'un outil en direct cite le vrai nom de son bouton de démarrage, dans les deux langues.
+    #[test]
+    fn live_help_names_the_real_start_button() {
+        let help = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/help");
+        for (lang, dir) in [
+            (multitool_core::Lang::Fr, help.to_string()),
+            (multitool_core::Lang::En, format!("{help}/en")),
+        ] {
+            multitool_core::with_lang(lang, || {
+                let mut seen = 0;
+                for info in registry().descriptors().into_iter().map(|d| d.info) {
+                    let Some(words) = info.live_words else {
+                        continue;
+                    };
+                    let text = std::fs::read_to_string(format!("{dir}/{}.json", info.id)).unwrap();
+                    assert!(
+                        text.contains(&words.start),
+                        "{} : l'aide ne cite pas « {} »",
+                        info.id,
+                        words.start
+                    );
+                    seen += 1;
+                }
+                assert!(seen >= 4);
+            });
+        }
+    }
+
     #[test]
     fn english_help_sheets_are_well_formed() {
         let help = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/help");

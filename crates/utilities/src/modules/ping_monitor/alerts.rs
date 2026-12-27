@@ -83,7 +83,7 @@ pub fn evaluate(entry: &mut Entry, thresholds: &Thresholds) -> Vec<String> {
 }
 
 /// Journal des alertes déclenchées depuis le début de la surveillance, numérotées pour que l'interface ne reçoive que les nouvelles.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct AlertLog {
     items: VecDeque<(u64, String, String)>,
     last: u64,

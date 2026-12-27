@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use multitool_core::{with_lang, Input, Lang, LiveSession, Utility};
 use serde_json::json;
 
+use super::alarm::Limits;
 use super::model::{percent, rate, Kind, Model, Part, HISTORY};
 use super::probe::{is_loopback, merge_disks, sorted_nets, DiskReading, NetReading, Probe, RawDisk, Reading, SysProbe};
 use super::scripted::Scripted;
@@ -671,12 +672,12 @@ fn script(count: usize) -> Vec<Reading> {
 }
 
 fn start(count: usize, interval_ms: u64) -> Arc<Session> {
-    Session::start(Box::new(Scripted::new(script(count))), Duration::from_millis(interval_ms))
+    Session::start(Box::new(Scripted::new(script(count))), Duration::from_millis(interval_ms), 10.0, Limits::default())
 }
 
 fn wait_for(session: &Session, samples: u64) {
     let deadline = Instant::now() + Duration::from_secs(10);
-    while session.poll(0, "").unwrap().cursor < samples {
+    while session.samples() < samples {
         assert!(Instant::now() < deadline, "la session n'a pas produit {samples} mesures à temps");
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -704,11 +705,12 @@ fn stopping_keeps_the_data_and_ends_the_thread() {
     wait_for(&session, 2);
     session.stop();
     let first = session.poll(0, "").unwrap();
+    let after = session.samples();
     assert!(!first.running);
     assert!(first.status.ends_with("arrêté"), "{}", first.status);
     std::thread::sleep(Duration::from_millis(80));
     let second = session.poll(0, "").unwrap();
-    assert_eq!(first.cursor, second.cursor, "plus aucune mesure après l'arrêt");
+    assert_eq!((first.status, session.samples()), (second.status, after), "plus aucune mesure après l'arrêt");
     assert!(session.detail(1).is_some(), "les données restent consultables");
     session.stop(); // arrêter deux fois ne pose pas de problème
 }
@@ -734,7 +736,7 @@ impl Drop for Flagged {
 fn a_dropped_session_does_not_leave_its_thread_behind() {
     let dropped = Arc::new(AtomicBool::new(false));
     let probe = Flagged { inner: Scripted::new(script(100)), dropped: Arc::clone(&dropped) };
-    let session = Session::start(Box::new(probe), Duration::from_millis(10));
+    let session = Session::start(Box::new(probe), Duration::from_millis(10), 10.0, Limits::default());
     wait_for(&session, 1);
     drop(session);
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -748,11 +750,11 @@ fn a_dropped_session_does_not_leave_its_thread_behind() {
 fn clearing_a_session_starts_the_history_over() {
     let session = start(500, 20);
     wait_for(&session, 25);
-    let before = session.poll(0, "").unwrap().cursor;
+    let before = session.samples();
     session.clear();
-    let poll = session.poll(0, "").unwrap();
+    let (now, poll) = (session.samples(), session.poll(0, "").unwrap());
     // Le compteur repart de zéro : même sur un ordinateur lent, il reste très en dessous de ce qu'il valait.
-    assert!(poll.cursor < before / 2, "après « Vider » le compteur de mesures repart de zéro : {} (avant : {before})", poll.cursor);
+    assert!(now < before / 2, "après « Vider » le compteur de mesures repart de zéro : {now} (avant : {before})");
     assert!(!poll.rows.is_empty(), "les lignes restent affichées");
     session.stop();
 }
@@ -808,7 +810,8 @@ fn the_tool_is_described_for_the_registry() {
     assert_eq!((info.id.as_str(), info.category.as_str(), info.order), ("performance_monitor", "Système", 45));
     assert!(info.live);
     let fields = PerformanceMonitor.fields();
-    assert_eq!(fields.len(), 1);
+    let ids: Vec<&str> = fields.iter().map(|f| f.id.as_str()).collect();
+    assert_eq!(ids, ["interval", "history", "alert_cpu", "alert_memory", "alert_disk", "alert_network", "alert_hold"]);
     assert_eq!(fields[0].id, "interval");
     assert_eq!(fields[0].default, Some(json!(1)));
 }
@@ -973,7 +976,7 @@ impl Probe for Timed {
 fn a_long_pause_does_not_trigger_a_burst_of_catch_up_readings() {
     let at = Arc::new(std::sync::Mutex::new(Vec::new()));
     let probe = Timed { inner: Scripted::new(script(100)), at: Arc::clone(&at), pause_on: 3 };
-    let session = Session::start(Box::new(probe), Duration::from_millis(30));
+    let session = Session::start(Box::new(probe), Duration::from_millis(30), 10.0, Limits::default());
     let deadline = Instant::now() + Duration::from_secs(10);
     while at.lock().unwrap().len() < 14 {
         assert!(Instant::now() < deadline, "pas assez de relevés");
@@ -1009,8 +1012,146 @@ fn the_next_reading_keeps_the_pace_and_never_catches_up_or_repeats() {
 fn stopping_returns_only_once_the_thread_has_ended() {
     let dropped = Arc::new(AtomicBool::new(false));
     let probe = Flagged { inner: Scripted::new(script(100)), dropped: Arc::clone(&dropped) };
-    let session = Session::start(Box::new(probe), Duration::from_millis(10));
+    let session = Session::start(Box::new(probe), Duration::from_millis(10), 10.0, Limits::default());
     wait_for(&session, 1);
     session.stop();
     assert!(dropped.load(Ordering::SeqCst), "stop() doit attendre la fin du fil de mesure");
+}
+
+// ----------------------------------------------------------------------------------------------- alertes et long historique
+
+use super::detail::condense;
+use super::model::capacity;
+
+/// Un relevé où seul le processeur compte.
+fn cpu(value: f64) -> Reading {
+    Reading { cpu: value, memory_used: 1, memory_total: 2, ..Reading::default() }
+}
+
+/// Suivi d'une suite de valeurs du processeur, une par seconde, seuil à 80 % ; renvoie le modèle et les alertes.
+fn watched(values: &[f64], hold: f64) -> (Model, Vec<String>) {
+    let mut model = Model::new(1.0).with(10.0, Limits { cpu: Some(80.0), hold, ..Limits::default() });
+    model.feed(cpu(0.0), 0.0, "start");
+    for (i, v) in values.iter().enumerate() {
+        model.feed(cpu(*v), i as f64 + 1.0, &format!("t{}", i + 1));
+    }
+    let lines = model.alarm.log.lines();
+    (model, lines)
+}
+
+#[test]
+fn an_alert_needs_a_lasting_excess_and_fires_once() {
+    let (model, lines) = watched(&[50.0, 95.0, 95.0, 95.0, 96.0, 97.0, 98.0], 3.0);
+    assert_eq!(lines, ["t5  ⚠ Processeur : au-dessus de 80 % depuis 3 s (maintenant 96 %)."]);
+    assert_eq!(model.alarm.active(), 1);
+    assert_eq!(super::view::rows(&model)[0][2], "⚠ 98 %");
+    assert!(super::view::status(&model, true).ends_with("⚠ 1 alerte(s) en cours"));
+    let (model, lines) = watched(&[95.0, 95.0, 95.0, 50.0, 95.0, 95.0, 95.0, 50.0], 3.0);
+    assert!(lines.is_empty() && model.alarm.active() == 0, "aucun dépassement n'a duré : {lines:?}");
+    assert!(watched(&[80.0; 20], 3.0).1.is_empty(), "le seuil lui-même n'est pas un dépassement");
+}
+
+#[test]
+fn an_alert_ends_only_after_a_lasting_return() {
+    let mut values = vec![95.0; 4];
+    values.extend([10.0, 95.0, 10.0, 95.0, 10.0, 10.0, 10.0, 10.0]);
+    let (model, lines) = watched(&values, 3.0);
+    assert_eq!(lines, ["t4  ⚠ Processeur : au-dessus de 80 % depuis 3 s (maintenant 95 %).", "t12  ✔ Processeur : revenu sous 80 % (maintenant 10 %)."]);
+    assert_eq!(model.alarm.active(), 0);
+}
+
+#[test]
+fn each_disk_has_its_own_alert_and_a_removed_one_does_not_stay_stuck() {
+    let mib = 1024 * 1024;
+    let disk = |id: &str, total: u64| DiskReading { id: id.into(), name: id.into(), mounts: vec![format!("/{id}")], read_total: 1, written_total: total, ..DiskReading::default() };
+    let mut model = Model::new(1.0).with(10.0, Limits { disk: Some(50.0 * mib as f64), hold: 2.0, ..Limits::default() });
+    for i in 0..5u64 {
+        model.feed(Reading { disks: vec![disk("a", i * 90 * mib), disk("b", i * mib)], ..cpu(99.0) }, i as f64, &format!("t{i}"));
+    }
+    assert_eq!(model.alarm.log.lines(), ["t3  ⚠ Disque a (/a) · écriture : au-dessus de 50 Mo/s depuis 2 s (maintenant 90 Mo/s)."], "ni le processeur (sans seuil) ni l'autre disque");
+    for i in 5..9u64 {
+        model.feed(Reading { disks: vec![disk("b", i * mib)], ..cpu(99.0) }, i as f64, &format!("t{i}"));
+    }
+    assert_eq!(model.alarm.active(), 0);
+    let index = model.series.iter().position(|s| s.key == "b" && s.part == Part::DiskWrite).unwrap();
+    let info = detail::detail(&model, index as u64 + 1).unwrap();
+    let chart = info.chart.unwrap();
+    assert_eq!((chart.threshold, chart.unit.as_str()), (Some(50.0), "Mo/s"), "l'unité tient compte du seuil");
+    assert!(info.sections.iter().any(|s| s.title == "Alerte" && s.rows[0].1 == "50 Mo/s pendant 2 s"));
+}
+
+#[test]
+fn the_session_hands_each_alert_once_and_clearing_forgets_them() {
+    let script: Vec<Reading> = (0..200).map(|_| cpu(99.0)).collect();
+    let session = Session::start(Box::new(Scripted::new(script)), Duration::from_millis(20), 10.0, Limits { cpu: Some(50.0), hold: 0.1, ..Limits::default() });
+    wait_for(&session, 12);
+    let first = session.poll(0, "").unwrap();
+    assert_eq!((first.alerts.len(), first.cursor), (1, 1), "{:?}", first.alerts);
+    assert!(session.poll(first.cursor, "").unwrap().alerts.is_empty());
+    assert!(session.features().summary);
+    let summary = session.summary("");
+    assert!(summary.text.contains("⚠ Processeur") && summary.table.iter().any(|e| e.label == "Seuil du processeur" && e.value == "50 % pendant 0,1 s"), "{summary:?}");
+    session.stop();
+    session.clear();
+    let poll = session.poll(0, "").unwrap();
+    assert!(poll.alerts.is_empty() && poll.cursor == 0);
+}
+
+#[test]
+fn alerts_are_translated() {
+    with_lang(Lang::En, || {
+        let (model, lines) = watched(&[95.0; 5], 2.0);
+        assert_eq!(lines, ["t3  ⚠ Processor: above 80 % for 2 s (now 95 %)."]);
+        assert!(super::view::status(&model, true).ends_with("⚠ 1 alert(s) ongoing"));
+    });
+}
+
+#[test]
+fn the_form_gives_the_limits_and_the_history() {
+    let input = Input::new().with("alert_cpu", 90.0).with("alert_memory", "").with("alert_disk", "1,5").with("alert_network", 0.0).with("history", "240");
+    let limits = super::limits_of(&input);
+    assert_eq!((limits.cpu, limits.memory, limits.disk, limits.net, limits.hold), (Some(90.0), None, Some(1.5 * 1024.0 * 1024.0), None, 10.0));
+    assert_eq!((super::minutes_of(&input), super::minutes_of(&Input::new())), (240.0, 10.0));
+    assert_eq!(super::minutes_of(&Input::new().with("history", "99999")), 720.0);
+    assert_eq!([capacity(10.0, 1.0), capacity(10.0, 0.5), capacity(10.0, 10.0), capacity(720.0, 0.5), capacity(60.0, 1.0)], [600, 1200, 600, 86_400, 3600]);
+}
+
+#[test]
+fn a_longer_history_is_kept_and_no_more() {
+    let mut model = Model::new(1.0).with(30.0, Limits::default());
+    for i in 0..2000 {
+        model.feed(cpu(i as f64 % 100.0), i as f64, "t");
+    }
+    assert_eq!((model.series[0].points.len(), model.stamps.len(), model.samples), (1800, 1800, 1999));
+    let chart = detail::chart(&model, &model.series[0]);
+    assert!(chart.points.len() <= 602, "{}", chart.points.len());
+    assert_eq!(chart.since.as_deref(), Some("il y a 30 min"));
+    assert_eq!(chart.title, "Processeur : les 1800 dernières mesures (minimum et maximum par tranche de 6)");
+    assert_eq!(detail::csv(&model).lines().count(), 1801, "l'export garde toutes les mesures");
+    assert_eq!([super::view::ago(7200, 1.0), super::view::ago(43200, 1.0), super::view::ago(9000, 1.0)], ["il y a 2 h", "il y a 12 h", "il y a 2 h 30"]);
+}
+
+#[test]
+fn a_condensed_curve_keeps_every_peak_and_does_not_shake() {
+    let mut points: Vec<Option<f64>> = (0..5000).map(|i| Some(10.0 + (i % 7) as f64)).collect();
+    points[3210] = Some(99.0);
+    points[1234] = Some(0.5);
+    for p in &mut points[2000..2100] {
+        *p = None;
+    }
+    let (short, size) = condense(&points, 0);
+    assert_eq!((size, short.len()), (17, 590));
+    let values = || short.iter().flatten().copied();
+    assert_eq!((values().fold(f64::MIN, f64::max), values().fold(f64::MAX, f64::min)), (99.0, 0.5));
+    assert!(short.iter().filter(|p| p.is_none()).count() >= 8, "le trou reste visible");
+    // Une mesure de plus : les tranches pleines, au milieu, sont exactement les mêmes.
+    let mut next = points.clone();
+    next.remove(0);
+    next.push(Some(12.0));
+    let (later, _) = condense(&next, 1);
+    assert_eq!(short[2..short.len() - 2], later[2..short.len() - 2]);
+    // Une montée puis une descente dans la même tranche : l'ordre d'arrivée est respecté.
+    let ramp: Vec<Option<f64>> = (0..1200).rev().map(|i| Some(i as f64)).collect();
+    assert!(condense(&ramp, 0).0.windows(2).all(|w| w[0] > w[1]));
+    assert_eq!(condense(&points[..600], 0), (points[..600].to_vec(), 1));
 }
