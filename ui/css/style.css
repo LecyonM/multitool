@@ -394,7 +394,7 @@ textarea {
   background: var(--surface);
   border: calc(var(--bw) + 1px) solid var(--line);
   border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-md);
   left: calc(var(--rail) + 8px);
   bottom: 12px;
 }
@@ -713,7 +713,7 @@ textarea {
 .nav-item[aria-current="true"] {
   background: var(--accent-wash);
   border-left-color: var(--accent);
-  font-weight: 650;
+  font-weight: 700;
 }
 
 /* En contraste élevé, l'élément choisi est plein : visible sans dépendre d'une teinte. */
@@ -1063,12 +1063,13 @@ textarea {
 .readout {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 16px 16px;
+  gap: var(--space-3);
+  padding: var(--space-4);
   background: var(--read-bg);
   color: var(--read-ink);
   border: var(--bw) solid var(--read-border);
-  border-radius: calc(var(--radius) * 1.5);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
 }
 
 .readout-head {
@@ -1183,7 +1184,7 @@ textarea {
 }
 
 .readout-error-title {
-  font-weight: 650;
+  font-weight: 700;
 }
 
 /* ==========================================================================
@@ -1535,7 +1536,7 @@ textarea {
 .confirm-dialog .confirm-hint {
   margin-top: -6px;
   font-size: 0.9em;
-  color: var(--muted, var(--ink));
+  color: var(--ink-soft);
 }
 
 .confirm-warning {
@@ -2355,7 +2356,7 @@ textarea {
 }
 
 .help-values td {
-  font-family: var(--mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   overflow-wrap: anywhere;
 }
 
@@ -2525,12 +2526,13 @@ textarea {
 .tile {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
-  padding: 12px 14px 14px;
+  padding: var(--space-4);
   background: var(--surface);
   border: var(--bw) solid var(--line);
-  border-radius: calc(var(--radius) * 1.5);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
 }
 
 .tile-title {
@@ -2552,7 +2554,6 @@ textarea {
   font-weight: var(--display-weight);
   letter-spacing: var(--display-spacing);
   line-height: 1.1;
-  text-shadow: var(--glow);
   overflow-wrap: anywhere;
 }
 
@@ -2811,10 +2812,11 @@ textarea {
 
 /* Écran d'un outil : le formulaire devient une carte, comme les tuiles de l'accueil. */
 .workspace > .form {
-  padding: 14px 16px;
+  padding: var(--space-4);
   background: var(--surface);
   border: var(--bw) solid var(--line);
-  border-radius: calc(var(--radius) * 1.5);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
 }
 
 .panel-head {
@@ -2934,7 +2936,7 @@ textarea {
 
 .link-button::before {
   /* La flèche est dessinée par la feuille de style : elle n'entre ni dans le texte copié ni dans la lecture du tableau. */
-  content: "↗";
+  content: "\2197";
 }
 
 .link-button:hover,
@@ -2983,7 +2985,7 @@ textarea {
 
 .geomap-caption {
   margin: 0 0 6px;
-  color: var(--muted, inherit);
+  color: var(--ink-soft);
   font-size: 0.9em;
 }
 
