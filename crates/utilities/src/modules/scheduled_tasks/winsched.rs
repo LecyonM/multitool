@@ -146,7 +146,7 @@ fn truthy(text: &str) -> bool {
     matches!(text.trim().to_ascii_lowercase().as_str(), "true" | "1")
 }
 
-fn predefined_entity(name: &str) -> Option<char> {
+pub fn predefined_entity(name: &str) -> Option<char> {
     match name {
         "lt" => Some('<'),
         "gt" => Some('>'),

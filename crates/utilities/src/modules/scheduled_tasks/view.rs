@@ -146,7 +146,7 @@ pub fn output(os: Os, inventory: Inventory, deleted: Vec<Task>, options: &Option
         summary.push((tr("Supprimées ici, restaurables", "Deleted here, restorable").into(), restorable.to_string()));
     }
     if hidden > 0 {
-        summary.push((tr("Masquées", "Hidden").into(), tf!("{hidden} tâche(s) intégrée(s) de Windows, que rien ne signale (décochez l'option pour les voir)", "{hidden} built-in Windows task(s) that nothing flags (untick the option to see them)")));
+        summary.push((tr("Masquées", "Hidden").into(), tf!("{hidden} tâche(s) intégrée(s) au système, que rien ne signale (décochez l'option pour les voir)", "{hidden} task(s) built into the system that nothing flags (untick the option to see them)")));
     }
     if options.only_flagged || !needle.is_empty() {
         summary.push((tr("Affichées", "Shown").into(), rows.len().to_string()));
@@ -186,7 +186,7 @@ fn notes(os: Os, total: usize, flagged: usize, read: &[Source]) -> String {
     lines.push(
         match os {
             Os::Windows => tr("Rien n'est modifié tant que vous ne cliquez pas sur un bouton du tableau. Les tâches que votre compte n'a pas le droit de lire sont comptées dans « Non lu ».", "Nothing is changed until you click a button of the table. Tasks your account is not allowed to read are listed under “Not read”."),
-            Os::Mac => tr("Rien n'est modifié tant que vous ne cliquez pas sur un bouton du tableau. Sous macOS, seules les tâches cron sont lues, pas celles de launchd.", "Nothing is changed until you click a button of the table. On macOS only cron tasks are read, not launchd ones."),
+            Os::Mac => tr("Rien n'est modifié tant que vous ne cliquez pas sur un bouton du tableau. Les tâches de launchd sont lues mais pas modifiées ici, et celles des autres utilisateurs ne sont pas lues.", "Nothing is changed until you click a button of the table. launchd tasks are read but not changed here, and those of the other users are not read."),
             Os::Linux if read.is_empty() => tr("Rien n'est modifié tant que vous ne cliquez pas sur un bouton du tableau.", "Nothing is changed until you click a button of the table."),
             Os::Linux => tr("Rien n'est modifié tant que vous ne cliquez pas sur un bouton du tableau. Les tâches « at » et anacron ne sont pas lues.", "Nothing is changed until you click a button of the table. “at” jobs and anacron are not read."),
         }

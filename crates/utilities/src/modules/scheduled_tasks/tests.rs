@@ -1096,7 +1096,7 @@ fn tasks_to_examine_come_first_then_by_source_and_name() {
 fn built_in_windows_tasks_are_hidden_unless_flagged_or_asked() {
     let output = run_tool(mixed(), defaults());
     assert!(!names(&output).iter().any(|n| n.ends_with("ScheduledDefrag")));
-    assert_eq!(summary(&output, "Masquées"), vec!["1 tâche(s) intégrée(s) de Windows, que rien ne signale (décochez l'option pour les voir)"]);
+    assert_eq!(summary(&output, "Masquées"), vec!["1 tâche(s) intégrée(s) au système, que rien ne signale (décochez l'option pour les voir)"]);
     assert_eq!(summary(&output, "Tâches trouvées"), vec!["6"], "les tâches masquées comptent dans le total");
     let all = run_tool(mixed(), Input::new().with("hide_builtin", false));
     assert!(names(&all).iter().any(|n| n.ends_with("ScheduledDefrag")));
@@ -1165,7 +1165,7 @@ fn unreadable_places_are_listed_in_the_summary() {
 fn the_closing_note_depends_on_the_system() {
     let note = |os: Os| run_tool(FakeHost::new(os).file("/etc/crontab", "0 1 * * * root /bin/true\n"), defaults()).text;
     assert!(note(Os::Linux).contains("« at » et anacron ne sont pas lues"));
-    assert!(note(Os::Mac).contains("macOS, seules les tâches cron sont lues"));
+    assert!(note(Os::Mac).contains("tâches de launchd sont lues mais pas modifiées ici"));
     assert!(note(Os::Windows).contains("« Non lu »"));
     assert!(run_tool(FakeHost::new(Os::Linux), defaults()).text.ends_with("Rien n'est modifié tant que vous ne cliquez pas sur un bouton du tableau."));
 }

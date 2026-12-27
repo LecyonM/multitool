@@ -15,6 +15,8 @@ pub enum Source {
     Periodic,
     Systemd,
     SystemdUser,
+    LaunchDaemon,
+    LaunchAgent,
 }
 
 impl Source {
@@ -25,6 +27,8 @@ impl Source {
             Source::Periodic => tr("cron périodique", "periodic cron"),
             Source::Systemd => tr("minuterie systemd", "systemd timer"),
             Source::SystemdUser => tr("minuterie systemd (utilisateur)", "systemd timer (user)"),
+            Source::LaunchDaemon => tr("démon launchd", "launchd daemon"),
+            Source::LaunchAgent => tr("agent launchd", "launchd agent"),
         }
     }
 }

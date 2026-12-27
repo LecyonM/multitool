@@ -2,6 +2,14 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-27 (v0.96.0)
+
+- **Tâches planifiées : launchd sous macOS** (proposition validée par Eliot). L'outil lit les démons (`LaunchDaemons`) et les agents (`LaunchAgents`) de l'administrateur, de l'utilisateur et d'Apple, avec leur déclenchement en clair, leur commande, leur compte et leur état. Lecture seule : les boutons n'agissent pas sur ces tâches et le disent.
+  - Les tâches d'Apple (`/System/Library`) sont masquées tant que rien ne semble anormal, comme celles de `\Microsoft` sous Windows.
+  - Les règles « À examiner » connaissent les dossiers de macOS (`/Users/Shared`, `/private/tmp`, dossiers personnels).
+  - **Sécurité** : un fichier `.plist` piégé (tableaux emboîtés, références en cascade) est refusé au lieu de faire planter l'outil.
+- **Vérifié** : 12 tests, dont une comparaison avec la bibliothèque `plist` et plusieurs milliers de fichiers abîmés ; format relu dans la page de manuel `launchd.plist(5)`. À chaque envoi, le test macOS de GitHub lit toutes les tâches d'un vrai Mac. **Non vérifié** : l'affichage dans l'application sur un Mac.
+
 ## 2026-12-27 (v0.95.0)
 
 - **Moniteur de performances : seuils d'alerte et historique plus long** (proposition validée par Eliot).

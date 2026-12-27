@@ -7,6 +7,7 @@
 //! - `cron.rs` : `/etc/crontab`, `/etc/cron.d`, tables des utilisateurs, `cron.daily` et consorts ;
 //! - `systemd.rs` : unités `*.timer` et services qu'elles lancent ;
 //! - `winsched.rs` : définitions XML exportées par PowerShell ;
+//! - `launchd.rs` : démons et agents de macOS, lus avec `plist.rs` ;
 //! - `cmdline.rs` : lecture d'une ligne de commande (programme réellement lancé) ;
 //! - `change.rs` : les changements demandés par l'utilisateur ; `backup.rs` : les tâches supprimées, restaurables ;
 //! - `suspicion.rs` : les règles de repérage ; `view.rs` : l'affichage ; `host.rs` : l'accès au système (réel ou simulé).
@@ -16,6 +17,8 @@ mod change;
 mod cmdline;
 mod cron;
 mod host;
+mod launchd;
+mod plist;
 #[cfg(any(test, feature = "uninstaller-fixture"))]
 mod simulated;
 mod suspicion;
@@ -28,6 +31,8 @@ mod winsched;
 mod tests;
 #[cfg(test)]
 mod tests_change;
+#[cfg(test)]
+mod tests_launchd;
 
 use multitool_core::i18n::tr;
 use multitool_core::tf;
@@ -62,6 +67,7 @@ fn collect(host: &dyn Host) -> Inventory {
     cron::collect(host, &mut inventory);
     systemd::collect(host, &mut inventory);
     winsched::collect(host, &mut inventory);
+    launchd::collect(host, &mut inventory);
     inventory
 }
 
@@ -108,8 +114,8 @@ impl Utility for ScheduledTasks {
             "scheduled_tasks",
             tr("Tâches planifiées", "Scheduled tasks"),
             tr(
-                "Liste ce qui se lance tout seul sur cette machine (tâches cron, minuteries systemd, Planificateur de tâches Windows) et repère celles dont la commande ressemble à une technique de logiciel malveillant. Permet ensuite de désactiver, réactiver ou supprimer (avec sauvegarde) les tâches cochées.",
-                "Lists what starts by itself on this machine (cron jobs, systemd timers, Windows Task Scheduler) and flags those whose command looks like a malware technique. You can then disable, re-enable or delete (with a backup) the tasks you tick.",
+                "Liste ce qui se lance tout seul sur cette machine (tâches cron, minuteries systemd, Planificateur de tâches Windows, launchd de macOS) et repère celles dont la commande ressemble à une technique de logiciel malveillant. Permet ensuite de désactiver, réactiver ou supprimer (avec sauvegarde) les tâches cochées.",
+                "Lists what starts by itself on this machine (cron jobs, systemd timers, Windows Task Scheduler, launchd on macOS) and flags those whose command looks like a malware technique. You can then disable, re-enable or delete (with a backup) the tasks you tick.",
             ),
             "Système",
         )
@@ -119,7 +125,7 @@ impl Utility for ScheduledTasks {
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::checkbox("hide_builtin", tr("Windows : masquer les tâches intégrées (dossier \\Microsoft) tant que rien ne semble anormal", "Windows: hide built-in tasks (\\Microsoft folder) as long as nothing looks abnormal")).default_value(json!(true)),
+            Field::checkbox("hide_builtin", tr("Masquer les tâches intégrées à Windows (dossier \\Microsoft) et à macOS (/System/Library) tant que rien ne semble anormal", "Hide the tasks built into Windows (\\Microsoft folder) and macOS (/System/Library) as long as nothing looks abnormal")).default_value(json!(true)),
             Field::checkbox("only_flagged", tr("Montrer seulement les tâches à examiner", "Show only the tasks to examine")).default_value(json!(false)),
             Field::text("search", tr("Filtrer : nom, commande, compte…", "Filter: name, command, account…")).placeholder(tr("ex. : backup, root, powershell", "e.g. backup, root, powershell")).optional(),
             Field::checkbox("show_deleted", tr("Montrer aussi les tâches supprimées ici, pour pouvoir les restaurer", "Also show the tasks deleted here, so that they can be restored")).default_value(json!(false)).advanced(),

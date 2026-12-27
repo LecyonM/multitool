@@ -29,6 +29,8 @@ pub enum Handle {
     Timer { unit: String, user: bool, file: String },
     /// Chemin complet de la tâche dans le Planificateur Windows.
     Windows { path: String },
+    /// Tâche de launchd (macOS) : lue seulement.
+    Launchd { path: String },
     /// Tâche déjà supprimée par l'outil : nom de sa sauvegarde.
     Deleted { file: String },
 }
@@ -61,6 +63,7 @@ pub fn apply(host: &dyn Host, task: &Task, change: Change, now: i64) -> Done {
     let handle = task.handle.as_ref().ok_or_else(|| tr("cette tâche ne peut pas être modifiée ici", "this task cannot be changed here").to_string())?;
     match (change, task.enabled) {
         (_, _) if matches!(handle, Handle::Deleted { .. }) => {}
+        _ if matches!(handle, Handle::Launchd { .. }) => {}
         (Change::Disable, Some(false)) => return Err(tr("déjà désactivée", "already disabled").into()),
         (Change::Enable, Some(true)) => return Err(tr("déjà active", "already enabled").into()),
         _ => {}
@@ -70,6 +73,11 @@ pub fn apply(host: &dyn Host, task: &Task, change: Change, now: i64) -> Done {
         Handle::Script { path } => script(host, task, path, change, now),
         Handle::Timer { unit, user, file } => timer(host, task, &Systemctl { host, user: *user }, unit, file, change, now),
         Handle::Windows { path } => windows(host, task, path, change, now),
+        Handle::Launchd { .. } => Err(tr(
+            "les tâches de launchd sont lues mais pas modifiées ici (sous macOS : « launchctl disable » et « launchctl enable »)",
+            "launchd tasks are read but not changed here (on macOS: “launchctl disable” and “launchctl enable”)",
+        )
+        .into()),
         Handle::Deleted { file } if change == Change::Enable => restore(host, file),
         Handle::Deleted { .. } => Err(tr("déjà supprimée ; « Réactiver ou restaurer » la remet en place", "already deleted; “Re-enable or restore” puts it back").into()),
     };

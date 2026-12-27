@@ -120,7 +120,7 @@ fn location_reasons(command: &str, privileged: bool) -> Vec<String> {
 /// Dossiers où n'importe quel utilisateur peut écrire, ou où les téléchargements atterrissent.
 fn shared_folder(path: &str) -> bool {
     if path.starts_with('/') {
-        return ["/tmp/", "/var/tmp/", "/dev/shm/"].iter().any(|p| path.starts_with(p));
+        return ["/tmp/", "/var/tmp/", "/dev/shm/", "/private/tmp/", "/private/var/tmp/", "/Users/Shared/"].iter().any(|p| path.starts_with(p));
     }
     let l = path.to_lowercase().replace('/', "\\");
     ["\\temp\\", "\\tmp\\", "\\users\\public\\", "\\downloads\\", "\\appdata\\roaming\\"].iter().any(|p| l.contains(p)) || ["%temp%", "%tmp%", "%public%", "%appdata%"].iter().any(|p| l.starts_with(p))
@@ -128,7 +128,7 @@ fn shared_folder(path: &str) -> bool {
 
 fn user_folder(path: &str) -> bool {
     if path.starts_with('/') {
-        return path.starts_with("/home/");
+        return path.starts_with("/home/") || path.starts_with("/Users/");
     }
     path.to_lowercase().replace('/', "\\").contains("\\users\\")
 }
@@ -136,9 +136,12 @@ fn user_folder(path: &str) -> bool {
 /// Préfixes (en minuscules, avec `\`) des dossiers où Windows et ses composants s'installent.
 const SYSTEM_FOLDERS: [&str; 8] = ["%systemroot%\\", "%windir%\\", "c:\\windows\\", "%programfiles%\\", "%programfiles(x86)%\\", "c:\\program files\\", "c:\\program files (x86)\\", "%systemdrive%\\windows\\"];
 
-/// Tâche intégrée : rangée dans `\Microsoft\` et ne lançant que des programmes de dossiers système. On peut la masquer
+/// Tâche intégrée. macOS : fichier de `/System/Library`, que le système protège. Windows : rangée dans `\Microsoft\` et ne lançant que des programmes de dossiers système. On peut la masquer
 /// de la liste, à condition qu'aucune règle ne l'ait signalée.
 pub fn is_builtin(task: &Task) -> bool {
+    if matches!(task.source, Source::LaunchDaemon | Source::LaunchAgent) {
+        return task.name.starts_with(super::launchd::APPLE);
+    }
     task.source == Source::Windows
         && task.name.to_lowercase().starts_with("\\microsoft\\")
         && task.commands.iter().all(|c| {

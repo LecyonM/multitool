@@ -173,6 +173,16 @@ fn weekday(field: &str) -> Option<&'static str> {
     Some(tr(fr, en))
 }
 
+/// Jour de la semaine d'après son numéro (0 et 7 : dimanche), comme cron et launchd les comptent.
+pub fn weekday_name(number: i64) -> Option<&'static str> {
+    (0..=7).contains(&number).then(|| weekday(&number.to_string())).flatten()
+}
+
+/// `HH:MM`, ou rien si l'heure n'existe pas.
+pub fn clock_text(hour: i64, minute: i64) -> Option<String> {
+    clock(&minute.to_string(), &hour.to_string())
+}
+
 fn two_digits(value: &str) -> Option<u32> {
     (value.len() <= 2 && value.chars().all(|c| c.is_ascii_digit())).then(|| value.parse().ok()).flatten()
 }

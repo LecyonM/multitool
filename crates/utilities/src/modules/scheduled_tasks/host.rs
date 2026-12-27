@@ -49,6 +49,10 @@ pub trait Host: Send + Sync {
     fn os(&self) -> Os;
     /// Contenu texte d'un fichier (1 Mio au plus), `None` s'il est absent, illisible ou n'est pas un fichier.
     fn read(&self, path: &str) -> Option<String>;
+    /// Contenu brut d'un fichier, avec la même limite (pour les formats binaires).
+    fn read_bytes(&self, path: &str) -> Option<Vec<u8>> {
+        self.read(path).map(String::into_bytes)
+    }
     fn list(&self, dir: &str) -> Listing;
     /// Le fichier est-il exécutable ? `None` si on ne peut pas le savoir.
     fn is_executable(&self, path: &str) -> Option<bool>;
@@ -164,9 +168,13 @@ impl Host for FsHost {
     }
 
     fn read(&self, path: &str) -> Option<String> {
+        self.read_bytes(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    fn read_bytes(&self, path: &str) -> Option<Vec<u8>> {
         let mut bytes = Vec::new();
         fs::File::open(self.map(path)).ok()?.take(MAX_READ).read_to_end(&mut bytes).ok()?;
-        Some(String::from_utf8_lossy(&bytes).into_owned())
+        Some(bytes)
     }
 
     fn list(&self, dir: &str) -> Listing {
