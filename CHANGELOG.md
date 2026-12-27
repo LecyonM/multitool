@@ -8,6 +8,7 @@ Une entrée par tâche ou modification, la plus récente en premier.
   - **Alertes** (options facultatives) : processeur et mémoire en %, chaque disque et chaque carte réseau en Mo/s. L'alerte part quand la mesure reste au-dessus du seuil assez longtemps (10 s par défaut, réglable), une seule fois par épisode, et se termine quand elle est restée aussi longtemps au-dessous. Elle est montrée dans la ligne (⚠), la ligne d'état, un message, la courbe (seuil en pointillés) et une nouvelle « Synthèse ».
   - **Historique** : 10 minutes (comme avant), 30 minutes, 1, 4 ou 12 heures, jamais moins de 600 mesures. Une longue courbe montre le minimum et le maximum de chaque tranche, donc aucun pic ne disparaît ; l'export CSV contient toutes les mesures.
 - **Aide corrigée** : les fiches de la capture de paquets, du ping et du moniteur de performances citaient encore « Démarrer l'écoute » au lieu du nouveau nom de leur bouton (oubli de la v0.92.0). Un test vérifie maintenant ces noms dans les deux langues.
+- **Tests** : l'essai DNS « réponse tronquée » échouait parfois sous Windows, faute de trouver un port libre à la fois en UDP et en TCP. Il cherche maintenant dans une plage bien plus large.
 - **Vérifié** : 9 nouveaux tests (alertes, historique, courbe résumée) ; application réelle avec la machine de démonstration. **Non vérifié** : un vrai suivi de plusieurs heures (simulé seulement).
 
 ## 2026-12-27 (v0.94.0)
