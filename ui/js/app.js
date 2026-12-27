@@ -1389,6 +1389,7 @@
       nodes.push(figure);
     }
     if (output.matrix && output.matrix.rows.length) nodes.push(matrixFigure(output.matrix));
+    if (output.pictures && output.pictures.length) nodes.push(picturesFigure(output.pictures));
     if (output.treemap && output.treemap.nodes.length && window.MultitoolTreemap) nodes.push(treemapFigure(output));
     if (output.table && output.table.length) {
       nodes.push(
@@ -1546,6 +1547,29 @@
     els.readoutBody.replaceChildren(...nodes);
     setCopyVisible(Boolean(state.lastText));
     if (!silent) announce(t('Résultat disponible.', 'Result available.'));
+  }
+
+  /** Images avant et après un traitement : entières, puis un même détail vu de près. */
+  function picturesFigure(list) {
+    const stage = h('div', { class: 'compare-stage' });
+    const shot = (picture, extra) => h('figure', { class: `compare-shot${extra}` }, h('img', { src: picture.src, alt: picture.label }), h('figcaption', { text: picture.label }));
+    const show = (i) => {
+      const p = list[i];
+      stage.replaceChildren(
+        h('div', { class: 'compare-pair' }, shot(p.before, ''), shot(p.after, '')),
+        h('p', { class: 'compare-note', text: p.detail_note }),
+        h('div', { class: 'compare-pair' }, shot(p.before_detail, ' is-detail'), shot(p.after_detail, ' is-detail')),
+      );
+    };
+    const title = t('Aperçu avant / après', 'Before / after preview');
+    const head = h('div', { class: 'compare-head' }, h('h3', { text: list.length > 1 ? title : `${title} : ${list[0].name}` }));
+    if (list.length > 1) {
+      const choice = h('select', { 'aria-label': t('Image à comparer', 'Image to compare') }, ...list.map((p, i) => h('option', { value: String(i), text: p.name })));
+      choice.addEventListener('change', () => show(Number(choice.value)));
+      head.append(choice);
+    }
+    show(0);
+    return h('section', { class: 'compare', 'aria-label': title }, head, stage);
   }
 
   /** Image en modules noirs et blancs (code QR) : toujours sombre sur fond blanc, quel que soit le thème, pour rester lisible par un lecteur. */

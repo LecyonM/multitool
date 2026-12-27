@@ -1,7 +1,7 @@
 {
  "intro": "Resizes, converts and lightens your photos and images, one by one or a whole folder: for example to send them by email, post them or free up space. Before writing anything, the tool shows what each image would become, with sizes. The originals are never modified and nothing is ever replaced: you get copies.",
  "steps": [
-  "Choose an image or a whole folder (JPEG, PNG, still GIF, BMP, WebP), then the settings: format of the copies, JPEG quality, and reduction (maximum size in pixels or percentage). Run: the preview really processes a few images (up to 6) to measure their size, and estimates the others.",
+  "Choose an image or a whole folder (JPEG, PNG, still GIF, BMP, WebP), then the settings: format of the copies, JPEG quality, and reduction (maximum size in pixels or percentage). Run: the preview really processes a few images (up to 6) to measure their size, and estimates the others. Above the table, these same images can be compared before and after: the whole image, then an area seen up close.",
   "Untick the images to leave out, then click “Create the processed copies”. The copies go to a folder “name (processed)” placed next to the chosen folder, with the same subfolders, or to the destination folder you gave. For a single image, the copy is written next to it with “(processed)” in the name.",
   "Each copy is re-read before it is announced: same dimensions as planned, strictly identical pixels for a PNG or a WebP, a matching image for a JPEG. Otherwise the copy is deleted and reported as a failure."
  ],
@@ -14,10 +14,11 @@
    "resize": "fit",
    "width": 1600
   },
-  "caption": "Each photo is announced with its dimensions before and after, its current size and the measured size of the copy. The “Famille” photo, taken in portrait but stored sideways by the phone, is straightened: the 1600 pixel limit applies to the image as you see it.",
-  "alt": "Screenshot of the tool after the example (French interface): the summary of the settings, 4 images to process going from 6.2 MB to 396 KB, then the table of the images with their dimensions before and after, their current size, the measured size of the copy and the remark “photo redressee” for one of them."
+  "caption": "At the top, the chosen photo before and after, then the same detail up close. Each photo is announced with its dimensions before and after, its current size and the measured size of the copy. The “Famille” photo, taken in portrait but stored sideways by the phone, is straightened: the 1600 pixel limit applies to the image as you see it.",
+  "alt": "Screenshot of the tool after the example (French interface): the before and after preview of a photo, then the summary of the settings, 4 images to process going from 6.2 MB to 396 KB, then the table of the images with their dimensions before and after, their current size, the measured size of the copy and the remark “photo redressee” for one of them."
  },
  "tips": [
+  "Before / after preview: the “after” image is read back from the copy really encoded in memory, with its true quality loss. The detail is taken where the image is the richest. If there are several images, pick one in the list (up to 6); to see another one, run the tool on it alone. These images go neither into the history nor into the exports.",
   "Formats read: JPEG, PNG, still GIF, BMP and WebP, recognised from their content and not their extension. Formats written: JPEG, PNG and WebP. When the format is kept, a GIF or a BMP becomes a PNG.",
   "JPEG quality: 80 suits the screen. From 92 up, the colours keep their full detail; below that, they are stored at a reduced resolution, which makes the file lighter. Recompressing a JPEG loses a little quality each time: keep your originals. PNG and WebP are written losslessly, quality changes nothing for them.",
   "Reduction: proportions are kept and an image is never enlarged. A maximum width and height form a frame the image must fit in; leave one of them empty to limit only the other. Photos taken in portrait are straightened according to their EXIF orientation before being measured, and the copy no longer needs that indication.",

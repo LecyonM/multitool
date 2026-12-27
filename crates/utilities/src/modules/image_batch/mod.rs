@@ -5,6 +5,7 @@
 mod codec;
 mod convert;
 mod plan;
+mod preview;
 mod view;
 #[cfg(test)]
 mod tests;

@@ -2,6 +2,14 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-27 (v0.93.0)
+
+- **Images en lot : aperçu avant / après** (proposition validée par Eliot). Au-dessus du tableau, l'image entière avant et après, puis une même zone vue de près. Quand plusieurs images sont mesurées (6 au plus), une liste permet de choisir.
+  - L'image « après » est relue depuis les octets réellement encodés : on voit la vraie perte de qualité. Les détails sont affichés sans perte ajoutée, à l'endroit où l'image a le plus de détails. Le profil de couleur et la transparence (damier) sont conservés.
+  - Rien n'est écrit sur le disque, et les images ne vont ni dans l'historique ni dans les exports (ce sont les photos de l'utilisateur).
+  - **Code** : `PictureComparison` et `Output::with_pictures` dans le cœur, `image_batch/preview.rs`, et `img-src 'self' data:` dans la règle de sécurité de la fenêtre (les images viennent du programme, jamais d'internet).
+  - **Vérifié** : 5 tests (détail identique pixel pour pixel à la copie encodée, même zone après réduction et rotation EXIF, choix de la zone, transparence, image de 1 pixel, rien d'écrit) ; application réelle avec 4 images sous Linux. **Non vérifié** : vraies photos de téléphone, affichage sous Windows et macOS.
+
 ## 2026-12-27 (v0.92.0)
 
 - **Outils en direct : des mots propres à chacun** (proposition validée par Eliot). Tous affichaient « Démarrer l'écoute », « Fermer la capture » et « Capture arrêtée », même le moniteur de performances. Chacun a maintenant ses boutons, son titre d'encadré, ses annonces pour lecteur d'écran, son message de ligne disparue et le début du nom de ses fichiers exportés : capture de paquets (« Démarrer la capture »), ping (« Démarrer le ping »), récepteur syslog (« Démarrer l'écoute »), moniteur de performances (« Démarrer le suivi »). En français et en anglais.

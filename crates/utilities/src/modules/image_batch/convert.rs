@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use image::DynamicImage;
 use multitool_core::i18n::tr;
 use multitool_core::tf;
+use multitool_core::PictureComparison;
 
 use super::codec::{self, Kind, Out};
 use super::plan::{target_size, Settings};
@@ -31,10 +32,14 @@ impl Transformed {
 }
 
 /// Profil de couleur utilisable avec cette image : un profil RVB pour une image en couleurs, un profil de gris pour du gris.
-fn usable_icc(profile: Option<Vec<u8>>, gray: bool) -> Option<Vec<u8>> {
+pub(super) fn usable_icc(profile: Option<Vec<u8>>, gray: bool) -> Option<Vec<u8>> {
     let profile = profile?;
     let space = profile.get(16..20)?;
     (space == if gray { b"GRAY" } else { b"RGB " }.as_slice()).then_some(profile)
+}
+
+pub(super) fn is_gray(image: &DynamicImage) -> bool {
+    matches!(image.color(), image::ColorType::L8 | image::ColorType::L16 | image::ColorType::La8 | image::ColorType::La16)
 }
 
 pub fn read(path: &Path) -> Result<Vec<u8>, String> {
@@ -53,7 +58,7 @@ pub fn transform(data: &[u8], settings: &Settings) -> Result<Transformed, String
     let before = (decoded.image.width(), decoded.image.height());
     let after = target_size(before, settings.resize);
     let resized = after != before;
-    let gray = matches!(decoded.image.color(), image::ColorType::L8 | image::ColorType::L16 | image::ColorType::La8 | image::ColorType::La16);
+    let gray = is_gray(&decoded.image);
     let mut notes = Vec::new();
     let had_profile = decoded.icc.is_some();
     let icc = usable_icc(decoded.icc, gray);
@@ -165,7 +170,10 @@ pub fn same_pixels(a: &DynamicImage, b: &DynamicImage) -> bool {
     a.to_rgba8().pixels().zip(b.to_rgba8().pixels()).all(|(p, q)| p.0[3] == q.0[3] && (p.0[3] == 0 || p.0 == q.0))
 }
 
-/// Taille que donnerait le traitement de `path`, sans rien écrire (sert à l'estimation).
-pub fn trial_size(path: &Path, settings: &Settings) -> Result<u64, String> {
-    Ok(transform(&read(path)?, settings)?.bytes.len() as u64)
+/// Traite `path` en mémoire, sans rien écrire : taille obtenue (sert à l'estimation) et aperçu avant / après. Un aperçu
+/// impossible n'empêche pas la mesure.
+pub fn trial(path: &Path, name: String, settings: &Settings) -> Result<(u64, Option<PictureComparison>), String> {
+    let data = read(path)?;
+    let result = transform(&data, settings)?;
+    Ok((result.bytes.len() as u64, super::preview::compare(name, &data, &result).ok()))
 }

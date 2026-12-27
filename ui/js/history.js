@@ -209,10 +209,17 @@
       .map((e) => ({ name: e.name, params: e.params || [], at: new Date(e.at), output: e.output, restored: true }));
   }
 
+  /** Les aperçus d'images ne vont jamais dans l'historique : lourds, et ce sont les photos de l'utilisateur. */
+  function withoutPictures(output) {
+    if (!output || !output.pictures) return output;
+    const { pictures, ...rest } = output;
+    return rest;
+  }
+
   /** Ajoute un relevé ; renvoie false s'il n'est pas conservé (trop gros, mode « off » ou historique verrouillé). */
   function save(id, entry) {
     if (mode === 'off' || (mode === 'encrypted' && !key)) return false;
-    const stored = { name: entry.name, params: entry.params, at: entry.at.toISOString(), output: entry.output };
+    const stored = { name: entry.name, params: entry.params, at: entry.at.toISOString(), output: withoutPictures(entry.output) };
     if (JSON.stringify(stored).length > MAX_ENTRY_CHARS) return false;
     if (mode === 'plain') {
       const list = readPlain(id);
