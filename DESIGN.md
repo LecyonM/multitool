@@ -63,6 +63,7 @@ Tout passe par les variables de `ui/css/style.css` et `ui/css/designs.css`. Les 
 |---|---|---|
 | `--bg` | Toile de fond | |
 | `--surface` | Rail, liste, cartes, formulaires | ≥ 1 cran de luminosité par rapport à `--bg` |
+| `--surface-2` | Puits des champs, cartes d'intention | distinct de `--surface`, sans bord appuyé |
 | `--ink` | Titres, valeurs | ≥ 4,5:1 |
 | `--ink-soft` | Libellés, descriptions, métadonnées | ≥ 4,5:1 |
 | `--line` | Séparateurs | |
@@ -122,6 +123,14 @@ Ombres à deux couches, sobres : `--shadow-sm` (cartes), `--shadow-md` (menus), 
 - Tab, Maj+Tab, Entrée, Espace, Échap, flèches, `Ctrl+K`, `Ctrl+Maj+P`, `Ctrl +/-/0`.
 - Aucune information par la seule couleur ; `prefers-reduced-motion`, `forced-colors` respectés.
 - Débutant comme expert : mêmes fonctions, charge visuelle adaptée.
+
+## 4.1 Contrôles modernes (apple-design, Inspora, Refactoring UI)
+
+- **Réponse immédiate** : le retour visuel arrive dès l'appui (`pointer-down` / `:active`, `scale(0.97)`, 120 ms `cubic-bezier(0.2, 0.8, 0.2, 1)`), jamais seulement au relâchement.
+- **Contrôles doux** : rayon 10 px, champs sur `--surface-2` avec bord fin `--line`, passage au `--accent` au focus ; plus de bord épais ni de case carrée « années 80 ». Cases à cocher 20 px à coins arrondis 6 px avec coche dessinée en CSS, lisible en contraste élevé.
+- **Matériaux et profondeur** : ombres diffuses à deux couches, surfaces translucides légères pour les menus flottants (`backdrop-filter`, désactivé en `prefers-reduced-transparency` et `prefers-contrast`), hauteur de cible ≥ 36 px (Fitts).
+- **Typographie optique** : suivi resserré sur les grands titres (`-0.02em`), neutre sur le corps ; interligne décroissant avec la taille ; poids 600/700 pour les ancres.
+- **Mouvement sobre** : amortissement critique sans rebond pour les entrées de menu, transitions ≤ 180 ms, `prefers-reduced-motion` coupe transformations et transitions.
 
 ## 5. Ce qui ne change pas
 
