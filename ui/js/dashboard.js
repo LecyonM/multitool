@@ -15,6 +15,7 @@
   const UPTIME_WARN_DAYS = 30;
 
   const grid = document.getElementById('dash-grid');
+  const launch = document.getElementById('dash-launch');
   const editor = document.getElementById('dash-editor');
   const customizeButton = document.getElementById('dash-customize');
   const subtitle = document.getElementById('dash-subtitle');
@@ -100,6 +101,89 @@
     for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
     return node;
   };
+
+  /* ---------- Point d'entrée unique : une intention, pas 63 outils ---------- */
+
+  const USAGE_KEY = 'multitool.usage';
+  const STARTERS = [
+    { id: 'connection_info', fr: 'Vérifier ma connexion', en: 'Check my connection' },
+    { id: 'network_scanner', fr: 'Voir les appareils du réseau', en: 'See devices on the network' },
+    { id: 'disk_usage', fr: 'Voir l’espace disque', en: 'Check disk space' },
+    { id: 'security_audit', fr: 'Contrôler la sécurité', en: 'Run a security check' },
+    { id: 'file_hash', fr: 'Calculer une empreinte de fichier', en: 'Hash a file' },
+    { id: 'qr_generator', fr: 'Créer un code QR', en: 'Create a QR code' },
+    { id: 'text_diff', fr: 'Comparer deux textes', en: 'Compare two texts' },
+    { id: 'temp_cleaner', fr: 'Nettoyer les fichiers temporaires', en: 'Clean temporary files' },
+  ];
+
+  function usage() {
+    try {
+      return JSON.parse(window.localStorage.getItem(USAGE_KEY)) || { recent: [], counts: {} };
+    } catch {
+      return { recent: [], counts: {} };
+    }
+  }
+
+  function byId(id) {
+    return api.utilities().find((u) => u.id === id);
+  }
+
+  function primaryStarter() {
+    const used = usage();
+    const byUsage = STARTERS.find((s) => byId(s.id) && used.recent.includes(s.id));
+    if (byUsage) return byUsage;
+    const alertTool = computeAlerts().find((a) => a.tool && byId(a.tool))?.tool;
+    if (alertTool) {
+      const tool = byId(alertTool);
+      return { id: alertTool, fr: `Ouvrir ${tool.name}`, en: `Open ${tool.name}` };
+    }
+    return STARTERS[0];
+  }
+
+  function renderLaunch() {
+    const used = usage();
+    const primary = primaryStarter();
+    const primaryTool = byId(primary.id);
+    const choices = [primary];
+    for (const s of STARTERS) {
+      if (choices.length >= 4) break;
+      if (s.id !== primary.id && byId(s.id)) choices.push(s);
+    }
+    const recent = used.recent.map(byId).filter(Boolean).filter((u) => !choices.some((c) => c.id === u.id)).slice(0, 3);
+
+    const buttons = choices.map((s, index) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          class: `dash-suggestion${index === 0 ? ' is-primary' : ''}`,
+          onclick: () => api.open(s.id),
+        },
+        h('span', { text: I18N.isEn ? s.en : s.fr }),
+        index === 0 ? h('span', { class: 'dash-suggestion-note', text: t('Recommandé', 'Recommended') }) : null,
+      ),
+    );
+    for (const u of recent) {
+      buttons.push(
+        h(
+          'button',
+          { type: 'button', class: 'dash-suggestion', onclick: () => api.open(u.id) },
+          h('span', { text: u.name }),
+          h('span', { class: 'dash-suggestion-note', text: t('Reprendre', 'Resume') }),
+        ),
+      );
+    }
+    launch.replaceChildren(
+      h('h2', { class: 'dash-launch-title', text: t('Par où commencer ?', 'Where to start?') }),
+      h('p', {
+        class: 'dash-launch-hint',
+        text: primaryTool
+          ? t(`Un point de départ : ${primaryTool.description}`, `A good starting point: ${primaryTool.description}`)
+          : t('Choisissez une action, ou recherchez ce que vous voulez faire avec Ctrl+K.', 'Choose an action, or search what you want to do with Ctrl+K.'),
+      }),
+      h('div', { class: 'dash-suggestions', role: 'group', 'aria-label': t('Suggestions', 'Suggestions') }, ...buttons),
+    );
+  }
 
   /* ---------- Formats ---------- */
 
@@ -378,6 +462,7 @@
   }
 
   function render() {
+    renderLaunch();
     // Remplacement en bloc : pas de décalage, et le focus est conservé sur le même bouton.
     const focusedKey = document.activeElement && grid.contains(document.activeElement) ? document.activeElement.textContent : null;
     grid.replaceChildren(...visibleTiles());
