@@ -2,6 +2,15 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-27 (refonte UX, en cours sur `redesign/ui-2026`)
+
+- **Refonte de l'expérience pour réduire la charge cognitive**, sans retirer aucune fonctionnalité ni aucun des 63 outils : `DESIGN.md` pose la direction (« puissance maximale derrière une simplicité maximale ») et les jetons uniques (espacements 4 à 32 px, tailles 12 à 32 px, poids 600/700, rayons et ombres, états).
+  - **Navigation par intention** : recherche en langage naturel (mots-clés, noms, descriptions, familles ; tolérance aux accents), jusqu'à cinq suggestions avec phrase d'usage avant la liste par famille ; la palette (`Ctrl+Maj+P`) utilise le même vocabulaire.
+  - **Accueil adaptatif** : bloc « Par où commencer ? » avec une action recommandée selon l'usage local et les alertes, puis les outils récents ; les tuiles, la personnalisation et les relevés en direct restent inchangés.
+  - **Accompagnement progressif** : indication contextuelle unique pour un débutant (disparaît avec la pratique et peut être fermée), bouton « Remplir cet exemple » dans l'aide `?` pour préparer un formulaire sans lancer l'outil.
+  - **Cohérence et accessibilité** : logo devenu un vrai bouton clavier, ouverture des menus à la flèche bas et retour du focus, flèche « Envoyer vers » distincte du « ? », suppression des graisses 650 absentes des polices embarquées et des variables CSS non définies, lueur retirée des chiffres de mesure, ombres et rayons unifiés.
+  - **Vérifications** : `npm run check:ui` et `npm run test:ui` (22 tests) passent ; parcours clavier et rendu contrôlés dans l'aperçu navigateur.
+
 ## 2026-12-26 (v0.91.1)
 
 - **Captures des fiches d'aide « ? » refaites avec la nouvelle mise en page** : les 64 images (63 outils et le désinstalleur, propre à Windows). Chacune vient de l'application réelle, avec les valeurs de l'exemple de la fiche et les réglages dépliés pour les montrer.
