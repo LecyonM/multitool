@@ -2438,6 +2438,7 @@
       els.settingsToggle.setAttribute('aria-expanded', String(open));
       if (open) els.themeSelect.focus();
       else if (focusButton) els.settingsToggle.focus();
+      else if (document.activeElement && els.settingsMenu.contains(document.activeElement)) els.settingsToggle.focus();
     };
     closeSettings = () => setSettingsOpen(false);
     els.settingsToggle.addEventListener('click', () => setSettingsOpen(els.settingsMenu.hidden));
