@@ -372,7 +372,7 @@
       else nodes.push(renderStatusTile(id));
     }
     if (!nodes.length) {
-      nodes.push(h('section', { class: 'tile tile-wide' }, h('p', { class: 'tile-empty', text: t('Aucune tuile affichée. Le bouton « Personnaliser » permet d’en choisir.', 'No tile shown. The “Customize” button lets you choose some.') })));
+      nodes.push(h('section', { class: 'tile tile-wide' }, h('p', { class: 'tile-empty', text: t('Aucune tuile affichée. Le bouton « Tuiles », en bas à gauche, permet d’en choisir.', 'No tile shown. The “Tiles” button, at the bottom left, lets you choose some.') })));
     }
     return nodes;
   }
@@ -405,7 +405,8 @@
 
   function changed() {
     saveLayout();
-    render();
+    // Hors de l'accueil, rien à redessiner : le choix s'appliquera à son ouverture.
+    if (visible) render();
   }
 
   function toggleTile(id) {
@@ -482,6 +483,7 @@
     editor.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
         setEditing(false, true);
       }
     });
@@ -500,7 +502,12 @@
     }
   }
 
-  customizeButton.addEventListener('click', () => setEditing(!editing, !editing));
+  customizeButton.addEventListener('click', () => setEditing(!editing, true));
+  // Clic à côté : le panneau se ferme. `composedPath` et non `closest` : « Monter » et « Descendre » redessinent la liste, le
+  // bouton cliqué n'est donc déjà plus dans la page ici.
+  document.addEventListener('click', (event) => {
+    if (editing && !event.composedPath().includes(editor.parentElement)) setEditing(false, false);
+  });
 
   /* ---------- Relevés ---------- */
 

@@ -33,6 +33,13 @@
       </button>
         <div id="rail-families" class="rail-families" role="group" aria-label="Familles d'outils" data-en-aria-label="Tool families"></div>
       </div>
+      <div class="customize">
+        <button type="button" id="dash-customize" class="rail-item" aria-haspopup="true" aria-expanded="false" aria-controls="dash-editor" aria-label="Tuiles : personnaliser le tableau de bord" title="Personnaliser le tableau de bord" data-en-aria-label="Tiles: customize the dashboard" data-en-title="Customize the dashboard">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 5h7v6H4zM4 14h7v5H4zM14 5h6v5h-6zM17 13v7M13.5 16.5h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
+          <span data-en="Tiles">Tuiles</span>
+        </button>
+        <section id="dash-editor" class="settings-menu dash-editor" aria-labelledby="dash-editor-title" hidden></section>
+      </div>
       <div class="settings">
         <button type="button" id="settings-toggle" class="rail-item" aria-haspopup="true" aria-expanded="false" aria-controls="settings-menu" aria-label="Apparence et historique" title="Apparence et historique" data-en-aria-label="Appearance and history" data-en-title="Appearance and history">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
@@ -139,10 +146,8 @@
           </div>
           <div class="dash-tools">
             <p class="dash-live" id="dash-live"><span class="dash-live-dot" aria-hidden="true"></span><span id="dash-live-text" data-en="Live">En direct</span></p>
-            <button type="button" id="dash-customize" class="btn btn-ghost" aria-expanded="false" aria-controls="dash-editor" data-en="Customize">Personnaliser</button>
           </div>
         </header>
-        <section id="dash-editor" class="tile dash-editor" aria-labelledby="dash-editor-title" hidden></section>
         <div id="dash-grid" class="dash-grid"></div>
       </section>
 

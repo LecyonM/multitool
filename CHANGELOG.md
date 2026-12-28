@@ -2,6 +2,12 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-28 (v0.96.1)
+
+- **Personnaliser le tableau de bord depuis n'importe quelle page** (demande d'Eliot). Le bouton quitte l'en-tête de l'accueil pour la barre d'icônes, au-dessus de « Réglages ». Il s'appelle « Tuiles », car « Personnaliser » ne tient pas dans cette barre.
+- **Le panneau s'ouvre par-dessus la page**, comme les réglages : plus rien n'est décalé vers le bas. Il se ferme avec « Terminé », `Échap` ou un clic à côté, et un seul des deux panneaux est ouvert à la fois.
+- **Vérifié** : application réelle sous Linux, sur l'accueil, un outil et le suivi, en trois tailles de fenêtre (position de la page avant et après, clavier, clic à côté, choix fait ailleurs puis retrouvé à l'accueil). **Non vérifié** : affichage sous Windows et macOS.
+
 ## 2026-12-27 (v0.96.0)
 
 - **Tâches planifiées : launchd sous macOS** (proposition validée par Eliot). L'outil lit les démons (`LaunchDaemons`) et les agents (`LaunchAgents`) de l'administrateur, de l'utilisateur et d'Apple, avec leur déclenchement en clair, leur commande, leur compte et leur état. Lecture seule : les boutons n'agissent pas sur ces tâches et le disent.

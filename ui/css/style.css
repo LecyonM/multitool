@@ -2230,8 +2230,9 @@ textarea {
   gap: 8px 16px;
 }
 
+/* Même fenêtre volante que les réglages, plus large : elle passe par-dessus la page sans rien déplacer. */
 .dash-editor {
-  margin-bottom: 16px;
+  width: 440px;
 }
 
 .dash-editor[hidden] {
