@@ -101,7 +101,9 @@
   const live = new Map(); // id d'utilitaire → vue en cours
 
   /** Crée la vue d'une session déjà démarrée côté Rust. */
-  function create(utilityId, started, hooks) {
+  function create(utility, started, hooks) {
+    const utilityId = utility.id;
+    const words = utility.live_words;
     const features = started.features || {};
     const view = {
       utilityId,
@@ -156,13 +158,13 @@
       window.MultitoolMenu.attach(toggle, menu);
       exportTools = [h('div', { class: 'menu-wrap' }, toggle, menu)];
     }
-    const closeButton = h('button', { type: 'button', class: 'btn btn-ghost', text: t('Fermer la capture', 'Close the capture') });
+    const closeButton = h('button', { type: 'button', class: 'btn btn-ghost', text: words.close });
 
     const head = h('tr', {}, ...view.columns.map((c) => h('th', { scope: 'col', text: c })));
     const body = h('tbody', {});
     const scroller = h(
       'div',
-      { class: 'live-table', tabindex: '0', role: 'region', 'aria-label': t('Paquets capturés', 'Captured packets') },
+      { class: 'live-table', tabindex: '0', role: 'region', 'aria-label': words.table },
       h('table', {}, h('thead', {}, head), body),
     );
     const detail = h('div', { class: 'live-detail', 'aria-live': 'off' });
@@ -224,7 +226,7 @@
       }
       if (view.selected !== no) return; // une autre ligne a été choisie entre-temps
       if (!info) {
-        detail.replaceChildren(h('p', { class: 'readout-idle', text: t('Ce paquet n’est plus en mémoire (trop ancien).', 'This packet is no longer in memory (too old).') }));
+        detail.replaceChildren(h('p', { class: 'readout-idle', text: words.gone }));
         return;
       }
       // Un détail rafraîchi à chaque lecture (tableaux en bloc) n'est redessiné que s'il a changé.
@@ -430,7 +432,7 @@
       view.running = false;
       stopButton.disabled = true;
       stopTimer();
-      hooks.announce(t('Capture arrêtée. Les paquets restent consultables.', 'Capture stopped. The packets remain available.'));
+      hooks.announce(words.stopped);
     });
     clearButton.addEventListener('click', async () => {
       await invoke('live_clear', { session: view.session });
@@ -468,7 +470,7 @@
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
       const path = await dialog.save({
         title: label,
-        defaultPath: `${format === extension ? 'capture' : format}-${stamp}.${extension}`,
+        defaultPath: `${words.file}${format === extension ? '' : `-${format}`}-${stamp}.${extension}`,
         filters: [{ name: label, extensions: [extension] }],
       });
       if (!path) return;

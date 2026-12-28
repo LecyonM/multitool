@@ -24,6 +24,59 @@ Une entrée par tâche ou modification, la plus récente en premier.
   - **Accompagnement progressif** : indication contextuelle unique pour un débutant (disparaît avec la pratique et peut être fermée), bouton « Remplir cet exemple » dans l'aide `?` pour préparer un formulaire sans lancer l'outil.
   - **Cohérence et accessibilité** : logo devenu un vrai bouton clavier, ouverture des menus à la flèche bas et retour du focus, flèche « Envoyer vers » distincte du « ? », suppression des graisses 650 absentes des polices embarquées et des variables CSS non définies, lueur retirée des chiffres de mesure, ombres et rayons unifiés.
   - **Vérifications** : `npm run check:ui` et `npm run test:ui` (22 tests) passent ; parcours clavier et rendu contrôlés dans l'aperçu navigateur.
+## 2026-12-28 (v0.96.1)
+
+- **Personnaliser le tableau de bord depuis n'importe quelle page** (demande d'Eliot). Le bouton quitte l'en-tête de l'accueil pour la barre d'icônes, au-dessus de « Réglages ». Il s'appelle « Tuiles », car « Personnaliser » ne tient pas dans cette barre.
+- **Le panneau s'ouvre par-dessus la page**, comme les réglages : plus rien n'est décalé vers le bas. Il se ferme avec « Terminé », `Échap` ou un clic à côté, et un seul des deux panneaux est ouvert à la fois.
+- **Vérifié** : application réelle sous Linux, sur l'accueil, un outil et le suivi, en trois tailles de fenêtre (position de la page avant et après, clavier, clic à côté, choix fait ailleurs puis retrouvé à l'accueil). **Non vérifié** : affichage sous Windows et macOS.
+
+## 2026-12-27 (v0.96.0)
+
+- **Tâches planifiées : launchd sous macOS** (proposition validée par Eliot). L'outil lit les démons (`LaunchDaemons`) et les agents (`LaunchAgents`) de l'administrateur, de l'utilisateur et d'Apple, avec leur déclenchement en clair, leur commande, leur compte et leur état. Lecture seule : les boutons n'agissent pas sur ces tâches et le disent.
+  - Les tâches d'Apple (`/System/Library`) sont masquées tant que rien ne semble anormal, comme celles de `\Microsoft` sous Windows.
+  - Les règles « À examiner » connaissent les dossiers de macOS (`/Users/Shared`, `/private/tmp`, dossiers personnels).
+  - **Sécurité** : un fichier `.plist` piégé (tableaux emboîtés, références en cascade) est refusé au lieu de faire planter l'outil.
+- **Vérifié** : 13 tests, dont une comparaison avec la bibliothèque `plist` et plusieurs milliers de fichiers abîmés ; format relu dans la page de manuel `launchd.plist(5)`. À chaque envoi, le test macOS de GitHub lit toutes les tâches d'un vrai Mac : 900 sur 900, toutes avec leur état. Le premier essai en refusait 4 ; le lecteur accepte maintenant les entiers en hexadécimal et les caractères mal encodés. **Non vérifié** : l'affichage dans l'application sur un Mac.
+
+## 2026-12-27 (v0.95.0)
+
+- **Moniteur de performances : seuils d'alerte et historique plus long** (proposition validée par Eliot).
+  - **Alertes** (options facultatives) : processeur et mémoire en %, chaque disque et chaque carte réseau en Mo/s. L'alerte part quand la mesure reste au-dessus du seuil assez longtemps (10 s par défaut, réglable), une seule fois par épisode, et se termine quand elle est restée aussi longtemps au-dessous. Elle est montrée dans la ligne (⚠), la ligne d'état, un message, la courbe (seuil en pointillés) et une nouvelle « Synthèse ».
+  - **Historique** : 10 minutes (comme avant), 30 minutes, 1, 4 ou 12 heures, jamais moins de 600 mesures. Une longue courbe montre le minimum et le maximum de chaque tranche, donc aucun pic ne disparaît ; l'export CSV contient toutes les mesures.
+- **Aide corrigée** : les fiches de la capture de paquets, du ping et du moniteur de performances citaient encore « Démarrer l'écoute » au lieu du nouveau nom de leur bouton (oubli de la v0.92.0). Un test vérifie maintenant ces noms dans les deux langues.
+- **Tests** : l'essai DNS « réponse tronquée » échouait parfois sous Windows, faute de trouver un port libre à la fois en UDP et en TCP. Il cherche maintenant dans une plage bien plus large.
+- **Vérifié** : 9 nouveaux tests (alertes, historique, courbe résumée) ; application réelle avec la machine de démonstration. **Non vérifié** : un vrai suivi de plusieurs heures (simulé seulement).
+
+## 2026-12-27 (v0.94.0)
+
+- **Tâches planifiées : désactiver, réactiver, supprimer, restaurer** (proposition validée par Eliot). On coche, on clique, on confirme ; les tâches intégrées à Windows et celles lancées avec tous les droits ajoutent un avertissement.
+  - **Désactiver** est toujours réversible : ligne cron commentée (`#multitool-off`), script périodique privé du droit d'exécution, minuterie systemd arrêtée et désactivée, tâche Windows désactivée.
+  - **Supprimer** garde d'abord une sauvegarde complète, relue avant toute suppression. L'option « Montrer aussi les tâches supprimées ici » permet de la restaurer à sa place.
+  - **Garde-fous** : tâche relue juste avant d'agir (une ligne changée entre-temps n'est pas touchée), résultat vérifié après, aucun lien suivi, aucun fichier revenu entre-temps écrasé. Une tâche `\Microsoft` ou une minuterie fournie par un paquet se désactive mais ne se supprime pas.
+  - **Droits** : un refus du système est expliqué (« relancez Multitool en administrateur »).
+  - Une minuterie systemd dont la section `[Install]` n'est appliquée par aucun lien est maintenant « Désactivée » au lieu de « Inconnu ».
+- **Tableaux à cocher** : plus hauts sur les grandes fenêtres, et un mot court (« Actif ») n'est plus coupé en deux.
+- **Correctif** (même version) : sous Windows, une tâche dont le nom contient des crochets était bien désactivée, mais l'outil annonçait une erreur (les crochets étaient pris pour des jokers). Trouvé par l'essai sur une vraie machine Windows de GitHub.
+- **Vérifié** : 20 tests sur un système simulé ; un vrai `crontab` et une vraie minuterie systemd sous Linux (désactivés, réactivés, supprimés, restaurés) ; application réelle avec le poste de démonstration. À chaque envoi, GitHub refait le tour complet avec une vraie tâche Windows et un vrai `crontab` sur ses machines jetables. **Non vérifié** : tâche Windows enregistrée avec un mot de passe, macOS, et fichiers protégés par SELinux.
+
+## 2026-12-27 (v0.93.0)
+
+- **Images en lot : aperçu avant / après** (proposition validée par Eliot). Au-dessus du tableau, l'image entière avant et après, puis une même zone vue de près. Quand plusieurs images sont mesurées (6 au plus), une liste permet de choisir.
+  - L'image « après » est relue depuis les octets réellement encodés : on voit la vraie perte de qualité. Les détails sont affichés sans perte ajoutée, à l'endroit où l'image a le plus de détails. Le profil de couleur et la transparence (damier) sont conservés.
+  - Rien n'est écrit sur le disque, et les images ne vont ni dans l'historique ni dans les exports (ce sont les photos de l'utilisateur).
+  - **Code** : `PictureComparison` et `Output::with_pictures` dans le cœur, `image_batch/preview.rs`, et `img-src 'self' data:` dans la règle de sécurité de la fenêtre (les images viennent du programme, jamais d'internet).
+  - **Vérifié** : 5 tests (détail identique pixel pour pixel à la copie encodée, même zone après réduction et rotation EXIF, choix de la zone, transparence, image de 1 pixel, rien d'écrit) ; application réelle avec 4 images sous Linux. **Non vérifié** : vraies photos de téléphone, affichage sous Windows et macOS.
+
+## 2026-12-27 (v0.92.0)
+
+- **Outils en direct : des mots propres à chacun** (proposition validée par Eliot). Tous affichaient « Démarrer l'écoute », « Fermer la capture » et « Capture arrêtée », même le moniteur de performances. Chacun a maintenant ses boutons, son titre d'encadré, ses annonces pour lecteur d'écran, son message de ligne disparue et le début du nom de ses fichiers exportés : capture de paquets (« Démarrer la capture »), ping (« Démarrer le ping »), récepteur syslog (« Démarrer l'écoute »), moniteur de performances (« Démarrer le suivi »). En français et en anglais.
+  - **Code** : `LiveWords`, demandé par `UtilityInfo::live(…)` : un futur outil en direct ne peut pas oublier ses mots. Un test vérifie qu'aucun texte n'est vide ni partagé, et que « capture » ne se dit que de la capture de paquets.
+  - **Vérifié** dans l'application réelle (Linux) : démarrage, arrêt et fermeture des quatre outils en français, de deux en anglais.
+
+## 2026-12-27 (v0.91.2)
+
+- **Récepteur syslog** : faute de français corrigée dans la phrase qui explique un message (« Message de le programme » devient « Message du programme », et « Message d'un programme non identifié »), avec un test. Capture d'aide refaite.
+- **README relu et remis à jour** (demande d'Eliot) : l'en-tête annonçait encore trente-six utilitaires au lieu de soixante-trois ; exports CSV et JSON ajoutés à côté du PDF ; téléchargement présenté d'abord par la page *Releases* ; familles dans l'ordre de l'application et noms d'outils identiques à ceux affichés ; fiche d'aide mentionnée pour l'ajout d'un outil ; mise en gras sans signification retirée du tableau ; « installeurs » et « installateurs » unifiés. Orthographe passée au correcteur (dictionnaire français) : aucune faute.
 
 ## 2026-12-26 (v0.91.1)
 

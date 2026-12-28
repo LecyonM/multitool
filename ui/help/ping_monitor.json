@@ -4,7 +4,7 @@
   "Choisissez la méthode : « Connexion TCP » (sans droits particuliers), « Ping système (ICMP) » ou « Route » pour voir chaque saut.",
   "Saisissez une ou plusieurs cibles (une par ligne ou séparées par des virgules ; une seule en mode route).",
   "Réglez le port (méthode TCP) et l'intervalle entre deux mesures ; ajoutez au besoin des seuils d'alerte (latence, perte) et un dossier pour garder le SLA mensuel.",
-  "Cliquez sur « Démarrer l'écoute » ; cliquez sur une cible pour voir sa courbe de latence ; « Arrêter » met la surveillance en pause, « Exporter .csv » enregistre les mesures et « Exporter le SLA mensuel .csv » la disponibilité par mois."
+  "Cliquez sur « Démarrer le ping » ; cliquez sur une cible pour voir sa courbe de latence ; « Arrêter » met la surveillance en pause, « Exporter .csv » enregistre les mesures et « Exporter le SLA mensuel .csv » la disponibilité par mois."
  ],
  "example": {
   "title": "Exemple : surveiller la machine locale en TCP.",

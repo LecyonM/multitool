@@ -96,7 +96,9 @@ pub fn rows(model: &Model) -> Vec<Vec<String>> {
         .enumerate()
         .map(|(i, s)| {
             let kind = s.kind();
-            vec![(i + 1).to_string(), label(model, s), value_text(kind, s.last()), value_text(kind, s.mean()), value_text(kind, s.peak()), sparkline(s)]
+            let now = value_text(kind, s.last());
+            let now = if model.alarm.is_active(s) { format!("⚠ {now}") } else { now };
+            vec![(i + 1).to_string(), label(model, s), now, value_text(kind, s.mean()), value_text(kind, s.peak()), sparkline(s)]
         })
         .collect()
 }
@@ -116,7 +118,12 @@ pub fn ago(points: usize, interval: f64) -> String {
     if secs < 90.0 {
         tf!("il y a {} s", "{} s ago", secs.round() as u64)
     } else {
-        tf!("il y a {} min", "{} min ago", (secs / 60.0).round() as u64)
+        let minutes = (secs / 60.0).round() as u64;
+        match (minutes / 60, minutes % 60) {
+            (0 | 1, _) => tf!("il y a {minutes} min", "{minutes} min ago"),
+            (hours, 0) => tf!("il y a {hours} h", "{hours} h ago"),
+            (hours, rest) => tf!("il y a {hours} h {rest:02}", "{hours} h {rest:02} min ago"),
+        }
     }
 }
 
@@ -134,6 +141,10 @@ pub fn status(model: &Model, running: bool) -> String {
         now(Part::Cpu),
         now(Part::Memory)
     );
+    let active = model.alarm.active();
+    if active > 0 {
+        text.push_str(&tf!(" · ⚠ {active} alerte(s) en cours", " · ⚠ {active} alert(s) ongoing"));
+    }
     if !running {
         text.push_str(tr(" · arrêté", " · stopped"));
     }

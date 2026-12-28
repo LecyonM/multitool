@@ -1,21 +1,24 @@
 {
  "intro": "Plots live processor and memory use, and the throughput of each disk and each network adapter. The table updates by itself; click a row to see its curve.",
  "steps": [
-  "Choose the interval between two measurements (1 second by default, from 0.5 to 10 seconds).",
-  "Click “Start listening”: the table fills in and the processor curve opens by itself.",
+  "Choose the interval between two measurements (1 second by default, from 0.5 to 10 seconds) and how long a history to keep (from 10 minutes to 12 hours).",
+  "Click “Start monitoring”: the table fills in and the processor curve opens by itself.",
   "Click a row (memory, disk, network adapter…) to see its curve and details: processor model and load of each core, disk space, volume exchanged since the start.",
   "“Stop” freezes the curves (they stay available), “Clear” starts over and “Export .csv” saves all the measurements kept."
  ],
  "example": {
-  "title": "Example: follow a machine with two measurements per second.",
+  "title": "Example: two measurements per second, with an alert if the processor exceeds 70% for 3 seconds.",
   "values": {
-   "interval": 0.5
+   "interval": 0.5,
+   "alert_cpu": 70,
+   "alert_hold": 3
   },
-  "caption": "Screenshot taken on a demo machine (simulated values, one minute of measurements). Each row has its own curve; the “Latest measurements” column sums up the last 30.",
-  "alt": "Screenshot of the tool after the example (French interface): follow a machine with two measurements per second."
+  "caption": "Screenshot taken on a demo machine (simulated values, one minute of measurements). Each row has its own curve; the “Latest measurements” column sums up the last 30. The dotted line is the 70% threshold, and the status line says whether an alert is ongoing.",
+  "alt": "Screenshot of the tool after the example (French interface): two measurements per second, the table of measurements, then the processor curve with its dotted threshold."
  },
  "tips": [
-  "Each curve keeps its last 600 measurements: 10 minutes at one measurement per second, 100 minutes at one every 10 seconds. The average and the peak cover the whole session.",
+  "Alerts: in the optional settings, give a threshold to the processor, the memory, the disks or the network. The alert goes off when the measurement stays above it long enough (10 seconds by default) and ends when it has stayed below for as long: a single peak triggers nothing. It is shown as a message, even if the window is in the background, and the “Summary” button, present as soon as a threshold is chosen, gives the list with the times.",
+  "Each curve keeps the chosen duration, and never less than 600 measurements (100 minutes at one every 10 seconds). A long curve shows the minimum and the maximum of each slice, so no peak disappears; the .csv export contains every measurement. The average and the peak cover the whole session. The history is in memory: it is lost when you close the monitor.",
   "Memory in use is the total memory minus what the system considers available. On Linux this is its “MemAvailable” estimate: part of the cache it can release counts as available.",
   "Disk and adapter throughputs are computed between two measurements from the system counters. A counter that goes back (adapter reset) leaves a gap in the curve rather than an absurd number.",
   "A disk or adapter that has not read, written or carried anything since boot is not listed: it appears with its first byte. The loopback is not counted, and a volume mounted in several places shows once.",

@@ -621,10 +621,12 @@ mod tests {
     #[test]
     fn truncated_udp_answers_are_retried_over_tcp() {
         // Serveur UDP qui tronque ; serveur TCP sur le même port qui répond en entier. Le port libre côté UDP peut être
-        // interdit côté TCP (plages réservées de Windows, port déjà pris) : on en essaie un autre.
-        let (udp, tcp) = (0..50)
-            .find_map(|_| {
-                let udp = UdpSocket::bind("127.0.0.1:0").ok()?;
+        // interdit côté TCP (plages réservées de Windows, port déjà pris). Windows propose des ports qui se suivent : cinquante
+        // essais peuvent tomber dans la même plage réservée. On va donc ensuite voir ailleurs, à grands pas.
+        let (udp, tcp) = std::iter::repeat_n(0u16, 20)
+            .chain((20_000..60_000).step_by(97))
+            .find_map(|port| {
+                let udp = UdpSocket::bind(("127.0.0.1", port)).ok()?;
                 let tcp = std::net::TcpListener::bind(udp.local_addr().ok()?).ok()?;
                 Some((udp, tcp))
             })

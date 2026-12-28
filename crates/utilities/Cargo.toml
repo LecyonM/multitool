@@ -58,3 +58,5 @@ uninstaller-fixture = []
 
 [dev-dependencies]
 filetime = "0.2"
+# Référence indépendante pour vérifier notre lecteur de `.plist` (déjà présente : Tauri l'utilise)
+plist = "1"

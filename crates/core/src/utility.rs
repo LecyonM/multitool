@@ -15,6 +15,8 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::live::LiveWords;
+
 use crate::i18n::tr;
 use crate::i18n::LocalDecimal;
 use crate::tf;
@@ -35,6 +37,9 @@ pub struct UtilityInfo {
     /// (voir `LiveSession`).
     #[serde(default)]
     pub live: bool,
+    /// Textes des boutons et annonces d'un outil en direct (toujours présents quand `live` est vrai).
+    #[serde(default)]
+    pub live_words: Option<LiveWords>,
     /// L'outil peut être relancé tout seul à intervalle régulier (surveillance) : il ne modifie rien et sa seule exécution
     /// est sans danger. À réserver aux outils de lecture ou de test.
     #[serde(default)]
@@ -51,9 +56,10 @@ fn default_order() -> u16 {
 }
 
 impl UtilityInfo {
-    /// Marque l'utilitaire comme « en direct ».
-    pub fn live(mut self) -> Self {
+    /// Marque l'utilitaire comme « en direct », avec les mots de ses boutons.
+    pub fn live(mut self, words: LiveWords) -> Self {
         self.live = true;
+        self.live_words = Some(words);
         self
     }
 
@@ -77,6 +83,7 @@ impl UtilityInfo {
             description: description.into(),
             category: category.into(),
             live: false,
+            live_words: None,
             watchable: false,
             order: default_order(),
         }
@@ -400,6 +407,36 @@ pub struct Output {
     /// Fichier que l'utilisateur peut enregistrer tel quel, en plus des exports habituels (voir [`Download`]).
     #[serde(default)]
     pub download: Option<Download>,
+    /// Images à comparer, avant et après un traitement (voir [`PictureComparison`]). Affichées seulement : ni enregistrées
+    /// dans l'historique, ni exportées.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pictures: Vec<PictureComparison>,
+}
+
+/// Une image prête à afficher.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Picture {
+    /// Adresse « data: » de l'image.
+    pub src: String,
+    /// Légende, lue aussi par les lecteurs d'écran.
+    pub label: String,
+}
+
+/// Comparaison visuelle « avant / après » : l'image entière et une même zone de détail.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PictureComparison {
+    /// Nom de l'image (sert à la choisir quand il y en a plusieurs).
+    pub name: String,
+    /// Image entière avant traitement.
+    pub before: Picture,
+    /// Image entière après traitement.
+    pub after: Picture,
+    /// Zone de détail avant traitement.
+    pub before_detail: Picture,
+    /// La même zone après traitement.
+    pub after_detail: Picture,
+    /// Phrase qui dit ce que montre le détail.
+    pub detail_note: String,
 }
 
 /// Fichier proposé en téléchargement avec un résultat (par exemple un XML au format Nmap) : l'interface affiche un bouton
@@ -668,6 +705,12 @@ impl Output {
     /// Ajoute une image en modules noirs et blancs (code QR).
     pub fn with_matrix(mut self, matrix: Matrix) -> Self {
         self.matrix = Some(matrix);
+        self
+    }
+
+    /// Ajoute des images à comparer, avant et après un traitement.
+    pub fn with_pictures(mut self, pictures: Vec<PictureComparison>) -> Self {
+        self.pictures = pictures;
         self
     }
 

@@ -1146,3 +1146,92 @@ fn damaged_images_get_a_plain_message_in_the_user_language() {
         assert!(e.contains("damaged") || e.contains("unreadable") || e.contains("truncated"), "{what} : {e}");
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Aperçu avant / après
+
+fn unpack(picture: &multitool_core::Picture) -> (String, DynamicImage) {
+    let (head, data) = picture.src.split_once(";base64,").expect("adresse data:");
+    let bytes = crate::modules::encoding_toolbox::b64_decode(data).unwrap();
+    (head.to_string(), codec::decode(&bytes).unwrap().image)
+}
+
+fn compare_of(data: &[u8], s: &Settings) -> (multitool_core::PictureComparison, convert::Transformed) {
+    let t = convert::transform(data, s).unwrap();
+    (preview::compare("essai".into(), data, &t).unwrap(), t)
+}
+
+#[test]
+fn the_preview_shows_the_real_encoded_copy() {
+    let source = photo(1200, 800);
+    let data = png_bytes(&DynamicImage::ImageRgb8(source.clone()));
+    let (p, t) = compare_of(&data, &settings(Format::To(Out::Jpeg), 5, Resize::None));
+    let (_, before) = unpack(&p.before);
+    assert_eq!((before.width(), before.height()), (preview::OVERVIEW, 320));
+    let ((head_b, detail_b), (head_a, detail_a)) = (unpack(&p.before_detail), unpack(&p.after_detail));
+    assert_eq!((head_b.as_str(), head_a.as_str()), ("data:image/png", "data:image/png"), "les détails sont sans perte");
+    assert_eq!((detail_a.width(), detail_a.height()), preview::DETAIL);
+    // Le détail « après » est exactement un morceau de la copie encodée, le détail « avant » le même morceau de l'original.
+    let written = codec::decode(&t.bytes).unwrap().image;
+    let z = preview::busiest(&written, preview::DETAIL);
+    assert!(convert::same_pixels(&detail_a, &written.crop_imm(z.0, z.1, z.2, z.3)));
+    assert!(convert::same_pixels(&detail_b, &DynamicImage::ImageRgb8(source).crop_imm(z.0, z.1, z.2, z.3)));
+    assert!(!convert::same_pixels(&detail_a, &detail_b), "une qualité de 5 se voit");
+    assert!(p.after.label.contains(&multitool_core::format_size(t.bytes.len() as u64)) && p.after.label.contains("1200 × 800"), "{}", p.after.label);
+}
+
+#[test]
+fn the_detail_covers_the_same_area_after_a_reduction_and_a_rotation() {
+    let data = with_exif_orientation(&jpeg_bytes(&photo(2000, 1000), 95), 6);
+    let (p, t) = compare_of(&data, &settings(Format::Keep, 90, Resize::Percent(50)));
+    assert_eq!(t.after, (500, 1000));
+    let (_, before) = unpack(&p.before);
+    let (_, after) = unpack(&p.after);
+    assert!(before.height() > before.width() && after.height() > after.width(), "les deux sont redressées");
+    let ((_, b), (_, a)) = (unpack(&p.before_detail), unpack(&p.after_detail));
+    assert_eq!((a.width(), a.height()), (240, 160));
+    assert_eq!((b.width(), b.height()), (480, 320), "deux fois plus de pixels dans l'original");
+    let error = codec::block_error(&codec::resize(b, 240, 160), &a).unwrap();
+    assert!(error < 12.0, "ce n'est pas la même zone : écart {error}");
+}
+
+#[test]
+fn the_detail_is_taken_where_the_image_has_detail() {
+    let mut flat = RgbImage::from_pixel(1000, 800, Rgb([90, 140, 200]));
+    for y in 560..720 {
+        for x in 700..900 {
+            flat.put_pixel(x, y, if (x + y) % 2 == 0 { Rgb([0, 0, 0]) } else { Rgb([255, 255, 255]) });
+        }
+    }
+    let (x, y, w, h) = preview::busiest(&DynamicImage::ImageRgb8(flat), preview::DETAIL);
+    assert!(x <= 700 && x + w >= 860 && y <= 600 && y + h >= 700, "{:?}", (x, y, w, h));
+    let tiny = DynamicImage::ImageRgb8(photo(5, 3));
+    assert_eq!(preview::busiest(&tiny, preview::DETAIL), (0, 0, 5, 3));
+    assert_eq!(preview::scale_zone((0, 0, 5, 3), (5, 3), (1, 1)), (0, 0, 1, 1));
+    assert_eq!(preview::scale_zone((760, 640, 240, 160), (1000, 800), (4000, 3200)), (3040, 2560, 960, 640));
+}
+
+#[test]
+fn transparency_and_tiny_images_are_previewed() {
+    let clear = DynamicImage::ImageRgba8(image::RgbaImage::from_fn(60, 40, |x, _| image::Rgba([200, 30, 30, if x < 30 { 0 } else { 255 }])));
+    let (p, _) = compare_of(&png_bytes(&clear), &settings(Format::To(Out::Jpeg), 90, Resize::None));
+    assert!(p.before.src.starts_with("data:image/png"), "la transparence de l'original reste visible");
+    assert!(p.after.src.starts_with("data:image/jpeg"));
+    let (p, _) = compare_of(&png_bytes(&DynamicImage::ImageRgb8(photo(1, 1))), &settings(Format::To(Out::Webp), 90, Resize::None));
+    assert_eq!(unpack(&p.after_detail).1.width(), 1);
+}
+
+#[test]
+fn a_folder_is_previewed_for_the_measured_images_only_and_nothing_is_written() {
+    let dir = scratch("img-apercu");
+    for i in 0..9 {
+        put(&dir.join(format!("p{i}.png")), &png_bytes(&DynamicImage::ImageRgb8(photo(300 + i, 200))));
+    }
+    put(&dir.join("abime.png"), b"\x89PNG\r\n\x1a\nrien");
+    let out = run(json!({"folder": dir.to_string_lossy(), "output_format": "jpeg", "quality": 60})).unwrap();
+    assert_eq!(out.pictures.len(), view::SAMPLES);
+    assert_eq!(out.pictures[0].name, "p0.png");
+    assert_eq!(files_in(&dir).len(), 10);
+    // Sans image, le champ n'est même pas envoyé à l'interface.
+    assert!(!serde_json::to_string(&Output::text("x")).unwrap().contains("pictures"));
+}

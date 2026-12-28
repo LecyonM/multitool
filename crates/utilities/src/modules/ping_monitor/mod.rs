@@ -5,7 +5,8 @@
 //! Utilise le mode « tableau remplacé en bloc » de l'afficheur en direct.
 //! Alertes (seuils, hors ligne) : `alerts.rs`. Disponibilité mensuelle (SLA) : `sla.rs`.
 
-mod alerts;
+/// Le journal des alertes sert aussi au « Moniteur de performances ».
+pub mod alerts;
 mod sla;
 
 use std::collections::VecDeque;
@@ -48,7 +49,16 @@ impl Utility for PingMonitor {
             tr("Surveille en direct la perte et la latence de plusieurs cibles, ou de chaque saut vers une destination, pour trouver où la liaison se dégrade.", "Watches the loss and latency of several targets live, or of each hop to a destination, to find where the link degrades."),
             "Réseau",
         ).order(40)
-        .live()
+        .live(multitool_core::LiveWords::new(
+tr("Démarrer le ping", "Start the ping"),
+tr("Fermer le ping", "Close the ping"),
+tr("Ping en direct", "Live ping"),
+tr("Cibles suivies", "Monitored targets"),
+tr("Ping arrêté. Les mesures restent consultables.", "Ping stopped. The measurements remain available."),
+tr("Ping fermé.", "Ping closed."),
+tr("Cette cible n'est plus suivie.", "This target is no longer monitored."),
+"ping",
+))
     }
 
     fn fields(&self) -> Vec<Field> {
@@ -74,7 +84,7 @@ impl Utility for PingMonitor {
     }
 
     fn run(&self, _input: &Input) -> Result<Output, UtilityError> {
-        Err(UtilityError::Failed(tr("Cet outil fonctionne en direct : utilisez « Démarrer ».", "This tool works live: use “Start”.").into()))
+        Err(UtilityError::Failed(tr("Cet outil fonctionne en direct : utilisez « Démarrer le ping ».", "This tool works live: use “Start the ping”.").into()))
     }
 
     fn start_live(&self, input: &Input) -> Result<Arc<dyn LiveSession>, UtilityError> {

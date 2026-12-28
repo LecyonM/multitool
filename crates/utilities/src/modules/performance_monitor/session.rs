@@ -9,6 +9,7 @@ use multitool_core::i18n::tr;
 use multitool_core::tf;
 use multitool_core::{Grid, LiveDetail, LiveExport, LiveFeatures, LivePoll, LiveSession, Output};
 
+use super::alarm::Limits;
 use super::detail;
 use super::model::Model;
 use super::probe::Probe;
@@ -36,8 +37,9 @@ fn local_time() -> String {
 
 impl Session {
     /// Démarre les mesures : un relevé de départ tout de suite, puis un toutes les `interval`.
-    pub fn start(mut probe: Box<dyn Probe>, interval: Duration) -> Arc<Session> {
-        let shared = Arc::new(Shared { model: Mutex::new(Model::new(interval.as_secs_f64())), running: AtomicBool::new(true) });
+    pub fn start(mut probe: Box<dyn Probe>, interval: Duration, minutes: f64, limits: Limits) -> Arc<Session> {
+        let model = Model::new(interval.as_secs_f64()).with(minutes, limits);
+        let shared = Arc::new(Shared { model: Mutex::new(model), running: AtomicBool::new(true) });
         let worker = Arc::clone(&shared);
         let handle = thread::spawn(move || {
             let started = Instant::now();
@@ -59,6 +61,12 @@ impl Session {
 
     fn model(&self) -> MutexGuard<'_, Model> {
         lock(&self.shared.model)
+    }
+
+    /// Mesures prises jusqu'ici.
+    #[cfg(test)]
+    pub fn samples(&self) -> u64 {
+        self.model().samples
     }
 
     fn running(&self) -> bool {
@@ -85,6 +93,8 @@ impl LiveSession for Session {
             follow: false,
             empty: tr("Première mesure en cours…", "First measurement in progress…").into(),
             select_first: true,
+            // Le tableau dit déjà tout ; la synthèse n'apporte quelque chose qu'avec des alertes à relire.
+            summary: !self.model().alarm.limits.lines().is_empty(),
             ..LiveFeatures::default()
         }
     }
@@ -93,11 +103,13 @@ impl LiveSession for Session {
         view::columns()
     }
 
-    fn poll(&self, _cursor: u64, _filter: &str) -> Result<LivePoll, String> {
+    fn poll(&self, cursor: u64, _filter: &str) -> Result<LivePoll, String> {
         let model = self.model();
         let rows = view::rows(&model);
         let total = rows.len() as u64;
-        Ok(LivePoll { rows, cursor: model.samples, running: self.running(), status: view::status(&model, self.running()), total, snapshot: true, alerts: Vec::new() })
+        // Le curseur numérote les alertes : chacune n'est remise qu'une fois (le tableau, lui, est remplacé en entier).
+        let (alerts, cursor) = model.alarm.log.since(cursor);
+        Ok(LivePoll { rows, cursor, running: self.running(), status: view::status(&model, self.running()), total, snapshot: true, alerts })
     }
 
     fn detail(&self, id: u64) -> Option<LiveDetail> {
@@ -110,7 +122,16 @@ impl LiveSession for Session {
         for row in view::rows(&model) {
             grid.push(row[1..5].to_vec());
         }
-        Output::table(detail::summary_rows(&model)).with_grid(grid)
+        let mut lines = detail::summary_rows(&model);
+        let limits = model.alarm.limits.lines();
+        if limits.is_empty() {
+            return Output::table(lines).with_grid(grid);
+        }
+        let log = model.alarm.log.lines();
+        lines.extend(limits);
+        lines.push((tr("Alertes et retours à la normale", "Alerts and returns to normal").into(), log.len().to_string()));
+        let text = if log.is_empty() { tr("Aucune alerte depuis le début du suivi.", "No alert since monitoring began.").to_string() } else { tf!("Alertes (heure locale, la plus ancienne en premier) :\n{}", "Alerts (local time, oldest first):\n{}", log.join("\n")) };
+        Output::table(lines).with_grid(grid).with_text(text)
     }
 
     fn export(&self, format: &str, _filter: &str, path: &str) -> Result<String, String> {

@@ -3,6 +3,7 @@
 use multitool_core::i18n::tr;
 use multitool_core::tf;
 
+use super::change::Handle;
 use super::cmdline;
 use super::host::{Host, Listing};
 use super::task::{Inventory, Source, Task};
@@ -144,6 +145,9 @@ fn collect_scope(host: &dyn Host, inv: &mut Inventory, dirs: &[String], source: 
 
 fn timer_task(host: &dyn Host, dirs: &[String], source: Source, name: &str, timer: &Unit, default_user: &str, states: &[(String, String)]) -> Task {
     let mut task = Task::new(source, name);
+    if let Some(dir) = dirs.iter().find(|dir| host.read(&format!("{dir}/{name}")).is_some()) {
+        task.handle = Some(Handle::Timer { unit: name.to_string(), user: source == Source::SystemdUser, file: format!("{dir}/{name}") });
+    }
     task.when = describe_timer(timer);
     task.enabled = enabled_state(host, dirs, name, timer, states, &mut task.notes);
     let target = timer.first("Timer", "Unit").map(str::to_string).unwrap_or_else(|| format!("{}.service", name.trim_end_matches(".timer")));
@@ -205,8 +209,13 @@ fn enabled_state(host: &dyn Host, dirs: &[String], name: &str, timer: &Unit, sta
             _ => None,
         };
     }
-    let wanted = dirs.iter().any(|dir| matches!(host.list(&format!("{dir}/timers.target.wants")), Listing::Names(links) if links.iter().any(|l| l == name)));
-    wanted.then_some(true)
+    let linked = |target: &str| dirs.iter().any(|dir| matches!(host.list(&format!("{dir}/{target}.wants")), Listing::Names(links) if links.iter().any(|l| l == name)));
+    let targets: Vec<&str> = timer.values("Install", "WantedBy").into_iter().flat_map(str::split_whitespace).collect();
+    if linked("timers.target") || targets.iter().any(|t| linked(t)) {
+        return Some(true);
+    }
+    // Une section [Install] qu'aucun lien n'applique : la minuterie existe mais n'est pas activée.
+    (!targets.is_empty()).then_some(false)
 }
 
 /// Durée systemd telle qu'écrite (`15min`, `1h`, `2d`) : conservée telle quelle, c'est ce que l'administrateur a écrit.

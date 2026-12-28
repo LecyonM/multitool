@@ -3,7 +3,7 @@
  "steps": [
   "Choisissez l'interface à écouter (celle qui porte votre adresse IP).",
   "Facultatif : saisissez un filtre de capture (ex. « port 53 » ou « host 192.168.1.1 »).",
-  "Cliquez sur « Démarrer l'écoute » : les paquets défilent, un clic sur une ligne en détaille le contenu.",
+  "Cliquez sur « Démarrer la capture » : les paquets défilent, un clic sur une ligne en détaille le contenu.",
   "« Arrêter » fige la capture, « Exporter .pcap » l'enregistre pour Wireshark."
  ],
  "example": {

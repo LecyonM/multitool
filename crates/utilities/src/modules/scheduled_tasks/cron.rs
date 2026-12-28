@@ -4,6 +4,7 @@
 use multitool_core::i18n::tr;
 use multitool_core::tf;
 
+use super::change::{Handle, OFF};
 use super::cmdline;
 use super::host::{Host, Listing};
 use super::task::{Inventory, Source, Task};
@@ -80,6 +81,11 @@ pub fn parse_table(host: &dyn Host, text: &str, system: bool, file: &str, owner:
     let mut tasks = Vec::new();
     for (index, raw) in text.lines().enumerate() {
         let line = raw.trim();
+        // Une ligne mise en sommeil par l'outil : un commentaire pour cron, une tâche désactivée ici.
+        let (enabled, line) = match line.strip_prefix(OFF) {
+            Some(rest) => (false, rest.trim_start()),
+            None => (true, line),
+        };
         if line.is_empty() || line.starts_with('#') || is_variable(line) {
             continue;
         }
@@ -102,6 +108,9 @@ pub fn parse_table(host: &dyn Host, text: &str, system: bool, file: &str, owner:
         task.account = account;
         task.commands = vec![command.clone()];
         task.command = command;
+        task.enabled = Some(enabled);
+        let (raw, nth) = (raw.to_string(), text.lines().take(index).filter(|l| *l == raw).count());
+        task.handle = Some(if system { Handle::CronFile { path: file.to_string(), raw, nth } } else { Handle::CronUser { user: owner.to_string(), raw, nth } });
         note_missing_program(host, &mut task);
         tasks.push(task);
     }
@@ -162,6 +171,16 @@ fn weekday(field: &str) -> Option<&'static str> {
     };
     let (fr, en) = WEEKDAYS[(number + 6) % 7];
     Some(tr(fr, en))
+}
+
+/// Jour de la semaine d'après son numéro (0 et 7 : dimanche), comme cron et launchd les comptent.
+pub fn weekday_name(number: i64) -> Option<&'static str> {
+    (0..=7).contains(&number).then(|| weekday(&number.to_string())).flatten()
+}
+
+/// `HH:MM`, ou rien si l'heure n'existe pas.
+pub fn clock_text(hour: i64, minute: i64) -> Option<String> {
+    clock(&minute.to_string(), &hour.to_string())
 }
 
 fn two_digits(value: &str) -> Option<u32> {
@@ -259,6 +278,7 @@ fn periodic_task(host: &dyn Host, path: &str, name: &str, when: &str) -> Task {
     task.account = "root".into();
     task.privileged = true;
     task.command = path.to_string();
+    task.handle = Some(Handle::Script { path: path.to_string() });
     task.commands = vec![path.to_string()];
     if host.is_executable(path) == Some(false) {
         task.enabled = Some(false);

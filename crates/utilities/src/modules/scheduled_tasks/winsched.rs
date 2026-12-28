@@ -6,6 +6,8 @@ use multitool_core::tf;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 
+use super::backup;
+use super::change::Handle;
 use super::cmdline;
 use super::host::Host;
 use super::task::{Inventory, Source, Task};
@@ -14,6 +16,44 @@ use super::task::{Inventory, Source, Task};
 /// Il ne fait que lire (`Get-ScheduledTask`, `Export-ScheduledTask`) ; les erreurs (tâche illisible avec ces droits) sont ignorées.
 pub const SCRIPT: &str = "$ErrorActionPreference='SilentlyContinue'; try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}; \
 Get-ScheduledTask | ForEach-Object { '@@TASK ' + $_.TaskPath + $_.TaskName; Export-ScheduledTask -TaskName $_.TaskName -TaskPath $_.TaskPath | Out-String; '@@END' }";
+
+/// Début commun aux scripts qui agissent : la tâche, donnée par la variable `MULTITOOL_TASK` (jamais collée dans le script), est
+/// retrouvée par son nom exact, sans jokers. `$t` est la tâche, `$d` son dossier, `$n` son nom. Toute erreur est écrite sur la sortie d'erreur.
+const FIND: &str = "function Find { Get-ScheduledTask | Where-Object { $_.TaskPath -eq $d -and $_.TaskName -eq $n } }; $t = @(Find); if ($t.Count -ne 1) { throw 'task not found' }; $t = $t[0]; ";
+pub const DISABLE: &str = "Disable-ScheduledTask -InputObject $t | Out-Null; if ((Find).State -ne 'Disabled') { throw 'the task is still enabled' }";
+pub const ENABLE: &str = "Enable-ScheduledTask -InputObject $t | Out-Null; if ((Find).State -eq 'Disabled') { throw 'the task is still disabled' }";
+pub const DELETE: &str = "Unregister-ScheduledTask -InputObject $t -Confirm:$false";
+const EXPORT: &str = "Export-ScheduledTask -InputObject $t";
+/// La définition arrive en base64 sur l'entrée : ni sa taille ni ses accents ne posent alors de problème. Sans `-Force`, une tâche
+/// recréée entre-temps sous le même nom n'est pas écrasée.
+const REGISTER: &str = "$x = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())); Register-ScheduledTask -TaskPath $d -TaskName $n -Xml $x | Out-Null";
+
+fn act(host: &dyn Host, path: &str, body: &str, stdin: &str) -> Result<String, String> {
+    let script = format!(
+        "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; try {{ [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false }} catch {{}}; \
+try {{ $p = $env:MULTITOOL_TASK; $i = $p.LastIndexOf('\\') + 1; $d = $p.Substring(0, $i); $n = $p.Substring($i); {body} }} catch {{ [Console]::Error.WriteLine($_.Exception.Message); exit 1 }}"
+    );
+    host.change("powershell", &["-NoProfile", "-NonInteractive", "-Command", &script], &[("MULTITOOL_TASK", path)], stdin)
+}
+
+/// Désactive, réactive ou supprime la tâche (`DISABLE`, `ENABLE`, `DELETE`).
+pub fn change(host: &dyn Host, path: &str, action: &str) -> Result<(), String> {
+    act(host, path, &format!("{FIND}{action}"), "").map(|_| ())
+}
+
+/// La définition XML complète, pour la sauvegarde ; vérifiée avant d'être acceptée.
+pub fn export(host: &dyn Host, path: &str) -> Result<String, String> {
+    let xml = act(host, path, &format!("{FIND}{EXPORT}"), "")?.trim_start_matches('\u{feff}').trim().to_string();
+    parse_task(host, path, &xml)?;
+    if !xml.contains("<Actions") {
+        return Err(tr("définition incomplète", "incomplete definition").into());
+    }
+    Ok(xml)
+}
+
+pub fn register(host: &dyn Host, path: &str, xml: &str) -> Result<(), String> {
+    act(host, path, REGISTER, &backup::encode(xml.as_bytes())).map(|_| ())
+}
 
 const MARK_TASK: &str = "@@TASK ";
 const MARK_END: &str = "@@END";
@@ -106,7 +146,7 @@ fn truthy(text: &str) -> bool {
     matches!(text.trim().to_ascii_lowercase().as_str(), "true" | "1")
 }
 
-fn predefined_entity(name: &str) -> Option<char> {
+pub fn predefined_entity(name: &str) -> Option<char> {
     match name {
         "lt" => Some('<'),
         "gt" => Some('>'),
@@ -250,6 +290,7 @@ fn read_raw(xml: &str) -> Result<Raw, String> {
 pub fn parse_task(host: &dyn Host, name: &str, xml: &str) -> Result<Task, String> {
     let raw = read_raw(xml)?;
     let mut task = Task::new(Source::Windows, name);
+    task.handle = Some(Handle::Windows { path: name.to_string() });
     task.when = describe_triggers(&raw.triggers);
     task.enabled = Some(!raw.disabled);
     let identity = if raw.user_id.is_empty() { &raw.group_id } else { &raw.user_id };

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use multitool_core::i18n::tr;
 use multitool_core::tf;
-use multitool_core::{format_size, Grid, Output, ProgressUpdate, ResultAction, Selection, UtilityError};
+use multitool_core::{format_size, Grid, Output, PictureComparison, ProgressUpdate, ResultAction, Selection, UtilityError};
 
 use super::codec::{Header, Kind};
 use super::convert::{self, Outcome};
@@ -94,13 +94,17 @@ fn is_noop(settings: &Settings, header: &Header, target: (u32, u32)) -> bool {
 }
 
 /// Mesure les tailles sur quelques images et estime les autres.
-fn measure(entries: &mut [Entry], settings: &Settings, progress: &dyn Fn(ProgressUpdate)) {
+fn measure(entries: &mut [Entry], settings: &Settings, base: &Path, progress: &dyn Fn(ProgressUpdate)) -> Vec<PictureComparison> {
+    let mut pictures = Vec::new();
     let samples = pick_samples(entries);
     for (n, &i) in samples.iter().enumerate() {
         let name = entries[i].examined.path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         progress(ProgressUpdate::new(0.5 + 0.5 * n as f64 / samples.len().max(1) as f64, tf!("Mesure de la taille sur {name}", "Measuring the size on {name}")));
-        match convert::trial_size(&entries[i].examined.path, settings) {
-            Ok(size) => entries[i].measured = Some(size),
+        match convert::trial(&entries[i].examined.path, display_name(&entries[i].examined.path, base), settings) {
+            Ok((size, picture)) => {
+                entries[i].measured = Some(size);
+                pictures.extend(picture);
+            }
             Err(e) => {
                 entries[i].target = None;
                 entries[i].skipped = Some(tf!("ignorée : {e}", "skipped: {e}"));
@@ -113,6 +117,7 @@ fn measure(entries: &mut [Entry], settings: &Settings, progress: &dyn Fn(Progres
             e.estimated = per_pixel(h.kind).map(|bpp| (bpp * t.0 as f64 * t.1 as f64).max(1.0) as u64);
         }
     }
+    pictures
 }
 
 /// Une image dont le résultat ne serait pas plus léger (même format et mêmes dimensions) n'est pas écrite.
@@ -196,8 +201,8 @@ fn where_text(context: &Context) -> String {
 pub fn preview(examined: Vec<Examined>, context: &Context, truncated: bool, progress: &dyn Fn(ProgressUpdate)) -> Output {
     let settings = &context.settings;
     let mut list = entries(&examined, settings);
-    measure(&mut list, settings, progress);
     let base = Path::new(&context.base);
+    let pictures = measure(&mut list, settings, base, progress);
     let skipped = list.iter().filter(|e| e.target.is_none()).count();
     let process: Vec<&Entry> = list.iter().filter(|e| will_process(settings, e)).collect();
     let current: u64 = process.iter().map(|e| e.examined.size).sum();
@@ -235,7 +240,7 @@ pub fn preview(examined: Vec<Examined>, context: &Context, truncated: bool, prog
         note.push_str(&tf!("Seules les {} premières images sont examinées : choisissez un sous-dossier pour voir les autres.\n", "Only the first {} images are examined: pick a subfolder to see the others.\n", plan::MAX_FILES));
     }
     note.push_str(tr("Rien n'a été écrit : ce n'est qu'un aperçu. « mesurée » : la taille a été obtenue en traitant vraiment l'image ; « ≈ » : estimation d'après les images mesurées, à ne pas prendre au pied de la lettre. Les images ignorées, déjà aussi légères ou qui deviendraient plus lourdes sont décochées (vous pouvez les cocher). La recompression d'un JPEG perd un peu de qualité à chaque fois ; les copies ne gardent ni position GPS ni autres informations de prise de vue.", "Nothing was written: this is only a preview. “measured”: the size was obtained by really processing the image; “≈”: estimate from the measured images, not to be taken literally. Skipped images, ones already as light and ones that would get heavier are unticked (you can tick them). Recompressing a JPEG loses a little quality each time; the copies keep neither the GPS position nor other shooting information."));
-    Output::table(rows).with_selection(selection).with_text(note)
+    Output::table(rows).with_selection(selection).with_pictures(pictures).with_text(note)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------

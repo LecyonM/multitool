@@ -1655,7 +1655,7 @@ textarea {
 }
 
 .readout-grid.selectable {
-  max-height: 340px;
+  max-height: max(340px, 52vh);
   overflow: auto;
 }
 
@@ -1667,6 +1667,11 @@ textarea {
 .readout-grid.selectable td:not(.check-col) {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* Un mot court (état, compte, taille) n'est jamais coupé au milieu ; plus précis que la règle ci-dessus. */
+.readout-grid.selectable td.whole:not(.check-col) {
+  overflow-wrap: normal;
 }
 
 .readout-grid.selectable input[type="checkbox"] {
@@ -2674,8 +2679,9 @@ textarea {
   gap: 8px 16px;
 }
 
+/* Même fenêtre volante que les réglages, plus large : elle passe par-dessus la page sans rien déplacer. */
 .dash-editor {
-  margin-bottom: 16px;
+  width: 440px;
 }
 
 .dash-editor[hidden] {
@@ -3548,6 +3554,69 @@ textarea {
 }
 
 /* Code QR : toujours noir sur blanc (même en thème sombre), de taille fixe pour rester net et facile à scanner. */
+/* ---------- Aperçu avant / après (Images en lot) ---------- */
+
+.compare {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 16px;
+}
+
+.compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.compare-head h3 {
+  font-size: 14px;
+}
+
+.compare-head select {
+  width: auto;
+  max-width: 100%;
+}
+
+.compare-stage {
+  display: grid;
+  gap: 10px;
+}
+
+.compare-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.compare-shot {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  margin: 0;
+}
+
+/* Damier : montre la transparence, quel que soit le style choisi. */
+.compare-shot img {
+  display: block;
+  width: 100%;
+  height: 260px;
+  object-fit: contain;
+  background: repeating-conic-gradient(#8a8a8a 0% 25%, #b4b4b4 0% 50%) 0 0 / 16px 16px;
+  border: var(--bw) solid var(--read-line);
+  border-radius: var(--radius);
+}
+
+.compare-shot.is-detail img {
+  height: auto;
+}
+
+.compare-shot figcaption,
+.compare-note {
+  color: var(--read-soft);
+  font-size: 13px;
+}
+
 .qr-figure {
   margin: 0 0 1rem;
 }

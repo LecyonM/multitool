@@ -25,6 +25,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test
+      # Tâches planifiées : créer, désactiver, supprimer et restaurer une VRAIE tâche, sur cette machine jetable uniquement.
+      - run: cargo test -p multitool-utilities --lib a_real_ -- --nocapture
+        env:
+          MULTITOOL_REAL_TASKS: "1"
       # Essais de l'interface (historique chiffré) : du JavaScript pur, sans l'application.
       - uses: actions/setup-node@v4
         with:

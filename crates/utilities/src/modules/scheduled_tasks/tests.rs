@@ -29,13 +29,13 @@ fn defaults() -> Input {
 }
 
 fn cell<'a>(output: &'a Output, row: usize, column: &str) -> &'a str {
-    let grid = output.grid.as_ref().unwrap();
+    let grid = output.selection.as_ref().unwrap();
     let index = grid.columns.iter().position(|c| c == column).unwrap_or_else(|| panic!("colonne {column} absente de {:?}", grid.columns));
-    &grid.rows[row][index]
+    &grid.rows[row].cells[index]
 }
 
 fn names(output: &Output) -> Vec<String> {
-    output.grid.as_ref().unwrap().rows.iter().map(|r| r[1].clone()).collect()
+    output.selection.as_ref().unwrap().rows.iter().map(|r| r.cells[1].clone()).collect()
 }
 
 fn summary<'a>(output: &'a Output, label: &str) -> Vec<&'a str> {
@@ -54,24 +54,24 @@ fn flagged(command: &str) -> bool {
 }
 
 /// Dossier de travail effacé à la fin du test (même en cas d'échec).
-struct Dir(PathBuf);
+pub struct Dir(PathBuf);
 
 impl Dir {
-    fn new(name: &str) -> Dir {
+    pub fn new(name: &str) -> Dir {
         let path = std::env::temp_dir().join(format!("mt-sched-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap();
         Dir(path)
     }
 
-    fn put(&self, relative: &str, text: &str) -> PathBuf {
+    pub fn put(&self, relative: &str, text: &str) -> PathBuf {
         let path = self.0.join(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, text).unwrap();
         path
     }
 
-    fn path(&self) -> &Path {
+    pub fn path(&self) -> &Path {
         &self.0
     }
 }
@@ -1089,14 +1089,14 @@ fn tasks_to_examine_come_first_then_by_source_and_name() {
     assert_eq!(cell(&output, 3, "Compte"), "PC\\eliot");
     assert_eq!(cell(&output, 4, "Quand"), "tous les jours à 03:00 (0 3 * * *)");
     assert_eq!(cell(&output, 4, "État"), "Actif");
-    assert_eq!(output.grid.as_ref().unwrap().columns, vec!["Source", "Nom", "Quand", "Commande", "Compte", "État", "Remarques"]);
+    assert_eq!(output.selection.as_ref().unwrap().columns, vec!["Source", "Nom", "Quand", "Commande", "Compte", "État", "Remarques"]);
 }
 
 #[test]
 fn built_in_windows_tasks_are_hidden_unless_flagged_or_asked() {
     let output = run_tool(mixed(), defaults());
     assert!(!names(&output).iter().any(|n| n.ends_with("ScheduledDefrag")));
-    assert_eq!(summary(&output, "Masquées"), vec!["1 tâche(s) intégrée(s) de Windows, que rien ne signale (décochez l'option pour les voir)"]);
+    assert_eq!(summary(&output, "Masquées"), vec!["1 tâche(s) intégrée(s) au système, que rien ne signale (décochez l'option pour les voir)"]);
     assert_eq!(summary(&output, "Tâches trouvées"), vec!["6"], "les tâches masquées comptent dans le total");
     let all = run_tool(mixed(), Input::new().with("hide_builtin", false));
     assert!(names(&all).iter().any(|n| n.ends_with("ScheduledDefrag")));
@@ -1116,7 +1116,7 @@ fn filters_keep_only_what_is_asked() {
         assert_eq!(names(&run_tool(mixed(), defaults().with("search", needle))), expected, "{needle}");
     }
     let none = run_tool(mixed(), defaults().with("search", "rien-de-tel"));
-    assert!(none.grid.as_ref().unwrap().rows.is_empty());
+    assert!(none.selection.as_ref().unwrap().rows.is_empty());
     assert_eq!(summary(&none, "À examiner"), vec!["3"], "le filtre ne change pas les comptes");
     assert!(summary(&run_tool(mixed(), defaults()), "Affichées").is_empty(), "sans filtre, pas de ligne « Affichées »");
 }
@@ -1130,7 +1130,7 @@ fn the_summary_counts_everything_found() {
     assert_eq!(summary(&output, "État"), vec!["6 active(s), 0 désactivée(s), 0 d'état inconnu"]);
     assert_eq!(summary(&output, "À examiner"), vec!["3"]);
     assert!(output.text.contains("« À examiner » ne prouve rien"));
-    assert!(output.text.contains("Lecture seule"));
+    assert!(output.text.contains("Rien n'est modifié tant que"));
 }
 
 #[test]
@@ -1145,7 +1145,7 @@ fn state_counts_distinguish_enabled_disabled_and_unknown() {
 #[test]
 fn nothing_found_is_said_plainly() {
     let output = run_tool(FakeHost::new(Os::Linux), defaults());
-    assert!(output.grid.as_ref().unwrap().rows.is_empty());
+    assert!(output.selection.as_ref().unwrap().rows.is_empty());
     assert_eq!(summary(&output, "Sources lues"), vec!["aucune"]);
     assert_eq!(summary(&output, "Tâches trouvées"), vec!["0"]);
     assert!(summary(&output, "État").is_empty());
@@ -1165,16 +1165,16 @@ fn unreadable_places_are_listed_in_the_summary() {
 fn the_closing_note_depends_on_the_system() {
     let note = |os: Os| run_tool(FakeHost::new(os).file("/etc/crontab", "0 1 * * * root /bin/true\n"), defaults()).text;
     assert!(note(Os::Linux).contains("« at » et anacron ne sont pas lues"));
-    assert!(note(Os::Mac).contains("macOS, seules les tâches cron sont lues"));
+    assert!(note(Os::Mac).contains("tâches de launchd sont lues mais pas modifiées ici"));
     assert!(note(Os::Windows).contains("« Non lu »"));
-    assert!(run_tool(FakeHost::new(Os::Linux), defaults()).text.ends_with("Lecture seule : rien n'est modifié."));
+    assert!(run_tool(FakeHost::new(Os::Linux), defaults()).text.ends_with("Rien n'est modifié tant que vous ne cliquez pas sur un bouton du tableau."));
 }
 
 #[test]
 fn the_output_is_in_english_when_asked() {
     with_lang(Lang::En, || {
         let output = run_tool(mixed(), defaults());
-        assert_eq!(output.grid.as_ref().unwrap().columns, vec!["Source", "Name", "When", "Command", "Account", "State", "Remarks"]);
+        assert_eq!(output.selection.as_ref().unwrap().columns, vec!["Source", "Name", "When", "Command", "Account", "State", "Remarks"]);
         assert_eq!(summary(&output, "Tasks found"), vec!["6"]);
         assert_eq!(summary(&output, "To examine"), vec!["3"]);
         assert_eq!(summary(&output, "State"), vec!["6 enabled, 0 disabled, 0 of unknown state"]);
@@ -1195,13 +1195,13 @@ fn notes_follow_the_flags_in_the_remarks_column() {
 }
 
 #[test]
-fn the_tool_is_registered_read_only_and_watchable() {
+fn the_tool_is_registered_and_watchable() {
     let tool = ScheduledTasks { host: Box::new(linux()) };
     let info = tool.info();
     assert_eq!((info.id.as_str(), info.category.as_str(), info.order), ("scheduled_tasks", "Système", 30));
     assert!(info.watchable && !info.live);
     let fields = tool.fields();
-    assert_eq!(fields.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), vec!["hide_builtin", "only_flagged", "search"]);
+    assert_eq!(fields.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), vec!["hide_builtin", "only_flagged", "search", "show_deleted"]);
     assert!(!fields.iter().any(|f| matches!(f.kind, multitool_core::FieldKind::Secret)));
     let default = |id: &str| fields.iter().find(|f| f.id == id).and_then(|f| f.default.clone());
     assert_eq!(default("hide_builtin"), Some(serde_json::json!(true)), "les tâches intégrées sont masquées par défaut");

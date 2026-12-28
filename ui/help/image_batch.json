@@ -1,7 +1,7 @@
 {
  "intro": "Réduit, convertit et allège vos photos et images, une par une ou par dossier entier : par exemple pour les envoyer par courriel, les publier ou libérer de la place. Avant d'écrire quoi que ce soit, l'outil montre ce que chaque image deviendrait, avec des tailles chiffrées. Les originaux ne sont jamais modifiés et rien n'est jamais remplacé : vous obtenez des copies.",
  "steps": [
-  "Choisissez une image ou un dossier entier (JPEG, PNG, GIF fixe, BMP, WebP), puis les réglages : format des copies, qualité des JPEG, et réduction (taille maximale en pixels ou pourcentage). Lancez : l'aperçu traite vraiment quelques images (jusqu'à 6) pour mesurer leur taille, et estime les autres.",
+  "Choisissez une image ou un dossier entier (JPEG, PNG, GIF fixe, BMP, WebP), puis les réglages : format des copies, qualité des JPEG, et réduction (taille maximale en pixels ou pourcentage). Lancez : l'aperçu traite vraiment quelques images (jusqu'à 6) pour mesurer leur taille, et estime les autres. Au-dessus du tableau, ces mêmes images se comparent avant et après : l'image entière, puis une zone vue de près.",
   "Décochez les images à laisser de côté, puis cliquez sur « Créer les copies traitées ». Les copies vont dans un dossier « nom (traité) » placé à côté du dossier choisi, avec les mêmes sous-dossiers, ou dans le dossier de destination indiqué. Pour une image seule, la copie est écrite à côté d'elle avec « (traité) » dans le nom.",
   "Chaque copie est relue avant d'être annoncée : mêmes dimensions que prévu, pixels strictement identiques pour un PNG ou un WebP, image conforme pour un JPEG. Sinon la copie est supprimée et signalée comme un échec."
  ],
@@ -14,10 +14,11 @@
    "resize": "fit",
    "width": 1600
   },
-  "caption": "Chaque photo est annoncée avec ses dimensions avant et après, sa taille actuelle et la taille mesurée de la copie. La photo « Famille », prise en portrait mais enregistrée couchée par le téléphone, est redressée : la limite de 1600 pixels s'applique à l'image telle qu'on la voit.",
-  "alt": "Capture réelle de l'outil après l'exemple : le résumé des réglages, 4 images à traiter pour 6,2 Mo ramenés à 396 Ko, puis le tableau des images avec leurs dimensions avant et après, leur taille actuelle, la taille mesurée de la copie et la remarque « photo redressée » pour l'une d'elles."
+  "caption": "En haut, la photo choisie avant et après, puis un même détail vu de près. Dessous, chaque photo est annoncée avec ses dimensions avant et après, sa taille actuelle et la taille mesurée de la copie. La photo « Famille », prise en portrait mais enregistrée couchée par le téléphone, est redressée : la limite de 1600 pixels s'applique à l'image telle qu'on la voit.",
+  "alt": "Capture réelle de l'outil après l'exemple : l'aperçu avant et après d'une photo, puis le résumé des réglages, 4 images à traiter pour 6,2 Mo ramenés à 396 Ko, puis le tableau des images avec leurs dimensions avant et après, leur taille actuelle, la taille mesurée de la copie et la remarque « photo redressée » pour l'une d'elles."
  },
  "tips": [
+  "Aperçu avant / après : l'image « après » est relue depuis la copie réellement encodée en mémoire, avec sa vraie perte de qualité. Le détail est pris là où l'image est la plus riche. S'il y a plusieurs images, choisissez-la dans la liste (jusqu'à 6) ; pour en voir une autre, lancez l'outil sur elle seule. Ces images ne vont ni dans l'historique ni dans les exports.",
   "Formats lus : JPEG, PNG, GIF fixe, BMP et WebP, reconnus d'après leur contenu et non leur extension. Formats écrits : JPEG, PNG et WebP. En gardant le format, un GIF ou un BMP devient un PNG.",
   "Qualité des JPEG : 80 convient à l'écran. À partir de 92, les couleurs gardent leur finesse complète ; en dessous, elles sont enregistrées en résolution réduite, ce qui allège le fichier. Recompresser un JPEG perd un peu de qualité à chaque fois : gardez vos originaux. Le PNG et le WebP sont écrits sans perte, la qualité n'y change rien.",
   "Réduction : les proportions sont gardées et une image n'est jamais agrandie. Une largeur et une hauteur maximales forment un cadre dans lequel l'image doit tenir ; laissez l'une des deux vide pour ne limiter que l'autre. Les photos prises en portrait sont redressées d'après leur orientation EXIF avant d'être mesurées, et la copie n'a plus besoin de cette indication.",

@@ -38,7 +38,16 @@ impl Utility for PacketCapture {
             tr("Écoute une interface réseau en direct, comme Wireshark : chaque paquet est décodé et expliqué en français (qui parle à qui, pour faire quoi). Filtre, synthèse, export .pcap.", "Listens to a network interface live, like Wireshark: each packet is decoded and explained in plain English (who talks to whom, and why). Filter, summary, .pcap export."),
             "Réseau",
         ).order(140)
-        .live()
+        .live(multitool_core::LiveWords::new(
+tr("Démarrer la capture", "Start the capture"),
+tr("Fermer la capture", "Close the capture"),
+tr("Capture en direct", "Live capture"),
+tr("Paquets capturés", "Captured packets"),
+tr("Capture arrêtée. Les paquets restent consultables.", "Capture stopped. The packets remain available."),
+tr("Capture fermée.", "Capture closed."),
+tr("Ce paquet n'est plus en mémoire (trop ancien).", "This packet is no longer in memory (too old)."),
+"capture",
+))
     }
 
     fn fields(&self) -> Vec<Field> {

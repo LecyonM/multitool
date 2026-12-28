@@ -3,7 +3,7 @@
  "steps": [
   "Choose the interface to listen to (the one that carries your IP address).",
   "Optional: enter a capture filter (e.g. “port 53” or “host 192.168.1.1”).",
-  "Click “Start listening”: the packets scroll by, a click on a row shows its content in detail.",
+  "Click “Start the capture”: the packets scroll by, a click on a row shows its content in detail.",
   "“Stop” freezes the capture, “Export .pcap” saves it for Wireshark."
  ],
  "example": {
