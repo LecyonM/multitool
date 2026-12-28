@@ -112,6 +112,18 @@ Titres : `letter-spacing: -0.02em` à `-0.03em`, `line-height: 1.1` à `1.2`, `t
 - `--shadow-lg`: `0 32px 64px -16px rgb(0 0 0 / 0.28), 0 8px 20px -8px rgb(0 0 0 / 0.12)`.
 - Élévation : cartes au repos `sm` ; cartes cliquables (choix d'accueil) qui se soulèvent de 2 px au survol ; menus et palette `md` ; aides et dialogues `lg`. Aucune ombre en `forced-colors`.
 
+### 3.5 Mouvement (inspiré des « deck cards » d'Inspora)
+
+- **Entrée en éventail** : à l'arrivée sur l'accueil, l'onboarding, les suggestions et les tuiles se posent une à une (22 px de montée, `scale(0.95)`, légère rotation alternée, 45 ms d'écart, 480 ms, courbe `cubic-bezier(0.2, 0.8, 0.2, 1)`). Rejoué au retour d'un outil vers l'accueil.
+- **Onboarding stable** : le choix d'intention n'est plus reconstruit à chaque rafraîchissement des tuiles (toutes les 2 s) ; survol, focus et animation restent fluides.
+- **Main de cartes au survol** : la carte survolée se soulève de 4 px, les autres s'inclinent (`scale(0.975)`, opacité 0,78) ; à l'appui, `scale(0.97)`.
+- **Carte de progression en pile** : le panneau « Progression » est posé sur deux cartes fantômes (ombres en décalage), chiffre 46 px, barre fine en pilule avec reflet qui balaie le remplissage ; durée inconnue : aller-retour conservé.
+- **Naissance depuis le déclencheur** : menus (`mt-pop-in`, 160 ms, origine en haut à droite ou à gauche pour les outils en direct), dialogues et fond assombri (180 ms), toast de mise à jour (280 ms, montée de 14 px).
+- **Résultat** : chaque nouveau relevé entre en fondu montant (240 ms).
+- **Détails** : tuiles éclaircies au survol sans déplacement, halo doux au focus des champs et cases, interrupteur animé 160 ms, barres de défilement fines, sélection teintée accent.
+- **Accessibilité** : `prefers-reduced-motion` supprime toutes ces animations et transitions ; en contraste élevé, la progression reprend fond, bordure et remplissage francs, sans ombres ni reflet.
+- Tout le mouvement est réservé au style par défaut « Multitool » (bloc `:root[data-design="classic"]`), les styles alternatifs gardent leur propre rythme.
+
 ## 4. États et accessibilité
 
 | État | Visuel | Clavier / ARIA |

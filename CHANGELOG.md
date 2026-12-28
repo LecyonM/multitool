@@ -12,6 +12,11 @@ Une entrée par tâche ou modification, la plus récente en premier.
   - **Page d'un outil** : titre 28 px, formulaire et résultat en cartes blanches à coins 20 px, boutons et champ de recherche en pilules, ombre teintée sous l'action principale, `scale(0.97)` à l'appui, dialogues à coins 24 px et fond assombri flouté (désactivé en transparence réduite).
   - **Accessibilité** : contrastes AA vérifiés (encre 15,5:1, texte secondaire 5,1:1, accent 5,7:1 avec le blanc), `prefers-reduced-motion`, `prefers-reduced-transparency` et contraste élevé respectés (surfaces opaques, bordures franches, rayons resserrés en contraste élevé).
   - `DESIGN.md` décrit la direction ; `docs/utilisation.md` précise le thème clair par défaut, l'accueil sans liste latérale et les styles.
+- **Mouvement inspiré des « deck cards » d'Inspora**, intégré après fusion de `main` (v0.96.1, bouton « Tuiles » dans le rail et aperçu avant/après conservés) :
+  - À l'arrivée sur l'accueil (ou au retour d'un outil), onboarding, suggestions et tuiles se distribuent en éventail (rotation infime, montée 22 px, 45 ms d'écart) ; l'onboarding n'est plus reconstruit à chaque rafraîchissement des tuiles, ce qui stabilise survol, focus et animation.
+  - Survol de l'onboarding en main de cartes (la carte visée se soulève, les autres s'inclinent) ; tuiles éclaircies sans déplacement, halo doux au focus, interrupteur animé, barres de défilement fines, sélection teintée.
+  - Panneau « Progression » en carte posée sur une pile de deux cartes, chiffre 46 px, barre fine avec reflet ; menus, dialogues et toast naissent depuis leur déclencheur ; résultats en fondu montant.
+  - Tout se tait avec `prefers-reduced-motion` ; le contraste élevé retire ombres et reflet ; les styles alternatifs ne sont pas touchés. `DESIGN.md` (§ 3.5) décrit ce langage de mouvement.
 
 ## 2026-12-27 (refonte UX, en cours sur `redesign/ui-2026`)
 

@@ -14,6 +14,7 @@
   const CPU_WARN = 90;
   const UPTIME_WARN_DAYS = 30;
 
+  const home = document.getElementById('empty-state');
   const grid = document.getElementById('dash-grid');
   const launch = document.getElementById('dash-launch');
   const onboarding = document.getElementById('onboarding');
@@ -27,6 +28,8 @@
   let timer = null;
   let visible = false;
   let status = null;
+  let pendingDeal = false;
+  let onboardingBuilt = false;
   const cpuHistory = [];
   let failures = 0;
 
@@ -151,11 +154,21 @@
     // Une fois l'intention choisie (ou passée), l'écran d'accueil reprend sa forme compacte.
     if (onboardingDone()) {
       onboarding.hidden = true;
-      onboarding.replaceChildren();
+      if (onboardingBuilt) {
+        onboarding.replaceChildren();
+        onboardingBuilt = false;
+      }
       launch.hidden = false;
       return;
     }
     launch.hidden = true;
+    // Déjà construit : on le garde tel quel, pour que le rafraîchissement des tuiles toutes les 2 s
+    // ne recrée pas les cartes (survol, focus et animation d'entrée restent stables).
+    if (onboardingBuilt) {
+      onboarding.hidden = false;
+      return;
+    }
+    onboardingBuilt = true;
     const choices = GOALS.filter((g) => byId(g.first)).map((g) =>
       h(
         'button',
@@ -549,6 +562,23 @@
     return nodes;
   }
 
+  /** Entrée en « éventail de cartes » : chaque carte se pose avec un léger décalage, comme une main que l'on ouvre. */
+  function dealIn() {
+    if (!home || typeof home.animate !== 'function') return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const items = [...home.querySelectorAll('.onboarding-choice, .dash-suggestion, .tile')].filter((el) => el.offsetParent !== null).slice(0, 18);
+    items.forEach((el, index) => {
+      const tilt = index % 2 === 0 ? -0.7 : 0.7;
+      el.animate(
+        [
+          { opacity: 0, transform: `translate3d(0, 22px, 0) scale(0.95) rotate(${tilt}deg)` },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 480, delay: Math.min(index * 45, 380), easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'backwards' },
+      );
+    });
+  }
+
   function render() {
     renderOnboarding();
     renderLaunch();
@@ -561,6 +591,11 @@
     }
     if (status) {
       subtitle.textContent = `${status.host || 'Cette machine'} · ${status.os}`.trim();
+    }
+    // Première image de l'accueil (ou retour depuis un outil) : la pile de cartes se distribue.
+    if (pendingDeal && (status || failures >= 2)) {
+      pendingDeal = false;
+      requestAnimationFrame(dealIn);
     }
   }
 
@@ -720,11 +755,13 @@
     },
     show() {
       visible = true;
+      pendingDeal = true;
       render();
       poll().then(schedule);
     },
     hide() {
       visible = false;
+      pendingDeal = false;
       clearTimeout(timer);
       if (editing) setEditing(false, false);
     },
