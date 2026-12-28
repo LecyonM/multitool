@@ -33,7 +33,7 @@
 
   const saved = read();
   const prefs = {
-    theme: THEMES.includes(saved.theme) ? saved.theme : 'dark',
+    theme: THEMES.includes(saved.theme) ? saved.theme : 'light',
     design: DESIGNS.includes(saved.design) ? saved.design : 'classic',
     // null = suivre le réglage du système.
     // Une ancienne valeur hors liste (ex. 150) est ramenée à la taille permise la plus proche.

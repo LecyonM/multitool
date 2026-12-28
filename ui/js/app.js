@@ -16,6 +16,7 @@
     nav: $('#utility-nav'),
     families: $('#rail-families'),
     search: $('#search'),
+    homeSearch: $('#home-search'),
     banner: $('#banner'),
     empty: $('#empty-state'),
     dashLaunch: $('#dash-launch'),
@@ -245,6 +246,8 @@
           onclick: () => {
             chooseFamily(category);
             els.search.value = '';
+            // Sur l'accueil, la liste des outils n'apparaît qu'au moment où l'on parcourt une famille.
+            document.body.classList.add('is-browsing');
             els.nav.scrollTop = 0;
             renderNav({ follow: false });
           },
@@ -1380,6 +1383,9 @@
     const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
     if (leaving) leaving.detach();
     state.selectedId = null;
+    document.body.dataset.view = 'home';
+    document.body.classList.remove('is-browsing');
+    if (els.homeSearch) els.homeSearch.value = '';
     els.panel.hidden = true;
     els.empty.hidden = false;
     window.MultitoolWatch.hide();
@@ -1396,6 +1402,8 @@
     const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
     if (leaving) leaving.detach();
     state.selectedId = null;
+    document.body.dataset.view = 'watch';
+    document.body.classList.remove('is-browsing');
     els.panel.hidden = true;
     els.empty.hidden = true;
     window.MultitoolDashboard.hide();
@@ -1441,6 +1449,9 @@
     if (!utility) return;
     window.MultitoolDashboard.hide();
     window.MultitoolWatch.hide();
+    document.body.dataset.view = 'tool';
+    document.body.classList.remove('is-browsing');
+    if (els.homeSearch) els.homeSearch.value = '';
     els.homeLink.removeAttribute('aria-current');
     els.watchLink.removeAttribute('aria-current');
     saveValues();
@@ -2465,12 +2476,30 @@
     els.watchAdd.addEventListener('click', onWatchAdd);
     els.brandLink.addEventListener('click', () => showHome());
 
+    // Le champ de recherche de l'accueil ouvre la liste latérale et lui passe la main.
+    const browseFromHome = () => {
+      document.body.classList.add('is-browsing');
+      els.search.focus();
+      els.search.select();
+    };
+    if (els.homeSearch) els.homeSearch.addEventListener('focus', browseFromHome);
     els.search.addEventListener('input', () => renderNav({ follow: false }));
     els.search.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && els.search.value) {
+      if (event.key !== 'Escape') return;
+      if (els.search.value) {
         els.search.value = '';
         renderNav();
+      } else if (document.body.classList.contains('is-browsing') && document.body.dataset.view !== 'tool') {
+        // Échap referme la liste temporaire ouverte depuis l'accueil ou les surveillances.
+        document.body.classList.remove('is-browsing');
+        els.search.blur();
+        els.main.focus();
       }
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (!document.body.classList.contains('is-browsing') || document.body.dataset.view === 'tool') return;
+      if (event.target.closest('.sidebar') || event.target.closest('.home-search') || event.target.closest('#rail-families')) return;
+      document.body.classList.remove('is-browsing');
     });
     els.form.addEventListener('submit', onSubmit);
     els.favorite.addEventListener('click', onFavorite);
@@ -2507,8 +2536,14 @@
       const mod = event.ctrlKey || event.metaKey;
       if (mod && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        els.search.focus();
-        els.search.select();
+        if (document.body.dataset.view === 'tool') {
+          els.search.focus();
+          els.search.select();
+        } else {
+          document.body.classList.add('is-browsing');
+          els.search.focus();
+          els.search.select();
+        }
       } else if (mod && event.shiftKey && event.key.toLowerCase() === 'p') {
         // Ctrl+Maj+P : palette de commandes (gérée par palette.js).
       } else if (mod && (event.key === '+' || event.key === '=' || event.key === '-' || event.key === '0')) {

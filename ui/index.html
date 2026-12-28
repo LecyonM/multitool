@@ -12,7 +12,7 @@
   <script src="js/theme.js"></script>
   <script src="js/i18n.js"></script>
 </head>
-<body>
+<body data-view="home">
   <a class="skip-link" href="#main" data-en="Skip to content">Aller au contenu</a>
 
   <div class="app">
@@ -66,7 +66,7 @@
           <label class="control" for="design-select">
             <span data-en="Style">Style</span>
             <select id="design-select">
-                <option value="classic" data-en="Multitool (current)">Multitool (actuel)</option>
+                <option value="classic" data-en="Multitool (default)">Multitool (par défaut)</option>
                 <option value="terminal">Terminal</option>
                 <option value="ambre" data-en="Amber">Ambre</option>
                 <option value="nord">Nord</option>
@@ -123,7 +123,7 @@
     <aside class="sidebar" aria-label="Utilitaires" data-en-aria-label="Utilities">
       <div class="search">
         <label class="sr-only" for="search" data-en="What do you want to do?">Que voulez-vous faire ?</label>
-        <input type="search" id="search" placeholder="Que voulez-vous faire ? (Ctrl+K)" data-en-placeholder="What do you want to do? (Ctrl+K)" autocomplete="off" spellcheck="false">
+        <input type="search" id="search" placeholder="Rechercher… (Ctrl+K)" data-en-placeholder="Search… (Ctrl+K)" autocomplete="off" spellcheck="false">
       </div>
       <div id="intent-results" class="intent-results" hidden aria-live="polite"></div>
       <nav id="utility-nav" aria-label="Liste des utilitaires" data-en-aria-label="List of utilities"></nav>
@@ -139,6 +139,10 @@
             <p id="dash-subtitle" class="dash-subtitle" data-en="Reading the machine status…">Lecture de l'état de la machine…</p>
           </div>
           <div class="dash-tools">
+            <label class="home-search" for="home-search">
+              <span class="sr-only" data-en="Search for a tool">Rechercher un outil</span>
+              <input type="search" id="home-search" placeholder="Rechercher… (Ctrl+K)" data-en-placeholder="Search… (Ctrl+K)" autocomplete="off" spellcheck="false">
+            </label>
             <p class="dash-live" id="dash-live"><span class="dash-live-dot" aria-hidden="true"></span><span id="dash-live-text" data-en="Live">En direct</span></p>
             <button type="button" id="dash-customize" class="btn btn-ghost" aria-expanded="false" aria-controls="dash-editor" data-en="Customize">Personnaliser</button>
           </div>

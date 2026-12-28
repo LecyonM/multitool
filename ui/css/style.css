@@ -12,8 +12,8 @@
   --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
 
   --bw: 1px;                 /* épaisseur des traits */
-  --radius: 10px;            /* contrôles doux, inspirés des matériaux modernes */
-  --surface-2: #f7f9fb;      /* puits discret pour champs et surfaces secondaires */
+  --radius: 12px;            /* contrôles doux (direction « Lumière calme ») */
+  --surface-2: #f2f2f5;      /* puits discret pour champs et surfaces secondaires */
   --press: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* Échelles uniques (DESIGN.md) : une seule valeur par palier, hors réglages hérités. */
@@ -31,66 +31,68 @@
   --text-xl: 24px;
   --text-2xl: 32px;
 
-  --radius-card: calc(var(--radius) + 6px);
+  --radius-card: calc(var(--radius) + 8px);
   --radius-pill: 999px;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.04);
-  --shadow-md: 0 4px 16px rgb(0 0 0 / 0.10), 0 1px 3px rgb(0 0 0 / 0.06);
-  --shadow-lg: 0 20px 48px rgb(0 0 0 / 0.18), 0 4px 12px rgb(0 0 0 / 0.08);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12);
+  --shadow-md: 0 12px 32px -8px rgb(0 0 0 / 0.16), 0 2px 6px rgb(0 0 0 / 0.05);
+  --shadow-lg: 0 32px 64px -16px rgb(0 0 0 / 0.28), 0 8px 20px -8px rgb(0 0 0 / 0.12);
 
   /* Style choisi (css/designs.css) : titres, décors, lueur. Valeurs neutres pour le style d'origine. */
   --font-display: var(--font-ui);
   --font-scale: 1;
   --display-weight: 700;
-  --display-spacing: -0.012em;
+  --display-spacing: -0.02em;
   --decor-main: none;
   --decor-main-size: auto;
   --decor-side: none;
   --decor-top: none;
   --glow: none;
 
-  --bg: #f4f6f8;
+  /* « Lumière calme » : toile neutre froide, encre presque noire, un seul bleu d'action. */
+  --bg: #f5f5f7;
   --surface: #ffffff;
-  --ink: #15222d;
-  --ink-soft: #4a5b68;
-  --line: #d7dfe5;           /* séparateurs */
-  --field-line: #6b7b87;     /* bord des champs (contraste 3:1 minimum) */
-  --accent: #0f5c68;
+  --ink: #1d1d1f;
+  --ink-soft: #6e6e73;
+  --line: #e3e3e8;           /* séparateurs */
+  --field-line: #86868b;     /* bord des champs (contraste 3,6:1 sur blanc) */
+  --accent: #0a66c2;         /* 5,7:1 avec le blanc */
   --on-accent: #ffffff;
-  --accent-wash: #e6f1f3;
+  --accent-wash: #eaf2fc;
   --danger: #b3261e;
-  --focus: #0b57d0;
+  --focus: #0a66c2;
 
-  /* Afficheur de résultat */
-  --read-bg: #142430;
-  --read-ink: #e6f3f1;
-  --read-soft: #9db9ba;
-  --read-line: #2c4352;
-  --read-danger: #ff9d94;
-  --read-border: #142430;
+  /* Afficheur de résultat : une carte blanche lumineuse, pas un pavé sombre. */
+  --read-bg: #ffffff;
+  --read-ink: #1d1d1f;
+  --read-soft: #5f6368;
+  --read-line: #e8e8ed;
+  --read-danger: #b3261e;
+  --read-border: #e3e3e8;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #101820;
-  --surface: #19242e;
-  --surface-2: #202d38;
-  --ink: #e8eef1;
-  --ink-soft: #a5b6c0;
-  --line: #2e3e49;
-  --field-line: #81939e;
-  --accent: #62c7bc;
-  --on-accent: #08201e;
-  --accent-wash: #1c353b;
-  --danger: #ff8b82;
-  --focus: #7fb2ff;
+  /* Graphite neutre, bleu clair pour l'action : même langage que le clair, sans bleu nuit. */
+  --bg: #101113;
+  --surface: #1a1b1e;
+  --surface-2: #24262b;
+  --ink: #f5f5f7;
+  --ink-soft: #a6a6ad;
+  --line: #2f3137;
+  --field-line: #7d8089;
+  --accent: #7cb0ff;
+  --on-accent: #0a1a33;
+  --accent-wash: #1c2940;
+  --danger: #ff8078;
+  --focus: #9dc2ff;
 
-  --read-bg: #0b1218;
-  --read-ink: #dff0ee;
-  --read-soft: #98b2b2;
-  --read-line: #24363f;
-  --read-danger: #ff9d94;
-  --read-border: #24363f;
+  --read-bg: #17181b;
+  --read-ink: #f5f5f7;
+  --read-soft: #a6a6ad;
+  --read-line: #2f3137;
+  --read-danger: #ff9a92;
+  --read-border: #2a2c31;
 }
 
 /* Contraste élevé, fond blanc : noir sur blanc, bleu profond, traits épais. */
@@ -3862,3 +3864,693 @@ button.treemap-tile:hover,
   width: 100%;
   margin: 0 0 12px;
 }
+
+/* ==========================================================================
+   Direction « Lumière calme » (2026)
+   Toile neutre, surfaces blanches, un seul bleu d'action, formes douces.
+   Ces règles complètent la feuille par défaut ; les styles alternatifs de
+   designs.css, chargés ensuite, gardent leurs propres jetons.
+   ========================================================================== */
+
+body {
+  background:
+    radial-gradient(1100px 520px at 100% -8%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 62%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* L'accueil et les surveillances prennent toute la largeur : la liste des outils
+   n'apparaît que dans la page d'un outil ou pendant une recherche. */
+body:not([data-view="tool"]):not(.is-browsing) .app {
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+}
+
+body:not([data-view="tool"]):not(.is-browsing) .sidebar {
+  display: none;
+}
+
+/* L'habillage ci-dessous est propre au style par défaut « Multitool » : les styles
+   alternatifs (terminal, suisse, blueprint…) gardent leur personnalité et leurs jetons. */
+:root[data-design="classic"] {
+
+/* Rail : matière translucide, élément actif sur pastille pleine. */
+.rail {
+  padding: 14px 8px 10px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border-right: var(--bw) solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.rail-families {
+  border-top-color: color-mix(in srgb, var(--line) 80%, transparent);
+}
+
+.rail-item {
+  gap: 3px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms var(--press);
+}
+
+.rail-item:hover {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--ink);
+}
+
+.rail-item[aria-expanded="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.rail-item[data-current="true"],
+.rail-item[aria-current="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+
+.rail-item[data-current="true"]:hover,
+.rail-item[aria-current="true"]:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+  filter: brightness(1.06);
+}
+
+.rail-item[data-current="true"]::before,
+.rail-item[aria-current="true"]::before {
+  content: none;
+}
+
+.rail-item[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .rail {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Liste des outils : recherche en pilule, sélection teintée sans barre latérale. */
+.sidebar {
+  background: color-mix(in srgb, var(--surface) 84%, var(--bg));
+  border-right: var(--bw) solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.search {
+  padding: 16px 12px 10px;
+}
+
+#search {
+  min-height: 40px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+
+#search:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.nav-group-title {
+  padding: 8px 14px 4px;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.nav-item {
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+
+.nav-item[aria-current="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+.intent-item {
+  border-radius: 14px;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.intent-item[aria-current="true"] {
+  background: var(--accent-wash);
+  border-color: transparent;
+  border-left-width: var(--bw);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Zone principale : marges généreuses, contenu centré sur les grands écrans. */
+.main {
+  padding: 32px 40px 56px;
+  scrollbar-gutter: stable;
+}
+
+.main > * {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+@media (max-width: 900px) {
+  .main {
+    padding: 24px 20px 40px;
+  }
+}
+
+/* En-tête de l'accueil. */
+.dash-head {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin-bottom: 24px;
+}
+
+.dash-title {
+  font-size: 34px;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.dash-subtitle {
+  margin-top: 6px;
+  max-width: 62ch;
+  font-size: 15px;
+}
+
+.dash-tools {
+  gap: 10px 12px;
+}
+
+.home-search {
+  display: flex;
+}
+
+.home-search input {
+  width: 232px;
+  min-height: 40px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border: var(--bw) solid var(--line);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+
+.home-search input:hover {
+  border-color: var(--field-line);
+}
+
+.home-search input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.dash-live {
+  padding: 6px 12px;
+  background: var(--surface);
+  border: var(--bw) solid var(--line);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+
+.dash-live-dot {
+  width: 8px;
+  height: 8px;
+}
+
+/* Onboarding : une carte d'accueil chaleureuse, sans bande latérale. */
+.onboarding {
+  gap: 10px;
+  margin-bottom: 24px;
+  padding: 36px 36px 28px;
+  background:
+    radial-gradient(90% 140% at 0% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 55%),
+    var(--surface);
+  border: var(--bw) solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-radius: 24px;
+  box-shadow: var(--shadow-md);
+}
+
+.onboarding-eyebrow {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.onboarding-title {
+  max-width: 22ch;
+  font-size: 32px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.onboarding-sub {
+  max-width: 64ch;
+  font-size: 15px;
+}
+
+.onboarding-choices {
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.onboarding-choice {
+  position: relative;
+  gap: 6px;
+  min-height: 116px;
+  padding: 20px 20px 18px;
+  background: var(--surface);
+  border: var(--bw) solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 160ms var(--press), box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+
+.onboarding-choice::after {
+  content: "";
+  position: absolute;
+  top: 22px;
+  right: 20px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  opacity: 0.4;
+  transform: rotate(-45deg);
+  transition: transform 160ms var(--press), opacity 160ms ease;
+}
+
+.onboarding-choice:hover,
+.onboarding-choice:focus-visible {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.onboarding-choice:hover::after,
+.onboarding-choice:focus-visible::after {
+  opacity: 1;
+  transform: translateX(2px) rotate(-45deg);
+}
+
+.onboarding-choice:active {
+  transform: scale(0.97);
+  box-shadow: var(--shadow-sm);
+}
+
+.onboarding-choice-name {
+  padding-right: 20px;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.onboarding-choice-note {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.onboarding-foot {
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: var(--bw) solid var(--line);
+  font-size: 13px;
+}
+
+/* Point de départ : action recommandée en pilule pleine, raccourcis en pilules douces. */
+.dash-launch {
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 28px;
+  border: var(--bw) solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-radius: 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+.dash-launch-title {
+  font-size: 24px;
+  letter-spacing: -0.025em;
+}
+
+.dash-launch-hint {
+  max-width: 70ch;
+  font-size: 15px;
+}
+
+.dash-suggestions {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.dash-suggestion {
+  min-height: 40px;
+  padding: 8px 18px;
+  background: var(--surface-2);
+  border-color: transparent;
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.dash-suggestion:hover,
+.dash-suggestion:focus-visible {
+  background: var(--accent-wash);
+  border-color: transparent;
+}
+
+.dash-suggestion.is-primary {
+  background: var(--accent);
+  border: 0;
+  color: var(--on-accent);
+  box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+
+.dash-suggestion.is-primary:hover,
+.dash-suggestion.is-primary:focus-visible {
+  background: var(--accent);
+  border-color: transparent;
+  filter: brightness(1.06);
+}
+
+.dash-suggestion.is-primary .dash-suggestion-note {
+  color: color-mix(in srgb, var(--on-accent) 82%, transparent);
+  font-weight: 600;
+}
+
+/* Indication de démarrage : simple bandeau teinté, sans barre latérale. */
+.guided-tip {
+  padding: 12px 16px;
+  background: var(--accent-wash);
+  border: var(--bw) solid transparent;
+  border-radius: 14px;
+}
+
+.banner {
+  padding: 12px 16px;
+  background: var(--surface);
+  border: var(--bw) solid var(--line);
+  border-left-width: var(--bw);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Tuiles du tableau de bord : cartes lumineuses, chiffres tabulaires, jauges en trait fin. */
+.dash-grid {
+  gap: 16px;
+}
+
+.tile {
+  gap: 8px;
+  padding: 20px 22px;
+  border: var(--bw) solid color-mix(in srgb, var(--line) 60%, transparent);
+  border-radius: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.tile-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-value {
+  font-size: 32px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-unit {
+  font-size: 15px;
+}
+
+.tile-note {
+  font-size: 13.5px;
+}
+
+.meter {
+  height: 6px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.meter-fill {
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.meter.is-warn .meter-fill,
+.meter.is-crit .meter-fill {
+  background: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meter-fill {
+    transition: none;
+  }
+}
+
+/* Page d'un outil : titre ample, formulaire et résultat en cartes. */
+.panel-head {
+  gap: 6px 16px;
+}
+
+.panel-title {
+  font-size: 28px;
+  letter-spacing: -0.028em;
+  line-height: 1.12;
+}
+
+.panel-description {
+  max-width: 72ch;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.help-button {
+  width: 38px;
+  height: 38px;
+  background: var(--surface);
+  border: var(--bw) solid var(--line);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  transition: background-color 140ms ease, transform 120ms var(--press);
+}
+
+.help-button:hover {
+  background: var(--accent-wash);
+  border-color: transparent;
+}
+
+.help-button:active {
+  transform: scale(0.94);
+}
+
+.workspace {
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.workspace > .form,
+.readout {
+  padding: 24px;
+  border: var(--bw) solid color-mix(in srgb, var(--line) 65%, transparent);
+  border-radius: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.workspace > .form.is-collapsed {
+  padding: 8px 8px 8px 18px;
+}
+
+.readout-title {
+  font-size: 12px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+/* Contrôles : pilules, ombre teintée sur l'action principale. */
+.btn {
+  border-radius: 999px;
+}
+
+.btn-primary {
+  box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+
+.btn-ghost {
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--accent-wash);
+  border-color: transparent;
+}
+
+/* Menus, dialogues et notification : même langage de matière et de rayon. */
+.pop-menu {
+  padding: 6px;
+  border-color: var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-md);
+}
+
+.pop-item {
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+
+.settings-menu {
+  border-radius: 20px;
+  box-shadow: var(--shadow-md);
+}
+
+.help-dialog,
+.palette-dialog,
+.confirm-dialog {
+  border: var(--bw) solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 24px;
+  box-shadow: var(--shadow-lg);
+}
+
+.help-dialog::backdrop,
+.palette-dialog::backdrop,
+.confirm-dialog::backdrop {
+  background: rgb(15 17 20 / 0.32);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.update-toast {
+  padding: 20px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border: var(--bw) solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-left-width: var(--bw);
+  border-radius: 20px;
+  box-shadow: var(--shadow-lg);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .update-toast {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .help-dialog::backdrop,
+  .palette-dialog::backdrop,
+  .confirm-dialog::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-choice,
+  .onboarding-choice::after,
+  .rail-item,
+  .help-button {
+    transition: none;
+  }
+
+  .onboarding-choice:hover,
+  .onboarding-choice:focus-visible {
+    transform: none;
+  }
+}
+
+/* Alertes : chaque alerte est une ligne douce, sans barre latérale ; le badge reste lisible seul. */
+.alert {
+  align-items: center;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: var(--bw) solid transparent;
+  border-radius: 14px;
+}
+
+.alert.is-warning {
+  background: var(--accent-wash);
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.alert.is-critical {
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+}
+
+.alert-badge {
+  background: var(--surface);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.alert.is-critical .alert-badge {
+  color: var(--surface);
+}
+
+.alert-detail {
+  margin-bottom: 0;
+}
+
+/* Les actions en ligne dans les tuiles (liens) gagnent une cible plus confortable. */
+.tile-link {
+  align-self: flex-start;
+  padding: 2px 0;
+  border-bottom-width: 1px;
+  text-decoration: none;
+}
+
+/* Contraste élevé : les surfaces redeviennent opaques et les repères ne reposent plus sur la teinte. */
+&[data-contrast="more"] .sidebar,
+&[data-contrast="more"] .tile,
+&[data-contrast="more"] .onboarding,
+&[data-contrast="more"] .dash-launch,
+&[data-contrast="more"] .workspace > .form,
+&[data-contrast="more"] .readout {
+  background: var(--surface);
+  border-color: var(--field-line);
+  box-shadow: none;
+}
+
+&[data-contrast="more"] .onboarding-choice {
+  border-color: var(--field-line);
+  box-shadow: none;
+}
+
+&[data-contrast="more"] .dash-suggestion.is-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: var(--bw) solid var(--accent);
+}
+
+&[data-contrast="more"] .btn-ghost {
+  border-color: var(--field-line);
+}
+
+&[data-contrast="more"] .btn {
+  border-radius: var(--radius);
+}
+
+} /* data-design="classic" */

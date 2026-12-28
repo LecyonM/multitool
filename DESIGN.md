@@ -3,137 +3,135 @@
 > **Puissance maximale derrière une simplicité maximale.**
 > Un utilisateur qui n'a jamais ouvert Multitool doit pouvoir accomplir une tâche complexe dès la première utilisation, sans assistance extérieure. L'application porte la complexité, pas l'utilisateur.
 
-## 1. Philosophie cognitive
+## 1. Direction artistique 2026 : « Lumière calme »
 
-Multitool réunit 63 outils, des centaines de réglages, des profils, des favoris, des surveillances, un historique, 18 styles et 2 langues. Le problème n'est pas le nombre de capacités, c'est le nombre de **décisions visibles au même instant**. Chaque écran est conçu autour d'une seule question :
+L'application doit inspirer le calme et la confiance d'un objet du quotidien bien fini : beaucoup d'air, une lumière douce, une seule couleur qui guide l'action, des formes arrondies et des profondeurs discrètes. Le style « atelier de précision » de la première itération gardait trop de traits, de cadres et de bandes colorées : la nouvelle direction les remplace par des surfaces, des espacements et de la hiérarchie typographique.
 
-| Écran | Une seule question | Réponse attendue |
-|---|---|---|
-| Accueil | « Que se passe-t-il et que faire maintenant ? » | Une action de départ évidente, l'état utile en un coup d'œil |
-| Choix d'un outil | « Comment trouver ce que je veux faire ? » | Chercher par intention, pas mémoriser une catégorie |
-| Page d'un outil | « Quels réglages me faut-il, et quel est le résultat ? » | Le minimum de champs, un bouton principal, le résultat lisible |
-| Surveillances | « Qu'est-ce qui a changé ? » | Liste courte, état clair, action unique |
-| Aide | « Comment réussir du premier coup ? » | Un exemple prêt à l'emploi, pas un manuel |
+**Références de travail**
+- `apple-design` (Emil Kowalski) : réponse immédiate à l'appui, matière translucide pour la navigation, typographie optique, mouvements amortis et interruptibles.
+- `Refactoring UI` et `ui-redesign` : hiérarchie par la taille, le poids et le contraste plutôt que par les bordures ; une seule action principale par écran ; divulgation progressive.
+- Inspora (galerie d'inspiration) et Hyperframes (rythme, mouvement) : composition éditoriale, titres amples, cartes généreuses, animations sobres au service du sens.
 
-**Lois appliquées**
-- **Hick** : moins de choix simultanés. La navigation propose un champ d'intention + une shortlist, jamais 63 outils d'un coup ; les options secondaires sont repliées jusqu'à ce qu'elles servent.
-- **Fitts** : cibles généreuses (≥ 36 px de haut pour les actions, ≥ 40 px pour les éléments de liste), actions groupées près de leur contexte, bouton principal toujours au même endroit.
-- **Gestalt** : proximité (4 px label/champ, 8 px intra-groupe, 16 px inter-groupes, 24 px entre sections), similarité (un seul langage de carte et de bouton), continuité (rail → liste → contenu).
-- **Reconnaître plutôt que se souvenir** : libellés en langage naturel, exemples concrets, état toujours explicite, raccourcis affichés au bon endroit au lieu d'être à mémoriser.
-- **Divulgation progressive** : avancé, profils, historique, export, comparaison et personnalisation n'apparaissent qu'au moment où ils deviennent utiles, sans jamais être supprimés.
+**Principes visuels**
+1. **Le vide est un matériau.** Une toile neutre, des cartes blanches espacées de 16 à 24 px, jamais de contenu qui touche un bord.
+2. **Une seule couleur d'action.** Un bleu cobalt calme signale ce qui se clique et ce qui est actif. Le reste est encre et gris.
+3. **Moins de traits.** Les séparateurs sont des fils de 1 px très clairs ; les cartes se lisent par leur lumière et leur ombre, pas par un cadre.
+4. **Des formes douces.** Grands rayons sur les cartes (20 px), pilules pour les boutons et la recherche, cases à cocher arrondies, jauges en trait fin.
+5. **La typographie porte la hiérarchie.** Titres amples et resserrés, corps aéré, chiffres tabulaires, métadonnées calibrées.
+6. **Le mouvement confirme, il ne décore pas.** Pression visible dès l'appui (`scale(0.97)`), survols fondus en 150 ms, élévation légère des cartes cliquables.
 
 ## 2. Architecture de l'expérience
 
-### 2.1 Accueil : « Prêt à l'emploi »
-- **Premier lancement (onboarding en 1 question)** : « Avant tout : que voulez-vous accomplir ? » avec trois intentions en langage humain (comprendre ma machine, résoudre un problème, traiter des fichiers). Un clic ouvre l'outil correspondant et la question ne revient plus ; « Passer cette étape » laisse accéder à tout. Aucun tutoriel obligatoire, aucun blocage.
-- **Un point focal** : une zone d'intention (« Que voulez-vous faire ? ») avec suggestion contextuelle selon l'état de la machine et l'historique réel. Un clic ouvre l'outil adapté.
-- **Un résumé, pas un tableau de bord usine** : les alertes importantes d'abord (si aucune, une ligne sobre « Tout va bien »), puis 4 mesures clés dans une seule rangée compacte, puis « Reprendre » (derniers outils utilisés) et « Découvrir » (3 parcours guidés).
-- **Personnalisation** reléguée dans un seul bouton discret, avec les mêmes tuiles qu'avant (aucune tuile ni donnée supprimée).
+### 2.1 Accueil : une question, une réponse
+- **Premier lancement** : l'écran d'accueil s'ouvre sur une carte d'accueil chaleureuse, « Avant tout : que voulez-vous accomplir ? », avec trois intentions illustrées (comprendre ma machine, résoudre un problème, traiter des fichiers ou du texte). Un clic ouvre le bon outil ; « Passer cette étape » laisse explorer. La question ne revient plus.
+- **La barre latérale disparaît sur l'accueil.** Seul reste le rail de navigation ; le contenu occupe toute la largeur et se centre (1100 px). La recherche s'ouvre depuis le champ « Rechercher… » de l'en-tête ou par `Ctrl+K`, et fait apparaître la liste latérale à la demande.
+- **Ensuite** : la carte « Par où commencer ? » propose une action recommandée (pilule pleine) et trois raccourcis, puis les derniers outils utilisés. En dessous, quatre mesures clés, les alertes, les derniers résultats et les disques.
+- **Personnalisation** : toujours dans un bouton discret « Personnaliser », avec les mêmes tuiles qu'avant.
 
-### 2.2 Navigation : « Intention, pas taxonomy »
-- Le rail conserve Accueil, Suivi, familles et Réglages (repères connus, raccourcis inchangés).
-- La liste des outils reste accessible, mais **une recherche d'intention** (mots-clés naturels, français et anglais, tolérance aux accents et fautes légères) met en avant les 5 meilleurs résultats avec leurdescription courte, avant les groupes par famille.
-- Les favoris et l'historique récent remontent naturellement dans la recherche, sans créer de décision supplémentaire.
-- `Ctrl+K` ouvre la palette de commandes enrichie : même moteur d'intention, suggestions selon l'usage, un seul objet `role="listbox"`.
+### 2.2 Navigation : une famille à la fois
+- **Rail** (72 px) : logo, Accueil, Suivi, une icône par famille, Réglages, version. Fond translucide, élément actif sur pastille teintée, plus de barre latérale décorative.
+- **Liste des outils** : visible uniquement quand on explore un outil ou une famille. Titres de groupe discrets en petites capitales, items sur 38 px de haut, sélection en bleu sur fond teinté.
+- **Recherche par intention** (`Ctrl+K`) : mêmes suggestions naturelles, dans un panneau temporaire quand on vient de l'accueil.
+- **Palette de commandes** (`Ctrl+Maj+P`) inchangée dans ses fonctions, habillée du même matériau.
 
-### 2.3 Page d'un outil : « Le juste nécessaire »
-- **Titre + une phrase** : ce que l'outil fait, en langage clair.
-- **Champs essentiels d'abord** : les options `advanced` restent repliées derrière « Plus d'options » (déjà le cas, généralisé et rendu visible comme un seul lien calme), les cases à cocher secondaires regroupées.
-- **Un seul bouton principal** (« Exécuter » / « Relancer » / « Démarrer l'écoute »), les actions rares (profils, favori, aide, historique, comparaison, export, surveiller) dans une barre d'actions secondaire compacte, à côté du résultat.
-- **Résultat = héros** : pleine largeur, contraste fort, chiffres tabulaires, explications en texte clair, actions de copie/export à portée de main.
-- **Retour d'action immédiat** : pendant l'exécution, pourcentage en chiffres + barre encadrée + phrase d'état ; après succès, résumé d'une ligne et bouton « Modifier » (comportement existant conservé) ; après erreur, message en français et champs rouverts.
+### 2.3 Page d'un outil : le juste nécessaire
+- **Titre ample + une phrase claire.** L'aide `?` et le favori sont deux boutons ronds discrets à droite du titre.
+- **Formulaire en carte blanche** : champs essentiels d'abord, options `advanced` repliées derrière « Plus d'options ». Les cases à cocher sont des lignes souples, faciles à viser.
+- **Un bouton principal** en pilule pleine (« Exécuter »), les actions secondaires en pilule douce ou en texte discret.
+- **Résultat = héros** : carte blanche lumineuse (et non plus un pavé sombre), titre « Résultat » en petites capitales avec pastille de couleur, valeurs en chiffres tabulaires, actions Copier / Exporter / Comparer à portée de main.
+- **Retour immédiat** : pourcentage et barre fine pendant l'exécution, résumé d'une ligne et « Modifier » après succès, message en français et champs rouverts après erreur.
 
 ### 2.4 Interface adaptative (sans profilage opaque)
-- **Mémoire locale de l'usage** (`localStorage`, rien n'est envoyé) : outils récemment utilisés, familles fréquentées, niveau de maîtrise estimé par nombre de lancements réussis.
-- **Débutant** (< 3 lancements) : une indication contextuelle courte sur la page d'outil (« Essayez cet exemple »), affichée une seule fois, fermable, jamais bloquante.
-- **Habitué** : l'indication disparaît, la shortlist personnalise l'accueil et la recherche, les raccourcis restent disponibles mais discrets.
-- **Aucune fonctionnalité n'est retirée à l'expert** : tout reste accessible au clavier et via `Ctrl+Maj+P`.
+- **Mémoire locale de l'usage** (`localStorage`, rien n'est envoyé) : outils récents, familles fréquentées, niveau estimé par le nombre de lancements réussis.
+- **Débutant** (< 3 outils essayés) : une seule indication courte sur la page d'un outil, fermable, jamais bloquante.
+- **Habitué** : l'indication disparaît, la recommandation s'appuie sur l'usage réel.
 
 ### 2.5 Accompagnement intelligent
-- **Mini-tutoriels contextuels** : une seule bulle par écran, au bon moment, basée sur des données réelles de l'application (ex. « Cet outil a besoin d'une adresse : essayez 1.1.1.1 »), jamais une superposition de bienvenue.
-- **Aide `?`** : l'exemple avant la théorie, avec bouton « Remplir l'exemple » quand la fiche fournit des valeurs, sans lancer l'outil à l'insu de l'utilisateur.
-- **Micro-interactions** : transitions ≤ 180 ms, respect strict de `prefers-reduced-motion`, feedback visuel et textuel sur chaque action (copié, enregistré, exporté, erreur).
+- **Aide `?`** : l'exemple avant la théorie, bouton « Remplir l'exemple » sans lancer l'outil.
+- **Micro-interactions** : transitions ≤ 200 ms, `prefers-reduced-motion`, `prefers-reduced-transparency` et contraste élevé respectés.
 
-## 3. Tokens
+## 3. Jetons
 
-### 3.1 Couleurs
-Tout passe par les variables de `ui/css/style.css` et `ui/css/designs.css`. Les 18 styles, clair/sombre et contraste élevé restent disponibles.
+Tous les composants passent par les variables de `ui/css/style.css` (valeurs par défaut) et `ui/css/designs.css` (17 styles alternatifs). Les 18 styles, clair/sombre et le contraste élevé restent disponibles.
 
-| Jeton | Rôle | Contraste |
+### 3.1 Couleurs (style par défaut « Multitool », thème clair)
+
+| Jeton | Valeur | Rôle |
 |---|---|---|
-| `--bg` | Toile de fond | |
-| `--surface` | Rail, liste, cartes, formulaires | ≥ 1 cran de luminosité par rapport à `--bg` |
-| `--surface-2` | Puits des champs, cartes d'intention | distinct de `--surface`, sans bord appuyé |
-| `--ink` | Titres, valeurs | ≥ 4,5:1 |
-| `--ink-soft` | Libellés, descriptions, métadonnées | ≥ 4,5:1 |
-| `--line` | Séparateurs | |
-| `--field-line` | Contours de champs et boutons | ≥ 3:1 |
-| `--accent` | Action principale, état actif | ≥ 4,5:1 avec `--on-accent` |
-| `--on-accent` | Texte sur accent | ≥ 4,5:1 |
-| `--accent-wash` | Survol, sélection douce | |
-| `--danger` | Erreur, suppression | ≥ 4,5:1 |
-| `--focus` | Anneau de focus | ≥ 3:1, distinct de `--accent` |
-| `--read-*` | Afficheur de résultat | `--read-ink` ≥ 4,5:1 sur `--read-bg` |
+| `--bg` | `#f5f5f7` | Toile de fond neutre et froide |
+| `--surface` | `#ffffff` | Cartes, formulaires, menus |
+| `--surface-2` | `#f2f2f5` | Puits des champs, survols, lignes de réglage |
+| `--ink` | `#1d1d1f` | Titres, valeurs (contraste 15,5:1 sur `--bg`) |
+| `--ink-soft` | `#6e6e73` | Libellés secondaires (5,1:1 sur blanc, 4,5:1 sur `--surface-2`) |
+| `--line` | `#e3e3e8` | Fils séparateurs |
+| `--field-line` | `#86868b` | Bord des champs (3,6:1 sur blanc) |
+| `--accent` | `#0a66c2` | Action principale, sélection, lien (5,7:1 avec le blanc) |
+| `--on-accent` | `#ffffff` | Texte sur accent |
+| `--accent-wash` | `#eaf2fc` | Fond teinté de sélection |
+| `--danger` | `#b3261e` | Erreur, suppression (6,5:1) |
+| `--focus` | `#0a66c2` | Anneau de focus (halo de 3 px + contour) |
+| `--read-bg` | `#ffffff` | Carte de résultat |
+| `--read-ink` | `#1d1d1f` | Valeurs du résultat |
+| `--read-soft` | `#5f6368` | Libellés du résultat |
+| `--read-line` | `#e8e8ed` | Séparateurs du résultat |
+| `--read-danger` | `#b3261e` | Erreur dans le résultat |
+| `--read-border` | `#e3e3e8` | Bord de la carte de résultat |
 
-**Style par défaut** : `classic` (bleu-ardoise calme, `--accent: #0f5c68` en clair, `#62c7bc` en sombre), sans néon ni grille vert fluo. Les 18 styles restent sélectionnables dans les réglages et le choix de l'utilisateur est conservé.
+**Thème sombre** (mêmes rôles, gris graphite neutre, plus de bleu nuit) : `--bg #101113`, `--surface #1a1b1e`, `--surface-2 #24262b`, `--ink #f5f5f7`, `--ink-soft #a6a6ad`, `--line #2f3137`, `--field-line #7d8089`, `--accent #7cb0ff`, `--on-accent #0a1a33`, `--accent-wash #1c2940`, `--danger #ff8078`, `--focus #9dc2ff`, `--read-bg #17181b`, `--read-ink #f5f5f7`, `--read-soft #a6a6ad`, `--read-line #2f3137`, `--read-border #2a2c31`.
 
-Couleurs d'appoint (protocoles, carte) dérivées de jetons, jamais en dur dans les composants. `--glow` jamais sur le texte de mesure. `data-contrast="more"` neutralise décors et lueurs, `--bw: 2px`, sélection pleine.
+**Thème par défaut : clair.** Le sombre reste à un changement dans Réglages (ou suit le système en mode « Automatique »). Contraste élevé : conservé tel quel (noir sur blanc ou blanc sur noir, accent franc, traits de 2 px).
+
+Les surfaces translucides (rail, menus, dialogue d'aide, notification de mise à jour) utilisent `color-mix(in srgb, var(--surface) 78%, transparent)` et `backdrop-filter: blur(24px) saturate(160%)`, désactivés sous `prefers-reduced-transparency` et en contraste élevé.
 
 ### 3.2 Typographie
-Polices locales déjà embarquées (`ui/css/fonts.css`, OFL, hors ligne) : `--font-ui` pour l'interface, `--font-mono` pour valeurs et tableaux (`tabular-nums`), `--font-display` pour titres et métriques (poids 600 ou 700 uniquement).
+Pile système d'abord (`Segoe UI Variable Text`, `Segoe UI`, `system-ui`), polices embarquées conservées pour les 17 autres styles. Le mono reste réservé aux valeurs techniques, tableaux et résultats.
 
-| Jeton | Taille | Poids | Rôle |
+| Jeton | Taille | Graisse | Usage |
 |---|---|---|---|
-| `--text-xs` | 12 px | 600 | Métadonnées, compteurs, uppercase `0.05em` |
-| `--text-sm` | 13 px | 400 / 600 | Libellés, descriptions, navigation |
+| `--text-xs` | 12 px | 600 | Métadonnées, titres de tuile en capitales (`0.06em`) |
+| `--text-sm` | 13,5 px | 400 / 600 | Descriptions, navigation, aides |
 | `--text-base` | 15 px | 400 | Corps, champs, boutons |
-| `--text-lg` | 18 px | 600 | Sous-titre, titre de dialogue |
-| `--text-xl` | 24 px | 700 | Titre de page |
-| `--text-2xl` | 32 px | 700 | Métrique principale |
+| `--text-lg` | 18 px | 600 | Sous-titres, titres de dialogue |
+| `--text-xl` | 24 px | 700 | Titres de section, titre d'outil |
+| `--text-2xl` | 32 px | 700 | Titre d'accueil, métriques |
 
-Interlignes : 1,5 corps / 1,25 titres / 1,2 métriques. `text-wrap: balance` sur les titres, `max-width: 65ch` sur les textes d'aide.
+Titres : `letter-spacing: -0.02em` à `-0.03em`, `line-height: 1.1` à `1.2`, `text-wrap: balance`. Corps : `line-height: 1.5`. Métadonnées : `font-variant-numeric: tabular-nums`.
 
 ### 3.3 Espacements
-Échelle unique : **4, 8, 12, 16, 24, 32 px** (`--space-1` à `--space-6`).
-- 4 px : label ↔ champ, icône ↔ texte
-- 8 px : éléments d'un même groupe, actions adjacentes
-- 16 px : entre groupes, entre formulaire et résultat, padding des cartes
-- 24 px : entre sections, padding du contenu
-- 32 px : marges extérieures sur grand écran
+Échelle unique : **4, 8, 12, 16, 20, 24, 32, 40 px**.
+- 4 px : icône ↔ texte, label ↔ champ (2 à 4 px)
+- 8 px : éléments d'un groupe, actions adjacentes
+- 16 px : écart entre cartes, entre formulaire et résultat
+- 20 à 24 px : padding intérieur des cartes
+- 32 à 40 px : marges de page sur grand écran
 
-### 3.4 Rayons et ombres
-`--radius` (0 à 12 px selon le style), `--radius-card: calc(var(--radius) + 4px)`, `--radius-pill: 999px`.
-Ombres à deux couches, sobres : `--shadow-sm` (cartes), `--shadow-md` (menus), `--shadow-lg` (dialogues). Aucune ombre dans `forced-colors: active`.
+### 3.4 Rayons, ombres, profondeur
+- `--radius: 12px` (champs, boutons secondaires), pilules `999px` (boutons, recherche, badges), cartes `--radius-card: 20px`, cartes d'accueil `24px`.
+- `--shadow-sm`: `0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12)`.
+- `--shadow-md`: `0 12px 32px -8px rgb(0 0 0 / 0.16), 0 2px 6px rgb(0 0 0 / 0.05)`.
+- `--shadow-lg`: `0 32px 64px -16px rgb(0 0 0 / 0.28), 0 8px 20px -8px rgb(0 0 0 / 0.12)`.
+- Élévation : cartes au repos `sm` ; cartes cliquables (choix d'accueil) qui se soulèvent de 2 px au survol ; menus et palette `md` ; aides et dialogues `lg`. Aucune ombre en `forced-colors`.
 
 ## 4. États et accessibilité
 
 | État | Visuel | Clavier / ARIA |
 |---|---|---|
-| Repos | bord `--field-line` | natif |
-| Survol | `--accent-wash`, bord `--accent` | |
-| Focus | `3px solid var(--focus)`, `offset: 2px` | `:focus-visible` conservé partout |
-| Actif | trait `3px` + `--accent-wash` + poids 600, plein en contraste élevé | `aria-current` ou `aria-pressed` |
-| Principal | `--accent` + `--on-accent`, poids 600 | un seul par vue |
-| En cours | `opacity` ≥ 0,75 + « En cours… » | `disabled`, `aria-busy`, annonce `#announce` |
-| Erreur | bord `--danger` + message texte | `aria-invalid`, `aria-describedby`, `#announce` |
-| Menu | `--shadow-md`, item surligné | `aria-expanded`, `Escape` rend le focus, flèches |
-| Dialogue | `--shadow-lg`, fondu ≤ 180 ms | `<dialog>.showModal()`, focus restauré |
+| Repos | surface pleine ou puits `--surface-2`, bord `--field-line` pour les champs | natif |
+| Survol | fond `color-mix(ink 5%)` ou `--accent-wash`, bord `--ink-soft` | |
+| Focus | halo `0 0 0 3px color-mix(accent 30%)` + contour 2 px `--focus` | `:focus-visible` partout |
+| Actif | `scale(0.97)` dès l'appui, 120 ms | `aria-pressed` / `aria-current` |
+| Principal | pilule `--accent`, texte `--on-accent`, ombre teintée | un seul par vue |
+| En cours | `opacity` ≥ 0,75, texte « En cours… » | `disabled`, `aria-busy`, `#announce` |
+| Erreur | bord `--danger`, message texte, `#announce` | `aria-invalid`, `aria-describedby` |
+| Menu | panneau translucide `--shadow-md`, origine au déclencheur | `aria-expanded`, `Escape`, flèches |
+| Dialogue | `--shadow-lg`, fondu 180 ms | `<dialog>.showModal()`, focus restauré |
 
-- WCAG 2.1 AA vérifié sur `classic`, `terminal`, `nord`, `fluent` (clair/sombre + contraste élevé).
+- WCAG 2.1 AA vérifié sur le style par défaut (clair, sombre, contraste élevé) : textes ≥ 4,5:1, composants ≥ 3:1.
 - Tab, Maj+Tab, Entrée, Espace, Échap, flèches, `Ctrl+K`, `Ctrl+Maj+P`, `Ctrl +/-/0`.
-- Aucune information par la seule couleur ; `prefers-reduced-motion`, `forced-colors` respectés.
-- Débutant comme expert : mêmes fonctions, charge visuelle adaptée.
-
-## 4.1 Contrôles modernes (apple-design, Inspora, Refactoring UI)
-
-- **Réponse immédiate** : le retour visuel arrive dès l'appui (`pointer-down` / `:active`, `scale(0.97)`, 120 ms `cubic-bezier(0.2, 0.8, 0.2, 1)`), jamais seulement au relâchement.
-- **Contrôles doux** : rayon 10 px, champs sur `--surface-2` avec bord fin `--line`, passage au `--accent` au focus ; plus de bord épais ni de case carrée « années 80 ». Cases à cocher 20 px à coins arrondis 6 px avec coche dessinée en CSS, lisible en contraste élevé.
-- **Matériaux et profondeur** : ombres diffuses à deux couches, surfaces translucides légères pour les menus flottants (`backdrop-filter`, désactivé en `prefers-reduced-transparency` et `prefers-contrast`), hauteur de cible ≥ 36 px (Fitts).
-- **Typographie optique** : suivi resserré sur les grands titres (`-0.02em`), neutre sur le corps ; interligne décroissant avec la taille ; poids 600/700 pour les ancres.
-- **Mouvement sobre** : amortissement critique sans rebond pour les entrées de menu, transitions ≤ 180 ms, `prefers-reduced-motion` coupe transformations et transitions.
+- Aucune information par la seule couleur ; `prefers-reduced-motion`, `prefers-reduced-transparency`, `forced-colors` respectés.
 
 ## 5. Ce qui ne change pas
 
 - 63 outils, 18 styles, français/anglais, aide illustrée, profils, favoris, surveillances, historique clair/chiffré, exports PDF/CSV/JSON/SVG, géomap, treemap, visionneuses en direct, impression, mode portable.
 - Identifiants DOM, gestionnaires et raccourcis existants conservés ; aucun appel Rust modifié.
-- Captures d'aide existantes conservées (régénérées uniquement si l'écart devient visible).
+- Captures d'aide existantes conservées.

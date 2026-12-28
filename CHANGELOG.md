@@ -2,6 +2,17 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-28 (refonte UX, direction « Lumière calme »)
+
+- **Nouvelle direction visuelle pour le style par défaut « Multitool »** (inspirée d'`apple-design`, Refactoring UI et Inspora), sans retirer aucun outil, réglage, raccourci ni identifiant DOM ; les 17 autres styles gardent leur personnalité.
+  - **Thème clair par défaut** : toile neutre `#f5f5f7`, surfaces blanches, encre `#1d1d1f`, un seul bleu d'action `#0a66c2` ; le thème sombre devient un graphite neutre (accent `#7cb0ff`) et reste disponible dans les réglages. La carte de résultat n'est plus un pavé sombre.
+  - **Accueil épuré** : sur l'accueil et dans Suivi, la liste latérale disparaît et le contenu se centre (1120 px) ; le rail translucide (flou 24 px, désactivé si transparence réduite ou contraste élevé) porte l'élément actif sur une pastille pleine. Un champ « Rechercher… » dans l'en-tête, `Ctrl+K` ou le choix d'une famille ouvre la liste le temps de la recherche ; `Échap` ou un clic à côté la referme.
+  - **Onboarding plus chaleureux** : carte d'accueil en dégradé très léger, surtitre « Bienvenue dans Multitool », trois choix en cartes blanches qui se soulèvent au survol avec un chevron, note et lien « Passer cette étape » séparés par un filet discret.
+  - **Point de départ** : action recommandée en pilule bleue pleine, raccourcis en pilules douces ; le tableau de bord gagne de l'air (tuiles à 20 px, coins 20 px, titres en petites capitales, chiffres 32 px tabulaires) et les jauges deviennent un trait fin continu.
+  - **Page d'un outil** : titre 28 px, formulaire et résultat en cartes blanches à coins 20 px, boutons et champ de recherche en pilules, ombre teintée sous l'action principale, `scale(0.97)` à l'appui, dialogues à coins 24 px et fond assombri flouté (désactivé en transparence réduite).
+  - **Accessibilité** : contrastes AA vérifiés (encre 15,5:1, texte secondaire 5,1:1, accent 5,7:1 avec le blanc), `prefers-reduced-motion`, `prefers-reduced-transparency` et contraste élevé respectés (surfaces opaques, bordures franches, rayons resserrés en contraste élevé).
+  - `DESIGN.md` décrit la direction ; `docs/utilisation.md` précise le thème clair par défaut, l'accueil sans liste latérale et les styles.
+
 ## 2026-12-27 (refonte UX, en cours sur `redesign/ui-2026`)
 
 - **Refonte de l'expérience pour réduire la charge cognitive**, sans retirer aucune fonctionnalité ni aucun des 63 outils : `DESIGN.md` pose la direction (« puissance maximale derrière une simplicité maximale ») et les jetons uniques (espacements 4 à 32 px, tailles 12 à 32 px, poids 600/700, rayons et ombres, états).

@@ -176,6 +176,7 @@
       onboarding.hidden = true;
     };
     onboarding.replaceChildren(
+      h('span', { class: 'onboarding-eyebrow', text: t('Bienvenue dans Multitool', 'Welcome to Multitool') }),
       h('h2', { class: 'onboarding-title', id: 'onboarding-title', text: t('Avant tout : que voulez-vous accomplir ?', 'First: what do you want to accomplish?') }),
       h('p', {
         class: 'onboarding-sub',
