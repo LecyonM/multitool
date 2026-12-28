@@ -124,6 +124,15 @@ Titres : `letter-spacing: -0.02em` à `-0.03em`, `line-height: 1.1` à `1.2`, `t
 - **Accessibilité** : `prefers-reduced-motion` supprime toutes ces animations et transitions ; en contraste élevé, la progression reprend fond, bordure et remplissage francs, sans ombres ni reflet.
 - Tout le mouvement est réservé au style par défaut « Multitool » (bloc `:root[data-design="classic"]`), les styles alternatifs gardent leur propre rythme.
 
+### 3.6 Verre dépoli (inspiré des « glassmorphic menus » d'Inspora)
+
+- **Fond d'ambiance** : quatre halos radiaux doux derrière l'interface, bleu `#5fb0ff` 26 %, abricot `#ffae72` 22 %, menthe `#5fdcb6` 22 %, lavande `#a98cff` 24 % sur `#f5f5f7` ; en thème sombre, bleu `#3b82f6` 34 %, orange `#f97316` 22 %, sarcelle `#14b8a6` 26 %, violet `#8b5cf6` 32 % sur `#101113`.
+- **Voile de lisibilité** : la zone de travail (`.main`) reçoit `--veil`, `#f5f5f7` à 86 % (78 % en sombre), pour que le texte conservé hors carte garde son contraste AA (texte secondaire ≥ 4,53:1, accent ≥ 5,08:1) ; le verre s'exprime pleinement sur le rail, la liste des outils et les menus.
+- **Matière** : `--glass` (surface à 62 %, 60 % en sombre), `--glass-strong` (82 %) pour les dialogues et le toast, flou `blur(28px) saturate(190%)`, `--glass-line` (liseré blanc 62 %, 12 % en sombre), `--glass-hi` (reflet interne en haut), `--glass-sheen` (dégradé irisé blanc vers bleu, abricot, menthe), ombre en quatre couches avec anneau d'un pixel.
+- **Panneaux concernés** : `.settings-menu` (et le panneau « Tuiles »), `.pop-menu`, `.link-menu`, `.palette-dialog`, `.confirm-dialog`, `.help-dialog`, `.update-toast`, `.rail`, `.sidebar`. Le fond des dialogues s'assombrit à 34 % et floute à 8 px (50 % en sombre).
+- **Mouvement** : `mt-glass-in` (opacité 0, translation 8 px, échelle 0,94, flou 8 px, 200 ms) depuis le déclencheur ; entrées `mt-row-in` en cascade de 24 ms (plafond 96 ms).
+- **Repli** : transparence réduite ou contraste élevé rendent les surfaces opaques, sans flou ni ombre ; `prefers-reduced-motion` coupe animations et cascade. Les 17 styles alternatifs ne reçoivent ni ambiance ni verre.
+
 ## 4. États et accessibilité
 
 | État | Visuel | Clavier / ARIA |

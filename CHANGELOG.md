@@ -2,6 +2,14 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-28 (menus en verre dépoli, inspirés des « glassmorphic menus » d'Inspora)
+
+- **Menus et panneaux en verre dépoli** dans le style par défaut « Multitool », sans rien retirer aux réglages ni aux autres styles :
+  - Le menu des réglages, le panneau « Tuiles » (toujours dans le rail), les menus déroulants (Exporter, Profil, liens), la palette de commandes, les boîtes de confirmation, l'aide et le toast de mise à jour deviennent translucides, avec un flou large et saturé, un liseré lumineux en haut, un voile irisé très discret et une ombre profonde.
+  - **Fond d'ambiance coloré** (bleu, abricot, menthe, lavande en thème clair ; bleu, orange, sarcelle, violet en thème sombre) derrière le rail, la liste des outils et les menus ; la zone de travail garde un voile neutre à 86 % pour que les textes conservent leur contraste AA (secondaire 4,53:1 au pire, accent 5,08:1). La barre d'icônes et la liste des outils passent au verre dépoli.
+  - **Mouvement** : les panneaux se matérialisent (flou qui se résorbe, léger recul, 200 ms) et leurs entrées arrivent l'une après l'autre (24 ms d'écart, plafonné à 96 ms) ; suppression de l'animation et des flous avec `prefers-reduced-motion`, surfaces opaques et bordures franches avec transparence réduite ou contraste élevé.
+  - `DESIGN.md` (§ 3.6) et `docs/utilisation.md` décrivent le rendu.
+
 ## 2026-12-28 (refonte UX, direction « Lumière calme »)
 
 - **Nouvelle direction visuelle pour le style par défaut « Multitool »** (inspirée d'`apple-design`, Refactoring UI et Inspora), sans retirer aucun outil, réglage, raccourci ni identifiant DOM ; les 17 autres styles gardent leur personnalité.
