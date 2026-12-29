@@ -54,7 +54,7 @@ impl Utility for ZipTool {
                 "Voit le contenu d'une archive .zip, l'extrait en sécurité (chemins piégés, liens et fausses tailles refusés, rien n'est écrasé) ou crée une archive à partir d'un dossier, toujours après un aperçu.",
                 "Shows the content of a .zip archive, extracts it safely (trapped paths, links and false sizes refused, nothing is overwritten) or creates an archive from a folder, always after a preview.",
             ),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         )
         .order(70)
     }

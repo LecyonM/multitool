@@ -15,7 +15,7 @@
    "quality": "best"
   },
   "caption": "The summary gives for each link the status, the saved file, its size and the method used.",
-  "alt": "Screenshot of the tool after the example (French interface): two videos downloaded at once."
+  "alt": "Screenshot of the tool after the example: two videos downloaded at once."
  },
  "tips": [
   "A failure does not stop the following links. To retry, run the same list again: finished videos are skipped and interrupted downloads resume where they stopped.",

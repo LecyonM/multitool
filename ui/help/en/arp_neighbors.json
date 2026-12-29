@@ -13,7 +13,7 @@
    "known": "70:fc:8f:12:34:56 My router\n50:a6:d8:00:00:01 Lea's laptop\na4:83:e7:11:22:33 Printer"
   },
   "caption": "The device “de:ad:be:ef:12:34” is not in the list: it is marked UNKNOWN.",
-  "alt": "Screenshot of the tool after the example (French interface): three known devices, one unknown neighbour in the table."
+  "alt": "Screenshot of the tool after the example: three known devices, one unknown neighbour in the table."
  },
  "tips": [
   "Your router is marked “Gateway”; the “Probable origin” column recognises Docker, virtual machines and private Wi-Fi.",

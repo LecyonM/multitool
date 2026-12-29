@@ -437,7 +437,7 @@
   function summarize(output) {
     if (output.table && output.table.length) {
       const [first, second] = output.table;
-      return [first, second].filter(Boolean).map((r) => `${r.label} : ${r.value}`).join(' · ');
+      return [first, second].filter(Boolean).map((r) => t(`${r.label} : ${r.value}`, `${r.label}: ${r.value}`)).join(' · ');
     }
     if (output.grid && output.grid.rows.length) return t(`${output.grid.rows.length} ligne(s)`, `${output.grid.rows.length} row(s)`);
     if (output.selection && output.selection.rows.length) return t(`${output.selection.rows.length} élément(s)`, `${output.selection.rows.length} item(s)`);

@@ -135,7 +135,7 @@ pub fn read(data: &[u8]) -> Result<Report, String> {
             0xE2 if payload.starts_with(ICC) => report.kept.push(tr("Profil de couleur (ICC)", "Colour profile (ICC)").into()),
             0xEE if payload.starts_with(b"Adobe") => report.kept.push(tr("Marqueur de couleurs Adobe", "Adobe colour marker").into()),
             0xE0..=0xEF if !payload.starts_with(b"JFIF\0") && !payload.starts_with(EXIF) && !payload.starts_with(XMP) && !payload.starts_with(PHOTOSHOP) => {
-                report.add("JPEG", tr("Segment supplémentaire", "Extra segment"), format!("{} : {}", unknown_label(seg.marker, payload), format_size(payload.len() as u64)), Kind::Hidden);
+                report.add("JPEG", tr("Segment supplémentaire", "Extra segment"), tf!("{} : {}", "{}: {}", unknown_label(seg.marker, payload), format_size(payload.len() as u64)), Kind::Hidden);
             }
             _ => {}
         }

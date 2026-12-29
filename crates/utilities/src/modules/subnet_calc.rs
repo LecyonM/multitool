@@ -156,13 +156,13 @@ pub fn parse_network(text: &str) -> Result<Net, String> {
     Err(tf!("« {addr_part} » n'est pas une adresse IPv4 ou IPv6 valide.", "“{addr_part}” is not a valid IPv4 or IPv6 address."))
 }
 
-/// Nombre avec séparateurs de milliers (espaces), pour les grands réseaux IPv6.
+/// Nombre avec séparateurs de milliers (espaces en français, virgules en anglais), pour les grands réseaux IPv6.
 fn group(n: u128) -> String {
     let s = n.to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push('\u{202f}');
+            out.push_str(tr("\u{202f}", ","));
         }
         out.push(c);
     }
@@ -395,6 +395,7 @@ mod tests {
             let t = table("192.168.1.10/24", None);
             assert_eq!(t["Network"], "192.168.1.0/24");
             assert_eq!(t["Usable hosts"], "254");
+            assert_eq!(table("10.0.0.0/8", None)["Usable hosts"], "16,777,214");
             assert!(t["Type"].starts_with("Private"));
             assert!(parse_network("hello").unwrap_err().contains("not a valid IPv4 or IPv6 address"));
             let info = SubnetCalc.info();

@@ -12,7 +12,7 @@
    "text": "20 3"
   },
   "caption": "Each password contains at least one lower-case letter, one upper-case letter, one digit and one symbol; the entropy and the average time to crack are shown.",
-  "alt": "Screenshot of the tool after the example (French interface): generate three random 20-character passwords."
+  "alt": "Screenshot of the tool after the example: generate three random 20-character passwords."
  },
  "tips": [
   "Passwords: in “Text to process”, write the length then the count (“20 5”). Add “simple” to exclude symbols or “readable” to exclude 0 O 1 l I.",

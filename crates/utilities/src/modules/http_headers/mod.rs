@@ -281,7 +281,7 @@ pub fn csp_weaknesses(csp: &str) -> Option<String> {
     if directive("object-src").is_none() && directive("default-src").is_none() {
         issues.push(tr("object-src absent (plugins non restreints)", "object-src missing (plugins not restricted)"));
     }
-    (!issues.is_empty()).then(|| issues.join(" ; "))
+    (!issues.is_empty()).then(|| issues.join(tr(" ; ", "; ")))
 }
 
 /// Contrôles sur la chaîne de redirections : passage à HTTPS, retour en arrière vers http://.

@@ -25,7 +25,7 @@ impl Utility for RegexTester {
             "regex_tester",
             tr("Testeur d'expressions régulières", "Regular expression tester"),
             tr("Teste un motif (regex) sur un texte : liste chaque correspondance avec ses groupes et sa position, et montre le résultat d'un remplacement.", "Tests a pattern (regex) on a text: lists each match with its groups and position, and shows the result of a replacement."),
-            tr("Texte", "Text"),
+            "Texte",
         )
         .order(20)
     }

@@ -12,7 +12,7 @@
    "port": 5514
   },
   "caption": "Each message shows the time, the originating machine, the severity and the text.",
-  "alt": "Screenshot of the tool after the example (French interface): listen on port 5514."
+  "alt": "Screenshot of the tool after the example: listen on port 5514."
  },
  "tips": [
   "Allow this port in this machine's firewall.",

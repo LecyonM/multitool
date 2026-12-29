@@ -91,7 +91,7 @@ impl Utility for TempCleaner {
             "temp_cleaner",
             tr("Nettoyeur de fichiers temporaires", "Temporary files cleaner"),
             tr("Liste les fichiers temporaires et les caches qui prennent de la place, et supprime ceux que vous cochez.", "Lists the temporary files and caches that take up space, and deletes the ones you tick."),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         ).order(30)
     }
 

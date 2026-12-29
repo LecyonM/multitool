@@ -13,7 +13,7 @@
    "listening": false
   },
   "caption": "Illustrative example (address and answers of the service simulated): remote desktop (3389) is reachable from the Internet, the web server (8080) is protected by the router, and port 22 is open while nothing listens here.",
-  "alt": "Screenshot of the tool after the example (French interface): test my connection on four ports."
+  "alt": "Screenshot of the tool after the example: test my connection on four ports."
  },
  "tips": [
   "“Open” does not mean “bad”: it is normal for a server you meant to publish. It is a problem when you did not know.",

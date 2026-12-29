@@ -348,7 +348,7 @@ fn describe_triggers(triggers: &[Trigger]) -> String {
     if active.is_empty() {
         return tr("aucun déclencheur actif (lancée à la demande)", "no active trigger (started on demand)").to_string();
     }
-    active.join(" ; ")
+    active.join(tr(" ; ", "; "))
 }
 
 /// Date `AAAA-MM-JJ` et heure `HH:MM` d'un `StartBoundary` (`2005-10-11T13:21:17-08:00`), sans conversion de fuseau.

@@ -9,7 +9,7 @@
   "title": "Example: analysis of the visible networks.",
   "values": {},
   "caption": "The networks sorted by signal strength, yours first, then the recommended channel in each band. (Screenshot taken with demo networks.)",
-  "alt": "Screenshot of the tool after the example (French interface): analysis of the visible networks."
+  "alt": "Screenshot of the tool after the example: analysis of the visible networks."
  },
  "tips": [
   "A signal below 35% causes dropouts: move closer to the router or add a repeater.",

@@ -13,7 +13,7 @@
    "level": "M"
   },
   "caption": "The code is always shown black on white, even in a dark theme, so that a phone can still read it.",
-  "alt": "Screenshot of the tool after the example (French interface): a QR code pointing to a web address."
+  "alt": "Screenshot of the tool after the example: a QR code pointing to a web address."
  },
  "tips": [
   "Wi-Fi: the password is entered in a masked field, is never saved and appears neither in the table nor in the image description (it stays readable by anyone who scans the code: only show it where intended).",

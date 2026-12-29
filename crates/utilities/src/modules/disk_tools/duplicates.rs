@@ -43,7 +43,7 @@ impl Utility for Duplicates {
             "duplicates",
             tr("Détecteur de doublons", "Duplicate finder"),
             tr("Trouve les fichiers strictement identiques dans un dossier, ou les images semblables (même photo redimensionnée ou recompressée), et vous laisse supprimer les copies en trop.", "Finds strictly identical files in a folder, or similar images (the same photo resized or recompressed), and lets you delete the extra copies."),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         ).order(20)
     }
 

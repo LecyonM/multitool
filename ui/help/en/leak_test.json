@@ -9,7 +9,7 @@
   "title": "Example: test of the current connection.",
   "values": {},
   "caption": "The verdict, then one check per line (IPv4 address, IPv6, DNS resolver). (Screenshot taken with a demo location service.)",
-  "alt": "Screenshot of the tool after the example (French interface): test of the current connection."
+  "alt": "Screenshot of the tool after the example: test of the current connection."
  },
  "tips": [
   "Without a VPN, the test simply tells who sees your DNS requests (your provider or a public DNS).",

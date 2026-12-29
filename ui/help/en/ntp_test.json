@@ -11,7 +11,7 @@
    "custom": "127.0.0.1:12300"
   },
   "caption": "Illustrative example: the local server simulates a clock that is 350 ms slow.",
-  "alt": "Screenshot of the tool after the example (French interface): query a local time server (127.0.0.1:12300) in addition to the public servers."
+  "alt": "Screenshot of the tool after the example: query a local time server (127.0.0.1:12300) in addition to the public servers."
  },
  "tips": [
   "An offset of a few milliseconds is normal; beyond one second, resynchronise the clock (Windows: Settings > Time & language > Sync now).",

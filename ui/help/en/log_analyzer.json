@@ -8,10 +8,10 @@
  "example": {
   "title": "Example: three days of access to a small website.",
   "values": {
-   "file": "/tmp/demo/journaux/acces.log"
+   "file": "/tmp/demo/logs/access.log"
   },
   "caption": "Two addresses are reported: one probes sensitive files and piles up missing pages, the other tries a password in a loop (401 responses). A request that is not HTTP is counted apart.",
-  "alt": "Screenshot of the tool after the example (French interface): the log summary and the table of addresses to watch, with the reason for each one."
+  "alt": "Screenshot of the tool after the example: the log summary and the table of addresses to watch, with the reason for each one."
  },
  "tips": [
   "“To watch” means “looks like a probe or an attack”, never “is guilty”: a crawler, a forgotten password or a broken link leave the same traces. It is up to you to judge from the detail shown.",

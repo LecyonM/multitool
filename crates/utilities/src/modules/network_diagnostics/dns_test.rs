@@ -37,7 +37,7 @@ impl Utility for DnsTest {
         vec![
             Field::text("name", tr("Nom de site à résoudre", "Site name to resolve"))
                 .default_value(json!("wikipedia.org"))
-                .placeholder("exemple.com"),
+                .placeholder(tr("exemple.com", "example.com")),
             Field::text("custom", tr("Autre serveur DNS", "Another DNS server"))
                 .placeholder(tr("Adresse de votre Pi-hole, ex. 192.168.1.20", "Address of your Pi-hole, e.g. 192.168.1.20"))
                 .optional(),
@@ -107,10 +107,10 @@ impl Utility for DnsTest {
             if matches!(reply, Reply::Answer { .. }) {
                 answering += 1;
             }
-            if state.starts_with("Bloqué") {
+            if ["Bloqué", "Blocked"].iter().any(|word| state.starts_with(word)) {
                 blocked += 1;
             }
-            if extras.hijack.starts_with("Détourné") {
+            if ["Détourné", "Hijacked"].iter().any(|word| extras.hijack.starts_with(word)) {
                 hijacking += 1;
             }
             grid.push(vec![
@@ -538,6 +538,11 @@ mod tests {
         assert_eq!(grid.rows[0][2], "Bloqué (0.0.0.0)");
         assert_eq!(output.table[0].value, "pub.example.com");
         assert!(output.text.contains("Pi-hole"));
+        // En anglais, le blocage est reconnu et expliqué de la même façon.
+        let input = input.with("custom", fake_server(Some(vec![Ipv4Addr::UNSPECIFIED]), 0).to_string().as_str());
+        let english = multitool_core::with_lang(multitool_core::Lang::En, || DnsTest.run(&input).unwrap());
+        assert_eq!(english.grid.unwrap().rows[0][2], "Blocked (0.0.0.0)");
+        assert!(english.text.contains("Pi-hole"), "{}", english.text);
 
         for bad in ["", "a b", "-", "a..b", "é.fr"] {
             assert!(DnsTest.run(&Input::new().with("name", bad)).is_err(), "{bad}");

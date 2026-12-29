@@ -31,7 +31,8 @@ mod tests {
         assert!(!registry().is_empty());
     }
 
-    /// Chaque outil doit avoir sa documentation (`ui/help/<id>.json`) et sa capture (`ui/help/shot/<id>.json`),
+    /// Chaque outil doit avoir sa documentation (`ui/help/<id>.json`) et ses captures, française et anglaise
+    /// (`ui/help/shot/<id>.json` et `ui/help/shot/en/<id>.json`),
     /// sinon le bouton « ? » n'afficherait rien d'utile.
     #[test]
     fn every_utility_has_help_and_screenshot() {
@@ -51,16 +52,49 @@ mod tests {
                 doc["steps"].as_array().is_some_and(|a| !a.is_empty()),
                 "{id} : « steps » manquantes"
             );
-            assert!(
-                help.join("shot").join(format!("{id}.json")).is_file(),
-                "{id} : capture ui/help/shot/{id}.json manquante"
-            );
+            for shots in ["shot", "shot/en"] {
+                assert!(
+                    help.join(shots).join(format!("{id}.json")).is_file(),
+                    "{id} : capture ui/help/{shots}/{id}.json manquante"
+                );
+            }
         }
     }
 
     /// Chaque outil a aussi sa fiche d'aide anglaise (`ui/help/en/<id>.json`), au même format que la fiche française
     /// et sans texte français resté dedans. La liste de référence est celle des fiches françaises : `program_uninstaller`
     /// y figure même quand l'outil n'est pas enregistré (Linux, macOS).
+    /// L'ordre du menu ne dépend pas de la langue : une catégorie est donnée par sa clé française, jamais traduite par l'outil.
+    /// (Deux outils de même rang se suivent par ordre alphabétique : là, la langue compte.)
+    #[test]
+    fn the_menu_order_is_the_same_in_both_languages() {
+        let ranks = |lang| {
+            multitool_core::with_lang(lang, || {
+                registry()
+                    .descriptors()
+                    .into_iter()
+                    .map(|d| d.info.order)
+                    .collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(
+            ranks(multitool_core::Lang::Fr),
+            ranks(multitool_core::Lang::En)
+        );
+        multitool_core::with_lang(multitool_core::Lang::En, || {
+            let mut families: Vec<String> = registry()
+                .descriptors()
+                .into_iter()
+                .map(|d| d.info.category)
+                .collect();
+            families.dedup();
+            assert_eq!(
+                families,
+                ["Network", "Internet", "Security", "System", "Files", "Text"]
+            );
+        });
+    }
+
     /// L'aide d'un outil en direct cite le vrai nom de son bouton de démarrage, dans les deux langues.
     #[test]
     fn live_help_names_the_real_start_button() {

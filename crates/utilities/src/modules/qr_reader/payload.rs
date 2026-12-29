@@ -403,10 +403,10 @@ fn vcard(text: &str) -> Described {
     d.row(tr("Nom", "Name"), name);
     d.row(tr("Organisation", "Organization"), first(&lines, "ORG").unwrap_or("").replace(';', ", "));
     d.row(tr("Fonction", "Job title"), first(&lines, "TITLE").unwrap_or(""));
-    d.row(tr("Téléphone", "Phone"), all(&lines, "TEL").join(" ; "));
-    d.row(tr("E-mail", "E-mail"), all(&lines, "EMAIL").join(" ; "));
-    d.row(tr("Site web", "Website"), all(&lines, "URL").join(" ; "));
-    d.row(tr("Adresse", "Address"), all(&lines, "ADR").iter().map(|a| join_parts(a, ';')).collect::<Vec<_>>().join(" ; "));
+    d.row(tr("Téléphone", "Phone"), all(&lines, "TEL").join(tr(" ; ", "; ")));
+    d.row(tr("E-mail", "E-mail"), all(&lines, "EMAIL").join(tr(" ; ", "; ")));
+    d.row(tr("Site web", "Website"), all(&lines, "URL").join(tr(" ; ", "; ")));
+    d.row(tr("Adresse", "Address"), all(&lines, "ADR").iter().map(|a| join_parts(a, ';')).collect::<Vec<_>>().join(tr(" ; ", "; ")));
     d.row(tr("Anniversaire", "Birthday"), first(&lines, "BDAY").map(calendar_date).unwrap_or_default());
     d.row(tr("Note", "Note"), first(&lines, "NOTE").unwrap_or(""));
     d
@@ -434,9 +434,9 @@ fn mecard(rest: &str) -> Described {
     });
     d.row(tr("Nom", "Name"), name.unwrap_or_default());
     d.row(tr("Organisation", "Organization"), first(&pairs, "ORG").unwrap_or(""));
-    d.row(tr("Téléphone", "Phone"), all(&pairs, "TEL").join(" ; "));
-    d.row(tr("E-mail", "E-mail"), all(&pairs, "EMAIL").join(" ; "));
-    d.row(tr("Site web", "Website"), all(&pairs, "URL").join(" ; "));
+    d.row(tr("Téléphone", "Phone"), all(&pairs, "TEL").join(tr(" ; ", "; ")));
+    d.row(tr("E-mail", "E-mail"), all(&pairs, "EMAIL").join(tr(" ; ", "; ")));
+    d.row(tr("Site web", "Website"), all(&pairs, "URL").join(tr(" ; ", "; ")));
     d.row(tr("Adresse", "Address"), first(&pairs, "ADR").map(|a| join_parts(a, ',')).unwrap_or_default());
     d.row(tr("Anniversaire", "Birthday"), first(&pairs, "BDAY").map(calendar_date).unwrap_or_default());
     d.row(tr("Note", "Note"), first(&pairs, "NOTE").unwrap_or(""));

@@ -9,13 +9,13 @@
  "example": {
   "title": "Example: test a demo domain and its local mail server.",
   "values": {
-   "domain": "exemple.test",
+   "domain": "example.test",
    "port": "25",
    "selector": "default",
    "dns": "127.0.0.1"
   },
   "caption": "DNS checks of the domain, then SMTP dialogue with its MX server: encryption, TLS version, certificate and score.",
-  "alt": "Screenshot of the tool after the example (French interface): test a demo domain and its local mail server."
+  "alt": "Screenshot of the tool after the example: test a demo domain and its local mail server."
  },
  "tips": [
   "To target a single server (your own, before putting it into service), fill in “Specific mail server”: name, name:port or IP address. The domain then becomes optional.",

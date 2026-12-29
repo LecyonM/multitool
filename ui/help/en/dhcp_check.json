@@ -12,7 +12,7 @@
    "wait": 5
   },
   "caption": "An empty result means no DHCP server answered within the time limit.",
-  "alt": "Screenshot of the tool after the example (French interface): listening for 5 seconds."
+  "alt": "Screenshot of the tool after the example: listening for 5 seconds."
  },
  "tips": [
   "More than one server, or an unknown server, is a sign of a router plugged in twice or a rogue device.",

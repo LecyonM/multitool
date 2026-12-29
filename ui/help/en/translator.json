@@ -15,7 +15,7 @@
    "to": "fr"
   },
   "caption": "Screenshot of the form ready to run. The translation then appears below the form, with the detected language and the state of the translation memory.",
-  "alt": "Screenshot of the tool after the example (French interface): from English to French."
+  "alt": "Screenshot of the tool after the example: from English to French."
  },
  "tips": [
   "With automatic detection, the estimated language of the text is shown in the summary (local computation, no internet).",

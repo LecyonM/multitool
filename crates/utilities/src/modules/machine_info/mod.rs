@@ -199,7 +199,7 @@ fn temperatures_text() -> String {
     let temps: Vec<String> = components
         .list()
         .iter()
-        .filter_map(|c| c.temperature().filter(|t| t.is_finite() && *t > 0.0).map(|t| format!("{} : {t:.0} °C", c.label())))
+        .filter_map(|c| c.temperature().filter(|t| t.is_finite() && *t > 0.0).map(|t| tf!("{} : {t:.0} °C", "{}: {t:.0} °C", c.label())))
         .collect();
     if temps.is_empty() {
         return tr("Températures : non disponibles sur ce système (Windows ne les expose pas sans pilote dédié).", "Temperatures: not available on this system (Windows does not expose them without a dedicated driver).").to_string();

@@ -9,10 +9,10 @@
   "title": "Example: a link pretending to be PayPal.",
   "values": {
    "mode": "link",
-   "text": "https://www.paypal.com@paypa1-secure.top/login?next=https%3A%2F%2Fexemple.org"
+   "text": "https://www.paypal.com@paypa1-secure.top/login?next=https%3A%2F%2Fexample.org"
   },
   "caption": "The verdict classes the link as “very suspicious” and each row of the table explains the signal spotted.",
-  "alt": "Screenshot of the tool after the example (French interface): a link pretending to be PayPal."
+  "alt": "Screenshot of the tool after the example: a link pretending to be PayPal."
  },
  "tips": [
   "A link with no signal does not prove it is safe: the analysis only looks at how it is written, not at the page. When in doubt, type the official site's address yourself.",

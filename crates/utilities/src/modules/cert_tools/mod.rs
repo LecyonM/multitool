@@ -49,7 +49,7 @@ impl Utility for CertTools {
                 "Lit un fichier de certificat (.pem, .crt, .cer, .der, .csr), crée un certificat auto-signé ou une demande de certificat (CSR) avec sa clé privée. La clé privée n'est écrite que dans son fichier.",
                 "Reads a certificate file (.pem, .crt, .cer, .der, .csr), creates a self-signed certificate or a certificate request (CSR) with its private key. The private key is only written to its file.",
             ),
-            tr("Texte", "Text"),
+            "Texte",
         )
         .order(70)
     }
@@ -68,7 +68,7 @@ impl Utility for CertTools {
             .default_value(json!("read")),
             Field::file("file", tr("Lire : fichier .pem, .crt, .cer, .der ou .csr", "Read: .pem, .crt, .cer, .der or .csr file")).optional(),
             Field::textarea("names", tr("Créer : noms du certificat, domaines ou adresses IP (un par ligne ou séparés par des virgules ; le premier sert de nom commun ; « *.exemple.fr » pour tout un domaine)", "Create: names of the certificate, domains or IP addresses (one per line or comma-separated; the first one is the common name; “*.example.com” for a whole domain)"))
-                .placeholder("serveur.exemple.fr\n192.168.1.10")
+                .placeholder(tr("serveur.exemple.fr\n192.168.1.10", "server.example.com\n192.168.1.10"))
                 .optional(),
             Field::text("organization", tr("Créer : organisation (facultatif)", "Create: organisation (optional)")).optional().advanced(),
             Field::text("country", tr("Créer : pays en deux lettres, par exemple FR (facultatif)", "Create: two-letter country, for example FR (optional)")).optional().advanced(),

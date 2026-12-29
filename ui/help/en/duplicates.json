@@ -16,7 +16,7 @@
    "min_kb": 0
   },
   "caption": "Each group starts with the largest image; the “Likeness” column tells how much the others look like it.",
-  "alt": "Screenshot of the tool after the example (French interface): find the same photo in several versions (original, sent by messaging, retouched)."
+  "alt": "Screenshot of the tool after the example: find the same photo in several versions (original, sent by messaging, retouched)."
  },
  "tips": [
   "Identical files are compared by their content, not their name; the oldest copy is kept automatically.",

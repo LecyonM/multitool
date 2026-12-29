@@ -10,7 +10,7 @@
   "title": "Example: read a hosts file containing a block, a local server and a suspicious redirect.",
   "values": {},
   "caption": "The “www.paypal.com” line is marked “To check”: a very well-known site is redirected there to another address.",
-  "alt": "Screenshot of the tool after the example (French interface): read a hosts file containing a block, a local server and a suspicious redirect."
+  "alt": "Screenshot of the tool after the example: read a hosts file containing a block, a local server and a suspicious redirect."
  },
  "tips": [
   "Before each change, two copies are kept next to the file: “.multitool-original” (original state, never overwritten) and “.multitool-precedent” (before the last change).",

@@ -142,13 +142,13 @@ fn report(password: &str, count: u64) -> Output {
     .with_text(tf!("{advice}\nLe mot de passe n'a pas quitté cet ordinateur : seul un fragment de 5 caractères de son empreinte SHA-1 a été envoyé au service (méthode k-anonymat de Have I Been Pwned).", "{advice}\nThe password did not leave this computer: only a 5-character fragment of its SHA-1 fingerprint was sent to the service (k-anonymity method of Have I Been Pwned)."))
 }
 
-/// « 1 234 567 » : séparateur de milliers français.
+/// « 1 234 567 », ou « 1,234,567 » en anglais.
 fn group(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push('\u{202f}');
+            out.push_str(tr("\u{202f}", ","));
         }
         out.push(c);
     }
@@ -249,5 +249,6 @@ mod tests {
         let leaked = with_lang(Lang::En, || report("password", 12));
         let verdict = leaked.table.iter().find(|row| row.label == "Verdict").expect("verdict");
         assert!(verdict.value.starts_with("COMPROMISED"), "{}", verdict.value);
+        assert_eq!(with_lang(Lang::En, || group(9_545_824)), "9,545,824");
     }
 }

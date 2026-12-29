@@ -45,7 +45,7 @@ impl Utility for FolderWatch {
                 "Enregistre l'état d'un dossier (taille, date et empreinte de chaque fichier) comme référence, puis dit quels fichiers ont été modifiés, supprimés, ajoutés ou déplacés depuis. Peut être surveillé en arrière-plan.",
                 "Records the state of a folder (size, date and fingerprint of each file) as a reference, then tells which files were modified, deleted, added or moved since. Can be watched in the background.",
             ),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         )
         .watchable()
         .order(80)
@@ -246,7 +246,7 @@ fn compare_view(params: &Params, store: &Path, progress: &dyn Fn(ProgressUpdate)
     if Path::new(&reference.folder) != folder.as_path() {
         rows.push((tr("Dossier de la référence", "Folder of the reference").to_string(), tf!("{} (autre emplacement : la comparaison se fait sur les chemins relatifs)", "{} (another location: the comparison uses relative paths)", reference.folder)));
     }
-    rows.push((tr("Réglages de la référence", "Reference settings").to_string(), format!("{} ; {}", reference.method.label(), describe_settings(&reference))));
+    rows.push((tr("Réglages de la référence", "Reference settings").to_string(), tf!("{} ; {}", "{}; {}", reference.method.label(), describe_settings(&reference))));
     rows.push((tr("Méthode de comparaison", "Comparison method").to_string(), params.method().label().to_string()));
     rows.push((tr("Fichiers actuellement", "Files now").to_string(), format!("{} ({})", current.files.len(), format_size(current.total_size()))));
     rows.push((tr("Inchangés", "Unchanged").to_string(), unchanged_text(&diff)));
@@ -336,7 +336,7 @@ fn save_view(params: &Params, store: &Path, progress: &dyn Fn(ProgressUpdate)) -
         (tr("Référence enregistrée", "Reference recorded").to_string(), when(saved.created)),
         (tr("Dossier", "Folder").to_string(), folder.display().to_string()),
         (tr("Fichiers", "Files").to_string(), format!("{files} ({})", format_size(size))),
-        (tr("Réglages", "Settings").to_string(), format!("{} ; {}", saved.method.label(), describe_settings(&saved))),
+        (tr("Réglages", "Settings").to_string(), tf!("{} ; {}", "{}; {}", saved.method.label(), describe_settings(&saved))),
         (tr("Fichier de référence", "Reference file").to_string(), reference_path.display().to_string()),
     ];
     if let Some(previous) = previous {

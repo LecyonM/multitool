@@ -28,7 +28,7 @@ impl Utility for DiskUsage {
             "disk_usage",
             tr("Analyseur d'espace disque", "Disk space analyser"),
             tr("Montre ce qui occupe la place dans un dossier ou un disque, du plus gros au plus petit, et permet de descendre dans les sous-dossiers.", "Shows what takes up the space in a folder or a disk, from the biggest to the smallest, and lets you drill down into the subfolders."),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         ).order(10)
     }
 

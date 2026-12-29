@@ -32,7 +32,7 @@ impl Utility for FolderTidy {
             "folder_tidy",
             tr("Rangement de dossier", "Folder tidy-up"),
             tr("Range les fichiers d'un dossier (Téléchargements, Bureau…) dans des sous-dossiers par type, par année ou mois, ou par extension, après un aperçu. Rien n'est écrasé et le rangement s'annule.", "Sorts the files of a folder (Downloads, Desktop…) into subfolders by type, by year or month, or by extension, after a preview. Nothing is overwritten and the tidy-up can be undone."),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         )
         .order(50)
     }

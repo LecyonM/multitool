@@ -15,7 +15,7 @@
    "interval": 1
   },
   "caption": "The table fills in with each measurement; the History column shows the latest answers.",
-  "alt": "Screenshot of the tool after the example (French interface): monitor the local machine over TCP."
+  "alt": "Screenshot of the tool after the example: monitor the local machine over TCP."
  },
  "tips": [
   "The “State” and “Outages” columns count the interruptions: 3 losses in a row or more = an outage.",

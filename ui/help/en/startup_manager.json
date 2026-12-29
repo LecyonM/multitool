@@ -9,7 +9,7 @@
   "title": "Example: list of programs launched at startup.",
   "values": {},
   "caption": "Each row gives the program, its startup location and its status.",
-  "alt": "Screenshot of the tool after the example (French interface): list of programs launched at startup."
+  "alt": "Screenshot of the tool after the example: list of programs launched at startup."
  },
  "tips": [
   "The “Advice” column spots programs that are often useless at startup and entries whose file has disappeared.",

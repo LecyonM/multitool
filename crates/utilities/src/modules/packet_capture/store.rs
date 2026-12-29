@@ -254,7 +254,7 @@ impl Store {
         let text = if found.is_empty() {
             names_text
         } else {
-            let list = found.iter().map(|a| format!("- [{}] {} : {}", crate::modules::network_tools::services::level_label(a.level), a.title, a.detail)).collect::<Vec<_>>().join("\n");
+            let list = found.iter().map(|a| tf!("- [{}] {} : {}", "- [{}] {}: {}", crate::modules::network_tools::services::level_label(a.level), a.title, a.detail)).collect::<Vec<_>>().join("\n");
             tf!("Anomalies détectées (indices à vérifier, pas des preuves) :\n{list}\n\n{names_text}", "Anomalies detected (clues to check, not proof):\n{list}\n\n{names_text}")
         };
         Output::table(table).with_grid(grid).with_text(text)

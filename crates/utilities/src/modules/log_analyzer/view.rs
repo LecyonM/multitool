@@ -62,7 +62,7 @@ fn reading_notes(common: &Common) -> Vec<String> {
         ));
     }
     if common.unparsed > 0 {
-        let examples = common.unparsed_examples.iter().map(|l| format!("« {l} »")).collect::<Vec<_>>().join(" ; ");
+        let examples = common.unparsed_examples.iter().map(|l| tf!("« {l} »", "“{l}”")).collect::<Vec<_>>().join(tr(" ; ", "; "));
         notes.push(tf!(
             "{n} ligne(s) n'ont pas pu être lues (format différent ?), par exemple : {examples}",
             "{n} line(s) could not be read (different format?), for example: {examples}",
@@ -175,7 +175,7 @@ fn web_output(stats: &WebStats, common: &Common, file_name: &str, limits: Limits
 
     let mut grid = Grid::new(&[tr("Section", "Section"), tr("Élément", "Item"), tr("Nombre", "Count"), tr("Détail", "Detail")]);
     let top = limits.top;
-    section(&mut grid, tr("Adresses à surveiller", "Addresses to watch"), watch.iter().take(top).map(|w| (w.ip.clone(), w.requests, w.reasons.join(" ; "))));
+    section(&mut grid, tr("Adresses à surveiller", "Addresses to watch"), watch.iter().take(top).map(|w| (w.ip.clone(), w.requests, w.reasons.join(tr(" ; ", "; ")))));
     section(
         &mut grid,
         tr("Adresses les plus actives", "Most active addresses"),
@@ -324,7 +324,7 @@ fn ssh_output(stats: &SshStats, common: &Common, file_name: &str, limits: Limits
 
     let top = limits.top;
     let mut grid = Grid::new(&[tr("Section", "Section"), tr("Élément", "Item"), tr("Nombre", "Count"), tr("Détail", "Detail")]);
-    section(&mut grid, tr("Adresses à surveiller", "Addresses to watch"), watch.iter().take(top).map(|w| (w.ip.clone(), w.attempts, w.reasons.join(" ; "))));
+    section(&mut grid, tr("Adresses à surveiller", "Addresses to watch"), watch.iter().take(top).map(|w| (w.ip.clone(), w.attempts, w.reasons.join(tr(" ; ", "; ")))));
     let mut failing: Vec<_> = stats.ips.iter().filter(|(_, s)| s.failed > 0).collect();
     failing.sort_by(|a, b| b.1.failed.cmp(&a.1.failed).then(a.0.cmp(b.0)));
     section(

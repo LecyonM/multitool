@@ -12,7 +12,7 @@
    "internal": true
   },
   "caption": "Each row is a program: what it sent and received, its average rate, its connections and the address it exchanged the most with.",
-  "alt": "Screenshot of the tool after the example (French interface): 8 seconds of measurement, two programs exchanging data on this machine."
+  "alt": "Screenshot of the tool after the example: 8 seconds of measurement, two programs exchanging data on this machine."
  },
  "tips": [
   "Capturing needs rights: run Multitool as administrator (or with sudo), or install Npcap on Windows. Without them, the tool explains it and says what to do.",

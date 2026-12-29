@@ -257,7 +257,11 @@ impl Monitor {
                     .parse()
                     .unwrap_or(0);
                 let message = match deleted {
-                    0 => "Rien d'assez ancien à supprimer.".to_string(),
+                    0 => tr(
+                        "Rien d'assez ancien à supprimer.",
+                        "Nothing old enough to delete.",
+                    )
+                    .to_string(),
                     1 => tf!(
                         "1 fichier supprimé, {} libéré.",
                         "1 file deleted, {} freed.",
@@ -347,12 +351,12 @@ impl Monitor {
         if let Some(item) = self.status_item.lock().ok().and_then(|g| g.clone()) {
             let watches = match active {
                 0 => String::new(),
-                1 => "1 surveillance active".to_string(),
+                1 => tr("1 surveillance active", "1 active watch").to_string(),
                 n => tf!("{n} surveillances actives", "{n} active watches"),
             };
             let _ = item.set_text(match (watches.is_empty(), cleanup) {
-                (true, false) => "Aucune surveillance active".to_string(),
-                (true, true) => "Nettoyage planifié actif".to_string(),
+                (true, false) => tr("Aucune surveillance active", "No active watch").to_string(),
+                (true, true) => tr("Nettoyage planifié actif", "Scheduled cleanup on").to_string(),
                 (false, false) => watches,
                 (false, true) => tf!(
                     "{watches} · nettoyage planifié",

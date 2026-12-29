@@ -13,7 +13,7 @@
    "filter": ""
   },
   "caption": "Each row groups all the processes of the same program.",
-  "alt": "Screenshot of the tool after the example (French interface): the 10 programs that use the most memory."
+  "alt": "Screenshot of the tool after the example: the 10 programs that use the most memory."
  },
  "tips": [
   "The processor percentage is relative to the whole machine: 100% = all cores saturated.",

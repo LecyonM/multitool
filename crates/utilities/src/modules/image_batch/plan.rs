@@ -121,7 +121,7 @@ impl Settings {
             },
             Resize::Percent(p) => tf!("réduite à {p} %", "reduced to {p}%"),
         };
-        format!("{format}{quality} ; {resize}")
+        tf!("{format}{quality} ; {resize}", "{format}{quality}; {resize}")
     }
 }
 

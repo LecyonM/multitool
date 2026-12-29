@@ -8,11 +8,11 @@
  "example": {
   "title": "Example: check a downloaded file against its SHA-256 fingerprint.",
   "values": {
-   "file": "/tmp/demo/installateur.bin",
+   "file": "/tmp/demo/installer.bin",
    "expected": "d301d9c3e3e23e843272430c0fd7ec353d8b9027d7e9bdae89a73a6bfa0750ff"
   },
   "caption": "The three fingerprints, and a “matches” or “does not match” verdict.",
-  "alt": "Screenshot of the tool after the example (French interface): check a downloaded file against its SHA-256 fingerprint."
+  "alt": "Screenshot of the tool after the example: check a downloaded file against its SHA-256 fingerprint."
  },
  "tips": [
   "Do you have a SHA256SUMS file? Enter it in “checksum file”: the fingerprint of the right file is found automatically. SHA-512 is now computed too.",

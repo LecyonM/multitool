@@ -173,8 +173,9 @@ fn row_changes(before: &Snapshot, after: &Snapshot, with_values: bool) -> Option
         .collect();
     let mut parts = Vec::new();
     if !added.is_empty() {
-        parts.push(format!(
+        parts.push(tf!(
             "{} : {}",
+            "{}: {}",
             plural(
                 added.len(),
                 tr("ligne apparue", "row appeared"),
@@ -184,8 +185,9 @@ fn row_changes(before: &Snapshot, after: &Snapshot, with_values: bool) -> Option
         ));
     }
     if !removed.is_empty() {
-        parts.push(format!(
+        parts.push(tf!(
             "{} : {}",
+            "{}: {}",
             plural(
                 removed.len(),
                 tr("ligne disparue", "row disappeared"),
@@ -202,8 +204,9 @@ fn row_changes(before: &Snapshot, after: &Snapshot, with_values: bool) -> Option
             .map(|(k, _)| k)
             .collect();
         if !changed_rows.is_empty() {
-            parts.push(format!(
+            parts.push(tf!(
                 "{} : {}",
+                "{}: {}",
                 plural(
                     changed_rows.len(),
                     tr("ligne modifiée", "row changed"),
@@ -225,8 +228,9 @@ fn row_changes(before: &Snapshot, after: &Snapshot, with_values: bool) -> Option
                 .filter(|k| !after.summary.contains_key(*k)),
         );
         if !labels.is_empty() {
-            parts.push(format!(
+            parts.push(tf!(
                 "{} : {}",
+                "{}: {}",
                 plural(
                     labels.len(),
                     tr("valeur modifiée", "value changed"),
@@ -691,7 +695,7 @@ mod tests {
         let after = snap(&[("10.0.0.1", "box"), ("10.0.0.3", "tv")], &[]);
         // Hors surveillance, l'alerte suit la langue du moment.
         let in_english = with_lang(Lang::En, || evaluate(&Rule::Rows, &before, &after));
-        assert_eq!(in_english.unwrap(), "1 row appeared : 10.0.0.3");
+        assert_eq!(in_english.unwrap(), "1 row appeared: 10.0.0.3");
 
         // Une surveillance créée en anglais le reste, même si l'interface repasse en français.
         let mut store = Store::default();
@@ -706,7 +710,7 @@ mod tests {
         );
         let second = Ok(output(&[("10.0.0.1", "box"), ("10.0.0.3", "tv")], &[], ""));
         let alert = store.record(&id, 20, &second).unwrap();
-        assert_eq!(alert.message, "1 row appeared : 10.0.0.3");
+        assert_eq!(alert.message, "1 row appeared: 10.0.0.3");
         // Une surveillance enregistrée avant l'anglais n'a pas de langue : elle reste en français.
         let old: Watch = serde_json::from_str(
             r#"{"id":"w9","tool":"t","title":"T","input":{"values":{}},"every_minutes":5,"rule":{"kind":"rows"},"enabled":true}"#,

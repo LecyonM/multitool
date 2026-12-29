@@ -14,7 +14,7 @@
    "alert_hold": 3
   },
   "caption": "Screenshot taken on a demo machine (simulated values, one minute of measurements). Each row has its own curve; the “Latest measurements” column sums up the last 30. The dotted line is the 70% threshold, and the status line says whether an alert is ongoing.",
-  "alt": "Screenshot of the tool after the example (French interface): two measurements per second, the table of measurements, then the processor curve with its dotted threshold."
+  "alt": "Screenshot of the tool after the example: two measurements per second, the table of measurements, then the processor curve with its dotted threshold."
  },
  "tips": [
   "Alerts: in the optional settings, give a threshold to the processor, the memory, the disks or the network. The alert goes off when the measurement stays above it long enough (10 seconds by default) and ends when it has stayed below for as long: a single peak triggers nothing. It is shown as a message, even if the window is in the background, and the “Summary” button, present as soon as a threshold is chosen, gives the list with the times.",

@@ -11,6 +11,9 @@
   const invoke = tauri && tauri.core ? tauri.core.invoke : null;
   const theme = window.MultitoolTheme;
 
+  /** « Nom : valeur » avec la ponctuation de la langue (« Name: value » en anglais). */
+  const pair = (name, value) => t(`${name} : ${value}`, `${name}: ${value}`);
+
   const $ = (selector) => document.querySelector(selector);
   const els = {
     nav: $('#utility-nav'),
@@ -186,14 +189,15 @@
   // Titres des familles : affichés en anglais (volontaire), les données restent en français. Icônes en traits (24 × 24).
   const NAV_TITLES = { Réseau: 'Network', Fichiers: 'Files', Internet: 'Internet', Sécurité: 'Security', Système: 'System', Texte: 'Text', [FAVORITES]: 'Favorites' };
   const navTitle = (category) => NAV_TITLES[category] || category;
+  // Rangées par titre affiché, le même dans les deux langues.
   const FAMILY_ICONS = {
-    Réseau: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
+    Network: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
     Internet: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18',
-    Sécurité: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
-    Système: 'M3 4h18v12H3zM8 20h8M12 16v4',
-    Fichiers: 'M3 6h6l2 2h10v11H3z',
-    Texte: 'M5 6h14M5 10h14M5 14h9M5 18h11',
-    [FAVORITES]: 'M12 3.3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z',
+    Security: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
+    System: 'M3 4h18v12H3zM8 20h8M12 16v4',
+    Files: 'M3 6h6l2 2h10v11H3z',
+    Text: 'M5 6h14M5 10h14M5 14h9M5 18h11',
+    Favorites: 'M12 3.3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z',
   };
   const OTHER_ICON = 'M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z';
 
@@ -202,7 +206,7 @@
     const icon = document.createElementNS(NS, 'svg');
     for (const [key, value] of Object.entries({ viewBox: '0 0 24 24', width: 20, height: 20, 'aria-hidden': 'true', focusable: 'false' })) icon.setAttribute(key, value);
     const path = document.createElementNS(NS, 'path');
-    for (const [key, value] of Object.entries({ d: FAMILY_ICONS[category] || OTHER_ICON, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) path.setAttribute(key, value);
+    for (const [key, value] of Object.entries({ d: FAMILY_ICONS[navTitle(category)] || OTHER_ICON, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) path.setAttribute(key, value);
     icon.append(path);
     return icon;
   }
@@ -608,14 +612,17 @@
     return doc;
   }
 
-  /** La capture de l'aide (voir shot.js) ; `null` si elle manque : l'aide s'affiche alors sans elle. */
+  /** La capture de l'aide (voir shot.js) dans la langue de l'interface, sinon la française ; `null` si elle manque : l'aide s'affiche alors sans elle. */
   async function loadShot(id) {
-    try {
-      const response = await fetch(`help/shot/${encodeURIComponent(id)}.json`);
-      return response.ok ? await response.json() : null;
-    } catch {
-      return null;
+    for (const folder of I18N.isEn ? ['help/shot/en/', 'help/shot/'] : ['help/shot/']) {
+      try {
+        const response = await fetch(`${folder}${encodeURIComponent(id)}.json`);
+        if (response.ok) return await response.json();
+      } catch {
+        /* capture absente ou illisible : la suivante, sinon aucune */
+      }
     }
+    return null;
   }
 
   function section(title, ...nodes) {
@@ -996,13 +1003,13 @@
       if (kind !== 'checkbox' && (value === '' || value === null)) continue;
       if (isDefault(field, value) && !(field.required && !['number', 'select'].includes(kind))) continue;
       const name = field.label.split(/ \(| : |: /)[0];
-      if (kind === 'secret') parts.push(`${name} : ••••`);
+      if (kind === 'secret') parts.push(pair(name, '••••'));
       else if (kind === 'checkbox') parts.push(value ? name : t(`${name} : non`, `${name}: no`));
       else if (kind === 'select') parts.push(field.kind.options.find((o) => o.value === value)?.label || value);
       else if (kind === 'text_area') {
         const lines = value.split('\n').filter((line) => line.trim());
         parts.push(lines.length > 1 ? `${lines[0].slice(0, 60)}… (${lines.length} ${t('lignes', 'lines')})` : value.trim().slice(0, 80));
-      } else parts.push(kind === 'number' ? `${name} : ${value}` : value);
+      } else parts.push(kind === 'number' ? pair(name, value) : value);
     }
     return parts.join(' · ') || t('Réglages par défaut', 'Default settings');
   }
@@ -1472,12 +1479,13 @@
 
   function renderHistoryMenu(session) {
     const entries = session.history;
+    const when = (entry) => `${dayLabel(entry.at)}${timeLabel(entry.at)}`;
     els.history.hidden = entries.length < 2;
     els.history.replaceChildren(
       ...entries.map((entry, index) =>
         h('option', {
           value: String(index),
-          text: `${index === 0 ? 'Dernier : ' : ''}${dayLabel(entry.at)}${timeLabel(entry.at)}${entry.params[0] ? ` : ${entry.params[0].split(' : ').pop()}` : ''}`,
+          text: (index === 0 ? t('Dernier : ', 'Latest: ') : '') + (entry.params[0] ? pair(when(entry), entry.params[0].split(/ : |: /).pop()) : when(entry)),
         }),
       ),
     );
@@ -1762,7 +1770,7 @@
           ),
         ),
       );
-      parts.push(output.table.map((entry) => `${entry.label} : ${entry.value}`).join('\n'));
+      parts.push(output.table.map((entry) => pair(entry.label, entry.value)).join('\n'));
     }
     const grid = output.grid;
     if (grid && grid.columns.length && grid.rows.length) {
@@ -1917,7 +1925,7 @@
       );
     };
     const title = t('Aperçu avant / après', 'Before / after preview');
-    const head = h('div', { class: 'compare-head' }, h('h3', { text: list.length > 1 ? title : `${title} : ${list[0].name}` }));
+    const head = h('div', { class: 'compare-head' }, h('h3', { text: list.length > 1 ? title : pair(title, list[0].name) }));
     if (list.length > 1) {
       const choice = h('select', { 'aria-label': t('Image à comparer', 'Image to compare') }, ...list.map((p, i) => h('option', { value: String(i), text: p.name })));
       choice.addEventListener('change', () => show(Number(choice.value)));
@@ -2331,9 +2339,9 @@
         if (value) lines.push(t(`${field.label} : oui`, `${field.label}: yes`));
       } else if (kind === 'select') {
         const option = field.kind.options.find((o) => o.value === value);
-        if (option) lines.push(`${field.label} : ${option.label}`);
+        if (option) lines.push(pair(field.label, option.label));
       } else if (value !== null && value !== '') {
-        lines.push(`${field.label} : ${value}`);
+        lines.push(pair(field.label, value));
       }
     }
     return lines;

@@ -12,7 +12,7 @@
    "filter": ""
   },
   "caption": "Each row gives the port, the program and whether the port is open to the network or only to the machine.",
-  "alt": "Screenshot of the tool after the example (French interface): all the listening ports of this machine."
+  "alt": "Screenshot of the tool after the example: all the listening ports of this machine."
  },
  "tips": [
   "The “Risk” column flags sensitive services reachable from the network; “Program path” shows where the executable is (Linux).",

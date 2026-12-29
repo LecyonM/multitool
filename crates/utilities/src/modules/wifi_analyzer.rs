@@ -329,7 +329,7 @@ impl Utility for WifiAnalyzer {
             "wifi_analyzer",
             tr("Analyseur Wi-Fi", "Wi-Fi analyzer"),
             tr("Liste les réseaux Wi-Fi à proximité (signal, canal, bande, sécurité), repère le vôtre, mesure l'encombrement des canaux et conseille le moins chargé.", "Lists the nearby Wi-Fi networks (signal, channel, band, security), spots yours, measures channel congestion and recommends the least loaded one."),
-            tr("Réseau", "Network"),
+            "Réseau",
         ).watchable()
         .order(25)
     }

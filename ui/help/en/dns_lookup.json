@@ -9,13 +9,13 @@
  "example": {
   "title": "Example: all the common records of a name.",
   "values": {
-   "name": "exemple.test",
+   "name": "example.test",
    "kind": "ALL",
    "server": "127.0.0.1",
    "compare": false
   },
   "caption": "One table per record type, with the values and the time to live (TTL).",
-  "alt": "Screenshot of the tool after the example (French interface): all the common records of a name."
+  "alt": "Screenshot of the tool after the example: all the common records of a name."
  },
  "tips": [
   "Choose “Mail security” to check SPF, DMARC, MX and (with a selector) DKIM: a score tells whether the domain can be spoofed.",

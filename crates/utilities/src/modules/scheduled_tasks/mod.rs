@@ -94,7 +94,7 @@ impl ScheduledTasks {
             progress(ProgressUpdate::new(index as f64 / picked.len() as f64, task.name.clone()));
             match change::apply(host, task, change, unix_now()) {
                 Ok(()) => done += 1,
-                Err(error) => failures.push(format!("{} : {error}", task.name)),
+                Err(error) => failures.push(tf!("{} : {error}", "{}: {error}", task.name)),
             }
         }
         if missing > 0 {

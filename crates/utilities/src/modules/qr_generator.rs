@@ -42,7 +42,7 @@ impl Utility for QrGenerator {
             "qr_generator",
             tr("Générateur de QR codes", "QR code generator"),
             tr("Crée un QR code pour un texte, une adresse web, une connexion Wi-Fi, un e-mail, un téléphone ou une position GPS. Calculé sur cette machine, exportable en SVG.", "Creates a QR code for a text, a web address, a Wi-Fi connection, an e-mail, a phone number or a GPS position. Computed on this machine, exportable as SVG."),
-            tr("Texte", "Text"),
+            "Texte",
         )
         .order(40)
     }

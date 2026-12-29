@@ -8,12 +8,12 @@
  "example": {
   "title": "Example: a website where a page was modified and an unknown file was added.",
   "values": {
-   "folder": "/tmp/demo/Projet-site",
+   "folder": "/tmp/demo/Website-project",
    "method": "content",
-   "reference": "/tmp/demo/Projet-site-reference.json"
+   "reference": "/tmp/demo/Website-project-reference.json"
   },
   "caption": "Four changes since the reference: a modified page (index.html), a deleted file, an unknown file added (upload.php) and a moved file (style.css).",
-  "alt": "Screenshot of the tool after the example (French interface): the verdict “4 changes since the reference”, then the table of the modified, deleted, added and moved files, with their size and date before and after."
+  "alt": "Screenshot of the tool after the example: the verdict “4 changes since the reference”, then the table of the modified, deleted, added and moved files, with their size and date before and after."
  },
  "tips": [
   "“Content” method: the SHA-256 fingerprint sees any change, even of a single byte, even if the date was put back as it was. Slower (every file is read again), it suits folders of a reasonable size.",

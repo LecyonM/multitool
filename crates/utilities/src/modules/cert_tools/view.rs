@@ -56,11 +56,11 @@ pub fn render_read(loaded: &Loaded, file_name: &str, now: i64) -> Output {
                 for (property, value) in d.rows {
                     grid.push(vec![label.clone(), property, value]);
                 }
-                notes.extend(d.notes.into_iter().map(|n| format!("{label} : {n}")));
+                notes.extend(d.notes.into_iter().map(|n| tf!("{label} : {n}", "{label}: {n}")));
             }
             Err(e) => {
                 grid.push(vec![label.clone(), tr("Erreur", "Error").to_string(), e.clone()]);
-                notes.push(format!("{label} : {e}"));
+                notes.push(tf!("{label} : {e}", "{label}: {e}"));
             }
         }
     }

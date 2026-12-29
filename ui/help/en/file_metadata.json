@@ -8,11 +8,11 @@
  "example": {
   "title": "Example: a holiday photo taken with a phone, before posting it.",
   "values": {
-   "file": "/tmp/demo/vacances.jpg",
+   "file": "/tmp/demo/holiday.jpg",
    "keep_orientation": true
   },
   "caption": "The verdict warns that the photo reveals a place: the GPS position (with altitude), the phone model, its serial number, the author and the exact date. Only the orientation will be kept in the copy.",
-  "alt": "Screenshot of the tool after the example (French interface): a warning verdict for a photo that reveals its GPS position, the list of information found (device, software, dates, author, position) and the button to create a cleaned copy."
+  "alt": "Screenshot of the tool after the example: a warning verdict for a photo that reveals its GPS position, the list of information found (device, software, dates, author, position) and the button to create a cleaned copy."
  },
  "tips": [
   "What the tool removes: in a photo, the EXIF blocks (position, device, dates, serial numbers), XMP and IPTC (author, caption, place, keywords), comments, the embedded thumbnail and the data hidden after the end of the image (often the leftover of a photo before it was cropped). In a PDF, the document information (title, author, software, dates) and the XMP packet. In an Office or LibreOffice document, the properties (author, company, dates, custom properties) and the thumbnail, as well as the information of photos pasted into the document.",

@@ -17,7 +17,7 @@
    "compact": false
   },
   "caption": "The separator is guessed, numbers and booleans are recognised, each row becomes an object.",
-  "alt": "Screenshot of the tool after the example (French interface): a CSV table (“;” separator) converted to JSON."
+  "alt": "Screenshot of the tool after the example: a CSV table (“;” separator) converted to JSON."
  },
  "tips": [
   "A CSV becomes a list of objects (the first row gives the names); the reverse needs a list of objects or a list of lists.",

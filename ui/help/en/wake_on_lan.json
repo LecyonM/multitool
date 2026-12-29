@@ -13,7 +13,7 @@
    "port": 9
   },
   "caption": "The tool confirms the sending, not the machine's startup.",
-  "alt": "Screenshot of the tool after the example (French interface): wake the computer with MAC address 00:1A:2B:3C:4D:5E."
+  "alt": "Screenshot of the tool after the example: wake the computer with MAC address 00:1A:2B:3C:4D:5E."
  },
  "tips": [
   "Wake-on-LAN must be enabled in the BIOS and in the network card of the computer to wake.",

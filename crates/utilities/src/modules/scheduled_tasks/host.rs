@@ -145,10 +145,10 @@ impl FsHost {
 fn explain(path: &str, error: &std::io::Error) -> String {
     match error.kind() {
         // Le texte anglais du système est reconnu plus loin, quelle que soit la langue.
-        std::io::ErrorKind::PermissionDenied => format!("{path} : Permission denied"),
+        std::io::ErrorKind::PermissionDenied => tf!("{path} : Permission denied", "{path}: Permission denied"),
         std::io::ErrorKind::AlreadyExists => tf!("{path} existe déjà", "{path} already exists"),
         std::io::ErrorKind::NotFound => tf!("{path} n'existe plus", "{path} no longer exists"),
-        _ => format!("{path} : {error}"),
+        _ => tf!("{path} : {error}", "{path}: {error}"),
     }
 }
 
@@ -245,7 +245,7 @@ impl Host for FsHost {
         }
         let mut command = multitool_core::hidden_command(program);
         command.args(args).envs(env.iter().copied()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut child = command.spawn().map_err(|e| format!("{program} : {e}"))?;
+        let mut child = command.spawn().map_err(|e| tf!("{program} : {e}", "{program}: {e}"))?;
         if let Some(mut pipe) = child.stdin.take() {
             // Une commande qui ne lit pas son entrée la ferme : ce n'est pas une erreur, son code de retour dira le reste.
             let _ = pipe.write_all(stdin.as_bytes());
@@ -255,7 +255,7 @@ impl Host for FsHost {
             let _ = sender.send(child.wait_with_output());
         });
         let output = match receiver.recv_timeout(COMMAND_TIMEOUT) {
-            Ok(output) => output.map_err(|e| format!("{program} : {e}"))?,
+            Ok(output) => output.map_err(|e| tf!("{program} : {e}", "{program}: {e}"))?,
             Err(_) => return Err(tf!("{program} n'a pas répondu à temps ; actualisez la liste pour voir où en est la tâche", "{program} did not answer in time; refresh the list to see the state of the task")),
         };
         let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim_end().to_string();

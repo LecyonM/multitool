@@ -13,7 +13,7 @@
    "mode": "clean"
   },
   "caption": "Each name with accents or spaces gets a clean version; conflicting lines are unticked.",
-  "alt": "Screenshot of the tool after the example (French interface): clean up the names (no accents or spaces) in a folder."
+  "alt": "Screenshot of the tool after the example: clean up the names (no accents or spaces) in a folder."
  },
  "tips": [
   "An existing file is never overwritten: if the new name is already taken, the line is skipped.",

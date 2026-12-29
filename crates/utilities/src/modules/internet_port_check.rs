@@ -225,7 +225,7 @@ pub fn query(url: &str, host: &str, ports: &[u16]) -> Result<Answers, String> {
         return Err(tr("Trop de demandes au service de test : réessayez dans quelques minutes.", "Too many requests to the test service: try again in a few minutes.").into());
     }
     if status != 200 {
-        let detail = parse_error(&text).map(|m| format!(" : {m}")).unwrap_or_default();
+        let detail = parse_error(&text).map(|m| tf!(" : {m}", ": {m}")).unwrap_or_default();
         return Err(tf!("Le service de test a répondu par une erreur (code {status}){detail}.", "The test service answered with an error (code {status}){detail}."));
     }
     let found = parse_response(&text)?;
@@ -358,7 +358,7 @@ fn report(context: &Context, plan: &Plan, answers: &Answers) -> Output {
             port.to_string(),
             match services::service_name(*port) { "" => "—".into(), name => name.into() },
             match open {
-                Some(true) => "OUVERT".into(),
+                Some(true) => tr("OUVERT", "OPEN").into(),
                 Some(false) => tr("fermé ou filtré", "closed or filtered").into(),
                 None => tr("pas de réponse", "no reply").into(),
             },
@@ -557,6 +557,7 @@ mod tests {
         assert_eq!(order, vec!["22", "3389", "443", "5432", "8080", "9000"]);
         assert!(row(&output, "3389")[5].starts_with("Exposé à Internet (risque élevé)"), "{:?}", row(&output, "3389"));
         assert_eq!(row(&output, "3389")[2], "OUVERT");
+        assert_eq!(multitool_core::with_lang(multitool_core::Lang::En, || row(&report(&context(true, None), &plan, &answers), "3389")[2].clone()), "OPEN");
         assert_eq!(row(&output, "3389")[4], "svchost");
         assert!(row(&output, "22")[5].starts_with("Ouvert alors que rien n'écoute"), "{:?}", row(&output, "22"));
         assert!(row(&output, "8080")[5].starts_with("Protégé"), "{:?}", row(&output, "8080"));

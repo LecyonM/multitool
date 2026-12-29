@@ -84,7 +84,7 @@ pub fn hosts_finding(text: Option<String>) -> Finding {
         return Finding::new(
             Level::High,
             tr("Fichier hosts : sites de sécurité ou de mises à jour détournés", "Hosts file: security or update sites hijacked"),
-            &tf!("Des entrées bloquent ou redirigent des sites d'antivirus ou de mises à jour : {}. Les logiciels malveillants s'en servent pour empêcher leur détection.", "Some entries block or redirect antivirus or update sites: {}. Malware uses this to prevent its own detection.", security.iter().take(4).cloned().collect::<Vec<_>>().join(" ; ")),
+            &tf!("Des entrées bloquent ou redirigent des sites d'antivirus ou de mises à jour : {}. Les logiciels malveillants s'en servent pour empêcher leur détection.", "Some entries block or redirect antivirus or update sites: {}. Malware uses this to prevent its own detection.", security.iter().take(4).cloned().collect::<Vec<_>>().join(tr(" ; ", "; "))),
             tr("Supprimez ces lignes (éditeur en administrateur : C:\\Windows\\System32\\drivers\\etc\\hosts ou /etc/hosts), puis lancez un scan antivirus complet.", "Delete these lines (editor as administrator: C:\\Windows\\System32\\drivers\\etc\\hosts or /etc/hosts), then run a full antivirus scan."),
         );
     }
@@ -92,7 +92,7 @@ pub fn hosts_finding(text: Option<String>) -> Finding {
         return Finding::new(
             Level::Medium,
             tr("Fichier hosts : sites redirigés", "Hosts file: redirected sites"),
-            &tf!("{} site(s) pointent vers une adresse précise, par exemple : {}. C'est parfois voulu (serveur de test), mais c'est aussi la méthode des faux sites bancaires.", "{} site(s) point to a specific address, for example: {}. This is sometimes intended (test server), but it is also the method of fake bank sites.", redirects.len(), redirects.iter().take(3).cloned().collect::<Vec<_>>().join(" ; ")),
+            &tf!("{} site(s) pointent vers une adresse précise, par exemple : {}. C'est parfois voulu (serveur de test), mais c'est aussi la méthode des faux sites bancaires.", "{} site(s) point to a specific address, for example: {}. This is sometimes intended (test server), but it is also the method of fake bank sites.", redirects.len(), redirects.iter().take(3).cloned().collect::<Vec<_>>().join(tr(" ; ", "; "))),
             tr("Supprimez les lignes que vous ne reconnaissez pas.", "Delete the lines you do not recognise."),
         );
     }

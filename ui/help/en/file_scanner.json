@@ -10,10 +10,10 @@
  "example": {
   "title": "Example: a file pretending to be a PDF.",
   "values": {
-   "path": "/tmp/demo/facture.pdf.exe"
+   "path": "/tmp/demo/invoice.pdf.exe"
   },
   "caption": "A clear verdict, then the list of findings ranked by severity.",
-  "alt": "Screenshot of the tool after the example (French interface): a file pretending to be a PDF."
+  "alt": "Screenshot of the tool after the example: a file pretending to be a PDF."
  },
  "tips": [
   "A double extension (invoice.pdf.exe) is a classic of disguised programs.",

@@ -33,7 +33,7 @@ impl Utility for WhoisRdap {
             .default_value(json!("wikipedia.org"))
             .placeholder(tr("exemple.com, 8.8.8.8, 2001:4860::8888 ou AS15169", "example.com, 8.8.8.8, 2001:4860::8888 or AS15169")),
         Field::textarea("more", tr("Surveiller plusieurs domaines (un par ligne, ajoutés au champ ci-dessus)", "Watch several domains (one per line, added to the field above)"))
-            .placeholder("exemple.fr\nmonsite.com")
+            .placeholder(tr("exemple.fr\nmonsite.com", "example.fr\nmysite.com"))
             .optional().advanced()]
     }
 

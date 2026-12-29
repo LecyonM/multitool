@@ -13,7 +13,7 @@
    "hours": "24"
   },
   "caption": "A disk error repeated 7 times and failed SSH logins stand out at the top.",
-  "alt": "Screenshot of the tool after the example (French interface): warnings and errors of the last 24 hours."
+  "alt": "Screenshot of the tool after the example: warnings and errors of the last 24 hours."
  },
  "tips": [
   "A single error is not necessarily serious; look mostly at the ones that repeat.",

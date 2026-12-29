@@ -44,7 +44,7 @@ impl Utility for FolderCompare {
             "folder_compare",
             tr("Comparateur de dossiers", "Folder comparator"),
             tr("Compare deux dossiers : fichiers présents d'un seul côté, fichiers différents, fichiers identiques. Pratique pour vérifier une sauvegarde ou deux versions d'un projet.", "Compares two folders: files present on one side only, different files, identical files. Handy for checking a backup or two versions of a project."),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         )
         .order(30)
     }

@@ -74,7 +74,7 @@ tr("Cette cible n'est plus suivie.", "This target is no longer monitored."),
             ),
             Field::textarea("targets", tr("Cibles (une par ligne ou séparées par des virgules ; une seule en mode route)", "Targets (one per line or separated by commas; only one in route mode)"))
                 .default_value(json!("1.1.1.1\n8.8.8.8\nwww.wikipedia.org"))
-                .placeholder("192.168.1.1\nwww.exemple.com"),
+                .placeholder(tr("192.168.1.1\nwww.exemple.com", "192.168.1.1\nwww.example.com")),
             Field::number("port", tr("Port TCP (méthode TCP)", "TCP port (TCP method)")).default_value(json!(443)).range(1.0, 65535.0).optional(),
             Field::number("interval", tr("Intervalle entre deux mesures (secondes)", "Interval between two measurements (seconds)")).default_value(json!(1)).range(0.2, 10.0),
             Field::number("alert_latency", tr("Alerte si la latence dépasse (ms, trois mesures de suite ; vide = pas d'alerte)", "Alert if the latency exceeds (ms, three measurements in a row; empty = no alert)")).range(1.0, 10000.0).placeholder("150").optional().advanced(),

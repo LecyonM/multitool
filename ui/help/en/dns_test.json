@@ -9,12 +9,12 @@
  "example": {
   "title": "Example: compare the internal DNS server 127.0.0.1 with the public servers for example.test.",
   "values": {
-   "name": "exemple.test",
+   "name": "example.test",
    "custom": "127.0.0.1",
    "system": false
   },
   "caption": "Each server answers with the addresses found and its response time.",
-  "alt": "Screenshot of the tool after the example (French interface): compare the internal DNS server 127.0.0.1 with the public servers for example.test."
+  "alt": "Screenshot of the tool after the example: compare the internal DNS server 127.0.0.1 with the public servers for example.test."
  },
  "tips": [
   "The addresses of your DNS servers are given by “My connection information”.",

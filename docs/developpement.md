@@ -90,12 +90,12 @@ multitool/
 │   ├── icons/                  Icônes générées depuis le logo (Windows, macOS, Linux)
 │   └── installer/              Bandeaux de l'assistant d'installation Windows
 ├── ui/                         Interface graphique (aucune étape de build)
-│   ├── help/                   Aide « ? » : <id>.json (français), en/<id>.json (anglais) + shot/<id>.json (capture redessinée) pour chaque outil
+│   ├── help/                   Aide « ? » : <id>.json (français), en/<id>.json (anglais) + shot/<id>.json et shot/en/<id>.json (captures redessinées, française et anglaise) pour chaque outil
 │   ├── js/dashboard.js         Tableau de bord d'accueil (tuiles, alertes, personnalisation : ordre et tuiles masquées dans `localStorage`) ; les relevés viennent de la commande `machine_status`
 │   ├── js/history.js           Historique des résultats (en clair, chiffré par mot de passe ou désactivé) et comparaison de deux relevés (`MultitoolHistory`)
 │   ├── js/watch.js             Vue « Surveillances » et boîte « Surveiller… » (`MultitoolWatch`) ; configurée par `app.js`
 │   ├── js/profiles.js          Favoris et profils de réglages par outil (stockage local ; jamais de champ secret)
-│   ├── tests/history.test.mjs  Essais de `history.js` avec Node (`npm run test:ui`) : modes, chiffrement, altération, quota
+│   ├── tests/                  Essais de l'interface avec Node (`npm run test:ui`, lancés par GitHub sur les trois systèmes) : historique, langue, recherche par intention, captures des aides
 │   ├── js/treemap.js           Carte en rectangles (`MultitoolTreemap.build`) : disposition « squarified » et dessin, utilisée pour `output.treemap`
 │   ├── js/geomap.js            Carte du monde (`MultitoolGeoMap.build`) : zoom, glisser, épingle, trajet, villes et noms de pays (placement sans recouvrement, taille constante à l'écran), relief fin par tuiles
 │   ├── js/geomap-data.js       Fond mondial 1:50 m (terres, frontières), toujours chargé
@@ -229,7 +229,7 @@ pub fn register(registry: &mut Registry) {
 
 4. Ajouter sa **place** dans la catégorie avec `.order(n)` (ex. `UtilityInfo::new(…).order(25)` ; 500 par défaut, tri : catégorie, `order`, nom).
    Un outil **en lecture seule** (qui ne modifie rien et dont les champs ne sont jamais confidentiels) déclare aussi `.watchable()` : il reçoit alors le bouton « Surveiller… » des [surveillances](#surveillances-en-arrière-plan). Le test `watchable_utilities_are_read_only_and_not_live` refuse un outil surveillable qui serait en direct ou qui aurait un champ `Secret` (les réglages d'une surveillance sont gardés dans un fichier).
-5. Écrire son **aide** (obligatoire, `cargo test` échoue sinon) : `ui/help/<id>.json`, sa version anglaise `ui/help/en/<id>.json` (même structure) et une capture `ui/help/shot/<id>.json` (voir ci-dessous).
+5. Écrire son **aide** (obligatoire, `cargo test` échoue sinon) : `ui/help/<id>.json`, sa version anglaise `ui/help/en/<id>.json` (même structure) et une capture dans chaque langue, `ui/help/shot/<id>.json` et `ui/help/shot/en/<id>.json` (voir ci-dessous).
 
 ```json
 {
@@ -242,11 +242,13 @@ pub fn register(registry: &mut Registry) {
 
 Les clés de `values` sont des identifiants de champs (affichés avec leur libellé). 
 
-**Captures des aides** : ce ne sont pas des photos mais la page de l'outil, figée après l'exemple et redessinée par `ui/js/shot.js` avec le style, le thème et le contraste choisis. Une seule capture suffit donc pour les 18 styles, en clair, en sombre et en contraste élevé. Pour en fabriquer une :
+**Captures des aides** : ce ne sont pas des photos mais la page de l'outil, figée après l'exemple et redessinée par `ui/js/shot.js` avec le style, le thème et le contraste choisis. Une seule capture par langue suffit donc pour les 18 styles, en clair, en sombre et en contraste élevé. Pour en fabriquer une :
 
 1. Lancer l'application de développement, ouvrir l'outil et lancer l'exemple de la fiche. Agrandir la fenêtre en hauteur pour que tout le résultat soit visible.
 2. Ouvrir les outils de développement de la fenêtre, y coller `scripts/help-shot.js`, puis `copy(JSON.stringify(helpShot()))`.
-3. Enregistrer le texte dans `ui/help/shot/<id>.json`, puis lancer `npm run test:ui`.
+3. Enregistrer le texte dans `ui/help/shot/<id>.json`.
+4. Passer l'interface en anglais, recommencer avec l'exemple de la fiche anglaise (données de démonstration anglaises elles aussi) et enregistrer dans `ui/help/shot/en/<id>.json`.
+5. Lancer `npm run test:ui`.
 
 Un changement de mise en page (`style.css`) s'applique tout seul aux captures ; seul un changement de la structure d'une page demande de les refaire. Le cadre où elles sont dessinées n'exécute aucun script, et `shot.js` n'accepte que des balises et des attributs connus, jamais d'adresse extérieure. Vérifier qu'aucune donnée personnelle n'apparaît dans l'exemple.
 
@@ -349,7 +351,7 @@ Le décodage ne doit jamais faire planter (paquets tronqués, longueurs fausses)
 - **Verrouillé** (mode chiffré, mot de passe non saisi) : `load` ne rend rien, `save` n'écrit rien et ne touche pas aux données chiffrées. Quitter le mode chiffré ou changer de mode demande le déverrouillage ; seul `clear()` (« mot de passe oublié ») passe outre, en effaçant tout et en revenant au mode par défaut.
 - **Manque de place** : les relevés les plus anciens sont abandonnés (en clair comme chiffré) ; le relevé reste dans l'historique de la session.
 - **Interface** : `app.js` demande le mot de passe avant que le premier outil ne relise ses résultats (`unlockHistory({ atLaunch: true })`) ; boîtes `passwordDialog` ; rubrique « Historique des résultats » du menu « Apparence et historique ». Les outils déjà ouverts reprennent leurs relevés après un déverrouillage tardif (`reloadSessionHistories`) et oublient les relevés restaurés après un effacement (`forgetRestoredHistory`).
-- **Essais** : `npm run test:ui` (Node ≥ 18, WebCrypto et faux `localStorage`) ; la CI les exécute sur les trois systèmes. Essai de bout en bout dans la vraie fenêtre avec `tauri-driver` : `crypto.subtle` disponible (`tauri://localhost` est un contexte sécurisé), passage au chiffrement avec mots de passe trop court / différents, relevé existant chiffré et plus aucun texte lisible, relance et déverrouillage (mauvais puis bon mot de passe), annulation du retour en clair, changement de mot de passe, « continuer sans l'historique » sans écriture, déverrouillage tardif, retour en clair, mode désactivé, effacement, mot de passe oublié.
+- **Essais** : `npm run test:ui` (Node ≥ 22, WebCrypto et faux `localStorage`) ; la CI les exécute sur les trois systèmes. Essai de bout en bout dans la vraie fenêtre avec `tauri-driver` : `crypto.subtle` disponible (`tauri://localhost` est un contexte sécurisé), passage au chiffrement avec mots de passe trop court / différents, relevé existant chiffré et plus aucun texte lisible, relance et déverrouillage (mauvais puis bon mot de passe), annulation du retour en clair, changement de mot de passe, « continuer sans l'historique » sans écriture, déverrouillage tardif, retour en clair, mode désactivé, effacement, mot de passe oublié.
 - **Limite** : non vérifié sous WebView2 (Windows) ni WKWebView (macOS) ; si `crypto.subtle` manquait, l'option « chiffré » est grisée et le mode en clair continue de fonctionner.
 
 ### Surveillances en arrière-plan
@@ -441,7 +443,7 @@ let text = latency.to_string().local_decimal();                         // « 1,
 - **Ne pas comparer** un texte traduit à une constante : ranger les cas dans un `enum` et ne traduire qu'à l'affichage. Une ligne de résultat qu'une règle de surveillance compare d'un relevé à l'autre garde la langue de la surveillance (`Watch.lang`, appliquée par `with_lang`).
 - **Libellés lus par l'interface** : certains écrans JavaScript lisent un libellé produit par un outil (« Saut » / « Hop » pour la carte du traceroute, « Points graves » / « Serious issues » pour le tableau de bord, « Fichiers concernés maintenant » / « Files affected now » pour le nettoyage planifié, « Confiance » / « Trust » et « NON DE CONFIANCE » / « NOT TRUSTED » pour le certificat TLS…). Ces textes anglais sont figés par des tests Rust : ne pas les reformuler sans adapter le JavaScript.
 - **Mots saisis par l'utilisateur et erreurs reconnues par leur texte** : quand l'utilisateur tape un mot-clé, les deux langues sont acceptées (filtres du récepteur syslog `gravité:` / `severity:`, préréglages du scanner de ports `bases` / `databases`, options `lisible` / `readable` des mots de passe aléatoires, noms de villes des fuseaux horaires) ; quand le programme reconnaît une de ses propres erreurs à son texte (limite quotidienne du traducteur, « début conservé » du téléchargeur de vidéos, signature « obsolète » d'un certificat), le repère existe dans les deux langues (`QUOTA_MARKS`, `direct::is_kept`). Les noms de langues du traducteur ont trois colonnes (`code`, français, anglais) et `languages::options()` choisit celle de la langue courante.
-- **Fiche d'aide** : `ui/help/en/<id>.json`, **obligatoire** pour chaque fiche française (le test `english_help_sheets_are_well_formed` échoue sinon) : mêmes clés, même nombre d'étapes et de conseils, mêmes champs dans `example.values` (dont on traduit les valeurs qui sont du texte), un `alt` d'image non vide, aucune lettre accentuée ni guillemets « » (utiliser “ ”). Les noms de boutons et de champs cités dans la fiche sont ceux de l'interface anglaise. L'interface retombe sur la fiche française seulement si le fichier anglais est absent ou illisible. La capture reste commune aux deux langues (interface française) ; le texte alternatif de l'image le dit.
+- **Fiche d'aide** : `ui/help/en/<id>.json`, **obligatoire** pour chaque fiche française (le test `english_help_sheets_are_well_formed` échoue sinon) : mêmes clés, même nombre d'étapes et de conseils, mêmes champs dans `example.values` (dont on traduit les valeurs qui sont du texte), un `alt` d'image non vide, aucune lettre accentuée ni guillemets « » (utiliser “ ”). Les noms de boutons et de champs cités dans la fiche sont ceux de l'interface anglaise. L'interface retombe sur la fiche française seulement si le fichier anglais est absent ou illisible. La capture anglaise est à part (`ui/help/shot/en/<id>.json`) ; si elle manque, l'interface montre la française.
 - **Tests** : un test qui lit du texte français garde la langue par défaut ; pour vérifier l'anglais, `multitool_core::with_lang(Lang::En, || …)`. Le test `english_descriptors_contain_no_french` (`crates/utilities/src/lib.rs`) refuse toute lettre accentuée dans les textes anglais (nom, description, champs, options) de **tous** les outils : un nouvel outil doit donc avoir ses textes anglais dès sa création, et un test d'anglais qui lance l'outil sous `with_lang` (libellés, erreurs, valeurs couplées).
 - **JavaScript** : `const { t } = window.MultitoolI18n;` puis `t('Texte français', 'English text')` ; pour le HTML statique, `data-en`, `data-en-title`, `data-en-aria-label`, `data-en-placeholder`, `data-en-alt`. Dates et nombres : `I18N.locale`.
 

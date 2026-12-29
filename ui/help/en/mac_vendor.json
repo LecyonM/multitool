@@ -11,7 +11,7 @@
    "macs": "3C:22:FB:12:34:56\nB8:27:EB:AA:BB:CC\nDA:A1:19:00:11:22"
   },
   "caption": "The manufacturer is given, along with the “random” mention for phones' private addresses.",
-  "alt": "Screenshot of the tool after the example (French interface): three addresses of different devices."
+  "alt": "Screenshot of the tool after the example: three addresses of different devices."
  },
  "tips": [
   "“Probable origin” recognises Docker containers, virtual machines and private Wi-Fi; the last column gives the address in Windows and Cisco notations.",

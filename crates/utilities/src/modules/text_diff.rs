@@ -23,7 +23,7 @@ impl Utility for TextDiff {
             "text_diff",
             tr("Comparateur de textes", "Text comparator"),
             tr("Compare deux textes ligne par ligne et montre les lignes ajoutées, supprimées ou modifiées (fichiers de configuration, versions d'un document, réponses d'un serveur).", "Compares two texts line by line and shows the added, removed or modified lines (configuration files, versions of a document, server answers)."),
-            tr("Texte", "Text"),
+            "Texte",
         )
         .order(30)
     }

@@ -139,7 +139,7 @@ fn analyze_with(entries: Vec<(Ipv4Addr, String)>, flag_random: bool, known: &Kno
             ip.to_string(),
             mac.to_lowercase(),
             vendor_of(mac).map(String::from).unwrap_or_else(|| tr("— (inconnu)", "— (unknown)").into()),
-            if notes.is_empty() { "—".into() } else { notes.join(" ; ") },
+            if notes.is_empty() { "—".into() } else { notes.join(tr(" ; ", "; ")) },
             bytes.as_deref().map_or("—", origin).into(),
         ];
         if checking {

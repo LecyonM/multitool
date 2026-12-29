@@ -9,12 +9,12 @@
   "title": "Example: an archive received by email, with two trapped paths and a link.",
   "values": {
    "mode": "extract",
-   "archive": "/tmp/demo/dossier-recu.zip",
-   "destination": "/tmp/demo/extrait",
+   "archive": "/tmp/demo/received-folder.zip",
+   "destination": "/tmp/demo/extracted",
    "subfolder": true
   },
-  "caption": "The verdict points out the three trapped items; they are unticked with the reason, and only the healthy files will be extracted into the “dossier-recu” subfolder.",
-  "alt": "Screenshot of the tool after the example (French interface): a “warning” verdict for an archive holding paths that leave the destination folder, with the list of items to tick and the reason each trapped item is refused."
+  "caption": "The verdict points out the three trapped items; they are unticked with the reason, and only the healthy files will be extracted into the “received-folder” subfolder.",
+  "alt": "Screenshot of the tool after the example: a “warning” verdict for an archive holding paths that leave the destination folder, with the list of items to tick and the reason each trapped item is refused."
  },
  "tips": [
   "An archive received from a stranger can hold files that try to write somewhere other than the folder you chose (for example in your startup folder). Multitool spots them and never extracts them; some other, older programs do not check.",

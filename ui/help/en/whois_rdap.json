@@ -10,7 +10,7 @@
    "query": "wikipedia.org"
   },
   "caption": "Screenshot of the form ready to run. Once the search is finished, the dates, the registrar and the name servers are shown under the form.",
-  "alt": "Screenshot of the tool after the example (French interface): public information about a domain."
+  "alt": "Screenshot of the tool after the example: public information about a domain."
  },
  "tips": [
   "List several domains in “Watch several domains” to see at a glance which ones expire soon.",

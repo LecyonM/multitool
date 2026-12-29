@@ -2,6 +2,22 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-29 (v0.99.0 : captures d'aide en anglais)
+
+- **Aide en anglais** : les 64 captures existent aussi en anglais (`ui/help/shot/en/`), avec des données de démonstration anglaises (dossiers, fichiers, appareils, journaux). L'aide montre celle de la langue choisie, et la française si l'anglaise manque. Comme les autres, elles suivent le style, le thème et le contraste.
+- **Fiches anglaises** : les exemples cités (dossiers, noms de domaine, affiche) sont anglais eux aussi.
+- **Erreurs de l'interface anglaise, trouvées en relisant ces captures** :
+  - menu : les familles ont de nouveau chacune leur icône, et 21 outils retrouvent leur place (« Full diagnostic report » en tête de Network, Files avant Text) ;
+  - « Test DNS » : les serveurs qui bloquent ou détournent un nom n'étaient pas comptés, donc l'explication (Pi-hole, contrôle parental, fournisseur) n'apparaissait pas ;
+  - « Testeur de messagerie » : l'explication du port 25 bloqué par le fournisseur n'apparaissait pas ; taille maximale en « Mo » au lieu de « MB » ;
+  - textes restés en français : « OUVERT » dans « Port ouvert depuis Internet », état des surveillances près de l'horloge, bilan du nettoyage sans rien à supprimer, « Dernier : » dans l'historique, types des champs de la ligne de commande, exemples grisés des champs ;
+  - ponctuation et milliers : « Verdict: OK » au lieu de « Verdict : OK », « 9,545,824 » au lieu de « 9 545 824 ».
+- **Lisibilité, suite** : « Critique » écrit blanc sur blanc dans les alertes de l'accueil (style « Multitool ») ; texte invisible au survol du bouton « Continuer » des confirmations dangereuses (tous les styles) et du bouton d'effacement (style « Multitool ») ; liens des tuiles trop pâles au survol dans 9 thèmes.
+- **Captures françaises refaites** : « Journaux d'événements » (vide dans la v0.98.0), « Outils de certificats » et « Téléchargeur de vidéo ».
+- **GitHub** : tous les essais de l'interface sont lancés sous Windows, Linux et macOS à chaque envoi, et non plus seulement ceux de l'historique.
+- **À savoir** : une surveillance créée en anglais qui compare toutes les valeurs peut signaler une fois un changement après la mise à jour, à cause de la nouvelle ponctuation.
+- **Vérifié** : aide ouverte sur les 63 outils visibles sous Linux, en français, en anglais et en fenêtre étroite, chaque fois dans la bonne langue ; aucun mot français dans les 64 captures anglaises ; ordre et icônes des familles identiques dans les deux langues ; contraste d'au moins 4,5:1 (au centième près) dans les alertes, erreurs, confirmations et surveillances, survol compris, dans 72 combinaisons de style, thème et contraste ; nouveaux essais automatiques (langue des captures, ordre du menu, blocage DNS, milliers et unités en anglais). **Non vérifié** : affichage sous Windows et macOS.
+
 ## 2026-12-29 (v0.98.0 : captures d'aide qui suivent le thème)
 
 - **Les captures de l'aide « ? » prennent le style choisi** : 18 styles, thème clair ou sombre, contraste élevé. Elles changent aussitôt si l'on change de style. Ce ne sont plus des photos mais la page de l'outil, figée après l'exemple et redessinée avec les feuilles de style de l'application (`ui/js/shot.js`, `ui/help/shot/`). Les 64 captures ont été refaites avec la nouvelle présentation.

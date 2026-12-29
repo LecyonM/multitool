@@ -12,7 +12,7 @@
    "site": "www.wikipedia.org"
   },
   "caption": "The summary of each section, followed by the full details. A section that cannot be carried out (no internet, missing rights) is flagged without blocking the others.",
-  "alt": "Screenshot of the tool after the example (French interface): report with the default reference site."
+  "alt": "Screenshot of the tool after the example: report with the default reference site."
  },
  "tips": [
   "The report performs no speed test or port scan: it stays fast and harmless.",

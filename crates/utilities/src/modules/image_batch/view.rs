@@ -157,7 +157,7 @@ fn remark(settings: &Settings, e: &Entry) -> String {
     if h.alpha && settings.out_for(h.kind).kind() == Kind::Jpeg {
         notes.push(tr("transparence remplacée par du blanc", "transparency replaced by white").into());
     }
-    notes.join(" ; ")
+    notes.join(tr(" ; ", "; "))
 }
 
 fn estimate_cell(e: &Entry) -> String {
@@ -282,7 +282,7 @@ pub fn convert(keys: &[String], context: &Context, progress: &dyn Fn(ProgressUpd
                 before_total += d.in_size;
                 after_total += d.out_size;
                 let dims_text = if d.before == d.after { dims(d.after) } else { format!("{} → {}", dims(d.before), dims(d.after)) };
-                let check = if d.notes.is_empty() { d.verified.clone() } else { format!("{} ; {}", d.verified, d.notes.join(" ; ")) };
+                let check = if d.notes.is_empty() { d.verified.clone() } else { tf!("{} ; {}", "{}; {}", d.verified, d.notes.join(tr(" ; ", "; "))) };
                 grid.push(vec![name, d.output.to_string_lossy().into_owned(), dims_text, format!("{} → {}", format_size(d.in_size), format_size(d.out_size)), gain(d.in_size, d.out_size), check]);
             }
             Ok(Outcome::AlreadyLight { in_size, out_size }) => {

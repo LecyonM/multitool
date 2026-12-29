@@ -116,7 +116,7 @@ impl Utility for FullReport {
             "full_report",
             tr("Rapport complet de diagnostic", "Full diagnostic report"),
             tr("Enchaîne en un clic le diagnostic de connexion, l'adresse publique et sa position, le DNS, la latence, la fiche de la machine, l'audit de sécurité, les ports en écoute et les voisins du réseau, puis réunit tout dans un seul rapport exportable en PDF pour le support.", "Chains the connection diagnosis, the public address and its location, DNS, latency, the machine sheet, the security audit, the listening ports and the network neighbors in one click, then gathers everything into a single report that can be exported as PDF for support."),
-            tr("Réseau", "Network"),
+            "Réseau",
         )
         .order(1)
     }
@@ -124,7 +124,7 @@ impl Utility for FullReport {
     fn fields(&self) -> Vec<Field> {
         vec![Field::text("site", tr("Site de référence pour les tests", "Reference site for the tests"))
             .default_value(json!("www.wikipedia.org"))
-            .placeholder("exemple.com")]
+            .placeholder(tr("exemple.com", "example.com"))]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {
@@ -151,7 +151,7 @@ impl Utility for FullReport {
 pub fn headline(output: &Output, keys: &[&str], unit: &str) -> String {
     for key in keys {
         if let Some(entry) = output.table.iter().find(|e| e.label.to_lowercase().contains(key)) {
-            return format!("{} : {}", entry.label, entry.value);
+            return tf!("{} : {}", "{}: {}", entry.label, entry.value);
         }
     }
     if let (Some(grid), false) = (&output.grid, unit.is_empty()) {
@@ -161,7 +161,7 @@ pub fn headline(output: &Output, keys: &[&str], unit: &str) -> String {
         return line.chars().take(160).collect();
     }
     if let Some(entry) = output.table.first() {
-        return format!("{} : {}", entry.label, entry.value);
+        return tf!("{} : {}", "{}: {}", entry.label, entry.value);
     }
     if let Some(grid) = &output.grid {
         return tf!("{} ligne(s)", "{} line(s)", grid.rows.len());
@@ -177,7 +177,7 @@ pub fn flatten(output: &Output) -> String {
         out.push('\n');
     }
     for entry in &output.table {
-        out.push_str(&format!("{} : {}\n", entry.label, entry.value));
+        out.push_str(&tf!("{} : {}\n", "{}: {}\n", entry.label, entry.value));
     }
     if let Some(grid) = &output.grid {
         out.push_str(&format!("[{}]\n", grid.columns.join(" | ")));

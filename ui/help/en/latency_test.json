@@ -14,7 +14,7 @@
    "speed": false
   },
   "caption": "One row per server with minimum, mean, maximum, jitter and loss percentage.",
-  "alt": "Screenshot of the tool after the example (French interface): 10 measurements per server, without a speed test."
+  "alt": "Screenshot of the tool after the example: 10 measurements per server, without a speed test."
  },
  "tips": [
   "The “Profile” column shows the measurements in order: isolated spikes (█) betray an irregular line.",

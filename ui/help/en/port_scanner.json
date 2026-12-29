@@ -14,7 +14,7 @@
    "timeout": 600
   },
   "caption": "Only the open ports are listed, with the usual matching service.",
-  "alt": "Screenshot of the tool after the example (French interface): the first 1,024 ports of a machine that hosts a web server and SSH access."
+  "alt": "Screenshot of the tool after the example: the first 1,024 ports of a machine that hosts a web server and SSH access."
  },
  "tips": [
   "The Risk and Advice columns flag the services that should not be left reachable from the Internet (Telnet, RDP, databases…).",

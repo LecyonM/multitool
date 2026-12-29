@@ -182,7 +182,7 @@ fn device(client: &mut Client) -> Result<Output, Failure> {
     add(tr("Nom", "Name"), read("sysName"));
     add(tr("Description", "Description"), read("sysDescr"));
     add(tr("Fabricant", "Manufacturer"), object_id.as_ref().and_then(mib::vendor).map(str::to_string));
-    add(tr("Rôle probable", "Probable role"), read("sysServices").map(|t| t.split_once(" : ").map_or(t.clone(), |(_, r)| r.to_string())));
+    add(tr("Rôle probable", "Probable role"), read("sysServices").map(|t| t.split_once(tr(" : ", ": ")).map_or(t.clone(), |(_, r)| r.to_string())));
     add(tr("Emplacement", "Location"), read("sysLocation"));
     add(tr("Contact", "Contact"), read("sysContact"));
     add(tr("En fonctionnement depuis", "Up since"), read("sysUpTime"));

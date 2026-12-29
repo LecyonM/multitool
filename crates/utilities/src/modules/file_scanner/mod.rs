@@ -50,7 +50,7 @@ impl Utility for FileScanner {
             "file_scanner",
             tr("Vérificateur de fichiers", "File checker"),
             tr("Analyse un fichier téléchargé ou venu d'une clé avant de l'ouvrir : vrai type, double extension, macros, scripts piégés, injections SQL, archives, signature. Rien n'est exécuté ni envoyé (sauf l'empreinte, si vous demandez la réputation).", "Analyses a file downloaded or coming from a USB stick before you open it: real type, double extension, macros, booby-trapped scripts, SQL injections, archives, signature. Nothing is run or sent (except the fingerprint, if you ask for the reputation)."),
-            tr("Sécurité", "Security"),
+            "Sécurité",
         ).order(20)
     }
 

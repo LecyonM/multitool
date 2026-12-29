@@ -239,8 +239,8 @@ fn info(registry: &Registry, id: &str, out: &mut dyn Write, err: &mut dyn Write)
 /// Libellé du champ suivi de son type de valeur.
 fn field_help(field: &Field) -> String {
     let kind = match &field.kind {
-        FieldKind::Number { .. } => "nombre",
-        FieldKind::Checkbox => "case à cocher",
+        FieldKind::Number { .. } => tr("nombre", "number"),
+        FieldKind::Checkbox => tr("case à cocher", "checkbox"),
         FieldKind::Select { options } => {
             return format!(
                 "{} — {}",
@@ -252,10 +252,13 @@ fn field_help(field: &Field) -> String {
                     .join(" | ")
             )
         }
-        FieldKind::Secret => "secret, « - » = entrée standard",
-        FieldKind::Folder => "dossier",
-        FieldKind::File => "fichier",
-        FieldKind::Text | FieldKind::TextArea => "texte",
+        FieldKind::Secret => tr(
+            "secret, « - » = entrée standard",
+            "secret, “-” = standard input",
+        ),
+        FieldKind::Folder => tr("dossier", "folder"),
+        FieldKind::File => tr("fichier", "file"),
+        FieldKind::Text | FieldKind::TextArea => tr("texte", "text"),
     };
     format!("{} — {kind}", field.label)
 }
@@ -569,8 +572,9 @@ pub fn render_text(output: &Output) -> String {
         .unwrap_or(0);
     for entry in &output.table {
         let pad = label_width - entry.label.chars().count();
-        text.push_str(&format!(
+        text.push_str(&tf!(
             "{}{} : {}\n",
+            "{}{}: {}\n",
             entry.label,
             " ".repeat(pad),
             entry.value

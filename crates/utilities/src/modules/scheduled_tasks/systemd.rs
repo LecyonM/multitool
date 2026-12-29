@@ -242,7 +242,7 @@ fn describe_timer(timer: &Unit) -> String {
     if parts.is_empty() {
         return tr("aucun déclencheur défini", "no trigger defined").to_string();
     }
-    parts.join(" ; ")
+    parts.join(tr(" ; ", "; "))
 }
 
 /// Expression `OnCalendar` en clair quand elle est simple ; sinon telle qu'écrite.

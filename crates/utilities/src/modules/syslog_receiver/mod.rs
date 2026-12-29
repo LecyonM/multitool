@@ -694,7 +694,7 @@ impl LiveSession for Receiver {
                 tf!("{} ⚠ Règle d'alerte déclenchée : {}.", "{} ⚠ Alert rule triggered: {}.", explain(p, &m.source), m.alerts.iter().map(|i| tf!("« {} »", "“{}”", self.store.rules[*i].text)).collect::<Vec<_>>().join(", "))
             },
             sections: vec![
-                LiveSection { title: tr("Étiquette (PRI)", "Label (PRI)").into(), rows: rows(vec![(tr("Gravité", "Severity"), match p.severity() { Some(s) => format!("{s} : {}", p.severity_name()), None => String::new() }), (tr("Facilité", "Facility"), match p.facility() { Some(f) => format!("{f} : {}", p.facility_name()), None => String::new() }), (tr("Format", "Format"), format_label(p.format).to_string())]) },
+                LiveSection { title: tr("Étiquette (PRI)", "Label (PRI)").into(), rows: rows(vec![(tr("Gravité", "Severity"), match p.severity() { Some(s) => tf!("{s} : {}", "{s}: {}", p.severity_name()), None => String::new() }), (tr("Facilité", "Facility"), match p.facility() { Some(f) => tf!("{f} : {}", "{f}: {}", p.facility_name()), None => String::new() }), (tr("Format", "Format"), format_label(p.format).to_string())]) },
                 LiveSection { title: tr("Origine", "Origin").into(), rows: rows(vec![(tr("Adresse source", "Source address"), m.source.clone()), (tr("Hôte déclaré", "Declared host"), p.host.clone()), (tr("Programme", "Program"), p.program.clone()), (tr("Identifiant de processus", "Process ID"), p.pid.clone()), (tr("Horodatage du message", "Message timestamp"), p.timestamp.clone())]) },
                 LiveSection { title: tr("Contenu", "Content").into(), rows: rows(vec![(tr("Message", "Message"), p.text.clone())]) },
             ],

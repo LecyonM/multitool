@@ -14,7 +14,7 @@
    "describe": true
   },
   "caption": "Screenshot taken with fake devices made on this machine (printer, Apple TV, Chromecast, NAS, router, television): the UPnP devices therefore carry loopback addresses (127.0.0.x); on a real network these are their usual addresses (192.168.…).",
-  "alt": "Screenshot of the tool after the example (French interface): listen to the network with both protocols."
+  "alt": "Screenshot of the tool after the example: listen to the network with both protocols."
  },
  "tips": [
   "The result depends on the network: only devices on the same local network answer, because these announcements do not cross routers. A guest network, another VLAN, an active VPN or the Wi-Fi “client isolation” hide them.",

@@ -210,7 +210,7 @@ pub fn describe(report: &Report, public_ip: Option<&str>) -> (Vec<(String, Strin
     rows.push((tr("Type de NAT", "NAT type").into(), verdict));
     if let Some(first) = report.observations.first() {
         let seen: Vec<String> = report.observations.iter().map(|o| tf!("{} (vu par {})", "{} (seen by {})", o.mapped, o.server)).collect();
-        rows.push((tr("Adresse vue de l'extérieur (STUN)", "Address seen from outside (STUN)").into(), if kind == Kind::Cone || report.observations.len() == 1 { first.mapped.to_string() } else { seen.join(" ; ") }));
+        rows.push((tr("Adresse vue de l'extérieur (STUN)", "Address seen from outside (STUN)").into(), if kind == Kind::Cone || report.observations.len() == 1 { first.mapped.to_string() } else { seen.join(tr(" ; ", "; ")) }));
         if let Some(local) = report.local.filter(|l| l.ip() != first.mapped.ip() || l.port() != first.mapped.port()) {
             let kept = report.observations.iter().all(|o| o.mapped.port() == local.port());
             rows.push((tr("Port conservé par le routeur", "Port preserved by the router").into(), if kept { tf!("oui (port {})", "yes (port {})", local.port()) } else { tf!("non (port local {}, vu de l'extérieur : {})", "no (local port {}, seen from outside: {})", local.port(), report.observations.iter().map(|o| o.mapped.port().to_string()).collect::<Vec<_>>().join(", ")) }));

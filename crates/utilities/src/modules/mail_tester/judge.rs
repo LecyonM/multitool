@@ -92,8 +92,8 @@ fn shorten(text: &str, max: usize) -> String {
 fn size_text(bytes: u64) -> String {
     match bytes {
         0 => tr("sans limite annoncée", "no announced limit").to_string(),
-        b if b >= 1024 * 1024 => format!("{} Mo", b / (1024 * 1024)),
-        b => format!("{} Ko", (b / 1024).max(1)),
+        b if b >= 1024 * 1024 => tf!("{} Mo", "{} MB", b / (1024 * 1024)),
+        b => tf!("{} Ko", "{} KB", (b / 1024).max(1)),
     }
 }
 
@@ -124,7 +124,7 @@ pub fn judge_server(probe: &Probe, mode: Mode, port: u16, now: i64) -> Vec<Check
             out.push(Check::new(
                 tr("Bannière d'accueil", "Greeting banner"),
                 if leak { Verdict::Improve } else { Verdict::Good },
-                format!("« {} »{}", shorten(&text, 90), if leak { tr(" : elle annonce le logiciel et sa version, ce qui aide ceux qui cherchent une faille connue ; mieux vaut la raccourcir", ": it announces the software and its version, which helps those looking for a known flaw; better to shorten it") } else { "" }),
+                tf!("« {} »{}", "“{}”{}", shorten(&text, 90), if leak { tr(" : elle annonce le logiciel et sa version, ce qui aide ceux qui cherchent une faille connue ; mieux vaut la raccourcir", ": it announces the software and its version, which helps those looking for a known flaw; better to shorten it") } else { "" }),
             ));
         }
         Some(banner) => out.push(Check::new(tr("Bannière d'accueil", "Greeting banner"), Verdict::Problem, tf!("le serveur répond {} {} au lieu de 220", "the server answers {} {} instead of 220", banner.code, shorten(&banner.text(), 90)))),
@@ -579,6 +579,7 @@ mod tests {
         assert_eq!(size_text(35_882_577), "34 Mo");
         assert_eq!(size_text(500), "1 Ko");
         assert_eq!(size_text(204_800), "200 Ko");
+        assert_eq!(multitool_core::with_lang(multitool_core::Lang::En, || (size_text(35_882_577), size_text(500))), ("34 MB".to_string(), "1 KB".to_string()));
     }
 
     #[test]

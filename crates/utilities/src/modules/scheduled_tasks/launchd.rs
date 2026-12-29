@@ -169,7 +169,7 @@ fn describe(source: Source, node: &Node) -> String {
     if parts.is_empty() {
         return tr("à la demande d'un autre programme", "when another program asks for it").into();
     }
-    parts.join(" ; ")
+    parts.join(tr(" ; ", "; "))
 }
 
 fn every(seconds: i64) -> String {

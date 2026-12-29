@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 
 use multitool_core::i18n::tr;
+use multitool_core::tf;
 use multitool_core::{Field, Grid, Input, Output, Utility, UtilityError, UtilityInfo};
 use serde_json::json;
 
@@ -147,7 +148,7 @@ fn exposure(s: &Socket) -> Option<(&'static str, &'static str)> {
 /// Risque d'un port en écoute, en une phrase (« Élevé : Telnet n'est pas chiffré… »), ou « — ».
 pub fn exposure_risk(s: &Socket) -> String {
     match exposure(s) {
-        Some((level, advice)) => format!("{} : {advice}", super::network_tools::services::level_label(level)),
+        Some((level, advice)) => tf!("{} : {advice}", "{}: {advice}", super::network_tools::services::level_label(level)),
         None => "—".into(),
     }
 }
@@ -478,7 +479,7 @@ mod tests {
         multitool_core::with_lang(multitool_core::Lang::En, || {
             assert_eq!(state_label("En écoute"), "Listening");
             assert_eq!(state_label("Établie"), "Established");
-            assert!(exposure_risk(&sock("0.0.0.0", 3389)).starts_with("High : Remote desktop"));
+            assert!(exposure_risk(&sock("0.0.0.0", 3389)).starts_with("High: Remote desktop"));
             // Le niveau reste reconnu en interne, quelle que soit la langue (comptage des ports à risque élevé).
             assert!(exposure(&sock("0.0.0.0", 3389)).is_some_and(|(level, _)| level == "Élevé"));
         });

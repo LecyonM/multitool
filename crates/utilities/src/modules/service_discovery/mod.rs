@@ -120,7 +120,7 @@ fn run_with(input: &Input, mdns_test: Option<SocketAddr>, ssdp_test: Option<Sock
         None => None,
     };
     if mdns_found.is_none() && ssdp_found.is_none() {
-        return Err(UtilityError::Failed(problems.join(" ; ")));
+        return Err(UtilityError::Failed(problems.join(tr(" ; ", "; "))));
     }
     let mut interfaces: Vec<String> = Vec::new();
     for endpoints in [&mdns_endpoints, &ssdp_endpoints].into_iter().flatten().flatten() {
@@ -190,7 +190,7 @@ fn txt_details(host: Option<&str>, txt: &[(String, String)]) -> String {
     if let Some(host) = host {
         parts.push(tf!("Hôte : {host}", "Host: {host}"));
     }
-    parts.join(" ; ")
+    parts.join(tr(" ; ", "; "))
 }
 
 fn port_of(location: &str) -> String {
@@ -227,7 +227,7 @@ fn upnp_row(device: &ssdp::Device) -> Row {
     let addresses = [device.source];
     Row {
         sort: sort_key(&addresses),
-        cells: [address_text(&addresses), name, kind, parts.join(" ; "), device.location.as_deref().map(port_of).unwrap_or_else(|| "—".into()), "UPnP".to_string()],
+        cells: [address_text(&addresses), name, kind, parts.join(tr(" ; ", "; ")), device.location.as_deref().map(port_of).unwrap_or_else(|| "—".into()), "UPnP".to_string()],
     }
 }
 

@@ -11,7 +11,7 @@
    "url": "http://127.0.0.1:8081/"
   },
   "caption": "Redirects, response headers and the list of missing security protections.",
-  "alt": "Screenshot of the tool after the example (French interface): analyse the headers of a test web server (redirect to /home)."
+  "alt": "Screenshot of the tool after the example: analyse the headers of a test web server (redirect to /home)."
  },
  "tips": [
   "The “Security grade” (A to F) sums up the checks that passed; the CSP policy, CORS and http→https redirects are analysed too.",

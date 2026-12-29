@@ -12,7 +12,7 @@
    "ip": "8.8.8.8"
   },
   "caption": "After a click on “Zoom on the pin”: the map shows the cities around the position (here, California), with their names, then the details: country, city, coordinates, time zone, provider and network type. At the start, it shows the whole world with the country names. (Screenshot taken with a local demo service.)",
-  "alt": "Screenshot of the tool after the example (French interface): locate Google's public DNS."
+  "alt": "Screenshot of the tool after the example: locate Google's public DNS."
  },
  "tips": [
   "The position is that of the provider, not of a person: accuracy is about the city.",

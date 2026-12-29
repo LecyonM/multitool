@@ -445,11 +445,11 @@ pub fn lookup(server: SocketAddr, label: &str, name: &str, kinds: &[u16], timeou
     let mut slowest = Duration::ZERO;
     for (kind, result) in &results {
         match result {
-            Err(e) => notes.push(format!("{} : {e}", type_name(*kind))),
+            Err(e) => notes.push(tf!("{} : {e}", "{}: {e}", type_name(*kind))),
             Ok((resp, took)) => {
                 slowest = slowest.max(*took);
                 if resp.rcode != 0 {
-                    notes.push(format!("{} : {}", type_name(*kind), rcode_text(resp.rcode)));
+                    notes.push(tf!("{} : {}", "{}: {}", type_name(*kind), rcode_text(resp.rcode)));
                 }
                 for r in &resp.records {
                     total += 1;

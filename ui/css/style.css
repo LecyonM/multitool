@@ -1804,6 +1804,13 @@ textarea {
   font-weight: 600;
 }
 
+/* Au survol, le bouton garde son fond rouge : celui des autres boutons effacerait son texte. */
+.confirm-dialog .btn-danger:hover:not(:disabled),
+.confirm-dialog .btn-danger:active:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 86%, var(--ink));
+  border-color: var(--ink);
+}
+
 /* ---------- Export PDF ---------- */
 
 .readout-actions {
@@ -2950,6 +2957,7 @@ textarea {
 
 .tile-link:hover {
   background: var(--accent-wash);
+  color: var(--ink);
 }
 
 :root[data-contrast="more"] .tile-link {
@@ -4698,6 +4706,11 @@ body:not([data-view="tool"]):not(.is-browsing) .sidebar {
   border-color: transparent;
 }
 
+.readout .btn-ghost.btn-danger:hover:not(:disabled) {
+  background: var(--read-danger);
+  color: var(--read-bg);
+}
+
 /* Menus, dialogues et notification : verre dépoli, inspiré des « glassmorphic menus » d'Inspora.
    Panneau translucide, flou large et saturé, liseré lumineux en haut, ombre profonde et douce. */
 .pop-menu,
@@ -4835,6 +4848,7 @@ body:not([data-view="tool"]):not(.is-browsing) .sidebar {
 }
 
 .alert.is-critical .alert-badge {
+  background: var(--danger);
   color: var(--surface);
 }
 

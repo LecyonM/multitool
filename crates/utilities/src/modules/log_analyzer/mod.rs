@@ -41,7 +41,7 @@ impl Utility for LogAnalyzer {
                 "Résume un journal d'accès web (Apache, nginx) ou d'authentification SSH, même compressé (.gz) : adresses les plus actives, pages, codes de réponse, échecs de connexion, requêtes de sonde, adresses à surveiller. Le fichier est seulement lu.",
                 "Summarises a web access log (Apache, nginx) or an SSH authentication log, even compressed (.gz): most active addresses, pages, response codes, login failures, probe-like requests, addresses to watch. The file is only read.",
             ),
-            tr("Texte", "Text"),
+            "Texte",
         )
         .order(60)
     }

@@ -25,7 +25,7 @@ impl Utility for FileHash {
             "file_hash",
             tr("Vérificateur d'intégrité de fichier", "File integrity checker"),
             tr("Calcule les empreintes SHA-256, SHA-1 et MD5 d'un fichier et vérifie qu'il correspond à l'empreinte publiée par le site de téléchargement.", "Computes the SHA-256, SHA-1 and MD5 fingerprints of a file and checks that it matches the fingerprint published by the download site."),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         ).order(40)
     }
 

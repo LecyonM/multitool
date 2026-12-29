@@ -231,7 +231,7 @@ fn check_dns(site: &str) -> Step {
     };
     let mut detail = head;
     if !answered.is_empty() {
-        detail += &format!(" : {}", answered.join(", "));
+        detail += &tf!(" : {}", ": {}", answered.join(", "));
     }
     if !failed.is_empty() {
         detail += &tf!(" ; en échec : {}", ", failed: {}", failed.join(", "));
@@ -335,7 +335,7 @@ impl Utility for NetworkDiagnosis {
     fn fields(&self) -> Vec<Field> {
         vec![Field::text("site", tr("Site de test", "Test site"))
             .default_value(json!("www.wikipedia.org"))
-            .placeholder("exemple.com")]
+            .placeholder(tr("exemple.com", "example.com"))]
     }
 
     fn run(&self, input: &Input) -> Result<Output, UtilityError> {

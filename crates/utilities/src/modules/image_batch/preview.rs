@@ -83,7 +83,7 @@ pub fn compare(name: String, original: &[u8], result: &Transformed) -> Result<Pi
     let zone = busiest(&after.image, DETAIL);
     let source_zone = scale_zone(zone, size(&after.image), size(&before.image));
     let picture = |image: &DynamicImage, exact: bool, icc: &Option<Vec<u8>>, label: String| -> Result<Picture, String> { Ok(Picture { src: data_url(image, exact, icc.as_deref())?, label }) };
-    let legend = |what: &str, i: &DynamicImage, bytes: usize| format!("{what} : {} × {}, {}", i.width(), i.height(), format_size(bytes as u64));
+    let legend = |what: &str, i: &DynamicImage, bytes: usize| tf!("{what} : {} × {}, {}", "{what}: {} × {}, {}", i.width(), i.height(), format_size(bytes as u64));
     // Le profil de couleur accompagne chaque image, sinon les teintes de l'aperçu seraient fausses.
     let before_icc = usable_icc(before.icc.clone(), super::convert::is_gray(&before.image));
     let (before_text, after_text) = (legend(tr("Avant", "Before"), &before.image, original.len()), legend(tr("Après", "After"), &after.image, result.bytes.len()));

@@ -27,7 +27,7 @@ impl Utility for BulkRename {
             "bulk_rename",
             tr("Renommage en masse", "Bulk rename"),
             tr("Renomme d'un coup les fichiers d'un dossier (remplacer un texte, préfixe, suffixe, numérotation, minuscules, nettoyage) après un aperçu. Rien n'est écrasé.", "Renames the files of a folder in one go (replace a text, prefix, suffix, numbering, lowercase, clean-up) after a preview. Nothing is overwritten."),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         )
         .order(40)
     }

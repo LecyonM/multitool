@@ -93,7 +93,7 @@ pub fn report(change: Change, done: usize, failures: &[String]) -> String {
         ));
     }
     if !failures.is_empty() {
-        text.push_str(&tf!("\nNon modifiées : {}", "\nNot changed: {}", failures.join(" ; ")));
+        text.push_str(&tf!("\nNon modifiées : {}", "\nNot changed: {}", failures.join(tr(" ; ", "; "))));
     }
     text
 }

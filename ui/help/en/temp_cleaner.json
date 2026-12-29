@@ -12,7 +12,7 @@
    "hours": 24
   },
   "caption": "One table per location, with the recoverable space.",
-  "alt": "Screenshot of the tool after the example (French interface): temporary files older than 24 hours."
+  "alt": "Screenshot of the tool after the example: temporary files older than 24 hours."
  },
  "tips": [
   "Close your browsers before emptying their cache.",

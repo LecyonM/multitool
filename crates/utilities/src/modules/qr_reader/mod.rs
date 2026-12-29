@@ -36,7 +36,7 @@ impl Utility for QrReader {
                 "Lit les QR codes d'une image (photo, capture d'écran) et explique leur contenu : lien examiné hors connexion, Wi-Fi, contact, e-mail, SMS, position, authentification, virement. Rien n'est ouvert ni envoyé.",
                 "Reads the QR codes in an image (photo, screenshot) and explains what they hold: link checked offline, Wi-Fi, contact, e-mail, text message, position, authentication, bank transfer. Nothing is opened or sent.",
             ),
-            tr("Texte", "Text"),
+            "Texte",
         )
         .order(45)
     }
@@ -214,8 +214,8 @@ fn several(codes: &[Reading]) -> Output {
     for (i, reading) in codes.iter().enumerate() {
         let number = i + 1;
         let mut details: Vec<String> = reading.verdict.iter().cloned().collect();
-        details.extend(reading.described.rows.iter().map(|(label, value)| format!("{label} : {value}")));
-        overview.push(vec![number.to_string(), reading.described.kind.clone(), clip(&reading.shown(), CELL_MAX), clip(&details.join(" ; "), CELL_MAX * 3), position(reading.found)]);
+        details.extend(reading.described.rows.iter().map(|(label, value)| tf!("{label} : {value}", "{label}: {value}")));
+        overview.push(vec![number.to_string(), reading.described.kind.clone(), clip(&reading.shown(), CELL_MAX), clip(&details.join(tr(" ; ", "; ")), CELL_MAX * 3), position(reading.found)]);
         for f in sorted_findings(reading) {
             cautions.push_str(&tf!("Code {number}, {severity} : {text}\n", "Code {number}, {severity}: {text}\n", severity = f.severity.label(), text = f.text));
         }

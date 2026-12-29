@@ -16,7 +16,7 @@
    "multiline": true
   },
   "caption": "Two matches out of three addresses: jean@site.com is not a .fr.",
-  "alt": "Screenshot of the tool after the example (French interface): extract the identifier and domain of the .fr addresses."
+  "alt": "Screenshot of the tool after the example: extract the identifier and domain of the .fr addresses."
  },
  "tips": [
   "To search for a dot, parenthesis or bracket as they are, put a backslash before them: \\. \\( \\[",

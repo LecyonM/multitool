@@ -60,7 +60,7 @@ impl Utility for FileMetadata {
                 "Montre ce que cachent vos photos (JPEG, PNG, WebP), PDF et documents Office ou LibreOffice : auteur, logiciel, dates, position GPS, miniature. Crée une copie nettoyée et vérifiée ; l'original n'est jamais modifié.",
                 "Shows what your photos (JPEG, PNG, WebP), PDFs and Office or LibreOffice documents hide: author, software, dates, GPS position, thumbnail. Creates a cleaned and verified copy; the original is never modified.",
             ),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         )
         .order(90)
     }

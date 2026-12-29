@@ -15,7 +15,7 @@
    "ignore_case": false
   },
   "caption": "A modified line appears as a removal followed by an addition.",
-  "alt": "Screenshot of the tool after the example (French interface): two versions of a configuration (one port changed, one line added)."
+  "alt": "Screenshot of the tool after the example: two versions of a configuration (one port changed, one line added)."
  },
  "tips": [
   "Tick “Ignore spaces” if only the indentation changed.",

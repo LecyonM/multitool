@@ -13,7 +13,7 @@
    "mode": "type"
   },
   "caption": "Each file gets its subfolder; hidden files are left in place.",
-  "alt": "Screenshot of the tool after the example (French interface): tidy a Downloads folder by type."
+  "alt": "Screenshot of the tool after the example: tidy a Downloads folder by type."
  },
  "tips": [
   "An existing file is never overwritten: if the name is already taken in the subfolder, the line is skipped.",

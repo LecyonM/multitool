@@ -13,7 +13,7 @@
    "names": false
   },
   "caption": "One row per machine detected, with IP address, name and detection method.",
-  "alt": "Screenshot of the tool after the example (French interface): scan the local machine."
+  "alt": "Screenshot of the tool after the example: scan the local machine."
  },
  "tips": [
   "A machine that blocks ping can escape the analysis: the scan completes it with TCP and ARP.",

@@ -15,7 +15,7 @@
    "port": 161
   },
   "caption": "Name, manufacturer, uptime, pages printed and cartridge levels.",
-  "alt": "Screenshot of the tool after the example (French interface): read the sheet of a demo printer."
+  "alt": "Screenshot of the tool after the example: read the sheet of a demo printer."
  },
  "tips": [
   "With no answer, check in order: the address, that SNMP is enabled on the device (often off by default), the version (v1 or v2c) and the community: a device does not answer at all when it is wrong.",

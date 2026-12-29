@@ -8,10 +8,10 @@
  "example": {
   "title": "Example: analyse a projects folder.",
   "values": {
-   "folder": "/tmp/demo/Projets"
+   "folder": "/tmp/demo/Projects"
   },
   "caption": "The area of each rectangle is proportional to its size; the colour shows the file type.",
-  "alt": "Screenshot of the tool after the example (French interface): analyse a projects folder."
+  "alt": "Screenshot of the tool after the example: analyse a projects folder."
  },
  "tips": [
   "On the map, each folder shows its content inside it; small items are grouped to stay readable. Hover a rectangle to read its name, size and share.",

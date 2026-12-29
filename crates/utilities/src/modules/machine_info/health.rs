@@ -46,7 +46,7 @@ impl DiskHealth {
         } else if let Some(size) = self.size {
             head = format!("{head} ({})", format_size(size));
         }
-        let detail = if self.details.is_empty() { String::new() } else { format!(" : {}", self.details.join(", ")) };
+        let detail = if self.details.is_empty() { String::new() } else { tf!(" : {}", ": {}", self.details.join(", ")) };
         (tr("Santé du disque", "Disk health").to_string(), format!("{head} — {}{detail}", self.verdict.label()))
     }
 

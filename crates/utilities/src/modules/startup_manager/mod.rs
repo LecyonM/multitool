@@ -119,13 +119,13 @@ impl Utility for StartupManager {
             };
             match self.backend.set_enabled(&entry.id, enable) {
                 Ok(()) => done += 1,
-                Err(error) => failures.push(tf!("{} : {error}", "{} : {error}", entry.name)),
+                Err(error) => failures.push(tf!("{} : {error}", "{}: {error}", entry.name)),
             }
         }
         let verb = if enable { tr("activé", "enabled") } else { tr("désactivé", "disabled") };
         let mut report = tf!("{done} programme(s) {verb}(s) au démarrage.", "{done} program(s) {verb} at startup.");
         if !failures.is_empty() {
-            report.push_str(&tf!("\nNon modifiés : {}", "\nNot changed: {}", failures.join(" ; ")));
+            report.push_str(&tf!("\nNon modifiés : {}", "\nNot changed: {}", failures.join(tr(" ; ", "; "))));
         }
         Ok(self.list_output(Some(report)))
     }

@@ -8,10 +8,10 @@
  "example": {
   "title": "Example: the QR code of a “pay for your parking” poster.",
   "values": {
-   "file": "/tmp/demo/affiche.png"
+   "file": "/tmp/demo/poster.png"
   },
-  "caption": "The link hides behind a fake bank address (“www.mabanque.fr@…”): the verdict points it out without ever opening the site.",
-  "alt": "Screenshot of the tool after the example (French interface): a “very suspicious” verdict for a poster link, with the “danger” severity finding."
+  "caption": "The link hides behind a fake bank address (“www.mybank.example@…”): the verdict points it out without ever opening the site.",
+  "alt": "Screenshot of the tool after the example: a “very suspicious” verdict for a poster link, with the “danger” severity finding."
  },
  "tips": [
   "A QR code stuck on a poster or a parking meter, or received by email, can hide a trapped link: read it here before opening it with a phone. The analysis only looks at how the link is written: “nothing abnormal” does not prove it is safe.",

@@ -29,11 +29,11 @@ jobs:
       - run: cargo test -p multitool-utilities --lib a_real_ -- --nocapture
         env:
           MULTITOOL_REAL_TASKS: "1"
-      # Essais de l'interface (historique chiffré) : du JavaScript pur, sans l'application.
+      # Essais de l'interface (tout `ui/tests/`) : du JavaScript pur, sans l'application ni paquet à installer.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test ui/tests/history.test.mjs
+      - run: npm run test:ui
 
   build:
     name: Compilation ${{ matrix.name }}

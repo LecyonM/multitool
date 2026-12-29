@@ -12,7 +12,7 @@
    "site": "www.wikipedia.org"
   },
   "caption": "Here the machine has an address, the gateway answers and the Internet is reachable by IP address, but the DNS servers answer without knowing the site: the verdict points at the DNS. (Screenshot taken on a computer with no internet access; at your place, everything is normally “OK”.)",
-  "alt": "Screenshot of the tool after the example (French interface): diagnosis with the default test site."
+  "alt": "Screenshot of the tool after the example: diagnosis with the default test site."
  },
  "tips": [
   "A gateway that “Needs attention” is often normal: many routers ignore test connections.",

@@ -12,7 +12,7 @@
    "show_ok": false
   },
   "caption": "The weak points are ranked by severity, with the steps to follow for each.",
-  "alt": "Screenshot of the tool after the example (French interface): audit without the checks that passed."
+  "alt": "Screenshot of the tool after the example: audit without the checks that passed."
  },
  "tips": [
   "The score out of 100 and the top three fixes tell you where to start; run it again then click “Compare with the previous reading” to measure progress.",

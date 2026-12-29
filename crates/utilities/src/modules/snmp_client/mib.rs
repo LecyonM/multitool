@@ -291,9 +291,9 @@ pub fn describe(oid: &Oid, value: &Value) -> String {
                 format!("{o} ({name})")
             }
         }
-        Value::Integer(n) if under("ifType") => format!("{n} : {}", if_type(*n)),
-        Value::Integer(n) if under("ifAdminStatus") || under("ifOperStatus") => format!("{n} : {}", if_status(*n)),
-        Value::Integer(n) if under("sysServices") => format!("{n} : {}", layers(*n)),
+        Value::Integer(n) if under("ifType") => tf!("{n} : {}", "{n}: {}", if_type(*n)),
+        Value::Integer(n) if under("ifAdminStatus") || under("ifOperStatus") => tf!("{n} : {}", "{n}: {}", if_status(*n)),
+        Value::Integer(n) if under("sysServices") => tf!("{n} : {}", "{n}: {}", layers(*n)),
         Value::Gauge32(n) if under("ifSpeed") => format!("{n} ({})", speed(u64::from(*n))),
         Value::Gauge32(n) if under("ifHighSpeed") => format!("{n} ({})", speed(u64::from(*n) * 1_000_000)),
         Value::Integer(n) => n.to_string(),

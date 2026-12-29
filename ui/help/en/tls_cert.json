@@ -12,7 +12,7 @@
    "port": 8443
   },
   "caption": "Validity, names covered, issuer and certification chain.",
-  "alt": "Screenshot of the tool after the example (French interface): read the certificate of a test server."
+  "alt": "Screenshot of the tool after the example: read the certificate of a test server."
  },
  "tips": [
   "To watch several sites, list them in “Watch several servers”: the table sorts them by expiry date.",

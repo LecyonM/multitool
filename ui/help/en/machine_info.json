@@ -9,7 +9,7 @@
   "title": "Example: sheet of the current machine.",
   "values": {},
   "caption": "System, processor, memory, disks with free space and available temperatures.",
-  "alt": "Screenshot of the tool after the example (French interface): sheet of the current machine."
+  "alt": "Screenshot of the tool after the example: sheet of the current machine."
  },
  "tips": [
   "The “To watch” block flags saturated memory, an almost full disk, a worn battery or a long time without a restart.",

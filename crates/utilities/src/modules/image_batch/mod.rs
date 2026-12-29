@@ -45,7 +45,7 @@ impl Utility for ImageBatch {
                 "Réduit, convertit (JPEG, PNG, WebP) et allège des photos, une par une ou par dossier entier. Montre d'abord ce que chaque image deviendrait, tailles chiffrées ; les originaux ne sont jamais modifiés.",
                 "Resizes, converts (JPEG, PNG, WebP) and lightens photos, one by one or a whole folder. Shows first what each image would become, with sizes; originals are never modified.",
             ),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         )
         .order(100)
     }

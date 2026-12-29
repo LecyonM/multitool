@@ -10,11 +10,11 @@
   "title": "Example: compare an “original” folder with its “backup”.",
   "values": {
    "left": "/tmp/cmpdemo/original",
-   "right": "/tmp/cmpdemo/sauvegarde",
+   "right": "/tmp/cmpdemo/backup",
    "content": true
   },
   "caption": "The report has changed, notes.txt is missing from the backup and old.txt exists only there.",
-  "alt": "Screenshot of the tool after the example (French interface): compare an “original” folder with its “backup”."
+  "alt": "Screenshot of the tool after the example: compare an “original” folder with its “backup”."
  },
  "tips": [
   "The tool never modifies or deletes anything: it only reads.",

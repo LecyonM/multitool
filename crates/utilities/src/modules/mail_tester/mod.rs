@@ -60,7 +60,7 @@ impl Utility for MailTester {
 
     fn fields(&self) -> Vec<Field> {
         vec![
-            Field::text("domain", tr("Domaine à tester (ou une adresse e-mail)", "Domain to test (or an email address)")).placeholder("exemple.com").optional(),
+            Field::text("domain", tr("Domaine à tester (ou une adresse e-mail)", "Domain to test (or an email address)")).placeholder(tr("exemple.com", "example.com")).optional(),
             Field::text("server", tr("Serveur de messagerie précis à tester (facultatif : sinon, les serveurs MX du domaine)", "Specific mail server to test (optional: otherwise, the domain's MX servers)"))
                 .placeholder(tr("mail.exemple.com, mail.exemple.com:587 ou 192.168.1.5", "mail.example.com, mail.example.com:587 or 192.168.1.5"))
                 .optional().advanced(),
@@ -125,7 +125,7 @@ fn run_with(input: &Input, settings: &Settings, progress: &dyn Fn(ProgressUpdate
         let handles: Vec<_> = targets.iter().map(|(host, port)| scope.spawn(move || (host.clone(), *port, test_server(host, *port, settings, now)))).collect();
         handles.into_iter().zip(&targets).map(|(h, (host, port))| h.join().unwrap_or_else(|_| (host.clone(), *port, vec![Check::new(tr("Test", "Test"), Verdict::Problem, tr("erreur interne", "internal error"))]))).collect()
     });
-    let blocked_port_25 = results.iter().any(|(_, port, checks)| *port == 25 && checks.iter().any(|c| c.name == tr("Connexion", "Connection") && c.verdict == Verdict::Problem && c.detail.contains("délai dépassé")));
+    let blocked_port_25 = results.iter().any(|(_, port, checks)| *port == 25 && checks.iter().any(|c| c.name == tr("Connexion", "Connection") && c.verdict == Verdict::Problem && ["délai dépassé", "timed out"].iter().any(|words| c.detail.contains(words))));
     for (host, port, checks) in results {
         let element = if targets.len() > 1 || !domain.is_empty() { format!("{host}:{port}") } else { host };
         rows.extend(checks.into_iter().map(|check| Row { element: element.clone(), check }));

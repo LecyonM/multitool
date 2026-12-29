@@ -14,7 +14,7 @@
    "bpf": ""
   },
   "caption": "Each packet is explained in English; the summary sums up the exchanges.",
-  "alt": "Screenshot of the tool after the example (French interface): listen to the loopback."
+  "alt": "Screenshot of the tool after the example: listen to the loopback."
  },
  "tips": [
   "Without a filter, the traffic is very heavy: filter from the start.",

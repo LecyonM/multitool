@@ -41,7 +41,7 @@ impl Utility for SecureEraser {
             "secure_eraser",
             tr("Effaceur sécurisé de fichiers", "Secure file eraser"),
             tr("Écrase puis supprime un fichier ou tous les fichiers d'un dossier, pour qu'un logiciel de récupération ne retrouve pas leur contenu. Aperçu et confirmation avant tout effacement ; irréversible, et peu fiable sur un SSD.", "Overwrites then deletes a file or all the files of a folder, so that recovery software cannot get their contents back. Preview and confirmation before any erasure; irreversible, and unreliable on an SSD."),
-            tr("Fichiers", "Files"),
+            "Fichiers",
         )
         .order(60)
     }
