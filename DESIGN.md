@@ -60,7 +60,7 @@ Tous les composants passent par les variables de `ui/css/style.css` (valeurs par
 |---|---|---|
 | `--bg` | `#f5f5f7` | Toile de fond neutre et froide |
 | `--surface` | `#ffffff` | Cartes, formulaires, menus |
-| `--surface-2` | `#f2f2f5` | Puits des champs, survols, lignes de réglage |
+| `--surface-2` | `#f2f2f5` | Puits des champs, survols, lignes de réglage (dans les 17 autres styles : déduit de leurs couleurs) |
 | `--ink` | `#1d1d1f` | Titres, valeurs (contraste 15,5:1 sur `--bg`) |
 | `--ink-soft` | `#6e6e73` | Libellés secondaires (5,1:1 sur blanc, 4,5:1 sur `--surface-2`) |
 | `--line` | `#e3e3e8` | Fils séparateurs |

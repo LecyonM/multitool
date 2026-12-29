@@ -90,7 +90,7 @@ multitool/
 │   ├── icons/                  Icônes générées depuis le logo (Windows, macOS, Linux)
 │   └── installer/              Bandeaux de l'assistant d'installation Windows
 ├── ui/                         Interface graphique (aucune étape de build)
-│   ├── help/                   Aide « ? » : <id>.json (français), en/<id>.json (anglais) + img/<id>.png pour chaque outil
+│   ├── help/                   Aide « ? » : <id>.json (français), en/<id>.json (anglais) + shot/<id>.json (capture redessinée) pour chaque outil
 │   ├── js/dashboard.js         Tableau de bord d'accueil (tuiles, alertes, personnalisation : ordre et tuiles masquées dans `localStorage`) ; les relevés viennent de la commande `machine_status`
 │   ├── js/history.js           Historique des résultats (en clair, chiffré par mot de passe ou désactivé) et comparaison de deux relevés (`MultitoolHistory`)
 │   ├── js/watch.js             Vue « Surveillances » et boîte « Surveiller… » (`MultitoolWatch`) ; configurée par `app.js`
@@ -101,6 +101,7 @@ multitool/
 │   ├── js/geomap-data.js       Fond mondial 1:50 m (terres, frontières), toujours chargé
 │   ├── js/geomap-places.js     7 342 villes et 242 noms de pays, en français (généré)
 │   ├── js/geomap-detail.js     Relief 1:10 m par tuiles de 10° (terres, côtes, frontières, régions), 4,5 Mo, chargé au premier zoom rapproché (généré)
+│   ├── js/shot.js              Captures des aides (`MultitoolShot`), redessinées avec le style et le thème choisis ; fabrication : `scripts/help-shot.js`, essais : `tests/shot.test.mjs`
 │   ├── js/intents.js           Recherche par intention (`MultitoolIntents`) : vocabulaire et score, communs à la recherche et à la palette ; essais dans `tests/intents.test.mjs`
 │   ├── js/palette.js           Palette de commandes (Ctrl+Maj+P) : outils et actions ; configurée par `app.js` (`MultitoolPalette.configure`)
 │   ├── index.html
@@ -228,7 +229,7 @@ pub fn register(registry: &mut Registry) {
 
 4. Ajouter sa **place** dans la catégorie avec `.order(n)` (ex. `UtilityInfo::new(…).order(25)` ; 500 par défaut, tri : catégorie, `order`, nom).
    Un outil **en lecture seule** (qui ne modifie rien et dont les champs ne sont jamais confidentiels) déclare aussi `.watchable()` : il reçoit alors le bouton « Surveiller… » des [surveillances](#surveillances-en-arrière-plan). Le test `watchable_utilities_are_read_only_and_not_live` refuse un outil surveillable qui serait en direct ou qui aurait un champ `Secret` (les réglages d'une surveillance sont gardés dans un fichier).
-5. Écrire son **aide** (obligatoire, `cargo test` échoue sinon) : `ui/help/<id>.json`, sa version anglaise `ui/help/en/<id>.json` (même structure) et une capture `ui/help/img/<id>.png`.
+5. Écrire son **aide** (obligatoire, `cargo test` échoue sinon) : `ui/help/<id>.json`, sa version anglaise `ui/help/en/<id>.json` (même structure) et une capture `ui/help/shot/<id>.json` (voir ci-dessous).
 
 ```json
 {
@@ -239,7 +240,15 @@ pub fn register(registry: &mut Registry) {
 }
 ```
 
-Les clés de `values` sont des identifiants de champs (affichés avec leur libellé). La capture est prise dans l'application, panneau de l'outil après l'exemple.
+Les clés de `values` sont des identifiants de champs (affichés avec leur libellé). 
+
+**Captures des aides** : ce ne sont pas des photos mais la page de l'outil, figée après l'exemple et redessinée par `ui/js/shot.js` avec le style, le thème et le contraste choisis. Une seule capture suffit donc pour les 18 styles, en clair, en sombre et en contraste élevé. Pour en fabriquer une :
+
+1. Lancer l'application de développement, ouvrir l'outil et lancer l'exemple de la fiche. Agrandir la fenêtre en hauteur pour que tout le résultat soit visible.
+2. Ouvrir les outils de développement de la fenêtre, y coller `scripts/help-shot.js`, puis `copy(JSON.stringify(helpShot()))`.
+3. Enregistrer le texte dans `ui/help/shot/<id>.json`, puis lancer `npm run test:ui`.
+
+Un changement de mise en page (`style.css`) s'applique tout seul aux captures ; seul un changement de la structure d'une page demande de les refaire. Le cadre où elles sont dessinées n'exécute aucun script, et `shot.js` n'accepte que des balises et des attributs connus, jamais d'adresse extérieure. Vérifier qu'aucune donnée personnelle n'apparaît dans l'exemple.
 
 6. Écrire ses **textes en français et en anglais** (voir [Traduire un texte](#traduire-un-texte-français--anglais)) : le test `english_descriptors_contain_no_french` échoue si une lettre accentuée reste dans la version anglaise.
 

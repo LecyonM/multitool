@@ -2,6 +2,17 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-29 (v0.98.0 : captures d'aide qui suivent le thème)
+
+- **Les captures de l'aide « ? » prennent le style choisi** : 18 styles, thème clair ou sombre, contraste élevé. Elles changent aussitôt si l'on change de style. Ce ne sont plus des photos mais la page de l'outil, figée après l'exemple et redessinée avec les feuilles de style de l'application (`ui/js/shot.js`, `ui/help/shot/`). Les 64 captures ont été refaites avec la nouvelle présentation.
+- **Plus léger** : environ 0,7 Mo de captures au lieu de 3,1 Mo.
+- **Lisibilité** : les boutons « Copier le résultat » et « Exporter » étaient illisibles dans les 17 styles autres que « Multitool » en thème clair (texte clair sur fond clair). Corrigés aussi : le choix de l'image comparée dans « Images en lot », la légende et le zoom des cartes, les tailles sur les tuiles d'« Analyseur d'espace disque » et de « Bande passante par application », et la ligne choisie ou survolée des tableaux en direct en contraste élevé.
+- **Couleur des champs** : les 17 autres styles affichaient les champs dans le gris de « Multitool » depuis la refonte ; ils reprennent une teinte tirée de leurs propres couleurs.
+- **README** : aperçus refaits avec la nouvelle présentation, clair ou sombre selon le thème de GitHub.
+- **Aide de l'« Effaceur sécurisé de fichiers »** : elle cite le nom du bouton et non plus sa couleur, qui change avec le style.
+- **Sécurité** : le cadre des captures n'exécute aucun script et n'accepte que des balises et des attributs connus, jamais d'adresse extérieure.
+- **Vérifié** : application réelle sous Linux : aide ouverte sur les 63 outils visibles, en français, en anglais et en fenêtre étroite, sans erreur ni débordement ; capture comparée à la vraie page dans 40 combinaisons de style, thème et contraste ; contraste d'au moins 4,5:1 mesuré sur les textes des 64 outils dans ces 40 combinaisons (13 défauts trouvés, 0 après correction ; les textes posés sur un dégradé ne sont pas mesurés) ; 5 nouveaux essais automatiques des captures. **Non vérifié** : affichage sous Windows et macOS. Les captures restent en français dans l'interface anglaise.
+
 ## 2026-12-29 (v0.97.0 : corrections de la refonte)
 
 - **« Tuiles » et « Réglages » repassent au-dessus de la page.** Dans le style « Multitool », la liste des outils cachait 83 % des réglages, inutilisables à la souris. Les 17 autres styles n'étaient pas touchés.

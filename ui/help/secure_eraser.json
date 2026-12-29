@@ -4,7 +4,7 @@
   "Choisissez un fichier OU un dossier (pas les deux), puis le nombre de passages d'écrasement.",
   "Cliquez sur « Exécuter » : l'aperçu liste tous les fichiers qui seraient effacés, avec leur taille.",
   "Décochez les fichiers à conserver.",
-  "Cliquez sur le bouton rouge « Effacer définitivement les fichiers cochés » et confirmez."
+  "Cliquez sur le bouton « Effacer définitivement les fichiers cochés » et confirmez."
  ],
  "example": {
   "title": "Exemple : effacer un dossier de documents sensibles (3 passages).",
@@ -13,8 +13,8 @@
    "passes": "3",
    "remove_folders": true
   },
-  "caption": "Les quatre fichiers sont cochés ; le bouton rouge lance l'effacement après confirmation.",
-  "alt": "Capture de l'outil après l'exemple : l'aperçu de quatre fichiers à effacer et le bouton rouge d'effacement."
+  "caption": "Les quatre fichiers sont cochés ; le bouton « Effacer définitivement les fichiers cochés » lance l'effacement après confirmation.",
+  "alt": "Capture de l'outil après l'exemple : l'aperçu de quatre fichiers à effacer et le bouton d'effacement."
  },
  "tips": [
   "Un seul passage de données aléatoires suffit sur un disque dur moderne ; plusieurs passages ne servent qu'à rassurer et allongent le temps.",

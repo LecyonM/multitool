@@ -608,6 +608,16 @@
     return doc;
   }
 
+  /** La capture de l'aide (voir shot.js) ; `null` si elle manque : l'aide s'affiche alors sans elle. */
+  async function loadShot(id) {
+    try {
+      const response = await fetch(`help/shot/${encodeURIComponent(id)}.json`);
+      return response.ok ? await response.json() : null;
+    } catch {
+      return null;
+    }
+  }
+
   function section(title, ...nodes) {
     return [h('h3', { text: title }), ...nodes];
   }
@@ -630,7 +640,7 @@
     (first || els.run).focus({ preventScroll: true });
   }
 
-  function renderHelp(utility, doc) {
+  function renderHelp(utility, doc, shot) {
     const body = els.helpBody;
     body.replaceChildren();
     if (!doc) {
@@ -670,14 +680,7 @@
       const nodes = [];
       if (doc.example.title) nodes.push(h('p', { text: doc.example.title }));
       if (rows.length) nodes.push(h('table', { class: 'help-values' }, h('tbody', {}, ...rows)));
-      nodes.push(
-        h('img', {
-          class: 'help-shot',
-          src: `help/img/${encodeURIComponent(utility.id)}.png`,
-          alt: doc.example.alt || t(`Capture d'écran de l'outil ${utility.name} avec l'exemple ci-dessus`, `Screenshot of the ${utility.name} tool with the example above`),
-          loading: 'lazy',
-        }),
-      );
+      if (shot) nodes.push(window.MultitoolShot.build(shot, doc.example.alt || t(`Capture d'écran de l'outil ${utility.name} avec l'exemple ci-dessus`, `Screenshot of the ${utility.name} tool with the example above`)));
       if (doc.example.caption) nodes.push(h('p', { class: 'help-caption', text: doc.example.caption }));
       body.append(...section(t('Exemple', 'Example'), ...nodes));
     }
@@ -693,7 +696,8 @@
     if (!utility || els.helpDialog.open) return;
     helpReturnFocus = document.activeElement;
     els.helpTitle.textContent = t(`Aide : ${utility.name.trim()}`, `Help: ${utility.name.trim()}`);
-    renderHelp(utility, await loadHelp(utility.id));
+    const [doc, shot] = await Promise.all([loadHelp(utility.id), loadShot(utility.id)]);
+    renderHelp(utility, doc, shot);
     els.helpBody.scrollTop = 0;
     els.helpDialog.showModal();
     // Le navigateur doit peindre l'état « fermé » une fois avant que la classe lance la transition.

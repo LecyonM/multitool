@@ -95,6 +95,11 @@
   --read-border: #2a2c31;
 }
 
+/* Les autres styles n'ont pas ce fond de champ dans leur palette : il se déduit de leurs couleurs, sinon ils prendraient le gris de « Multitool ». */
+:root[data-design]:not([data-design="classic"]) {
+  --surface-2: color-mix(in srgb, var(--surface) 93%, var(--ink));
+}
+
 /* Contraste élevé, fond blanc : noir sur blanc, bleu profond, traits épais. */
 :root[data-contrast="more"][data-theme="light"] {
   --bw: 2px;
@@ -1289,8 +1294,11 @@ textarea {
   font-weight: 600;
 }
 
+/* Le panneau de résultat est sombre dans la plupart des styles, même en thème clair : le fond clair des boutons secondaires y
+   rendrait leur texte illisible. */
 .readout .btn-ghost {
   padding: 5px 12px;
+  background: transparent;
   border-color: var(--read-soft);
   color: var(--read-ink);
   font-size: 13px;
@@ -2243,6 +2251,16 @@ textarea {
   font-weight: 700;
 }
 
+/* Contraste élevé : les filets y ont la couleur du texte. Un fond de cette couleur demande donc le texte de la couleur du panneau. */
+:root[data-contrast="more"] .live-table tbody tr:hover,
+:root[data-contrast="more"] .live-table tbody tr[aria-selected="true"],
+:root[data-contrast="more"] .readout .btn-ghost:not(.btn-danger):hover:not(:disabled),
+:root[data-contrast="more"]:not([data-design="classic"]) .readout .pop-item:hover,
+:root[data-contrast="more"]:not([data-design="classic"]) .readout .pop-item:focus-visible {
+  background: var(--read-ink);
+  color: var(--read-bg);
+}
+
 .live-table tbody tr.proto-dns { border-left-color: #6cc4ff; }
 .live-table tbody tr.proto-http { border-left-color: #ffd36c; }
 .live-table tbody tr.proto-tls, .live-table tbody tr.proto-quic { border-left-color: #8fe3a3; }
@@ -2585,13 +2603,52 @@ textarea {
 }
 
 .help-shot {
-  display: block;
+  position: relative;
   width: 100%;
-  height: auto;
+  min-height: 80px;
   margin: 8px 0 6px;
+  overflow: hidden;
   border: calc(var(--bw) + 1px) solid var(--line);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--bg);
+}
+
+/* Le cadre a la taille de la fenêtre d'origine ; js/shot.js le réduit et le cale sur la page de l'outil. */
+.help-shot > iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.help-shot.is-ready > iframe {
+  opacity: 1;
+}
+
+/* Dans le cadre : la page figée, sans défilement ni mouvement. */
+.is-shot,
+.is-shot > body {
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.is-shot > body > .main {
+  position: absolute;
+  top: 0;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+.is-shot *,
+.is-shot *::before,
+.is-shot *::after {
+  animation: none !important;
+  transition: none !important;
 }
 
 .help-caption {
@@ -3210,7 +3267,7 @@ textarea {
 
 .geomap-caption {
   margin: 0 0 6px;
-  color: var(--ink-soft);
+  color: var(--read-soft);
   font-size: 0.9em;
 }
 
@@ -3245,7 +3302,7 @@ textarea {
 
 .geomap-zoom {
   margin-left: auto;
-  color: var(--ink-soft);
+  color: var(--read-soft);
   font-size: 0.85em;
 }
 
@@ -3576,6 +3633,14 @@ textarea {
 .compare-head select {
   width: auto;
   max-width: 100%;
+  background-color: transparent;
+  border-color: var(--read-soft);
+  color: var(--read-ink);
+}
+
+.compare-head select option {
+  background: var(--read-bg);
+  color: var(--read-ink);
 }
 
 .compare-stage {
@@ -3734,7 +3799,7 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--read-soft);
+  /* Même couleur que le nom : le gris du panneau ne ressort pas assez sur une tuile colorée. */
   font-size: 0.82em;
 }
 

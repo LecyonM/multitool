@@ -31,7 +31,7 @@ mod tests {
         assert!(!registry().is_empty());
     }
 
-    /// Chaque outil doit avoir sa documentation (`ui/help/<id>.json`) et sa capture (`ui/help/img/<id>.png`),
+    /// Chaque outil doit avoir sa documentation (`ui/help/<id>.json`) et sa capture (`ui/help/shot/<id>.json`),
     /// sinon le bouton « ? » n'afficherait rien d'utile.
     #[test]
     fn every_utility_has_help_and_screenshot() {
@@ -52,8 +52,8 @@ mod tests {
                 "{id} : « steps » manquantes"
             );
             assert!(
-                help.join("img").join(format!("{id}.png")).is_file(),
-                "{id} : capture ui/help/img/{id}.png manquante"
+                help.join("shot").join(format!("{id}.json")).is_file(),
+                "{id} : capture ui/help/shot/{id}.json manquante"
             );
         }
     }

@@ -41,7 +41,7 @@ Décrivez ce que vous voulez faire dans le champ « Que voulez-vous faire ? » (
 - **Champ dossier** : bouton « Parcourir… » (boîte de dialogue du système) ; le dernier dossier choisi est mémorisé
   pour chaque utilitaire.
 - **Familles** : affichées en anglais, volontairement (Network, Internet, Security, System, Files, Text) ; la dernière choisie est mémorisée.
-- **Aide « ? »** : à droite du titre de chaque outil, l'icône « ? » ouvre une fenêtre avec le mode d'emploi, un exemple et une capture réelle.
+- **Aide « ? »** : à droite du titre de chaque outil, l'icône « ? » ouvre une fenêtre avec le mode d'emploi, un exemple et une capture de l'outil, qui prend le style, le thème et le contraste que vous avez choisis.
   Quand l'exemple comporte des valeurs, le bouton « Remplir cet exemple » les recopie dans le formulaire sans lancer l'outil.
   Elle se ferme avec la croix, `Échap` ou un clic en dehors.
 - **Ordre des outils** : dans chaque catégorie, ils suivent un ordre de travail (ex. Réseau : « Informations sur ma connexion » d'abord, car ses résultats servent aux autres outils).

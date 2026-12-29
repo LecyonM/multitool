@@ -4,7 +4,7 @@
   "Choose a file OR a folder (not both), then the number of overwrite passes.",
   "Click “Run”: the preview lists all the files that would be erased, with their size.",
   "Untick the files to keep.",
-  "Click the red “Permanently erase the ticked files” button and confirm."
+  "Click the “Permanently erase the ticked files” button and confirm."
  ],
  "example": {
   "title": "Example: erase a folder of sensitive documents (3 passes).",
@@ -13,7 +13,7 @@
    "passes": "3",
    "remove_folders": true
   },
-  "caption": "The four files are ticked; the red button starts the erasing after confirmation.",
+  "caption": "The four files are ticked; the “Permanently erase the ticked files” button starts the erasing after confirmation.",
   "alt": "Screenshot of the tool after the example (French interface): erase a folder of sensitive documents (3 passes)."
  },
  "tips": [

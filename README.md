@@ -24,7 +24,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/apercu-clair.png" alt="Multitool, thème clair" width="49%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/apercu-sombre.png">
+    <img src="docs/img/apercu-clair.png" alt="Multitool, style par défaut, clair ou sombre selon le thème de GitHub" width="49%">
+  </picture>
   <img src="docs/img/apercu-contraste.png" alt="Multitool, mode contraste élevé" width="49%">
 </p>
 
