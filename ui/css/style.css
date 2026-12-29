@@ -4026,9 +4026,11 @@ body:not([data-view="tool"]):not(.is-browsing) .sidebar {
     background-attachment: fixed;
   }
 
-/* Rail : matière translucide, élément actif sur pastille pleine. */
+/* Rail : matière translucide, élément actif sur pastille pleine. Le flou enferme ses panneaux volants (Tuiles, Réglages) dans
+   sa propre couche : sans `z-index`, la liste et la page, elles aussi floutées, passeraient par-dessus. */
 .rail {
   position: relative;
+  z-index: 5;
   padding: 14px 8px 10px;
   background: color-mix(in srgb, var(--surface) 56%, transparent);
   -webkit-backdrop-filter: var(--glass-blur);

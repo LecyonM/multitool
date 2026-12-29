@@ -199,7 +199,7 @@
       h(
         'div',
         { class: 'onboarding-foot' },
-        h('span', { text: t('Vous pourrez toujours explorer les 63 outils ou chercher avec Ctrl+K.', 'You can still explore all 63 tools or search with Ctrl+K.') }),
+        h('span', { text: t(`Vous pourrez toujours explorer les ${api.utilities().length} outils ou chercher avec Ctrl+K.`, `You can still explore all ${api.utilities().length} tools or search with Ctrl+K.`) }),
         h('button', { type: 'button', class: 'btn btn-ghost', onclick: dismiss, text: t('Passer cette étape', 'Skip this step') }),
       ),
     );
@@ -219,7 +219,7 @@
 
   function usage() {
     try {
-      return JSON.parse(window.localStorage.getItem(USAGE_KEY)) || { recent: [], counts: {} };
+      return { recent: [], counts: {}, ...JSON.parse(window.localStorage.getItem(USAGE_KEY)) };
     } catch {
       return { recent: [], counts: {} };
     }
@@ -241,6 +241,9 @@
     return STARTERS[0];
   }
 
+  // Ce que montre le bloc « Par où commencer ? » : tant que rien n'y change, il n'est pas reconstruit.
+  let launchShown = '';
+
   function renderLaunch() {
     const used = usage();
     const primary = primaryStarter();
@@ -251,12 +254,18 @@
       if (s.id !== primary.id && byId(s.id)) choices.push(s);
     }
     const recent = used.recent.map(byId).filter(Boolean).filter((u) => !choices.some((c) => c.id === u.id)).slice(0, 3);
+    // Les relevés arrivent toutes les 2 s : sans cette comparaison, le bouton atteint au clavier disparaîtrait à chaque fois.
+    const showing = JSON.stringify([choices.map((c) => [c.id, c.fr]), recent.map((u) => u.id)]);
+    if (showing === launchShown) return;
+    launchShown = showing;
+    const focused = launch.contains(document.activeElement) ? document.activeElement.dataset.tool : null;
 
     const buttons = choices.map((s, index) =>
       h(
         'button',
         {
           type: 'button',
+          'data-tool': s.id,
           class: `dash-suggestion${index === 0 ? ' is-primary' : ''}`,
           onclick: () => api.open(s.id),
         },
@@ -268,7 +277,7 @@
       buttons.push(
         h(
           'button',
-          { type: 'button', class: 'dash-suggestion', onclick: () => api.open(u.id) },
+          { type: 'button', 'data-tool': u.id, class: 'dash-suggestion', onclick: () => api.open(u.id) },
           h('span', { text: u.name }),
           h('span', { class: 'dash-suggestion-note', text: t('Reprendre', 'Resume') }),
         ),
@@ -284,6 +293,7 @@
       }),
       h('div', { class: 'dash-suggestions', role: 'group', 'aria-label': t('Suggestions', 'Suggestions') }, ...buttons),
     );
+    if (focused) (buttons.find((b) => b.dataset.tool === focused) || buttons[0]).focus();
   }
 
   /* ---------- Formats ---------- */
@@ -429,7 +439,7 @@
       const [first, second] = output.table;
       return [first, second].filter(Boolean).map((r) => `${r.label} : ${r.value}`).join(' · ');
     }
-    if (output.grid && output.grid.rows.length) return `${output.grid.rows.length} ligne(s)`;
+    if (output.grid && output.grid.rows.length) return t(`${output.grid.rows.length} ligne(s)`, `${output.grid.rows.length} row(s)`);
     if (output.selection && output.selection.rows.length) return t(`${output.selection.rows.length} élément(s)`, `${output.selection.rows.length} item(s)`);
     if (output.text) return output.text.split('\n').find((l) => l.trim()) || '';
     return t('Terminé', 'Done');
@@ -454,7 +464,7 @@
       case 'cpu':
         return tile(t('Processeur', 'Processor'), 'tile-metric', metric(String(cpu), '%'), meter(cpu, cpu >= CPU_WARN ? 'warn' : '', t('Utilisation du processeur', 'Processor usage')), sparkline(cpuHistory), h('p', { class: 'tile-note', text: t(`${s.cpu_count} cœurs logiques`, `${s.cpu_count} logical cores`) }));
       case 'memory':
-        return tile(t('Mémoire', 'Memory'), 'tile-metric', metric(String(ram), '%'), meter(ram, ram >= RAM_WARN ? 'warn' : '', t('Mémoire utilisée', 'Memory used')), h('p', { class: 'tile-note', text: `${bytes(s.memory_used)} sur ${bytes(s.memory_total)}` }));
+        return tile(t('Mémoire', 'Memory'), 'tile-metric', metric(String(ram), '%'), meter(ram, ram >= RAM_WARN ? 'warn' : '', t('Mémoire utilisée', 'Memory used')), h('p', { class: 'tile-note', text: t(`${bytes(s.memory_used)} sur ${bytes(s.memory_total)}`, `${bytes(s.memory_used)} of ${bytes(s.memory_total)}`) }));
       case 'network':
         return tile(
           t('Réseau', 'Network'),
@@ -590,7 +600,7 @@
       if (again) again.focus();
     }
     if (status) {
-      subtitle.textContent = `${status.host || 'Cette machine'} · ${status.os}`.trim();
+      subtitle.textContent = `${status.host || t('Cette machine', 'This machine')} · ${status.os}`.trim();
     }
     // Première image de l'accueil (ou retour depuis un outil) : la pile de cartes se distribue.
     if (pendingDeal && (status || failures >= 2)) {
@@ -622,7 +632,7 @@
     const at = layout.hidden.indexOf(id);
     if (at >= 0) layout.hidden.splice(at, 1);
     else layout.hidden.push(id);
-    announce(`« ${labelOf(id)} » ${layout.hidden.includes(id) ? 'masquée' : 'affichée'}.`);
+    announce(layout.hidden.includes(id) ? t(`« ${labelOf(id)} » masquée.`, `“${labelOf(id)}” hidden.`) : t(`« ${labelOf(id)} » affichée.`, `“${labelOf(id)}” shown.`));
     changed();
   }
 

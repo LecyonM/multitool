@@ -17,8 +17,8 @@
   let active = 0;
   let returnFocus = null;
 
-  /** Minuscules sans accents : « systeme » trouve « Système ». */
-  const fold = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const intents = window.MultitoolIntents;
+  const fold = intents.searchable;
 
   /** Bouton utilisable : visible et actif. Ceux du menu « Exporter » comptent aussi quand le menu est replié. */
   function usable(button) {
@@ -63,23 +63,7 @@
 
     add(t('Tableau de bord', 'Dashboard'), t('Aller à', 'Go to'), () => config.home(), t('accueil', 'home'));
     add(t('Surveillances', 'Watches'), t('Aller à', 'Go to'), () => config.watches(), t('alertes arrière-plan notification', 'alerts background notification alertes arrière-plan'));
-    const INTENT_WORDS = {
-      connection_info: 'ma connexion internet adresse ip wifi',
-      network_scanner: 'appareils sur le réseau qui est connecté',
-      port_scanner: 'ports ouverts d un appareil',
-      disk_usage: 'espace disque plein place occupée',
-      temp_cleaner: 'nettoyer fichiers temporaires libérer place',
-      dns_lookup: 'adresse d un site résolution dns',
-      file_hash: 'empreinte checksum sha256 md5 d un fichier',
-      bulk_rename: 'renommer plusieurs fichiers d un coup',
-      duplicates: 'fichiers en double doublons',
-      qr_generator: 'créer un code qr',
-      text_diff: 'comparer deux textes différences',
-      format_converter: 'convertir json yaml csv xml',
-      security_audit: 'audit de sécurité de la machine',
-      startup_manager: 'programmes qui se lancent au démarrage',
-    };
-    for (const tool of config.tools()) add(tool.name, t(`Outil · ${tool.category}`, `Tool · ${tool.category}`), () => config.open(tool.id), `${tool.id} ${tool.description || ''} ${INTENT_WORDS[tool.id] || ''}`);
+    for (const tool of config.tools()) add(tool.name, t(`Outil · ${tool.category}`, `Tool · ${tool.category}`), () => config.open(tool.id), `${tool.id} ${tool.description || ''} ${intents.WORDS[tool.id] || ''}`);
 
     if (theme) {
       add(t('Passer l’interface en anglais', 'Switch the interface to French'), t('Langue', 'Language'), () => window.MultitoolI18n.set(window.MultitoolI18n.isEn ? 'fr' : 'en'), 'language langue english anglais francais french');
@@ -101,9 +85,9 @@
 
   /** Commandes qui contiennent tous les mots saisis ; celles dont le libellé commence par la saisie passent d'abord. */
   function filter(all, query) {
-    const words = fold(query).split(/\s+/).filter(Boolean);
+    const words = intents.split(query);
     if (!words.length) return all.slice(0, MAX_ITEMS);
-    const hits = all.filter((c) => words.every((w) => c.search.includes(w)));
+    const hits = all.filter((c) => intents.hasAll(c.search, words));
     const start = (c) => (fold(c.label).startsWith(words[0]) ? 0 : 1);
     return hits.sort((a, b) => start(a) - start(b)).slice(0, MAX_ITEMS);
   }

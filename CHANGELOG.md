@@ -2,7 +2,16 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
-## 2026-12-29 (panneaux liés et rail dynamique, inspirés des « linked panels » d'Inspora)
+## 2026-12-29 (v0.97.0 : corrections de la refonte)
+
+- **« Tuiles » et « Réglages » repassent au-dessus de la page.** Dans le style « Multitool », la liste des outils cachait 83 % des réglages, inutilisables à la souris. Les 17 autres styles n'étaient pas touchés.
+- **Clavier** : sur l'accueil, le bouton choisi dans « Par où commencer ? » n'est plus perdu à chaque relevé (toutes les 2 secondes).
+- **Recherche** : « mon wifi » ou « c'est quoi mon adresse ip » trouvent le bon outil. Les mots de liaison et les traits d'union (« Wi-Fi ») ne bloquent plus, le vocabulaire existe aussi en anglais, et « mot de passe » vise enfin le bon outil. La recherche et la palette partagent le même vocabulaire (`ui/js/intents.js`).
+- **Anglais** : derniers textes restés en français (mémoire « sur », annonces des tuiles, taille des tableaux et fin d'un outil pour les lecteurs d'écran). Le nombre d'outils de l'écran d'accueil n'est plus écrit en dur.
+- **Dépendances** : `serde_json`, `cookie`, `zbus`, `serde` et `pin-project-lite` mis à jour. Les failles connues passent de 13 à 7 ; les 7 restantes (`zip`, `lopdf`) concernent des fonctions que Multitool n'utilise pas : extraction automatique et chiffrement AES des archives, lecture de PDF.
+- **Vérifié** : 5 nouveaux essais de la recherche ; application réelle sous Linux (18 styles, 4 tailles de fenêtre, clavier, français et anglais). **Non vérifié** : affichage sous Windows et macOS.
+
+## 2026-12-29 (v0.97.0 : panneaux liés et rail dynamique, inspirés des « linked panels » d'Inspora)
 
 - **Panneaux liés dans le style par défaut « Multitool »** : des pièces soudées en une seule forme, aux coutures pincées en cou concave, qui s'étirent quand on tire et claquent en revenant (ressorts `cubic-bezier(0.34, 1.45, 0.5, 1)`) :
   - **Formulaire et résultat soudés** en une seule pile (coins de couture à 27 px, une seule ombre, écart forcé à 0) ; pendant le calcul, le panneau de résultat est tiré de 22 px vers le bas, un cou de matière jointure-remplie s'étire au centre, puis tout claque en place à la fin.
@@ -12,7 +21,7 @@ Une entrée par tâche ou modification, la plus récente en premier.
   - Tout se tait avec `prefers-reduced-motion` (couture soudée sans écart, pastilles instantanées) ; le contraste élevé garde la pastille pleine sans ombre et supprime le cou ; les styles alternatifs ne sont pas touchés.
   - `DESIGN.md` (§ 3.7) et `docs/utilisation.md` décrivent le rendu.
 
-## 2026-12-28 (menus en verre dépoli, inspirés des « glassmorphic menus » d'Inspora)
+## 2026-12-28 (v0.97.0 : menus en verre dépoli, inspirés des « glassmorphic menus » d'Inspora)
 
 - **Menus et panneaux en verre dépoli** dans le style par défaut « Multitool », sans rien retirer aux réglages ni aux autres styles :
   - Le menu des réglages, le panneau « Tuiles » (toujours dans le rail), les menus déroulants (Exporter, Profil, liens), la palette de commandes, les boîtes de confirmation, l'aide et le toast de mise à jour deviennent translucides, avec un flou large et saturé, un liseré lumineux en haut, un voile irisé très discret et une ombre profonde.
@@ -20,7 +29,7 @@ Une entrée par tâche ou modification, la plus récente en premier.
   - **Mouvement** : les panneaux se matérialisent (flou qui se résorbe, léger recul, 200 ms) et leurs entrées arrivent l'une après l'autre (24 ms d'écart, plafonné à 96 ms) ; suppression de l'animation et des flous avec `prefers-reduced-motion`, surfaces opaques et bordures franches avec transparence réduite ou contraste élevé.
   - `DESIGN.md` (§ 3.6) et `docs/utilisation.md` décrivent le rendu.
 
-## 2026-12-28 (refonte UX, direction « Lumière calme »)
+## 2026-12-28 (v0.97.0 : refonte UX, direction « Lumière calme »)
 
 - **Nouvelle direction visuelle pour le style par défaut « Multitool »** (inspirée d'`apple-design`, Refactoring UI et Inspora), sans retirer aucun outil, réglage, raccourci ni identifiant DOM ; les 17 autres styles gardent leur personnalité.
   - **Thème clair par défaut** : toile neutre `#f5f5f7`, surfaces blanches, encre `#1d1d1f`, un seul bleu d'action `#0a66c2` ; le thème sombre devient un graphite neutre (accent `#7cb0ff`) et reste disponible dans les réglages. La carte de résultat n'est plus un pavé sombre.
@@ -36,7 +45,7 @@ Une entrée par tâche ou modification, la plus récente en premier.
   - Panneau « Progression » en carte posée sur une pile de deux cartes, chiffre 46 px, barre fine avec reflet ; menus, dialogues et toast naissent depuis leur déclencheur ; résultats en fondu montant.
   - Tout se tait avec `prefers-reduced-motion` ; le contraste élevé retire ombres et reflet ; les styles alternatifs ne sont pas touchés. `DESIGN.md` (§ 3.5) décrit ce langage de mouvement.
 
-## 2026-12-27 (refonte UX, en cours sur `redesign/ui-2026`)
+## 2026-12-27 (v0.97.0 : refonte UX, branche `redesign/ui-2026`)
 
 - **Refonte de l'expérience pour réduire la charge cognitive**, sans retirer aucune fonctionnalité ni aucun des 63 outils : `DESIGN.md` pose la direction (« puissance maximale derrière une simplicité maximale ») et les jetons uniques (espacements 4 à 32 px, tailles 12 à 32 px, poids 600/700, rayons et ombres, états).
   - **Navigation par intention** : recherche en langage naturel (mots-clés, noms, descriptions, familles ; tolérance aux accents), jusqu'à cinq suggestions avec phrase d'usage avant la liste par famille ; la palette (`Ctrl+Maj+P`) utilise le même vocabulaire.
@@ -47,6 +56,7 @@ Une entrée par tâche ou modification, la plus récente en premier.
   - **Accompagnement progressif** : indication contextuelle unique pour un débutant (disparaît avec la pratique et peut être fermée), bouton « Remplir cet exemple » dans l'aide `?` pour préparer un formulaire sans lancer l'outil.
   - **Cohérence et accessibilité** : logo devenu un vrai bouton clavier, ouverture des menus à la flèche bas et retour du focus, flèche « Envoyer vers » distincte du « ? », suppression des graisses 650 absentes des polices embarquées et des variables CSS non définies, lueur retirée des chiffres de mesure, ombres et rayons unifiés.
   - **Vérifications** : `npm run check:ui` et `npm run test:ui` (22 tests) passent ; parcours clavier et rendu contrôlés dans l'aperçu navigateur.
+
 ## 2026-12-28 (v0.96.1)
 
 - **Personnaliser le tableau de bord depuis n'importe quelle page** (demande d'Eliot). Le bouton quitte l'en-tête de l'accueil pour la barre d'icônes, au-dessus de « Réglages ». Il s'appelle « Tuiles », car « Personnaliser » ne tient pas dans cette barre.

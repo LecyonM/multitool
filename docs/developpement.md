@@ -101,6 +101,7 @@ multitool/
 │   ├── js/geomap-data.js       Fond mondial 1:50 m (terres, frontières), toujours chargé
 │   ├── js/geomap-places.js     7 342 villes et 242 noms de pays, en français (généré)
 │   ├── js/geomap-detail.js     Relief 1:10 m par tuiles de 10° (terres, côtes, frontières, régions), 4,5 Mo, chargé au premier zoom rapproché (généré)
+│   ├── js/intents.js           Recherche par intention (`MultitoolIntents`) : vocabulaire et score, communs à la recherche et à la palette ; essais dans `tests/intents.test.mjs`
 │   ├── js/palette.js           Palette de commandes (Ctrl+Maj+P) : outils et actions ; configurée par `app.js` (`MultitoolPalette.configure`)
 │   ├── index.html
 │   ├── css/style.css           Structure et thèmes de base (clair / sombre / contraste élevé)

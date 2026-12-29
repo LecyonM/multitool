@@ -26,7 +26,7 @@ L'application doit inspirer le calme et la confiance d'un objet du quotidien bie
 - **Premier lancement** : l'écran d'accueil s'ouvre sur une carte d'accueil chaleureuse, « Avant tout : que voulez-vous accomplir ? », avec trois intentions illustrées (comprendre ma machine, résoudre un problème, traiter des fichiers ou du texte). Un clic ouvre le bon outil ; « Passer cette étape » laisse explorer. La question ne revient plus.
 - **La barre latérale disparaît sur l'accueil.** Seul reste le rail de navigation ; le contenu occupe toute la largeur et se centre (1100 px). La recherche s'ouvre depuis le champ « Rechercher… » de l'en-tête ou par `Ctrl+K`, et fait apparaître la liste latérale à la demande.
 - **Ensuite** : la carte « Par où commencer ? » propose une action recommandée (pilule pleine) et trois raccourcis, puis les derniers outils utilisés. En dessous, quatre mesures clés, les alertes, les derniers résultats et les disques.
-- **Personnalisation** : toujours dans un bouton discret « Personnaliser », avec les mêmes tuiles qu'avant.
+- **Personnalisation** : toujours dans un bouton discret, « Tuiles », en bas de la barre d'icônes, avec les mêmes tuiles qu'avant.
 
 ### 2.2 Navigation : une famille à la fois
 - **Rail** (72 px) : logo, Accueil, Suivi, une icône par famille, Réglages, version. Fond translucide, élément actif sur pastille teintée, plus de barre latérale décorative.

@@ -418,30 +418,10 @@
   /* ---------- Intention et mémoire d'usage (locale, rien n'est envoyé) ---------- */
 
   const USAGE_KEY = 'multitool.usage';
-  const INTENT_WORDS = {
-    connection_info: 'ma connexion internet adresse ip wifi',
-    network_scanner: 'appareils sur le réseau qui est connecté',
-    port_scanner: 'ports ouverts d un appareil',
-    disk_usage: 'espace disque plein place occupée',
-    temp_cleaner: 'nettoyer fichiers temporaires libérer place',
-    ping_monitor: 'serveur répond régulièrement latence',
-    dns_lookup: 'adresse d un site résolution dns',
-    file_hash: 'empreinte checksum sha256 md5 d un fichier',
-    bulk_rename: 'renommer plusieurs fichiers d un coup',
-    duplicates: 'fichiers en double doublons',
-    qr_generator: 'créer un code qr',
-    text_diff: 'comparer deux textes différences',
-    format_converter: 'convertir json yaml csv xml',
-    password: 'mot de passe compromis sécurité',
-    security_audit: 'audit de sécurité de la machine',
-    startup_manager: 'programmes qui se lancent au démarrage',
-    process_monitor: 'processus qui tournent consomment cpu',
-    scheduled_tasks: 'tâches planifiées automatiques',
-  };
 
   function readUsage() {
     try {
-      return JSON.parse(store.get(USAGE_KEY)) || { recent: [], counts: {} };
+      return { recent: [], counts: {}, ...JSON.parse(store.get(USAGE_KEY)) };
     } catch {
       return { recent: [], counts: {} };
     }
@@ -459,34 +439,8 @@
     return Object.keys(usage.counts).length < 3;
   }
 
-  /** Recherche par intention : mots-clés naturels + nom + description + famille, avec score. */
-  function matchUtilities(utilities, raw) {
-    const query = normalize(raw.trim());
-    if (!query) return [];
-    const words = query.split(/[\s,;:.!?]+/).filter(Boolean);
-    const usage = readUsage();
-    const scored = [];
-    for (const u of utilities) {
-      const name = normalize(u.name);
-      const desc = normalize(u.description || '');
-      const intent = normalize(INTENT_WORDS[u.id] || '');
-      const category = normalize(navTitle(u.category));
-      const haystack = `${name} ${desc} ${intent} ${category}`;
-      if (!words.every((w) => haystack.includes(w))) continue;
-      let score = 0;
-      if (name === query) score += 100;
-      else if (name.startsWith(query)) score += 60;
-      else if (name.includes(query)) score += 35;
-      for (const w of words) {
-        if (intent.includes(w)) score += 14;
-        if (name.includes(w)) score += 10;
-        if (desc.includes(w)) score += 5;
-      }
-      if (usage.counts[u.id]) score += Math.min(8, usage.counts[u.id] * 2);
-      scored.push({ utility: u, score });
-    }
-    return scored.sort((a, b) => b.score - a.score).map((x) => x.utility);
-  }
+  /** Recherche par intention (vocabulaire et score : intents.js), les outils déjà utilisés un peu devant. */
+  const matchUtilities = (utilities, raw) => window.MultitoolIntents.match(utilities, raw, { counts: readUsage().counts, category: navTitle });
 
   function renderIntent(raw) {
     const matches = matchUtilities(state.utilities, raw);
@@ -2013,7 +1967,8 @@
   /** Légende lue par les lecteurs d'écran (invisible) : « 12 lignes, 5 colonnes ». */
   function tableCaption(rows, columns, selectable = false) {
     const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
-    return h('caption', { class: 'sr-only', text: `${plural(rows, 'ligne')}, ${plural(columns, 'colonne')}${selectable ? '. Flèches haut et bas : passer d’une case à cocher à l’autre.' : ''}` });
+    const size = `${plural(rows, t('ligne', 'row'))}, ${plural(columns, t('colonne', 'column'))}`;
+    return h('caption', { class: 'sr-only', text: size + (selectable ? t('. Flèches haut et bas : passer d’une case à cocher à l’autre.', '. Up and down arrows: move from one checkbox to another.') : '') });
   }
 
   /** Flèches haut et bas, début et fin : passer d'une case à cocher à une autre sans repasser par Tab. */
@@ -2305,7 +2260,7 @@
       session.error = outcome.error;
     }
     if (state.selectedId !== utility.id) {
-      announce(`${utility.name} : ${outcome.error ? 'échec' : 'terminé, résultat conservé'}.`);
+      announce(outcome.error ? t(`${utility.name} : échec.`, `${utility.name}: failed.`) : t(`${utility.name} : terminé, résultat conservé.`, `${utility.name}: done, result kept.`));
       const shown = current();
       if (shown) renderSession(shown); // les boutons de l'écran affiché redeviennent actifs
       return;
