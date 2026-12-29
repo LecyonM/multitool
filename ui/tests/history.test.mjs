@@ -41,7 +41,8 @@ function launch(storage, { crypto = webcrypto } = {}) {
 }
 
 const entry = (name, output = { text: 'résultat secret 192.168.1.10' }) => ({ name, params: [['hôte', 'a']], at: new Date('2026-12-25T10:00:00Z'), output });
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+/** Attend la fin réelle des écritures chiffrées (redemander le mode en cours ne change rien, mais attend leur file). */
+const settle = (history) => history.setMode(history.status().mode);
 
 test('en clair (par défaut) : les relevés survivent à un nouveau lancement, cinq par outil', () => {
   const storage = fakeStorage();
@@ -69,7 +70,7 @@ test('mode chiffré : rien de lisible dans le stockage, relevés retrouvés avec
   await history.setMode('encrypted', 'mot de passe solide');
   assert.deepEqual({ ...history.status() }, { mode: 'encrypted', locked: false, canEncrypt: true, minPassword: 8 });
   history.save('dns', entry('après'));
-  await settle();
+  await settle(history);
   for (const [name, value] of storage.data) assert.doesNotMatch(value, /192\.168|secret|avant|après/, `${name} contient du texte lisible`);
   assert.match(storage.getItem('multitool.hist.ping'), /^enc1:/);
   assert.equal(storage.getItem('multitool.histmode'), 'encrypted');
@@ -102,7 +103,7 @@ test('un texte chiffré glissé dans un autre outil n\'est pas accepté', async 
   await history.setMode('encrypted', 'mot de passe solide');
   history.save('ping', entry('ping'));
   history.save('dns', entry('dns'));
-  await settle();
+  await settle(history);
   storage.setItem('multitool.hist.dns', storage.getItem('multitool.hist.ping'));
   history = launch(storage);
   await history.unlock('mot de passe solide');
@@ -116,7 +117,7 @@ test('un relevé chiffré altéré est ignoré, les autres restent lisibles', as
   await history.setMode('encrypted', 'mot de passe solide');
   history.save('ping', entry('ping'));
   history.save('dns', entry('dns'));
-  await settle();
+  await settle(history);
   const packed = storage.getItem('multitool.hist.dns');
   storage.setItem('multitool.hist.dns', packed.slice(0, -6) + (packed.endsWith('AAAAAA') ? 'BBBBBB' : 'AAAAAA'));
   history = launch(storage);
@@ -130,7 +131,7 @@ test('changer de mot de passe : l\'ancien ne marche plus, les relevés suivent',
   let history = launch(storage);
   await history.setMode('encrypted', 'premier mot de passe');
   history.save('ping', entry('garde-moi'));
-  await settle();
+  await settle(history);
   await assert.rejects(history.changePassword('faux mot de passe', 'second mot de passe'), /wrong-password/);
   await assert.rejects(history.changePassword('premier mot de passe', 'court'), /short-password/);
   await history.changePassword('premier mot de passe', 'second mot de passe');
@@ -145,7 +146,7 @@ test('retour au mode en clair : relevés réécrits lisibles, plus de trace du c
   let history = launch(storage);
   await history.setMode('encrypted', 'mot de passe solide');
   history.save('ping', entry('revenu'));
-  await settle();
+  await settle(history);
   await history.setMode('plain');
   assert.equal(storage.getItem('multitool.histcrypto'), null);
   history = launch(storage);
@@ -158,7 +159,7 @@ test('on ne peut pas quitter le mode chiffré sans mot de passe', async () => {
   let history = launch(storage);
   await history.setMode('encrypted', 'mot de passe solide');
   history.save('ping', entry('secret'));
-  await settle();
+  await settle(history);
   history = launch(storage);
   await assert.rejects(history.setMode('plain'), /locked/);
   await assert.rejects(history.setMode('off'), /locked/);
@@ -171,7 +172,7 @@ test('mot de passe oublié : « effacer » supprime les relevés chiffrés et re
   let history = launch(storage);
   await history.setMode('encrypted', 'mot de passe solide');
   history.save('ping', entry('perdu'));
-  await settle();
+  await settle(history);
   history = launch(storage);
   assert.equal(history.status().locked, true);
   await history.clear();
@@ -187,7 +188,7 @@ test('« effacer » en mode chiffré déverrouillé garde le mode et le mot de p
   const history = launch(storage);
   await history.setMode('encrypted', 'mot de passe solide');
   history.save('ping', entry('à effacer'));
-  await settle();
+  await settle(history);
   await history.clear();
   assert.equal(history.load('ping').length, 0);
   assert.equal(history.status().mode, 'encrypted');
@@ -217,7 +218,7 @@ test('un identifiant d\'outil appelé « mode » ou « crypto » ne se confond p
   history.save('crypto', entry('un outil nommé crypto'));
   assert.equal(history.status().mode, 'plain');
   await history.setMode('encrypted', 'mot de passe solide');
-  await settle();
+  await settle(history);
   assert.equal(history.load('mode')[0].name, 'un outil nommé mode');
   assert.equal(history.load('crypto')[0].name, 'un outil nommé crypto');
 });
@@ -230,7 +231,7 @@ test('manque de place : les relevés les plus anciens sont abandonnés, en clair
     if (encrypted) await history.setMode('encrypted', 'mot de passe solide');
     storage.quota = 70000;
     for (let i = 0; i < 5; i += 1) history.save('ping', big(`n°${i}`));
-    await settle();
+    await settle(history);
     const stored = encrypted ? null : JSON.parse(storage.getItem('multitool.hist.ping'));
     if (stored) {
       assert.ok(stored.length >= 1 && stored.length < 5, `${stored.length} relevés gardés`);
