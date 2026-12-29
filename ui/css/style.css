@@ -3983,6 +3983,9 @@ body:not([data-view="tool"]):not(.is-browsing) .sidebar {
     radial-gradient(620px 560px at 8% 100%, color-mix(in srgb, #a98cff 24%, transparent), transparent 72%);
   /* Voile discret sur la zone de travail : le texte garde son contraste AA, la couleur reste dans le rail, la liste et les menus. */
   --veil: color-mix(in srgb, var(--bg) 86%, transparent);
+  /* Ressorts : le dépassement donne aux panneaux liés leur côté élastique qui claque en place. */
+  --spring: cubic-bezier(0.34, 1.45, 0.5, 1);
+  --spring-soft: cubic-bezier(0.3, 1.2, 0.45, 1);
 
   &[data-theme="dark"] {
     --glass: color-mix(in srgb, #1a1b1e 60%, transparent);
@@ -4025,6 +4028,7 @@ body:not([data-view="tool"]):not(.is-browsing) .sidebar {
 
 /* Rail : matière translucide, élément actif sur pastille pleine. */
 .rail {
+  position: relative;
   padding: 14px 8px 10px;
   background: color-mix(in srgb, var(--surface) 56%, transparent);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -4079,11 +4083,98 @@ body:not([data-view="tool"]):not(.is-browsing) .sidebar {
   box-shadow: none;
 }
 
+/* Pastille active glissante : une seule pièce qui voyage d'icône en icône en s'étirant (voir app.js).
+   Sans elle (styles alternatifs), l'icône active garde son fond propre, ci-dessus. */
+.rail-glider {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--accent) 85%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width, height;
+}
+
+.rail-item {
+  position: relative;
+  z-index: 1;
+}
+
+/* Pastille fantôme : elle suit le survol d'une icône en douceur, puis s'efface.
+   L'icône visée grandit légèrement, celle qui reçoit la pastille active fait un petit saut sec. */
+.rail-ghost {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: var(--bw) solid color-mix(in srgb, var(--accent) 38%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width, height;
+}
+
+.rail-item svg {
+  transition: transform 260ms var(--spring-soft);
+}
+
+.rail-item:hover svg {
+  transform: translateY(-1px) scale(1.15);
+}
+
+.rail-item:active svg {
+  transform: scale(0.92);
+}
+
+/* Entrée du rail au démarrage : les pièces fixes se posent en cascade depuis la gauche. */
+.rail-main .rail-item,
+.customize .rail-item,
+.settings .rail-item {
+  animation: mt-rail-in 440ms var(--spring-soft) both;
+}
+
+.rail-main .rail-item:nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.customize .rail-item {
+  animation-delay: 480ms;
+}
+
+.settings .rail-item {
+  animation-delay: 540ms;
+}
+
+.rail.has-glider .rail-item[data-current="true"],
+.rail.has-glider .rail-item[aria-current="true"] {
+  background: transparent;
+  color: var(--on-accent);
+  box-shadow: none;
+}
+
+.rail.has-glider .rail-item[data-current="true"]:hover,
+.rail.has-glider .rail-item[aria-current="true"]:hover {
+  background: transparent;
+  color: var(--on-accent);
+}
+
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .rail {
     background: var(--surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  .rail-ghost {
+    display: none;
   }
 }
 
@@ -4853,7 +4944,7 @@ textarea:focus {
 .settings-menu:not([hidden]),
 .pop-menu:not([hidden]),
 .link-menu:not([hidden]) {
-  animation: mt-glass-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: mt-glass-in 200ms cubic-bezier(0.34, 1.35, 0.5, 1) both;
 }
 
 .pop-menu {
@@ -4871,7 +4962,7 @@ textarea:focus {
 
 .palette-dialog[open],
 .confirm-dialog[open] {
-  animation: mt-glass-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: mt-glass-in 200ms cubic-bezier(0.34, 1.35, 0.5, 1) both;
 }
 
 .palette-dialog[open]::backdrop,
@@ -4909,8 +5000,127 @@ textarea:focus {
   animation: mt-toast-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* ==========================================================================
+   Panneaux liés (inspirés des « linked panels » d'Inspora)
+   Des panneaux soudés en une seule forme, aux coutures pincées en cou concave.
+   Tirer une pièce étire le cou ; la relâcher la fait claquer en place (ressort).
+   ========================================================================== */
+
+/* La liste des outils naît du rail : elle s'étire depuis son bord gauche, soudée à lui. */
+.sidebar {
+  transform-origin: left center;
+  animation: mt-side-in 380ms var(--spring-soft) both;
+}
+
+/* Formulaire et résultat : une seule pile soudée. Les coins de la couture sont très arrondis,
+   ce qui pince les côtés en cou concave, comme les pièces liées de la référence.
+   L'écart nul est forcé en fin de bloc : il doit primer sur celui de .workspace ci-dessus. */
+.main .workspace > .form {
+  border-bottom-color: transparent;
+  border-radius: 20px 20px 27px 27px;
+  /* Pas d'ombre propre : la pile soudée ne porte qu'une seule ombre, celle du résultat. */
+  box-shadow: none;
+}
+
+.main .readout {
+  position: relative;
+  margin-top: 0;
+  border-top-color: color-mix(in srgb, var(--line) 55%, transparent);
+  border-radius: 27px 27px 20px 20px;
+  transition:
+    margin-top 340ms var(--spring-soft),
+    transform 340ms var(--spring-soft);
+}
+
+/* Le cou : une langue de matière qui remplit l'écart quand le résultat est tiré. */
+.main .readout::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -22px;
+  width: 170px;
+  height: 22px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, var(--surface), var(--read-bg));
+  border-top: var(--bw) solid var(--field-line);
+  border-left: var(--bw) solid var(--field-line);
+  border-right: var(--bw) solid var(--field-line);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+/* Pendant le calcul, le résultat est tiré vers le bas : le cou s'étire, puis claque au retour. */
+.main .workspace.is-pulling .readout {
+  margin-top: 22px;
+  transform: scale(0.995);
+}
+
+.main .workspace.is-pulling .readout::before {
+  opacity: 1;
+}
+
+/* Choix d'accueil : trois pièces soudées en une seule bande. La pièce tirée se soulève,
+   ses cous s'étirent dans le petit écart, les voisines reculent ; à l'appui, elle claque. */
+.onboarding-choices {
+  gap: 10px;
+}
+
+.onboarding-choice {
+  border-radius: 0;
+  transition:
+    transform 320ms var(--spring-soft),
+    box-shadow 200ms ease,
+    border-color 200ms ease,
+    background-color 200ms ease,
+    opacity 200ms ease;
+}
+
+.onboarding-choice:first-child {
+  border-radius: 20px 27px 27px 20px;
+}
+
+.onboarding-choice:nth-child(2) {
+  border-radius: 27px;
+}
+
+.onboarding-choice:last-child {
+  border-radius: 27px 20px 20px 27px;
+}
+
+.onboarding-choices:has(.onboarding-choice:hover) .onboarding-choice:not(:hover),
+.onboarding-choices:has(.onboarding-choice:focus-visible) .onboarding-choice:not(:focus-visible) {
+  opacity: 0.8;
+  transform: translateY(4px) scale(0.965);
+}
+
+.onboarding-choice:hover,
+.onboarding-choice:focus-visible {
+  z-index: 2;
+  transform: translateY(-7px) scale(1.02);
+}
+
+.onboarding-choice:active {
+  opacity: 1;
+  transform: translateY(-1px) scale(0.97);
+}
+
+@media (max-width: 760px) {
+  /* En une colonne, la bande redevient trois cartes pleines. */
+  .onboarding-choice,
+  .onboarding-choice:first-child,
+  .onboarding-choice:nth-child(2),
+  .onboarding-choice:last-child {
+    border-radius: 18px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .readout-body > *:not(.progress),
+  .sidebar,
+  .rail-main .rail-item,
+  .customize .rail-item,
+  .settings .rail-item,
   .settings-menu:not([hidden]),
   .pop-menu:not([hidden]),
   .link-menu:not([hidden]),
@@ -4943,6 +5153,28 @@ textarea:focus {
   .tile,
   .switch::after {
     transition: none;
+  }
+
+  .onboarding-choice {
+    transition: none;
+  }
+
+  .rail-item svg {
+    transition: none;
+  }
+
+  /* Pas de cou qui s'étire : le panneau lié reste soudé, sans écart ni langue intermédiaire. */
+  .main .workspace.is-pulling .readout {
+    margin-top: 0;
+    transform: none;
+  }
+
+  .main .readout {
+    transition: none;
+  }
+
+  .main .readout::before {
+    content: none;
   }
 }
 
@@ -4987,6 +5219,20 @@ textarea:focus {
   box-shadow: none;
 }
 
+/* Contraste élevé : la pastille du rail reste pleine mais sans ombre ; les panneaux liés restent soudés. */
+&[data-contrast="more"] .rail-glider {
+  box-shadow: none;
+}
+
+&[data-contrast="more"] .main .workspace.is-pulling .readout {
+  margin-top: 0;
+  transform: none;
+}
+
+&[data-contrast="more"] .main .readout::before {
+  content: none;
+}
+
 &[data-contrast="more"] .sidebar,
 &[data-contrast="more"] .tile,
 &[data-contrast="more"] .onboarding,
@@ -5017,9 +5263,39 @@ textarea:focus {
   border-radius: var(--radius);
 }
 
+/* Écart de la pile soudée : en fin de bloc pour primer sur l'écart de base de .workspace. */
+.main .workspace {
+  gap: 0 !important;
+}
+
 } /* data-design="classic" */
 
 /* Images clés du mouvement « Lumière calme ». */
+/* Les pièces fixes du rail se posent en cascade au démarrage. */
+@keyframes mt-rail-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* La liste des outils s'étire depuis le rail, comme une pièce liée que l'on déplie. */
+@keyframes mt-side-in {
+  from {
+    opacity: 0;
+    transform: translateX(-18px) scaleX(0.94);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
 /* Le verre se matérialise : il se précise en se déposant, le flou se résorbe. */
 @keyframes mt-glass-in {
   from {

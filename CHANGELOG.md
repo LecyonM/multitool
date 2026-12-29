@@ -2,6 +2,16 @@
 
 Une entrée par tâche ou modification, la plus récente en premier.
 
+## 2026-12-29 (panneaux liés et rail dynamique, inspirés des « linked panels » d'Inspora)
+
+- **Panneaux liés dans le style par défaut « Multitool »** : des pièces soudées en une seule forme, aux coutures pincées en cou concave, qui s'étirent quand on tire et claquent en revenant (ressorts `cubic-bezier(0.34, 1.45, 0.5, 1)`) :
+  - **Formulaire et résultat soudés** en une seule pile (coins de couture à 27 px, une seule ombre, écart forcé à 0) ; pendant le calcul, le panneau de résultat est tiré de 22 px vers le bas, un cou de matière jointure-remplie s'étire au centre, puis tout claque en place à la fin.
+  - **Choix d'accueil en bande liée** : les trois intentions forment une seule pièce aux cous pincés ; la pièce survolée se soulève en s'étirant, les voisines reculent, l'appui claque en retour.
+  - **Barre d'icônes dynamique** : la pastille de l'élément actif ne saute plus, elle glisse d'icône en icône en s'étirant (460 ms, léger dépassement) ; une pastille fantôme suit le survol et le focus clavier ; l'icône qui reçoit la pastille fait un petit saut sec, celles des pièces fixes se posent en cascade au démarrage.
+  - **Vues à ressort directionnel** : accueil, Suivi et page d'outil entrent depuis le côté du rail avec un léger dépassement (sens selon la navigation) ; la liste des outils s'étire depuis le rail comme une pièce liée dépliée ; les menus en verre gagnent le même ressort.
+  - Tout se tait avec `prefers-reduced-motion` (couture soudée sans écart, pastilles instantanées) ; le contraste élevé garde la pastille pleine sans ombre et supprime le cou ; les styles alternatifs ne sont pas touchés.
+  - `DESIGN.md` (§ 3.7) et `docs/utilisation.md` décrivent le rendu.
+
 ## 2026-12-28 (menus en verre dépoli, inspirés des « glassmorphic menus » d'Inspora)
 
 - **Menus et panneaux en verre dépoli** dans le style par défaut « Multitool », sans rien retirer aux réglages ni aux autres styles :

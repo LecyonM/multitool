@@ -133,6 +133,15 @@ Titres : `letter-spacing: -0.02em` à `-0.03em`, `line-height: 1.1` à `1.2`, `t
 - **Mouvement** : `mt-glass-in` (opacité 0, translation 8 px, échelle 0,94, flou 8 px, 200 ms) depuis le déclencheur ; entrées `mt-row-in` en cascade de 24 ms (plafond 96 ms).
 - **Repli** : transparence réduite ou contraste élevé rendent les surfaces opaques, sans flou ni ombre ; `prefers-reduced-motion` coupe animations et cascade. Les 17 styles alternatifs ne reçoivent ni ambiance ni verre.
 
+### 3.7 Panneaux liés et rail dynamique (inspirés des « linked panels » d'Inspora)
+
+- **Principe** : des panneaux soudés en une seule forme, aux coutures pincées en cou concave (coins de couture à 27 px, dos à dos, qui creusent la silhouette aux jonctions). Tirer une pièce étire le cou ; la relâcher la fait claquer en place, avec les ressorts `--spring: cubic-bezier(0.34, 1.45, 0.5, 1)` et `--spring-soft: cubic-bezier(0.3, 1.2, 0.45, 1)`.
+- **Formulaire + résultat** : une seule pile (`.main .workspace`, écart forcé à 0 en fin de bloc pour primer sur l'écart de base, une seule ombre portée par le résultat). Pendant le calcul, `.is-pulling` tire le résultat de 22 px vers le bas ; le cou (`.readout::before`, langue de 170 px en dégradé surface vers fond de résultat, bordures `--field-line`) remplit l'écart au centre ; à la fin, retour élastique en 340 ms.
+- **Choix d'accueil** : les trois intentions forment une bande liée (rayons 20/27 px aux jonctions, écart 10 px) ; la pièce survolée ou focalisée se soulève de 7 px en `scale(1.02)`, les voisines reculent en `scale(0.965)`, l'appui claque en `scale(0.97)` ; en une colonne (< 760 px), retour à trois cartes pleines.
+- **Rail dynamique** : une pastille unique (`.rail-glider`) glisse entre les icônes actives (`aria-current` prioritaire sur `data-current`) en s'étirant dans le sens du trajet avec dépassement (460 ms, `syncRailGlider` dans `app.js`) ; `.rail-ghost` suit le survol et le focus clavier en plus léger et plus rapide ; l'icône destinataire fait un saut sec (`scale(0.8) rotate(-6deg)` → `scale(1.3) rotate(4deg)` → repos) ; les pièces fixes du rail entrent en cascade au démarrage (`mt-rail-in`).
+- **Vues directionnelles** : `animateViewIn` fait entrer accueil, Suivi et page d'outil depuis le côté du rail (avant) ou en retour (arrière), avec dépassement de ressort sur 380 ms ; la liste des outils s'étire depuis le rail (`mt-side-in`, origine à gauche).
+- **Repli** : `prefers-reduced-motion` soude sans écart ni cou et rend les pastilles instantanées ; le contraste élevé garde la pastille pleine sans ombre, sans fantôme ni cou. Les 17 styles alternatifs gardent leurs fonds propres.
+
 ## 4. États et accessibilité
 
 | État | Visuel | Clavier / ARIA |

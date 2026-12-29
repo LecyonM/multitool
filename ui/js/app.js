@@ -24,6 +24,10 @@
     guidedTip: $('#guided-tip'),
     panel: $('#utility-panel'),
     main: $('#main'),
+    workspace: $('.workspace'),
+    rail: $('.rail'),
+    railGlider: $('.rail-glider'),
+    railGhost: $('.rail-ghost'),
     homeLink: $('#home-link'),
     brandLink: $('#brand-link'),
     watchLink: $('#watch-link'),
@@ -256,6 +260,159 @@
       }),
     );
     if (focused) [...els.families.children].find((b) => b.dataset.family === focused)?.focus();
+    syncRailGlider();
+  }
+
+  /* Pastille active du rail : elle ne saute plus d'une icône à l'autre, elle glisse, s'étire en route
+     puis se repose avec un léger dépassement — comme une pièce des panneaux liés qui claque en place.
+     Réservée au style par défaut, qui peint la pastille ; les autres styles gardent leur fond propre. */
+  let gliderRect = null;
+  let gliderTargetKey = null;
+  let ghostRect = null;
+  const reducedMotion = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function syncRailGlider(animate = true) {
+    const rail = els.rail;
+    const glider = els.railGlider;
+    if (!rail || !glider) return;
+    if (document.documentElement.dataset.design !== 'classic') {
+      glider.style.opacity = '0';
+      rail.classList.remove('has-glider');
+      gliderRect = null;
+      gliderTargetKey = null;
+      return;
+    }
+    const target = rail.querySelector('.rail-item[aria-current="true"], .rail-item[data-current="true"]');
+    if (!target) {
+      glider.style.opacity = '0';
+      gliderRect = null;
+      gliderTargetKey = null;
+      return;
+    }
+    rail.classList.add('has-glider');
+    // Petit saut sec de l'icône qui reçoit la pastille (une seule fois par changement de pièce).
+    const targetKey = target.id || target.dataset.family || '';
+    if (gliderTargetKey && gliderTargetKey !== targetKey && !reducedMotion() && typeof target.animate === 'function') {
+      const icon = target.querySelector('svg');
+      if (icon) {
+        icon.animate(
+          [
+            { transform: 'scale(0.8) rotate(-6deg)' },
+            { transform: 'scale(1.3) rotate(4deg)', offset: 0.55 },
+            { transform: 'none' },
+          ],
+          { duration: 420, easing: 'cubic-bezier(0.34, 1.45, 0.5, 1)' },
+        );
+      }
+    }
+    gliderTargetKey = targetKey;
+    const rect = { top: target.offsetTop, left: target.offsetLeft, width: target.offsetWidth, height: target.offsetHeight };
+    const place = (r) => {
+      glider.style.width = `${r.width}px`;
+      glider.style.height = `${r.height}px`;
+      glider.style.transform = `translate(${r.left}px, ${r.top}px)`;
+    };
+    if (!gliderRect || !animate || reducedMotion() || typeof glider.animate !== 'function') {
+      place(rect);
+      glider.style.opacity = '1';
+      gliderRect = rect;
+      return;
+    }
+    const from = gliderRect;
+    const dy = rect.top - from.top;
+    // En route, la pastille s'étire dans le sens du trajet et dépasse légèrement sa cible, puis revient.
+    const mid = {
+      top: rect.top + Math.max(-10, Math.min(10, dy * 0.14)),
+      left: rect.left,
+      width: rect.width,
+      height: rect.height + Math.min(22, Math.abs(dy) * 0.16),
+    };
+    const frame = (r) => ({
+      transform: `translate(${r.left}px, ${r.top}px)`,
+      width: `${r.width}px`,
+      height: `${r.height}px`,
+    });
+    const anim = glider.animate([frame(from), frame(mid), frame(rect)], {
+      duration: 460,
+      easing: 'cubic-bezier(0.34, 1.4, 0.5, 1)',
+      fill: 'both',
+    });
+    anim.onfinish = () => {
+      place(rect);
+      anim.cancel();
+    };
+    glider.style.opacity = '1';
+    gliderRect = rect;
+  }
+
+  // Le rail change de taille avec le zoom du texte ou de la fenêtre : la pastille suit, sans rejouer le trajet.
+  if (window.ResizeObserver && els.rail) {
+    new ResizeObserver(() => {
+      const target = els.rail.querySelector('.rail-item[aria-current="true"], .rail-item[data-current="true"]');
+      if (!target || !gliderRect) return;
+      if (target.offsetTop === gliderRect.top && target.offsetHeight === gliderRect.height) return;
+      syncRailGlider(false);
+    }).observe(els.rail);
+  }
+  new MutationObserver(() => syncRailGlider(false)).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-design'],
+  });
+
+  /* Pastille fantôme du survol : elle glisse vers l'icône pointée, plus discrète et plus rapide
+     que la pastille active, et s'efface dès que le pointeur quitte le rail ou survole la pièce active. */
+  function moveRailGhost(item) {
+    const ghost = els.railGhost;
+    if (!ghost || document.documentElement.dataset.design !== 'classic' || reducedMotion()) return;
+    if (item.matches('[aria-current="true"], [data-current="true"]')) {
+      ghost.style.opacity = '0';
+      ghostRect = null;
+      return;
+    }
+    const rect = { top: item.offsetTop, left: item.offsetLeft, width: item.offsetWidth, height: item.offsetHeight };
+    const place = (r) => {
+      ghost.style.width = `${r.width}px`;
+      ghost.style.height = `${r.height}px`;
+      ghost.style.transform = `translate(${r.left}px, ${r.top}px)`;
+    };
+    if (!ghostRect || typeof ghost.animate !== 'function') {
+      place(rect);
+      ghost.style.opacity = '1';
+      ghostRect = rect;
+      return;
+    }
+    const from = ghostRect;
+    const dy = rect.top - from.top;
+    const frame = (r) => ({
+      transform: `translate(${r.left}px, ${r.top}px)`,
+      width: `${r.width}px`,
+      height: `${r.height}px`,
+    });
+    const anim = ghost.animate(
+      [frame(from), frame({ ...rect, top: rect.top + dy * 0.08, height: rect.height + Math.min(16, Math.abs(dy) * 0.12) }), frame(rect)],
+      { duration: 300, easing: 'cubic-bezier(0.34, 1.4, 0.5, 1)', fill: 'both' },
+    );
+    anim.onfinish = () => {
+      place(rect);
+      anim.cancel();
+    };
+    ghost.style.opacity = '1';
+    ghostRect = rect;
+  }
+
+  if (els.rail && els.railGhost) {
+    els.rail.addEventListener('pointerover', (event) => {
+      const item = event.target.closest ? event.target.closest('.rail-item') : null;
+      if (item) moveRailGhost(item);
+    });
+    els.rail.addEventListener('pointerleave', () => {
+      els.railGhost.style.opacity = '0';
+      ghostRect = null;
+    });
+    els.rail.addEventListener('focusin', (event) => {
+      const item = event.target.closest ? event.target.closest('.rail-item') : null;
+      if (item) moveRailGhost(item);
+    });
   }
 
   /* ---------- Intention et mémoire d'usage (locale, rien n'est envoyé) ---------- */
@@ -902,6 +1059,11 @@
     els.summary.hidden = !collapsed;
     els.edit.hidden = !collapsed;
     if (collapsed) els.summary.textContent = summarize(utility);
+    // Pendant le calcul, le panneau de résultat se décolle du formulaire en s'étirant (panneaux liés) ;
+    // il claque en place dès la fin.
+    if (els.workspace) {
+      els.workspace.classList.toggle('is-pulling', Boolean(state.running && state.runningId === state.selectedId));
+    }
     syncRunButton();
   }
 
@@ -1376,6 +1538,27 @@
     if (!state.running || state.runningId !== utility.id) showOutput(entry.output, entry);
   }
 
+  /* Arrivée de la vue : le panneau entre depuis le côté du rail avec un ressort léger (dépassement),
+     puis se pose. Le sens suit la navigation : aller vers un outil pousse vers l'avant, revenir tire en arrière.
+     Les tuiles de l'accueil gardent leur propre entrée en éventail, par-dessus celle-ci. */
+  const VIEW_DEPTH = { home: 0, watch: 1, tool: 2 };
+  let lastView = 'home';
+
+  function animateViewIn(el, view) {
+    const depth = VIEW_DEPTH[view] ?? 0;
+    const forward = depth >= (VIEW_DEPTH[lastView] ?? 0);
+    lastView = view;
+    if (!el || typeof el.animate !== 'function' || reducedMotion()) return;
+    const from = forward
+      ? { opacity: 0, transform: 'translateX(30px) scale(0.985)', filter: 'blur(6px)' }
+      : { opacity: 0, transform: 'translateX(-24px) scale(0.99)', filter: 'blur(6px)' };
+    el.animate([from, { opacity: 1, transform: 'none', filter: 'blur(0)' }], {
+      duration: 380,
+      easing: 'cubic-bezier(0.3, 1.25, 0.45, 1)',
+      fill: 'backwards',
+    });
+  }
+
   /** Écran d'accueil : le tableau de bord (état de la machine, alertes, derniers résultats). */
   function showHome({ focus = true } = {}) {
     saveValues();
@@ -1392,6 +1575,7 @@
     els.homeLink.setAttribute('aria-current', 'true');
     renderNav();
     window.MultitoolDashboard.show();
+    animateViewIn(els.empty, 'home');
     if (focus) els.main.focus();
   }
 
@@ -1410,6 +1594,7 @@
     els.watchLink.setAttribute('aria-current', 'true');
     renderNav();
     window.MultitoolWatch.show();
+    animateViewIn($('#watch-view'), 'watch');
     if (focus) els.main.focus();
   }
 
@@ -1476,6 +1661,7 @@
     renderSession(utility);
     syncForm();
     els.watchAdd.hidden = !utility.watchable || !invoke;
+    animateViewIn(els.panel, 'tool');
 
     if (focus) {
       const first = els.fields.hidden ? null : els.fields.querySelector('input, textarea, select');
@@ -2077,6 +2263,7 @@
     state.running = true;
     state.runningId = utility.id;
     syncRunButton();
+    if (els.workspace) els.workspace.classList.add('is-pulling');
     els.readout.setAttribute('aria-busy', 'true');
     announce(t('Exécution en cours.', 'Running.'));
 
@@ -2099,6 +2286,7 @@
     state.running = false;
     state.runningId = null;
     session.progress = null;
+    if (els.workspace) els.workspace.classList.remove('is-pulling');
     els.readout.removeAttribute('aria-busy');
     syncRunButton();
 
