@@ -14,7 +14,10 @@
   const CPU_WARN = 90;
   const UPTIME_WARN_DAYS = 30;
 
+  const home = document.getElementById('empty-state');
   const grid = document.getElementById('dash-grid');
+  const launch = document.getElementById('dash-launch');
+  const onboarding = document.getElementById('onboarding');
   const editor = document.getElementById('dash-editor');
   const customizeButton = document.getElementById('dash-customize');
   const subtitle = document.getElementById('dash-subtitle');
@@ -25,6 +28,8 @@
   let timer = null;
   let visible = false;
   let status = null;
+  let pendingDeal = false;
+  let onboardingBuilt = false;
   const cpuHistory = [];
   let failures = 0;
 
@@ -100,6 +105,186 @@
     for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
     return node;
   };
+
+  /* ---------- Point d'entrée unique : une intention, pas 63 outils ---------- */
+
+  const USAGE_KEY = 'multitool.usage';
+  const ONBOARD_KEY = 'multitool.onboarding.done';
+  const GOALS = [
+    {
+      id: 'connection',
+      title: t('Comprendre ma machine et mon réseau', 'Understand my machine and network'),
+      note: t('Connexion, adresse IP, appareils connectés, disques', 'Connection, IP address, connected devices, disks'),
+      tools: ['connection_info', 'network_scanner', 'disk_usage'],
+      first: 'connection_info',
+    },
+    {
+      id: 'fix',
+      title: t('Résoudre un problème', 'Fix a problem'),
+      note: t('Test de latence, ports ouverts, audit, processus', 'Latency, open ports, security audit, processes'),
+      tools: ['latency_test', 'port_scanner', 'security_audit'],
+      first: 'latency_test',
+    },
+    {
+      id: 'daily',
+      title: t('Traiter des fichiers ou du texte', 'Work with files or text'),
+      note: t('Renommer, comparer, convertir, QR code, empreinte', 'Rename, compare, convert, QR code, file hash'),
+      tools: ['bulk_rename', 'text_diff', 'format_converter'],
+      first: 'text_diff',
+    },
+  ];
+
+  function onboardingDone() {
+    try {
+      return window.localStorage.getItem(ONBOARD_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function markOnboardingDone() {
+    try {
+      window.localStorage.setItem(ONBOARD_KEY, '1');
+    } catch {
+      /* stockage indisponible : l'écran se referme pour cette session */
+    }
+  }
+
+  function renderOnboarding() {
+    // Une fois l'intention choisie (ou passée), l'écran d'accueil reprend sa forme compacte.
+    if (onboardingDone()) {
+      onboarding.hidden = true;
+      if (onboardingBuilt) {
+        onboarding.replaceChildren();
+        onboardingBuilt = false;
+      }
+      launch.hidden = false;
+      return;
+    }
+    launch.hidden = true;
+    // Déjà construit : on le garde tel quel, pour que le rafraîchissement des tuiles toutes les 2 s
+    // ne recrée pas les cartes (survol, focus et animation d'entrée restent stables).
+    if (onboardingBuilt) {
+      onboarding.hidden = false;
+      return;
+    }
+    onboardingBuilt = true;
+    const choices = GOALS.filter((g) => byId(g.first)).map((g) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'onboarding-choice',
+          onclick: () => {
+            markOnboardingDone();
+            api.open(g.first);
+          },
+        },
+        h('span', { class: 'onboarding-choice-name', text: g.title }),
+        h('span', { class: 'onboarding-choice-note', text: g.note }),
+      ),
+    );
+    const dismiss = () => {
+      markOnboardingDone();
+      onboarding.hidden = true;
+    };
+    onboarding.replaceChildren(
+      h('span', { class: 'onboarding-eyebrow', text: t('Bienvenue dans Multitool', 'Welcome to Multitool') }),
+      h('h2', { class: 'onboarding-title', id: 'onboarding-title', text: t('Avant tout : que voulez-vous accomplir ?', 'First: what do you want to accomplish?') }),
+      h('p', {
+        class: 'onboarding-sub',
+        text: t('Choisissez une intention. Multitool ouvre le bon outil et vous guide pour la suite.', 'Pick an intention. Multitool opens the right tool and guides you from there.'),
+      }),
+      h('div', { class: 'onboarding-choices', role: 'group', 'aria-label': t('Intentions', 'Intentions') }, ...choices),
+      h(
+        'div',
+        { class: 'onboarding-foot' },
+        h('span', { text: t('Vous pourrez toujours explorer les 63 outils ou chercher avec Ctrl+K.', 'You can still explore all 63 tools or search with Ctrl+K.') }),
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: dismiss, text: t('Passer cette étape', 'Skip this step') }),
+      ),
+    );
+    onboarding.hidden = false;
+  }
+
+  const STARTERS = [
+    { id: 'connection_info', fr: 'Vérifier ma connexion', en: 'Check my connection' },
+    { id: 'network_scanner', fr: 'Voir les appareils du réseau', en: 'See devices on the network' },
+    { id: 'disk_usage', fr: 'Voir l’espace disque', en: 'Check disk space' },
+    { id: 'security_audit', fr: 'Contrôler la sécurité', en: 'Run a security check' },
+    { id: 'file_hash', fr: 'Calculer une empreinte de fichier', en: 'Hash a file' },
+    { id: 'qr_generator', fr: 'Créer un code QR', en: 'Create a QR code' },
+    { id: 'text_diff', fr: 'Comparer deux textes', en: 'Compare two texts' },
+    { id: 'temp_cleaner', fr: 'Nettoyer les fichiers temporaires', en: 'Clean temporary files' },
+  ];
+
+  function usage() {
+    try {
+      return JSON.parse(window.localStorage.getItem(USAGE_KEY)) || { recent: [], counts: {} };
+    } catch {
+      return { recent: [], counts: {} };
+    }
+  }
+
+  function byId(id) {
+    return api.utilities().find((u) => u.id === id);
+  }
+
+  function primaryStarter() {
+    const used = usage();
+    const byUsage = STARTERS.find((s) => byId(s.id) && used.recent.includes(s.id));
+    if (byUsage) return byUsage;
+    const alertTool = computeAlerts().find((a) => a.tool && byId(a.tool))?.tool;
+    if (alertTool) {
+      const tool = byId(alertTool);
+      return { id: alertTool, fr: `Ouvrir ${tool.name}`, en: `Open ${tool.name}` };
+    }
+    return STARTERS[0];
+  }
+
+  function renderLaunch() {
+    const used = usage();
+    const primary = primaryStarter();
+    const primaryTool = byId(primary.id);
+    const choices = [primary];
+    for (const s of STARTERS) {
+      if (choices.length >= 4) break;
+      if (s.id !== primary.id && byId(s.id)) choices.push(s);
+    }
+    const recent = used.recent.map(byId).filter(Boolean).filter((u) => !choices.some((c) => c.id === u.id)).slice(0, 3);
+
+    const buttons = choices.map((s, index) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          class: `dash-suggestion${index === 0 ? ' is-primary' : ''}`,
+          onclick: () => api.open(s.id),
+        },
+        h('span', { text: I18N.isEn ? s.en : s.fr }),
+        index === 0 ? h('span', { class: 'dash-suggestion-note', text: t('Recommandé', 'Recommended') }) : null,
+      ),
+    );
+    for (const u of recent) {
+      buttons.push(
+        h(
+          'button',
+          { type: 'button', class: 'dash-suggestion', onclick: () => api.open(u.id) },
+          h('span', { text: u.name }),
+          h('span', { class: 'dash-suggestion-note', text: t('Reprendre', 'Resume') }),
+        ),
+      );
+    }
+    launch.replaceChildren(
+      h('h2', { class: 'dash-launch-title', text: t('Par où commencer ?', 'Where to start?') }),
+      h('p', {
+        class: 'dash-launch-hint',
+        text: primaryTool
+          ? t(`Un point de départ : ${primaryTool.description}`, `A good starting point: ${primaryTool.description}`)
+          : t('Choisissez une action, ou recherchez ce que vous voulez faire avec Ctrl+K.', 'Choose an action, or search what you want to do with Ctrl+K.'),
+      }),
+      h('div', { class: 'dash-suggestions', role: 'group', 'aria-label': t('Suggestions', 'Suggestions') }, ...buttons),
+    );
+  }
 
   /* ---------- Formats ---------- */
 
@@ -377,7 +562,26 @@
     return nodes;
   }
 
+  /** Entrée en « éventail de cartes » : chaque carte se pose avec un léger décalage, comme une main que l'on ouvre. */
+  function dealIn() {
+    if (!home || typeof home.animate !== 'function') return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const items = [...home.querySelectorAll('.onboarding-choice, .dash-suggestion, .tile')].filter((el) => el.offsetParent !== null).slice(0, 18);
+    items.forEach((el, index) => {
+      const tilt = index % 2 === 0 ? -0.7 : 0.7;
+      el.animate(
+        [
+          { opacity: 0, transform: `translate3d(0, 22px, 0) scale(0.95) rotate(${tilt}deg)` },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 480, delay: Math.min(index * 45, 380), easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'backwards' },
+      );
+    });
+  }
+
   function render() {
+    renderOnboarding();
+    renderLaunch();
     // Remplacement en bloc : pas de décalage, et le focus est conservé sur le même bouton.
     const focusedKey = document.activeElement && grid.contains(document.activeElement) ? document.activeElement.textContent : null;
     grid.replaceChildren(...visibleTiles());
@@ -387,6 +591,11 @@
     }
     if (status) {
       subtitle.textContent = `${status.host || 'Cette machine'} · ${status.os}`.trim();
+    }
+    // Première image de l'accueil (ou retour depuis un outil) : la pile de cartes se distribue.
+    if (pendingDeal && (status || failures >= 2)) {
+      pendingDeal = false;
+      requestAnimationFrame(dealIn);
     }
   }
 
@@ -546,11 +755,13 @@
     },
     show() {
       visible = true;
+      pendingDeal = true;
       render();
       poll().then(schedule);
     },
     hide() {
       visible = false;
+      pendingDeal = false;
       clearTimeout(timer);
       if (editing) setEditing(false, false);
     },

@@ -12,15 +12,17 @@
   <script src="js/theme.js"></script>
   <script src="js/i18n.js"></script>
 </head>
-<body>
+<body data-view="home">
   <a class="skip-link" href="#main" data-en="Skip to content">Aller au contenu</a>
 
   <div class="app">
     <!-- Rail : accueil, suivi, une icône par famille d'outils, réglages. La liste voisine montre la famille choisie. -->
     <nav class="rail" aria-label="Navigation principale" data-en-aria-label="Main navigation">
-      <div class="brand" title="Multitool">
-        <img class="brand-mark" src="img/logo.svg" alt="Multitool" width="32" height="32">
-      </div>
+<span class="rail-glider" aria-hidden="true"></span>
+<span class="rail-ghost" aria-hidden="true"></span>
+      <button type="button" id="brand-link" class="brand" title="Multitool - Accueil" aria-label="Multitool - Accueil" data-en-title="Multitool - Home" data-en-aria-label="Multitool - Home">
+        <img class="brand-mark" src="img/logo.svg" alt="" width="32" height="32" aria-hidden="true">
+      </button>
       <div class="rail-main">
       <button type="button" id="home-link" class="rail-item" title="Tableau de bord" data-en-title="Dashboard" aria-current="true">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 5h7v6H4zM13 5h7v3h-7zM13 10h7v9h-7zM4 13h7v6H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
@@ -73,7 +75,7 @@
           <label class="control" for="design-select">
             <span data-en="Style">Style</span>
             <select id="design-select">
-                <option value="classic" data-en="Multitool (current)">Multitool (actuel)</option>
+                <option value="classic" data-en="Multitool (default)">Multitool (par défaut)</option>
                 <option value="terminal">Terminal</option>
                 <option value="ambre" data-en="Amber">Ambre</option>
                 <option value="nord">Nord</option>
@@ -129,9 +131,10 @@
 
     <aside class="sidebar" aria-label="Utilitaires" data-en-aria-label="Utilities">
       <div class="search">
-        <label class="sr-only" for="search" data-en="Search for a utility">Rechercher un utilitaire</label>
-        <input type="search" id="search" placeholder="Rechercher (Ctrl+K)" data-en-placeholder="Search (Ctrl+K)" autocomplete="off" spellcheck="false">
+        <label class="sr-only" for="search" data-en="What do you want to do?">Que voulez-vous faire ?</label>
+        <input type="search" id="search" placeholder="Rechercher… (Ctrl+K)" data-en-placeholder="Search… (Ctrl+K)" autocomplete="off" spellcheck="false">
       </div>
+      <div id="intent-results" class="intent-results" hidden aria-live="polite"></div>
       <nav id="utility-nav" aria-label="Liste des utilitaires" data-en-aria-label="List of utilities"></nav>
     </aside>
 
@@ -141,13 +144,19 @@
       <section id="empty-state" class="dashboard" aria-labelledby="dashboard-title">
         <header class="dash-head">
           <div>
-            <h1 id="dashboard-title" class="dash-title" data-en="Dashboard">Tableau de bord</h1>
+            <h1 id="dashboard-title" class="dash-title" data-en="What would you like to do?">Que voulez-vous faire ?</h1>
             <p id="dash-subtitle" class="dash-subtitle" data-en="Reading the machine status…">Lecture de l'état de la machine…</p>
           </div>
           <div class="dash-tools">
+            <label class="home-search" for="home-search">
+              <span class="sr-only" data-en="Search for a tool">Rechercher un outil</span>
+              <input type="search" id="home-search" placeholder="Rechercher… (Ctrl+K)" data-en-placeholder="Search… (Ctrl+K)" autocomplete="off" spellcheck="false">
+            </label>
             <p class="dash-live" id="dash-live"><span class="dash-live-dot" aria-hidden="true"></span><span id="dash-live-text" data-en="Live">En direct</span></p>
           </div>
         </header>
+        <section id="onboarding" class="onboarding" aria-labelledby="onboarding-title" hidden></section>
+        <section id="dash-launch" class="dash-launch" aria-labelledby="dash-launch-title"></section>
         <div id="dash-grid" class="dash-grid"></div>
       </section>
 
@@ -157,7 +166,7 @@
         <header class="panel-head">
           <div class="panel-title-row">
             <h1 id="utility-title" class="panel-title"></h1>
-            <button type="button" id="help-button" class="help-button" aria-haspopup="dialog" aria-controls="help-dialog" aria-label="Aide : comment utiliser cet outil" title="Aide : comment utiliser cet outil" data-en-aria-label="Help: how to use this tool" data-en-title="Help: how to use this tool">
+            <button type="button" id="help-button" class="help-button" aria-haspopup="dialog" aria-controls="help-dialog" aria-label="Exemple et aide : comment utiliser cet outil" title="Exemple et aide : comment utiliser cet outil" data-en-aria-label="Example and help: how to use this tool" data-en-title="Example and help: how to use this tool">
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
                 <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/>
                 <path d="M9.2 9.3a2.9 2.9 0 1 1 4.4 2.5c-.9.6-1.6 1.1-1.6 2.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
@@ -177,6 +186,7 @@
             <button type="button" id="profile-delete" class="btn btn-ghost btn-danger" title="Supprimer ce profil" aria-label="Supprimer ce profil" hidden data-en="Delete" data-en-title="Delete this profile" data-en-aria-label="Delete this profile">Supprimer</button>
           </div>
           <p id="utility-description" class="panel-description"></p>
+          <div id="guided-tip" class="guided-tip" hidden></div>
         </header>
 
         <div class="workspace">

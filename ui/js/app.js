@@ -16,11 +16,20 @@
     nav: $('#utility-nav'),
     families: $('#rail-families'),
     search: $('#search'),
+    homeSearch: $('#home-search'),
     banner: $('#banner'),
     empty: $('#empty-state'),
+    dashLaunch: $('#dash-launch'),
+    intentResults: $('#intent-results'),
+    guidedTip: $('#guided-tip'),
     panel: $('#utility-panel'),
     main: $('#main'),
+    workspace: $('.workspace'),
+    rail: $('.rail'),
+    railGlider: $('.rail-glider'),
+    railGhost: $('.rail-ghost'),
     homeLink: $('#home-link'),
+    brandLink: $('#brand-link'),
     watchLink: $('#watch-link'),
     watchAdd: $('#watch-add'),
     title: $('#utility-title'),
@@ -240,6 +249,8 @@
           onclick: () => {
             chooseFamily(category);
             els.search.value = '';
+            // Sur l'accueil, la liste des outils n'apparaît qu'au moment où l'on parcourt une famille.
+            document.body.classList.add('is-browsing');
             els.nav.scrollTop = 0;
             renderNav({ follow: false });
           },
@@ -249,6 +260,271 @@
       }),
     );
     if (focused) [...els.families.children].find((b) => b.dataset.family === focused)?.focus();
+    syncRailGlider();
+  }
+
+  /* Pastille active du rail : elle ne saute plus d'une icône à l'autre, elle glisse, s'étire en route
+     puis se repose avec un léger dépassement — comme une pièce des panneaux liés qui claque en place.
+     Réservée au style par défaut, qui peint la pastille ; les autres styles gardent leur fond propre. */
+  let gliderRect = null;
+  let gliderTargetKey = null;
+  let ghostRect = null;
+  const reducedMotion = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function syncRailGlider(animate = true) {
+    const rail = els.rail;
+    const glider = els.railGlider;
+    if (!rail || !glider) return;
+    if (document.documentElement.dataset.design !== 'classic') {
+      glider.style.opacity = '0';
+      rail.classList.remove('has-glider');
+      gliderRect = null;
+      gliderTargetKey = null;
+      return;
+    }
+    const target = rail.querySelector('.rail-item[aria-current="true"], .rail-item[data-current="true"]');
+    if (!target) {
+      glider.style.opacity = '0';
+      gliderRect = null;
+      gliderTargetKey = null;
+      return;
+    }
+    rail.classList.add('has-glider');
+    // Petit saut sec de l'icône qui reçoit la pastille (une seule fois par changement de pièce).
+    const targetKey = target.id || target.dataset.family || '';
+    if (gliderTargetKey && gliderTargetKey !== targetKey && !reducedMotion() && typeof target.animate === 'function') {
+      const icon = target.querySelector('svg');
+      if (icon) {
+        icon.animate(
+          [
+            { transform: 'scale(0.8) rotate(-6deg)' },
+            { transform: 'scale(1.3) rotate(4deg)', offset: 0.55 },
+            { transform: 'none' },
+          ],
+          { duration: 420, easing: 'cubic-bezier(0.34, 1.45, 0.5, 1)' },
+        );
+      }
+    }
+    gliderTargetKey = targetKey;
+    const rect = { top: target.offsetTop, left: target.offsetLeft, width: target.offsetWidth, height: target.offsetHeight };
+    const place = (r) => {
+      glider.style.width = `${r.width}px`;
+      glider.style.height = `${r.height}px`;
+      glider.style.transform = `translate(${r.left}px, ${r.top}px)`;
+    };
+    if (!gliderRect || !animate || reducedMotion() || typeof glider.animate !== 'function') {
+      place(rect);
+      glider.style.opacity = '1';
+      gliderRect = rect;
+      return;
+    }
+    const from = gliderRect;
+    const dy = rect.top - from.top;
+    // En route, la pastille s'étire dans le sens du trajet et dépasse légèrement sa cible, puis revient.
+    const mid = {
+      top: rect.top + Math.max(-10, Math.min(10, dy * 0.14)),
+      left: rect.left,
+      width: rect.width,
+      height: rect.height + Math.min(22, Math.abs(dy) * 0.16),
+    };
+    const frame = (r) => ({
+      transform: `translate(${r.left}px, ${r.top}px)`,
+      width: `${r.width}px`,
+      height: `${r.height}px`,
+    });
+    const anim = glider.animate([frame(from), frame(mid), frame(rect)], {
+      duration: 460,
+      easing: 'cubic-bezier(0.34, 1.4, 0.5, 1)',
+      fill: 'both',
+    });
+    anim.onfinish = () => {
+      place(rect);
+      anim.cancel();
+    };
+    glider.style.opacity = '1';
+    gliderRect = rect;
+  }
+
+  // Le rail change de taille avec le zoom du texte ou de la fenêtre : la pastille suit, sans rejouer le trajet.
+  if (window.ResizeObserver && els.rail) {
+    new ResizeObserver(() => {
+      const target = els.rail.querySelector('.rail-item[aria-current="true"], .rail-item[data-current="true"]');
+      if (!target || !gliderRect) return;
+      if (target.offsetTop === gliderRect.top && target.offsetHeight === gliderRect.height) return;
+      syncRailGlider(false);
+    }).observe(els.rail);
+  }
+  new MutationObserver(() => syncRailGlider(false)).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-design'],
+  });
+
+  /* Pastille fantôme du survol : elle glisse vers l'icône pointée, plus discrète et plus rapide
+     que la pastille active, et s'efface dès que le pointeur quitte le rail ou survole la pièce active. */
+  function moveRailGhost(item) {
+    const ghost = els.railGhost;
+    if (!ghost || document.documentElement.dataset.design !== 'classic' || reducedMotion()) return;
+    if (item.matches('[aria-current="true"], [data-current="true"]')) {
+      ghost.style.opacity = '0';
+      ghostRect = null;
+      return;
+    }
+    const rect = { top: item.offsetTop, left: item.offsetLeft, width: item.offsetWidth, height: item.offsetHeight };
+    const place = (r) => {
+      ghost.style.width = `${r.width}px`;
+      ghost.style.height = `${r.height}px`;
+      ghost.style.transform = `translate(${r.left}px, ${r.top}px)`;
+    };
+    if (!ghostRect || typeof ghost.animate !== 'function') {
+      place(rect);
+      ghost.style.opacity = '1';
+      ghostRect = rect;
+      return;
+    }
+    const from = ghostRect;
+    const dy = rect.top - from.top;
+    const frame = (r) => ({
+      transform: `translate(${r.left}px, ${r.top}px)`,
+      width: `${r.width}px`,
+      height: `${r.height}px`,
+    });
+    const anim = ghost.animate(
+      [frame(from), frame({ ...rect, top: rect.top + dy * 0.08, height: rect.height + Math.min(16, Math.abs(dy) * 0.12) }), frame(rect)],
+      { duration: 300, easing: 'cubic-bezier(0.34, 1.4, 0.5, 1)', fill: 'both' },
+    );
+    anim.onfinish = () => {
+      place(rect);
+      anim.cancel();
+    };
+    ghost.style.opacity = '1';
+    ghostRect = rect;
+  }
+
+  if (els.rail && els.railGhost) {
+    els.rail.addEventListener('pointerover', (event) => {
+      const item = event.target.closest ? event.target.closest('.rail-item') : null;
+      if (item) moveRailGhost(item);
+    });
+    els.rail.addEventListener('pointerleave', () => {
+      els.railGhost.style.opacity = '0';
+      ghostRect = null;
+    });
+    els.rail.addEventListener('focusin', (event) => {
+      const item = event.target.closest ? event.target.closest('.rail-item') : null;
+      if (item) moveRailGhost(item);
+    });
+  }
+
+  /* ---------- Intention et mémoire d'usage (locale, rien n'est envoyé) ---------- */
+
+  const USAGE_KEY = 'multitool.usage';
+  const INTENT_WORDS = {
+    connection_info: 'ma connexion internet adresse ip wifi',
+    network_scanner: 'appareils sur le réseau qui est connecté',
+    port_scanner: 'ports ouverts d un appareil',
+    disk_usage: 'espace disque plein place occupée',
+    temp_cleaner: 'nettoyer fichiers temporaires libérer place',
+    ping_monitor: 'serveur répond régulièrement latence',
+    dns_lookup: 'adresse d un site résolution dns',
+    file_hash: 'empreinte checksum sha256 md5 d un fichier',
+    bulk_rename: 'renommer plusieurs fichiers d un coup',
+    duplicates: 'fichiers en double doublons',
+    qr_generator: 'créer un code qr',
+    text_diff: 'comparer deux textes différences',
+    format_converter: 'convertir json yaml csv xml',
+    password: 'mot de passe compromis sécurité',
+    security_audit: 'audit de sécurité de la machine',
+    startup_manager: 'programmes qui se lancent au démarrage',
+    process_monitor: 'processus qui tournent consomment cpu',
+    scheduled_tasks: 'tâches planifiées automatiques',
+  };
+
+  function readUsage() {
+    try {
+      return JSON.parse(store.get(USAGE_KEY)) || { recent: [], counts: {} };
+    } catch {
+      return { recent: [], counts: {} };
+    }
+  }
+
+  function noteUsage(id) {
+    const usage = readUsage();
+    usage.recent = [id, ...usage.recent.filter((x) => x !== id)].slice(0, 12);
+    usage.counts[id] = (usage.counts[id] || 0) + 1;
+    store.set(USAGE_KEY, JSON.stringify(usage));
+  }
+
+  function beginnerLevel() {
+    const usage = readUsage();
+    return Object.keys(usage.counts).length < 3;
+  }
+
+  /** Recherche par intention : mots-clés naturels + nom + description + famille, avec score. */
+  function matchUtilities(utilities, raw) {
+    const query = normalize(raw.trim());
+    if (!query) return [];
+    const words = query.split(/[\s,;:.!?]+/).filter(Boolean);
+    const usage = readUsage();
+    const scored = [];
+    for (const u of utilities) {
+      const name = normalize(u.name);
+      const desc = normalize(u.description || '');
+      const intent = normalize(INTENT_WORDS[u.id] || '');
+      const category = normalize(navTitle(u.category));
+      const haystack = `${name} ${desc} ${intent} ${category}`;
+      if (!words.every((w) => haystack.includes(w))) continue;
+      let score = 0;
+      if (name === query) score += 100;
+      else if (name.startsWith(query)) score += 60;
+      else if (name.includes(query)) score += 35;
+      for (const w of words) {
+        if (intent.includes(w)) score += 14;
+        if (name.includes(w)) score += 10;
+        if (desc.includes(w)) score += 5;
+      }
+      if (usage.counts[u.id]) score += Math.min(8, usage.counts[u.id] * 2);
+      scored.push({ utility: u, score });
+    }
+    return scored.sort((a, b) => b.score - a.score).map((x) => x.utility);
+  }
+
+  function renderIntent(raw) {
+    const matches = matchUtilities(state.utilities, raw);
+    if (!matches.length || !raw.trim()) {
+      els.intentResults.hidden = true;
+      els.intentResults.replaceChildren();
+      return;
+    }
+    const top = matches.slice(0, 5);
+    els.intentResults.replaceChildren(
+      h('p', { class: 'intent-label', text: t('Résultats suggérés', 'Suggested results') }),
+      h(
+        'ul',
+        { class: 'intent-list', role: 'list' },
+        ...top.map((u) =>
+          h(
+            'li',
+            {},
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'intent-item',
+                'aria-current': state.selectedId === u.id ? 'true' : null,
+                onclick: () => {
+                  els.search.value = '';
+                  renderNav({ follow: false });
+                  selectUtility(u.id);
+                },
+              },
+              h('span', { class: 'intent-name', text: u.name }),
+              h('span', { class: 'intent-desc', text: u.description || navTitle(u.category) }),
+            ),
+          ),
+        ),
+      ),
+    );
+    els.intentResults.hidden = false;
   }
 
   /** Liste des outils de la famille choisie ; pendant une recherche, ceux de toutes les familles. */
@@ -256,6 +532,7 @@
     const raw = els.search.value.trim();
     const query = normalize(raw);
     els.nav.replaceChildren();
+    renderIntent(raw);
 
     if (!state.utilities.length) {
       els.families.replaceChildren();
@@ -267,7 +544,7 @@
     const family = shownFamily(all);
     renderRail(all, query ? null : family);
 
-    const matches = state.utilities.filter((u) => normalize(`${u.name} ${u.description} ${u.category}`).includes(query));
+    const matches = query ? matchUtilities(state.utilities, raw) : state.utilities;
     if (query && !matches.length) {
       els.nav.append(h('p', { class: 'nav-empty', text: t(`Aucun utilitaire ne correspond à « ${raw} ».`, `No utility matches “${raw}”.`) }));
       return;
@@ -307,6 +584,54 @@
     if (follow) els.nav.querySelector('.nav-item[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
   }
 
+  /* ---------- Accompagnement contextuel (une seule indication, jamais bloquante) ---------- */
+
+  const TIP_KEY = 'multitool.tips-seen';
+
+  function seenTips() {
+    try {
+      return JSON.parse(store.get(TIP_KEY)) || [];
+    } catch {
+      return [];
+    }
+  }
+
+  function markTipSeen(key) {
+    const seen = seenTips();
+    if (!seen.includes(key)) {
+      seen.push(key);
+      store.set(TIP_KEY, JSON.stringify(seen.slice(-60)));
+    }
+  }
+
+  function renderGuidedTip(utility) {
+    const seen = seenTips();
+    const key = `first:${utility.id}`;
+    if (!beginnerLevel() || seen.includes(key)) {
+      els.guidedTip.hidden = true;
+      els.guidedTip.replaceChildren();
+      return;
+    }
+    const hasFields = utility.fields.length > 0;
+    const text = hasFields
+      ? t('Renseignez les champs utiles puis cliquez sur Exécuter. Le bouton « ? » remplit un exemple prêt à l’emploi.', 'Fill in the fields you need, then click Run. The “?” button fills in a ready-to-use example.')
+      : t('Cet outil s’exécute sans réglage : cliquez sur Exécuter pour voir le résultat.', 'This tool needs no settings: click Run to see the result.');
+    const dismiss = () => {
+      markTipSeen(key);
+      els.guidedTip.hidden = true;
+    };
+    els.guidedTip.replaceChildren(
+      h('p', { text }),
+      h(
+        'div',
+        { class: 'guided-tip-actions' },
+        hasFields ? h('button', { type: 'button', class: 'btn', onclick: () => els.helpButton.click(), text: t('Voir un exemple', 'See an example') }) : null,
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: dismiss, text: t('Compris', 'Got it') }),
+      ),
+    );
+    els.guidedTip.hidden = false;
+  }
+
   // ---------- Aide de l'outil : fenêtre modale avec fondu ----------
   const helpCache = new Map();
 
@@ -333,6 +658,24 @@
     return [h('h3', { text: title }), ...nodes];
   }
 
+  /** Remplit le formulaire avec les valeurs de l'exemple de la fiche, sans lancer l'outil. */
+  function applyHelpExample(utility, doc) {
+    if (!doc || !doc.example || !doc.example.values) return;
+    for (const [fieldId, value] of Object.entries(doc.example.values)) {
+      const control = els.form.elements[fieldId];
+      if (!control) continue;
+      if (control.type === 'checkbox') control.checked = Boolean(value);
+      else control.value = String(value);
+    }
+    openUsedExtras(utility);
+    saveValues();
+    syncForm();
+    announce(t('Exemple rempli. Vérifiez les réglages puis lancez l’outil.', 'Example filled in. Check the settings, then run the tool.'));
+    els.helpDialog.close();
+    const first = els.fields.querySelector('input, textarea, select');
+    (first || els.run).focus({ preventScroll: true });
+  }
+
   function renderHelp(utility, doc) {
     const body = els.helpBody;
     body.replaceChildren();
@@ -348,6 +691,21 @@
       return option ? option.label : String(value);
     };
     body.append(h('p', { text: doc.intro }));
+    if (doc.example && doc.example.values && Object.keys(doc.example.values).length) {
+      body.append(
+        h(
+          'div',
+          { class: 'help-example-action' },
+          h('button', {
+            type: 'button',
+            class: 'btn btn-primary',
+            onclick: () => applyHelpExample(utility, doc),
+            text: t('Remplir cet exemple', 'Fill in this example'),
+          }),
+          h('span', { class: 'help-example-note', text: t('Remplit les champs sans lancer l’outil.', 'Fills the fields without running the tool.') }),
+        ),
+      );
+    }
     if (doc.steps && doc.steps.length) {
       body.append(...section(t("Comment s'en servir", "How to use it"), h('ol', {}, ...doc.steps.map((text) => h('li', { text })))));
     }
@@ -701,6 +1059,11 @@
     els.summary.hidden = !collapsed;
     els.edit.hidden = !collapsed;
     if (collapsed) els.summary.textContent = summarize(utility);
+    // Pendant le calcul, le panneau de résultat se décolle du formulaire en s'étirant (panneaux liés) ;
+    // il claque en place dès la fin.
+    if (els.workspace) {
+      els.workspace.classList.toggle('is-pulling', Boolean(state.running && state.runningId === state.selectedId));
+    }
     syncRunButton();
   }
 
@@ -1175,12 +1538,36 @@
     if (!state.running || state.runningId !== utility.id) showOutput(entry.output, entry);
   }
 
+  /* Arrivée de la vue : le panneau entre depuis le côté du rail avec un ressort léger (dépassement),
+     puis se pose. Le sens suit la navigation : aller vers un outil pousse vers l'avant, revenir tire en arrière.
+     Les tuiles de l'accueil gardent leur propre entrée en éventail, par-dessus celle-ci. */
+  const VIEW_DEPTH = { home: 0, watch: 1, tool: 2 };
+  let lastView = 'home';
+
+  function animateViewIn(el, view) {
+    const depth = VIEW_DEPTH[view] ?? 0;
+    const forward = depth >= (VIEW_DEPTH[lastView] ?? 0);
+    lastView = view;
+    if (!el || typeof el.animate !== 'function' || reducedMotion()) return;
+    const from = forward
+      ? { opacity: 0, transform: 'translateX(30px) scale(0.985)', filter: 'blur(6px)' }
+      : { opacity: 0, transform: 'translateX(-24px) scale(0.99)', filter: 'blur(6px)' };
+    el.animate([from, { opacity: 1, transform: 'none', filter: 'blur(0)' }], {
+      duration: 380,
+      easing: 'cubic-bezier(0.3, 1.25, 0.45, 1)',
+      fill: 'backwards',
+    });
+  }
+
   /** Écran d'accueil : le tableau de bord (état de la machine, alertes, derniers résultats). */
   function showHome({ focus = true } = {}) {
     saveValues();
     const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
     if (leaving) leaving.detach();
     state.selectedId = null;
+    document.body.dataset.view = 'home';
+    document.body.classList.remove('is-browsing');
+    if (els.homeSearch) els.homeSearch.value = '';
     els.panel.hidden = true;
     els.empty.hidden = false;
     window.MultitoolWatch.hide();
@@ -1188,6 +1575,7 @@
     els.homeLink.setAttribute('aria-current', 'true');
     renderNav();
     window.MultitoolDashboard.show();
+    animateViewIn(els.empty, 'home');
     if (focus) els.main.focus();
   }
 
@@ -1197,6 +1585,8 @@
     const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
     if (leaving) leaving.detach();
     state.selectedId = null;
+    document.body.dataset.view = 'watch';
+    document.body.classList.remove('is-browsing');
     els.panel.hidden = true;
     els.empty.hidden = true;
     window.MultitoolDashboard.hide();
@@ -1204,6 +1594,7 @@
     els.watchLink.setAttribute('aria-current', 'true');
     renderNav();
     window.MultitoolWatch.show();
+    animateViewIn($('#watch-view'), 'watch');
     if (focus) els.main.focus();
   }
 
@@ -1242,17 +1633,22 @@
     if (!utility) return;
     window.MultitoolDashboard.hide();
     window.MultitoolWatch.hide();
+    document.body.dataset.view = 'tool';
+    document.body.classList.remove('is-browsing');
+    if (els.homeSearch) els.homeSearch.value = '';
     els.homeLink.removeAttribute('aria-current');
     els.watchLink.removeAttribute('aria-current');
     saveValues();
     const leaving = state.selectedId && window.MultitoolLive.get(state.selectedId);
     if (leaving && state.selectedId !== id) leaving.detach();
     state.selectedId = id;
+    noteUsage(id);
     revealFamily(utility);
     renderNav();
 
     els.empty.hidden = true;
     els.panel.hidden = false;
+    renderGuidedTip(utility);
     els.title.textContent = utility.name;
     els.description.textContent = utility.description;
     els.fields.replaceChildren(...buildFields(utility));
@@ -1265,6 +1661,7 @@
     renderSession(utility);
     syncForm();
     els.watchAdd.hidden = !utility.watchable || !invoke;
+    animateViewIn(els.panel, 'tool');
 
     if (focus) {
       const first = els.fields.hidden ? null : els.fields.querySelector('input, textarea, select');
@@ -1866,6 +2263,7 @@
     state.running = true;
     state.runningId = utility.id;
     syncRunButton();
+    if (els.workspace) els.workspace.classList.add('is-pulling');
     els.readout.setAttribute('aria-busy', 'true');
     announce(t('Exécution en cours.', 'Running.'));
 
@@ -1888,6 +2286,7 @@
     state.running = false;
     state.runningId = null;
     session.progress = null;
+    if (els.workspace) els.workspace.classList.remove('is-pulling');
     els.readout.removeAttribute('aria-busy');
     syncRunButton();
 
@@ -2261,6 +2660,7 @@
       els.settingsToggle.setAttribute('aria-expanded', String(open));
       if (open) els.themeSelect.focus();
       else if (focusButton) els.settingsToggle.focus();
+      else if (document.activeElement && els.settingsMenu.contains(document.activeElement)) els.settingsToggle.focus();
     };
     closeSettings = () => setSettingsOpen(false);
     els.settingsToggle.addEventListener('click', () => setSettingsOpen(els.settingsMenu.hidden));
@@ -2285,14 +2685,32 @@
     els.homeLink.addEventListener('click', () => showHome());
     els.watchLink.addEventListener('click', () => showWatches());
     els.watchAdd.addEventListener('click', onWatchAdd);
-    $('.brand').addEventListener('click', () => showHome());
+    els.brandLink.addEventListener('click', () => showHome());
 
-    els.search.addEventListener('input', renderNav);
+    // Le champ de recherche de l'accueil ouvre la liste latérale et lui passe la main.
+    const browseFromHome = () => {
+      document.body.classList.add('is-browsing');
+      els.search.focus();
+      els.search.select();
+    };
+    if (els.homeSearch) els.homeSearch.addEventListener('focus', browseFromHome);
+    els.search.addEventListener('input', () => renderNav({ follow: false }));
     els.search.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && els.search.value) {
+      if (event.key !== 'Escape') return;
+      if (els.search.value) {
         els.search.value = '';
         renderNav();
+      } else if (document.body.classList.contains('is-browsing') && document.body.dataset.view !== 'tool') {
+        // Échap referme la liste temporaire ouverte depuis l'accueil ou les surveillances.
+        document.body.classList.remove('is-browsing');
+        els.search.blur();
+        els.main.focus();
       }
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (!document.body.classList.contains('is-browsing') || document.body.dataset.view === 'tool') return;
+      if (event.target.closest('.sidebar') || event.target.closest('.home-search') || event.target.closest('#rail-families')) return;
+      document.body.classList.remove('is-browsing');
     });
     els.form.addEventListener('submit', onSubmit);
     els.favorite.addEventListener('click', onFavorite);
@@ -2329,8 +2747,14 @@
       const mod = event.ctrlKey || event.metaKey;
       if (mod && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        els.search.focus();
-        els.search.select();
+        if (document.body.dataset.view === 'tool') {
+          els.search.focus();
+          els.search.select();
+        } else {
+          document.body.classList.add('is-browsing');
+          els.search.focus();
+          els.search.select();
+        }
       } else if (mod && event.shiftKey && event.key.toLowerCase() === 'p') {
         // Ctrl+Maj+P : palette de commandes (gérée par palette.js).
       } else if (mod && (event.key === '+' || event.key === '=' || event.key === '-' || event.key === '0')) {

@@ -13,7 +13,13 @@
       else if (focus) toggle.focus();
     }
 
-    toggle.addEventListener('click', () => setOpen(menu.hidden));
+    toggle.addEventListener('click', () => setOpen(menu.hidden, { focus: menu.hidden }));
+    toggle.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' && menu.hidden) {
+        event.preventDefault();
+        setOpen(true);
+      }
+    });
     menu.addEventListener('click', (event) => {
       if (event.target.closest('button')) setOpen(false, { focus: true });
     });

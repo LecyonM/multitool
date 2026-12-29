@@ -33,8 +33,8 @@
 
   const saved = read();
   const prefs = {
-    theme: THEMES.includes(saved.theme) ? saved.theme : 'dark',
-    design: DESIGNS.includes(saved.design) ? saved.design : 'terminal',
+    theme: THEMES.includes(saved.theme) ? saved.theme : 'light',
+    design: DESIGNS.includes(saved.design) ? saved.design : 'classic',
     // null = suivre le réglage du système.
     // Une ancienne valeur hors liste (ex. 150) est ramenée à la taille permise la plus proche.
     scale: typeof saved.scale === 'number' ? SCALES.reduce((best, s) => (Math.abs(s - saved.scale) < Math.abs(best - saved.scale) ? s : best), 100) : 100,
