@@ -1,0 +1,29 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: Multitool
+Label: Multitool
+Suite: stable
+Codename: stable
+Architectures: amd64
+Components: main
+Date: Sat, 02 Jan 2027 08:00:23 UTC
+SHA256:
+ 552390781b6896f639e23d73ad300d5ddde835c6a30a9f77c49d0502bce8bdbb             3626 main/binary-amd64/Packages
+ 7b840fbafc9f64ff6d3d09aa5e1d70d9c535e4099159446c8be4693337198e0e             1025 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEErXOSwR77A2WOrQ1Xa7zbtPWSBM0FAms4rpcACgkQa7zbtPWS
+BM2dMQ/8Dd29FYJnuJtpW2Sfc84ElMBaahExwr/ixiY5VAhTl7xbtLnuQaVkp8oe
+vJUnSu+Kx57UI69YYQMUrIuzMJAGXWYXBI2Q+ZwnpXe97Kq/+0VTinQbmFAY4tJ1
+taYeSsK6ztrjV8tqAd1G3M7sBngv9inrAUvs2t7sdlNZksoIO94uDCnB0h+GX+lW
+xssbAhuPNX0AnYBasmjRCznXeF5baqnShe5TbHFUeq27UOzQro8BmqkJdcE5RsKW
+7iszvwF8PGjPPlLjm8JUymfzuuYHeUFZhFvAknDxrSaj56y1AAdPfGzLpuxlEQAU
+VNbN24Hj1/TYjygaGprt+B5UJ4V9wrO4q9jioaok3ke5YuZmlAjpxaK70AGpcigF
+IjCbfg344hhiGLZEt+UIWvRCRQashpghbmIX91RF82tARGNA6f4odQ+MdsNFMF+M
+iSpq+mQivhW6Csu234RJiHPt1Pvb4W6atP31yth9yPSEFnOKkg7Bp7JxIhb6zBFb
+E3JFEiRWmG6poew2uX8Ld2oBPbM/NxYLKX3440youMKyW80PuH5hNxAb2GIX++R/
+Jcnyfj3VEz5bEAJ0X2ERm0sbnMtDow4+b3OcJ79kR8mPybz7m769brBNaE/Gnzfn
+gh1xbz/RHhnJ2CE9a4oVhU/njWdeDcc5HX2QoAC2sgz82OKR8+o=
+=0x2K
+-----END PGP SIGNATURE-----
